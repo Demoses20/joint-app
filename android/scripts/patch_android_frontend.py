@@ -7,6 +7,7 @@ repository or the main-branch source files.
 """
 from pathlib import Path
 import sys
+import re
 
 MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V1 */"
 
@@ -63,12 +64,31 @@ def patch_chat_backend(path: Path) -> None:
   }
 '''
     text = require_replace(text, old_helper, new_helper, "private chat thumbnail helper")
+    load_anchor = "async function loadMessages(force=false)"
+    if text.count(load_anchor) != 1:
+        raise SystemExit("private chat media helpers: expected one loadMessages function")
+    text = text.replace(load_anchor, "  async function androidStickerMediaUrl(sticker){\n    const raw=String(sticker?.media_url||'').trim();\n    if(/^https?:\\/\\//i.test(raw)||/^(data:|blob:)/i.test(raw))return raw;\n    const path=String(sticker?.media_path||raw).replace(/^\\/+/, '');\n    if(!path)return '';\n    const bucketName=String(sticker?.media_bucket||'joint-saved-stickers');\n    try{\n      const bucket=client.storage.from(bucketName);\n      if(sticker?.media_is_private===true){const signed=await bucket.createSignedUrl(path,3600);if(signed.error)throw signed.error;return signed.data?.signedUrl||'';}\n      return bucket.getPublicUrl(path).data?.publicUrl||'';\n    }catch(error){console.warn('JOINT Android sticker media URL could not be resolved.',error);return '';}\n  }\n  async function androidStickerPosterUrl(sticker){\n    const path=String(sticker?.thumbnail_path||'').trim();if(!path)return '';\n    const bucketName=String(sticker?.thumbnail_bucket||'joint-chat-media');\n    try{const result=await client.storage.from(bucketName).createSignedUrl(path,3600);if(result.error)throw result.error;return result.data?.signedUrl||'';}\n    catch(error){console.warn('JOINT Android sticker thumbnail could not be resolved.',error);return '';}\n  }\n  function bindAndroidPrivateMediaFallbacks(target){\n    if(!target||target.dataset.jointAndroidMediaFallbacks==='1')return;\n    target.dataset.jointAndroidMediaFallbacks='1';\n    target.addEventListener('error',event=>{\n      const media=event.target;if(!(media instanceof HTMLImageElement)&&!(media instanceof HTMLVideoElement))return;\n      if(media.dataset.jointMediaFailed==='1')return;media.dataset.jointMediaFailed='1';\n      const note=document.createElement('div');note.className='jconv-media-load-failed';note.setAttribute('role','status');\n      note.textContent=media instanceof HTMLVideoElement?'Video preview could not load. Check your connection or media format.':'Image or sticker could not load. Check your connection or media access.';\n      media.replaceWith(note);\n    },true);\n  }\n" + load_anchor, 1)
+    old_media_url = "async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);return r.data?.signedUrl||'';}return '';}"
+    new_media_url = "async function mediaUrl(m){if(m.media_path){try{const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);if(!r.error&&r.data?.signedUrl)return r.data.signedUrl;}catch(error){console.warn('JOINT Android chat media URL refresh failed.',error);}}return m.media_url||'';}"
+    text = require_replace(text, old_media_url, new_media_url, "private chat signed media URL refresh")
     old_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m);let content='';"
     new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),posterUrl=m.message_type==='video'?await privateChatThumbnailUrl(m):'';let content='';"
     text = require_replace(text, old_render, new_render, "private chat video renderer")
     old_video = '<video class="jconv-media-video joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="metadata"></video>'
     new_video = '<video class="jconv-media-video joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline crossorigin="anonymous" preload="metadata"></video>'
     text = require_replace(text, old_video, new_video, "private chat poster attribute")
+    old_image = '<img class="jconv-media-image jconv-media-expandable" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(url)}" alt="Image attachment" loading="lazy" role="button" tabindex="0" aria-label="Open image larger">'
+    new_image = '<img class="jconv-media-image jconv-media-expandable" data-joint-media-fallback="1" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(url)}" alt="Image attachment" loading="eager" decoding="async" role="button" tabindex="0" aria-label="Open image larger">'
+    text = require_replace(text, old_image, new_image, "private chat image loading")
+    sticker_pattern = r"else if\(String\(m\.body\|\|''\)\.startsWith\('JOINT_CHAT_STICKER::'\)\)\{try\{.*?\}\}else content="
+    sticker_replacement = 'else if(String(m.body||\'\').startsWith(\'JOINT_CHAT_STICKER::\')){try{const sticker=JSON.parse(String(m.body).slice(\'JOINT_CHAT_STICKER::\'.length));const stickerUrl=await androidStickerMediaUrl(sticker),stickerPoster=await androidStickerPosterUrl(sticker);const isVideo=String(sticker.media_type||\'\').startsWith(\'video/\')||/\\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(stickerUrl);content=stickerUrl?(isVideo?`<video class="jconv-sticker-message jconv-media-expandable" data-joint-media-fallback="1" data-chat-media-open="1" data-chat-media-kind="video" src="${esc(stickerUrl)}" ${stickerPoster?`poster="${esc(stickerPoster)}"`:\'\'} autoplay muted loop playsinline webkit-playsinline preload="metadata" role="button" tabindex="0" aria-label="Open animated sticker larger"></video>`:`<img class="jconv-sticker-message jconv-media-expandable" data-joint-media-fallback="1" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(stickerUrl)}" alt="Sticker" loading="eager" decoding="async" role="button" tabindex="0" aria-label="Open sticker larger">`):\'<p>Sticker unavailable. Its saved media URL could not be resolved.</p>\';}catch(error){console.warn(\'JOINT Android saved sticker could not be rendered.\',error);content=\'<p>Sticker unavailable.</p>\';}}else content='
+    text, sticker_count = re.subn(sticker_pattern, sticker_replacement, text, count=1, flags=re.S)
+    if sticker_count != 1:
+        raise SystemExit(f"private chat sticker renderer: expected exactly one source match, found {sticker_count}")
+    old_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';lastRenderedSignature=signature;"
+    new_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';bindAndroidPrivateMediaFallbacks(target);lastRenderedSignature=signature;"
+    text = require_replace(text, old_insert, new_insert, "private chat media error fallback")
+
     old_bind = "$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});}"
     new_bind = r'''$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});
     const optionsButton=$('jconv-options-toggle'),optionsMenu=$('jconv-options-menu');
@@ -117,6 +137,8 @@ def patch_conversation_html(path: Path) -> None:
 #jconv-options-menu[hidden]{display:none!important}
 #jconv-options-menu button{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:#9d263b;text-align:left;font:600 14px system-ui;cursor:pointer}
 #jconv-options-menu button:active{background:#f4effb}
+.jconv-media-load-failed{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:min(100%,320px);min-height:88px;padding:14px;border:1px dashed #c9bfd9;border-radius:12px;background:#f5f0fb;color:#665b75;text-align:center;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+.jconv-sticker-message{width:clamp(88px,24vw,112px)!important;height:clamp(88px,24vw,112px)!important;min-width:0!important;min-height:0!important;max-width:112px!important;max-height:112px!important;object-fit:contain!important;object-position:center!important}
 #jconv-android-confirm[hidden]{display:none!important}
 #jconv-android-confirm{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(20,14,30,.58)}
 #jconv-android-confirm .jconv-android-confirm-card{width:min(100%,390px);padding:22px;border-radius:18px;background:#fff;box-shadow:0 18px 55px rgba(0,0,0,.25);color:#211b2b}
