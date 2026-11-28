@@ -17,12 +17,14 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebResourceResponse
+import android.webkit.MimeTypeMap
 import android.webkit.ValueCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.JavaScriptReplyProxy
@@ -42,6 +44,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private lateinit var webView: WebView
     private lateinit var webViewAssetLoader: WebViewAssetLoader
+    private lateinit var appRoot: FrameLayout
+    private var activeCustomView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var savedSystemUiVisibility: Int = 0
     private lateinit var billingClient: BillingClient
 
     private val products = mutableMapOf<String, ProductDetails>()
@@ -156,7 +162,44 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         // origin checks, media permissions and same-origin browser storage.
         webViewAssetLoader = WebViewAssetLoader.Builder()
             .setDomain("myjointapp.com")
-            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
+            // Serve only files that actually exist in the APK. Unknown paths return
+            // null so uploaded media, Supabase URLs and other server resources still
+            // reach the network instead of being turned into local 404 responses.
+            .addPathHandler("/", object : WebViewAssetLoader.PathHandler {
+                override fun handle(path: String): WebResourceResponse? {
+                    val assetPath = path.trimStart('/')
+                    if (assetPath.isBlank() || assetPath.split('/').any { it == ".." }) {
+                        return null
+                    }
+
+                    return try {
+                        val stream = assets.open(assetPath)
+                        val extension = assetPath.substringAfterLast('.', "").lowercase()
+                        val mimeType = when (extension) {
+                            "js", "mjs" -> "text/javascript"
+                            "css" -> "text/css"
+                            "html", "htm" -> "text/html"
+                            "json" -> "application/json"
+                            "webmanifest" -> "application/manifest+json"
+                            "svg" -> "image/svg+xml"
+                            else -> MimeTypeMap.getSingleton()
+                                .getMimeTypeFromExtension(extension)
+                                ?: "application/octet-stream"
+                        }
+                        val textAsset = mimeType.startsWith("text/") ||
+                            mimeType.contains("json") || mimeType.contains("javascript") ||
+                            mimeType.contains("xml")
+                        WebResourceResponse(
+                            mimeType,
+                            if (textAsset) "UTF-8" else null,
+                            stream
+                        )
+                    } catch (_: java.io.IOException) {
+                        // Not bundled: let WebView request it from the real server.
+                        null
+                    }
+                }
+            })
             .build()
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE)) {
@@ -174,7 +217,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         webView = WebView(this)
         // Draw the native window edge-to-edge, but keep website content below the
         // device status bar so the clock, signal and battery indicators never overlap JOINT.
-        val appRoot = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        appRoot = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val webParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -198,6 +241,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         // Stable marker lets the website select native FCM onboarding before bridge checks.
         webView.settings.userAgentString = "${webView.settings.userAgentString} JOINTNativeAndroid"
         webView.settings.domStorageEnabled = true
+        // Allow playback after a real user tap and avoid WebView's extra media gate.
+        webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.allowFileAccess = false
         // Required for user-selected content:// URIs returned by Android's picker.
         // File-system access remains disabled; access is limited to picked content.
@@ -206,6 +251,53 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(
+                view: View?,
+                callback: WebChromeClient.CustomViewCallback?
+            ) {
+                if (view == null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                if (activeCustomView != null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+
+                activeCustomView = view
+                customViewCallback = callback
+                savedSystemUiVisibility = window.decorView.systemUiVisibility
+                webView.visibility = View.GONE
+
+                val container = FrameLayout(this@MainActivity).apply {
+                    setBackgroundColor(Color.BLACK)
+                    addView(
+                        view,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                }
+                appRoot.addView(
+                    container,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                )
+            }
+
+            override fun onHideCustomView() {
+                hideCustomView()
+            }
+
             override fun onShowFileChooser(
                 view: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -839,6 +931,9 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             billingClient.endConnection()
         }
 
+        if (activeCustomView != null) {
+            hideCustomView()
+        }
         if (::webView.isInitialized) {
             webView.destroy()
         }
@@ -846,12 +941,45 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         super.onDestroy()
     }
 
+    private fun hideCustomView() {
+        val view = activeCustomView ?: return
+        activeCustomView = null
+        val callback = customViewCallback
+        customViewCallback = null
+
+        (view.parent as? ViewGroup)?.removeView(view)
+        // The fullscreen container is the topmost FrameLayout child.
+        if (::appRoot.isInitialized && appRoot.childCount > 1) {
+            appRoot.removeViewAt(appRoot.childCount - 1)
+        }
+        webView.visibility = View.VISIBLE
+        window.decorView.systemUiVisibility = savedSystemUiVisibility
+        try { callback?.onCustomViewHidden() } catch (_: Exception) {}
+    }
+
     @Deprecated("Deprecated in Android API")
     override fun onBackPressed() {
+        if (activeCustomView != null) {
+            hideCustomView()
+            return
+        }
+
         if (::webView.isInitialized && webView.canGoBack()) {
             webView.goBack()
-        } else {
-            super.onBackPressed()
+            return
         }
+
+        if (::webView.isInitialized) {
+            val current = try { Uri.parse(webView.url ?: "") } catch (_: Exception) { null }
+            val isJointHome = current?.host in listOf("myjointapp.com", "www.myjointapp.com") &&
+                (current?.path.isNullOrBlank() || current?.path == "/" ||
+                    current?.path == "/index.html")
+            if (!isJointHome) {
+                webView.loadUrl("https://myjointapp.com/index.html")
+                return
+            }
+        }
+
+        super.onBackPressed()
     }
 }
