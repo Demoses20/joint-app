@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V3 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V4 */"
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -117,6 +117,12 @@ def patch_chat_backend(path: Path) -> None:
     text = require_replace(text, old_insert, new_insert, "private chat media error fallback")
     text = require_replace(text, "let nested='';for(const child of children)nested+=await renderOne(child,true);", "const nested=await renderMessagesInChunks(children,child=>renderOne(child,true),6);", "parallel private chat reply rendering")
     text = require_replace(text, "let html='';for(const m of roots)html+=await renderOne(m);", "const html=await renderMessagesInChunks(roots,m=>renderOne(m),8);", "bounded parallel private chat message rendering")
+
+    # Fetch the newest 500 records, then reverse them for chronological display.
+    # Ascending + limit(500) incorrectly selects the oldest 500 in long conversations.
+    old_query = "const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:true}).limit(500);if(r.error)throw r.error;const rows=r.data||[],ids=rows.map(m=>m.id);"
+    new_query = "const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:false}).limit(500);if(r.error)throw r.error;const rows=(r.data||[]).reverse(),ids=rows.map(m=>m.id);"
+    text = require_replace(text, old_query, new_query, "newest-first private chat history query")
 
     old_bind = "$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});}"
     new_bind = r'''$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});
