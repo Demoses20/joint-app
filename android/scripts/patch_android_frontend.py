@@ -36,6 +36,31 @@ def patch_chat_backend(path: Path) -> None:
       return '';
     }
   }
+  function androidConversationConfirm(message){
+    const modal=$('jconv-android-confirm'),messageNode=$('jconv-android-confirm-message');
+    const yes=$('jconv-android-confirm-yes'),no=$('jconv-android-confirm-no');
+    if(!modal||!messageNode||!yes||!no){console.error('JOINT Android confirmation dialog is missing.');return Promise.resolve(false);}
+    messageNode.textContent=message;
+    modal.hidden=false;
+    return new Promise(resolve=>{
+      const finish=value=>{
+        modal.hidden=true;
+        yes.removeEventListener('click',onYes);
+        no.removeEventListener('click',onNo);
+        modal.removeEventListener('click',onBackdrop);
+        document.removeEventListener('keydown',onKey);
+        resolve(value);
+      };
+      const onYes=()=>finish(true),onNo=()=>finish(false);
+      const onBackdrop=event=>{if(event.target===modal)finish(false);};
+      const onKey=event=>{if(event.key==='Escape')finish(false);};
+      yes.addEventListener('click',onYes,{once:true});
+      no.addEventListener('click',onNo,{once:true});
+      modal.addEventListener('click',onBackdrop);
+      document.addEventListener('keydown',onKey);
+      no.focus();
+    });
+  }
 '''
     text = require_replace(text, old_helper, new_helper, "private chat thumbnail helper")
     old_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m);let content='';"
@@ -51,7 +76,7 @@ def patch_chat_backend(path: Path) -> None:
     document.addEventListener('click',event=>{if(optionsMenu&&!event.target.closest('.jconv-native-menu'))optionsMenu.hidden=true;});
     $('jconv-delete-conversation')?.addEventListener('click',async()=>{
       if(!activeConversationId||!user?.id)return;
-      if(!confirm('Remove this conversation from your chat list? This will not delete messages for the other member.'))return;
+      if(!(await androidConversationConfirm('Remove this conversation from your chat list? This will not delete messages for the other member.')))return;
       const button=$('jconv-delete-conversation');if(button)button.disabled=true;
       try{
         const result=await client.from('joint_conversation_user_state').upsert(
@@ -72,7 +97,14 @@ def patch_chat_backend(path: Path) -> None:
 
 def patch_conversation_html(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
-    if MARKER in text:
+    # Repair assets produced by the earlier faulty patch, which wrote a JS-style
+    # comment at byte zero of an HTML document where it was rendered as text.
+    raw_marker = MARKER + "\n"
+    if text.startswith(raw_marker):
+        text = "<!-- " + MARKER + " -->\n" + text[len(raw_marker):]
+        path.write_text(text, encoding="utf-8")
+        return
+    if "<!-- " + MARKER + " -->" in text:
         return
     old_head = '<div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div></div>'
     new_head = '''<div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div><div class="jconv-native-menu"><button type="button" id="jconv-options-toggle" aria-label="Conversation options" aria-expanded="false">···</button><div id="jconv-options-menu" hidden><button type="button" id="jconv-delete-conversation">Remove conversation</button></div></div></div>'''
@@ -85,10 +117,22 @@ def patch_conversation_html(path: Path) -> None:
 #jconv-options-menu[hidden]{display:none!important}
 #jconv-options-menu button{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:#9d263b;text-align:left;font:600 14px system-ui;cursor:pointer}
 #jconv-options-menu button:active{background:#f4effb}
+#jconv-android-confirm[hidden]{display:none!important}
+#jconv-android-confirm{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(20,14,30,.58)}
+#jconv-android-confirm .jconv-android-confirm-card{width:min(100%,390px);padding:22px;border-radius:18px;background:#fff;box-shadow:0 18px 55px rgba(0,0,0,.25);color:#211b2b}
+#jconv-android-confirm h3{margin:0 0 12px;font-size:19px}
+#jconv-android-confirm p{margin:0;line-height:1.5;color:#514b5a}
+#jconv-android-confirm .jconv-android-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+#jconv-android-confirm button{min-height:42px;padding:9px 17px;border:0;border-radius:10px;font:600 14px system-ui;cursor:pointer}
+#jconv-android-confirm-no{background:#f0eafb;color:#5930ad}
+#jconv-android-confirm-yes{background:#6336c7;color:#fff}
 </style>
 '''
     text = require_replace(text, "</head>", style + "\n</head>", "conversation menu styles")
-    path.write_text(MARKER + "\n" + text, encoding="utf-8")
+    modal = '''<div id="jconv-android-confirm" hidden role="presentation"><div class="jconv-android-confirm-card" role="dialog" aria-modal="true" aria-labelledby="jconv-android-confirm-title"><h3 id="jconv-android-confirm-title">JOINT confirmation</h3><p id="jconv-android-confirm-message"></p><div class="jconv-android-confirm-actions"><button type="button" id="jconv-android-confirm-no">Cancel</button><button type="button" id="jconv-android-confirm-yes">Remove</button></div></div></div>'''
+    text = require_replace(text, "</body>", modal + "\n</body>", "JOINT in-app confirmation dialog")
+    # HTML comments are not rendered as text. Keep the idempotency marker invisible.
+    path.write_text("<!-- " + MARKER + " -->\n" + text, encoding="utf-8")
 
 def patch_meeting_live(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
