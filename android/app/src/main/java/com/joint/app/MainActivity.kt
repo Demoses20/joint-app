@@ -22,12 +22,16 @@ import android.widget.FrameLayout
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceResponse
 import android.webkit.ValueCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.ServiceWorkerClientCompat
+import androidx.webkit.ServiceWorkerControllerCompat
 import com.android.billingclient.api.*
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
@@ -37,6 +41,7 @@ import java.security.MessageDigest
 class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private lateinit var webView: WebView
+    private lateinit var webViewAssetLoader: WebViewAssetLoader
     private lateinit var billingClient: BillingClient
 
     private val products = mutableMapOf<String, ProductDetails>()
@@ -144,6 +149,26 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 }
                 callback.onReceiveValue(selectedFiles)
             }
+        }
+
+        // Serve the approved website frontend from the APK while retaining the
+        // real JOINT origin. This preserves Supabase redirect URLs, native bridge
+        // origin checks, media permissions and same-origin browser storage.
+        webViewAssetLoader = WebViewAssetLoader.Builder()
+            .setDomain("myjointapp.com")
+            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE)) {
+            ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(
+                object : ServiceWorkerClientCompat() {
+                    override fun shouldInterceptRequest(
+                        request: WebResourceRequest
+                    ): WebResourceResponse? {
+                        return webViewAssetLoader.shouldInterceptRequest(request.url)
+                    }
+                }
+            )
         }
 
         webView = WebView(this)
@@ -271,6 +296,15 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
 
         webView.webViewClient = object : WebViewClient() {
+
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val url = request?.url ?: return null
+                return webViewAssetLoader.shouldInterceptRequest(url)
+                    ?: super.shouldInterceptRequest(view, request)
+            }
 
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
@@ -477,7 +511,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         )
 
-        webView.loadUrl("https://myjointapp.com/")
+        // index.html and its frontend dependencies are packaged in app/src/main/assets.
+        webView.loadUrl("https://myjointapp.com/index.html")
     }
 
     private fun publishFcmTokenIfAllowed() {
