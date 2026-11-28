@@ -3,7 +3,6 @@ package com.joint.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
-import android.content.pm.ApplicationInfo
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import androidx.activity.result.ActivityResult
@@ -17,10 +16,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
-import android.os.Build
 import android.graphics.Color
-import android.util.Log
-import android.webkit.ConsoleMessage
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -69,25 +65,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     )
 
     private var pageReady = false
-    private val diagnosticsEnabled: Boolean
-        get() = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-    private var pageLoadStartedAtMs: Long = 0L
-
-    private fun diagnosticUrl(rawUrl: String?): String {
-        if (rawUrl.isNullOrBlank()) return "<unknown>"
-        return try {
-            val uri = Uri.parse(rawUrl)
-            // Never write query strings, fragments, signed URLs, or credentials to Logcat.
-            buildString {
-                append(uri.scheme ?: "")
-                append("://")
-                append(uri.host ?: "")
-                append(uri.encodedPath ?: "/")
-            }
-        } catch (_: Exception) {
-            "<invalid-url>"
-        }
-    }
 
     private var pendingWebPermissionRequest: PermissionRequest? = null
     private var pendingNotificationReply: JavaScriptReplyProxy? = null
@@ -99,17 +76,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Remote WebView inspection is enabled only in debug builds.
-        WebView.setWebContentsDebuggingEnabled(diagnosticsEnabled)
-        if (diagnosticsEnabled) {
-            val webViewVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WebView.getCurrentWebViewPackage()?.versionName ?: "unknown"
-            } else {
-                "not_available_on_api_${Build.VERSION.SDK_INT}"
-            }
-            Log.i("JOINT-DIAG", "Diagnostics enabled; WebView=$webViewVersion")
-        }
 
         // Keep Android system indicators in a dedicated black status bar above JOINT content.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -285,26 +251,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
         webView.webChromeClient = object : WebChromeClient() {
-
-            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                if (diagnosticsEnabled) {
-                    val text = message.message()
-                    // Only emit our explicitly sanitized diagnostic payloads.
-                    if (text.startsWith("[JOINT_MEDIA_DIAG]") ||
-                        text.startsWith("[JOINT_PERF_DIAG]") ||
-                        text.startsWith("[JOINT_JS_DIAG]")
-                    ) {
-                        Log.i("JOINT-MEDIA", text.take(1800))
-                    } else {
-                        // Never log arbitrary website console text; it may contain user data.
-                        Log.d(
-                            "JOINT-JS",
-                            "console level=${message.messageLevel()} line=${message.lineNumber()} source=${diagnosticUrl(message.sourceId())}"
-                        )
-                    }
-                }
-                return true
-            }
             override fun onShowCustomView(
                 view: View?,
                 callback: WebChromeClient.CustomViewCallback?
@@ -443,36 +389,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         webView.webViewClient = object : WebViewClient() {
 
-            override fun onReceivedError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                error: android.webkit.WebResourceError?
-            ) {
-                if (diagnosticsEnabled && request != null && error != null) {
-                    Log.w(
-                        "JOINT-NET",
-                        "load_error mainFrame=${request.isForMainFrame} code=${error.errorCode} description=${error.description} url=${diagnosticUrl(request.url.toString())}"
-                    )
-                }
-                super.onReceivedError(view, request, error)
-            }
-
-            override fun onReceivedHttpError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                response: WebResourceResponse?
-            ) {
-                if (diagnosticsEnabled && request != null && response != null &&
-                    response.statusCode >= 400
-                ) {
-                    Log.w(
-                        "JOINT-HTTP",
-                        "http_error status=${response.statusCode} reason=${response.reasonPhrase} mainFrame=${request.isForMainFrame} mime=${response.mimeType} url=${diagnosticUrl(request.url.toString())}"
-                    )
-                }
-                super.onReceivedHttpError(view, request, response)
-            }
-
             override fun shouldInterceptRequest(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -524,21 +440,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 favicon: Bitmap?
             ) {
                 pageReady = false
-                pageLoadStartedAtMs = android.os.SystemClock.elapsedRealtime()
-                if (diagnosticsEnabled) {
-                    Log.i("JOINT-PERF", "page_started url=${diagnosticUrl(url)}")
-                }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 pageReady = true
-                if (diagnosticsEnabled) {
-                    val elapsed = if (pageLoadStartedAtMs > 0L)
-                        android.os.SystemClock.elapsedRealtime() - pageLoadStartedAtMs
-                    else -1L
-                    Log.i("JOINT-PERF", "page_finished elapsedMs=$elapsed url=${diagnosticUrl(url)}")
-                    injectMediaDiagnostics()
-                }
                 injectWalletIntegration()
                 queryProducts()
                 publishFcmTokenIfAllowed()
@@ -700,82 +605,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         // index.html and its frontend dependencies are packaged in app/src/main/assets.
         webView.loadUrl("https://myjointapp.com/index.html")
-    }
-
-    private fun injectMediaDiagnostics() {
-        if (!diagnosticsEnabled || !::webView.isInitialized) return
-
-        val script = """
-            (function () {
-              if (window.__jointAndroidMediaDiagnosticsInstalled) return;
-              window.__jointAndroidMediaDiagnosticsInstalled = true;
-
-              function safeMediaUrl(value) {
-                try {
-                  var u = new URL(value, location.href);
-                  return u.origin + u.pathname; // omit query strings and signed tokens
-                } catch (_) { return "<unavailable>"; }
-              }
-
-              function report(video, eventName) {
-                try {
-                  var err = video.error;
-                  var source = video.currentSrc || video.src || "";
-                  console.info("[JOINT_MEDIA_DIAG] " + JSON.stringify({
-                      event: eventName,
-                      source: safeMediaUrl(source),
-                      readyState: video.readyState,
-                      networkState: video.networkState,
-                      duration: Number.isFinite(video.duration) ? video.duration : null,
-                      width: video.videoWidth,
-                      height: video.videoHeight,
-                      errorCode: err ? err.code : null,
-                      errorMessage: err ? err.message : null
-                    }));
-                } catch (_) {}
-              }
-
-              function watch(video) {
-                if (!(video instanceof HTMLVideoElement) || video.dataset.jointDiagWatched) return;
-                video.dataset.jointDiagWatched = "1";
-                [
-                  "loadstart", "loadedmetadata", "loadeddata", "canplay",
-                  "play", "playing", "pause", "waiting", "stalled",
-                  "suspend", "abort", "emptied", "error"
-                ].forEach(function (name) {
-                  video.addEventListener(name, function () { report(video, name); });
-                });
-                report(video, "attached");
-              }
-
-              document.querySelectorAll("video").forEach(watch);
-              new MutationObserver(function (records) {
-                records.forEach(function (record) {
-                  record.addedNodes.forEach(function (node) {
-                    if (node.nodeType !== 1) return;
-                    if (node.matches && node.matches("video")) watch(node);
-                    if (node.querySelectorAll) node.querySelectorAll("video").forEach(watch);
-                  });
-                });
-              }).observe(document.documentElement, {childList: true, subtree: true});
-
-              window.addEventListener("error", function (event) {
-                console.info("[JOINT_JS_DIAG] window_error line=" + (event.lineno || 0));
-              });
-              window.addEventListener("unhandledrejection", function () {
-                console.info("[JOINT_JS_DIAG] unhandled_promise_rejection");
-              });
-
-              try {
-                var nav = performance.getEntriesByType("navigation")[0];
-                if (nav) console.info("[JOINT_PERF_DIAG] domContentLoadedMs=" +
-                  Math.round(nav.domContentLoadedEventEnd) +
-                  " loadEventMs=" + Math.round(nav.loadEventEnd));
-              } catch (_) {}
-            })();
-        """.trimIndent()
-
-        webView.evaluateJavascript(script, null)
     }
 
     private fun publishFcmTokenIfAllowed() {
@@ -1128,6 +957,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         try { callback?.onCustomViewHidden() } catch (_: Exception) {}
     }
 
+    private var backActionPending = false
+
     @Deprecated("Deprecated in Android API")
     override fun onBackPressed() {
         if (activeCustomView != null) {
@@ -1135,22 +966,61 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             return
         }
 
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
+        if (!::webView.isInitialized) {
+            super.onBackPressed()
             return
         }
 
-        if (::webView.isInitialized) {
+        // Close Android-hosted HTML media viewers before navigating away.
+        if (backActionPending) return
+        backActionPending = true
+
+        val closeOverlayScript = """
+            (function () {
+              const overlays = [
+                [document.getElementById('jconv-media-viewer'), '.jconv-media-viewer-close'],
+                [document.getElementById('room-sticker-viewer'), '.room-sticker-viewer-close'],
+                [document.querySelector('.joint-comment-media-viewer'), '.joint-comment-media-close']
+              ];
+              for (const item of overlays) {
+                const overlay = item[0];
+                if (!overlay || overlay.hidden) continue;
+                const close = overlay.querySelector(item[1]);
+                if (close) close.click();
+                else document.dispatchEvent(new KeyboardEvent('keydown', {
+                  key: 'Escape', bubbles: true, cancelable: true
+                }));
+                return 'closed';
+              }
+              const fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+              if (fullscreen) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                if (exit) exit.call(document);
+                return 'closed';
+              }
+              return 'none';
+            })();
+        """.trimIndent()
+
+        webView.evaluateJavascript(closeOverlayScript) { result ->
+            backActionPending = false
+            if (result == "\"closed\"") return@evaluateJavascript
+
+            if (webView.canGoBack()) {
+                webView.goBack()
+                return@evaluateJavascript
+            }
+
             val current = try { Uri.parse(webView.url ?: "") } catch (_: Exception) { null }
             val isJointHome = current?.host in listOf("myjointapp.com", "www.myjointapp.com") &&
                 (current?.path.isNullOrBlank() || current?.path == "/" ||
                     current?.path == "/index.html")
             if (!isJointHome) {
                 webView.loadUrl("https://myjointapp.com/index.html")
-                return
+                return@evaluateJavascript
             }
-        }
 
-        super.onBackPressed()
+            finish()
+        }
     }
 }
