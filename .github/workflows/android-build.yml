@@ -34,6 +34,37 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      # Pull the approved website frontend from main at build time. The Android
+      # app packages these files locally; the native billing bridge asset below
+      # remains in place and is not overwritten.
+      - name: Checkout JOINT website frontend
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: main
+          path: website
+          persist-credentials: false
+
+      - name: Package main-branch frontend into Android assets
+        run: |
+          set -euo pipefail
+          ASSET_DIR="android/app/src/main/assets"
+          mkdir -p "$ASSET_DIR"
+          # Remove only previously bundled website files; keep the native billing bridge.
+          find "$ASSET_DIR" -maxdepth 1 -type f ! -name 'joint-play-billing.js' -delete
+          find website -maxdepth 1 -type f \
+            ! -name 'README.md' \
+            ! -name 'CNAME' \
+            ! -name 'robots.txt' \
+            ! -name 'sitemap.xml' \
+            ! -name 'supabase-test.html' \
+            ! -name 'joint-play-billing.js' \
+            -exec cp -f {} "$ASSET_DIR/" \;
+          test -s "$ASSET_DIR/index.html"
+          test -s "$ASSET_DIR/supabase.js"
+          test -s "$ASSET_DIR/joint-install-push.js"
+          test -s "$ASSET_DIR/joint-play-billing.js"
+
       # Preserve the existing debug APK build
       - name: Build debug APK
         run: gradle -p android assembleDebug
