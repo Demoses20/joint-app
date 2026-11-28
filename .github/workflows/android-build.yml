@@ -65,6 +65,11 @@ jobs:
           test -s "$ASSET_DIR/joint-install-push.js"
           test -s "$ASSET_DIR/joint-play-billing.js"
 
+      # Apply Android-only compatibility fixes to the APK copy of the frontend.
+      # The main website repository and its source files are never modified.
+      - name: Apply Android-only frontend compatibility patches
+        run: python3 android/scripts/patch_android_frontend.py android/app/src/main/assets
+
       # Preserve the existing debug APK build
       - name: Build debug APK
         run: gradle -p android assembleDebug
