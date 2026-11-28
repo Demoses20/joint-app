@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V1 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V3 */"
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -25,13 +25,19 @@ def patch_chat_backend(path: Path) -> None:
     new_helper = old_helper + r'''
   async function privateChatThumbnailUrl(message){
     const marker='JOINT_CHAT_THUMBNAIL::';
-    const line=String(message.body||'').split(/\r?\n/).find(value=>value.startsWith(marker));
+    const line=String(message.body||'').split(String.fromCharCode(10)).find(value=>value.startsWith(marker));
     const path=line?line.slice(marker.length).trim():'';
     if(!path)return '';
+    if(/^https?:\/\//i.test(path)||/^(data:|blob:)/i.test(path))return path;
+    const cacheKey='joint-chat-thumbnail:'+path;
+    const cached=androidMediaUrlCache.get(cacheKey);
+    if(cached&&cached.expires>Date.now())return cached.url;
     try{
       const result=await client.storage.from('joint-chat-media').createSignedUrl(path,3600);
       if(result.error)throw result.error;
-      return result.data?.signedUrl||'';
+      const signed=result.data?.signedUrl||'';
+      if(signed)androidMediaUrlCache.set(cacheKey,{url:signed,expires:Date.now()+50*60*1000});
+      return signed;
     }catch(error){
       console.warn('JOINT Android private-chat thumbnail unavailable.',error);
       return '';
@@ -67,9 +73,30 @@ def patch_chat_backend(path: Path) -> None:
     load_anchor = "async function loadMessages(force=false)"
     if text.count(load_anchor) != 1:
         raise SystemExit("private chat media helpers: expected one loadMessages function")
-    text = text.replace(load_anchor, "  async function androidStickerMediaUrl(sticker){\n    const raw=String(sticker?.media_url||'').trim();\n    if(/^https?:\\/\\//i.test(raw)||/^(data:|blob:)/i.test(raw))return raw;\n    const path=String(sticker?.media_path||raw).replace(/^\\/+/, '');\n    if(!path)return '';\n    const bucketName=String(sticker?.media_bucket||'joint-saved-stickers');\n    try{\n      const bucket=client.storage.from(bucketName);\n      if(sticker?.media_is_private===true){const signed=await bucket.createSignedUrl(path,3600);if(signed.error)throw signed.error;return signed.data?.signedUrl||'';}\n      return bucket.getPublicUrl(path).data?.publicUrl||'';\n    }catch(error){console.warn('JOINT Android sticker media URL could not be resolved.',error);return '';}\n  }\n  async function androidStickerPosterUrl(sticker){\n    const path=String(sticker?.thumbnail_path||'').trim();if(!path)return '';\n    const bucketName=String(sticker?.thumbnail_bucket||'joint-chat-media');\n    try{const result=await client.storage.from(bucketName).createSignedUrl(path,3600);if(result.error)throw result.error;return result.data?.signedUrl||'';}\n    catch(error){console.warn('JOINT Android sticker thumbnail could not be resolved.',error);return '';}\n  }\n  function bindAndroidPrivateMediaFallbacks(target){\n    if(!target||target.dataset.jointAndroidMediaFallbacks==='1')return;\n    target.dataset.jointAndroidMediaFallbacks='1';\n    target.addEventListener('error',event=>{\n      const media=event.target;if(!(media instanceof HTMLImageElement)&&!(media instanceof HTMLVideoElement))return;\n      if(media.dataset.jointMediaFailed==='1')return;media.dataset.jointMediaFailed='1';\n      const note=document.createElement('div');note.className='jconv-media-load-failed';note.setAttribute('role','status');\n      note.textContent=media instanceof HTMLVideoElement?'Video preview could not load. Check your connection or media format.':'Image or sticker could not load. Check your connection or media access.';\n      media.replaceWith(note);\n    },true);\n  }\n" + load_anchor, 1)
+    text = text.replace(load_anchor, "async function androidStickerMediaUrl(sticker){\n    const raw=String(sticker?.media_url||'').trim();\n    const signedSupabaseUrl=/\\/storage\\/v1\\/object\\/sign\\//i.test(raw);\n    if(/^https?:\\/\\//i.test(raw)&&!signedSupabaseUrl)return raw;\n    if(/^(data:|blob:)/i.test(raw))return raw;\n    const path=String(sticker?.media_path||raw).replace(/^\\/+/, '');\n    if(!path)return raw;\n    const bucketName=String(sticker?.media_bucket||'joint-saved-stickers');\n    const cacheKey='joint-sticker:'+bucketName+':'+path;\n    const cached=androidMediaUrlCache.get(cacheKey);\n    if(cached&&cached.expires>Date.now())return cached.url;\n    try{\n      const bucket=client.storage.from(bucketName);\n      if(sticker?.media_is_private===true){\n        const signed=await bucket.createSignedUrl(path,3600);\n        if(signed.error)throw signed.error;\n        const url=signed.data?.signedUrl||'';\n        if(url)androidMediaUrlCache.set(cacheKey,{url,expires:Date.now()+50*60*1000});\n        return url;\n      }\n      const url=bucket.getPublicUrl(path).data?.publicUrl||raw;\n      if(url)androidMediaUrlCache.set(cacheKey,{url,expires:Date.now()+50*60*1000});\n      return url;\n    }catch(error){\n      console.warn('JOINT Android sticker media URL could not be resolved.',error);\n      return '';\n    }\n  }\n  async function androidStickerPosterUrl(sticker){\n    const path=String(sticker?.thumbnail_path||'').trim();\n    if(!path)return '';\n    if(/^https?:\\/\\//i.test(path)||/^(data:|blob:)/i.test(path))return path;\n    const bucketName=String(sticker?.thumbnail_bucket||'joint-chat-media');\n    const cacheKey='joint-sticker-thumbnail:'+bucketName+':'+path;\n    const cached=androidMediaUrlCache.get(cacheKey);\n    if(cached&&cached.expires>Date.now())return cached.url;\n    try{\n      const result=await client.storage.from(bucketName).createSignedUrl(path,3600);\n      if(result.error)throw result.error;\n      const url=result.data?.signedUrl||'';\n      if(url)androidMediaUrlCache.set(cacheKey,{url,expires:Date.now()+50*60*1000});\n      return url;\n    }catch(error){\n      console.warn('JOINT Android sticker thumbnail could not be resolved.',error);\n      return '';\n    }\n  }\n  async function renderMessagesInChunks(items,renderer,chunkSize=8){\n    const rendered=[];\n    for(let index=0;index<items.length;index+=chunkSize){\n      const chunk=items.slice(index,index+chunkSize);\n      rendered.push(...await Promise.all(chunk.map(renderer)));\n    }\n    return rendered.join('');\n  }\n" + load_anchor, 1)
     old_media_url = "async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);return r.data?.signedUrl||'';}return '';}"
-    new_media_url = "async function mediaUrl(m){if(m.media_path){try{const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);if(!r.error&&r.data?.signedUrl)return r.data.signedUrl;}catch(error){console.warn('JOINT Android chat media URL refresh failed.',error);}}return m.media_url||'';}"
+    new_media_url = r"""const androidMediaUrlCache=new Map();
+  async function mediaUrl(m){
+    const existing=String(m.media_url||'').trim();
+    const path=String(m.media_path||'').trim();
+    const signedSupabaseUrl=/\/storage\/v1\/object\/sign\//i.test(existing);
+    if(existing&&/^https?:\/\//i.test(existing)&&!signedSupabaseUrl)return existing;
+    if(existing&&/^(data:|blob:)/i.test(existing))return existing;
+    if(!path)return existing;
+    const cacheKey='joint-chat-media:'+path;
+    const cached=androidMediaUrlCache.get(cacheKey);
+    if(cached&&cached.expires>Date.now())return cached.url;
+    try{
+      const result=await client.storage.from('joint-chat-media').createSignedUrl(path,3600);
+      if(result.error)throw result.error;
+      const signed=result.data?.signedUrl||'';
+      if(signed)androidMediaUrlCache.set(cacheKey,{url:signed,expires:Date.now()+50*60*1000});
+      return signed||existing;
+    }catch(error){
+      console.warn('JOINT Android chat media URL resolution failed.',error);
+      return existing;
+    }
+  }"""
     text = require_replace(text, old_media_url, new_media_url, "private chat signed media URL refresh")
     old_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m);let content='';"
     new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),posterUrl=m.message_type==='video'?await privateChatThumbnailUrl(m):'';let content='';"
@@ -88,6 +115,8 @@ def patch_chat_backend(path: Path) -> None:
     old_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';lastRenderedSignature=signature;"
     new_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';bindAndroidPrivateMediaFallbacks(target);lastRenderedSignature=signature;"
     text = require_replace(text, old_insert, new_insert, "private chat media error fallback")
+    text = require_replace(text, "let nested='';for(const child of children)nested+=await renderOne(child,true);", "const nested=await renderMessagesInChunks(children,child=>renderOne(child,true),6);", "parallel private chat reply rendering")
+    text = require_replace(text, "let html='';for(const m of roots)html+=await renderOne(m);", "const html=await renderMessagesInChunks(roots,m=>renderOne(m),8);", "bounded parallel private chat message rendering")
 
     old_bind = "$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});}"
     new_bind = r'''$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});
