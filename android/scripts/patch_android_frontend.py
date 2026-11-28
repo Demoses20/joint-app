@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Apply Android-only JOINT frontend compatibility patches to copied APK assets.
+
+This script runs only in the Android packaging workflow after main-branch frontend
+files have been copied into android/app/src/main/assets. It never edits the website
+repository or the main-branch source files.
+"""
+from pathlib import Path
+import sys
+
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V1 */"
+
+def require_replace(text: str, old: str, new: str, label: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one source match, found {count}. Refusing to build a partial patch.")
+    return text.replace(old, new, 1)
+
+def patch_chat_backend(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    if MARKER in text:
+        return
+    old_helper = "async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);return r.data?.signedUrl||'';}return '';}"
+    new_helper = old_helper + r'''
+  async function privateChatThumbnailUrl(message){
+    const marker='JOINT_CHAT_THUMBNAIL::';
+    const line=String(message.body||'').split(/\r?\n/).find(value=>value.startsWith(marker));
+    const path=line?line.slice(marker.length).trim():'';
+    if(!path)return '';
+    try{
+      const result=await client.storage.from('joint-chat-media').createSignedUrl(path,3600);
+      if(result.error)throw result.error;
+      return result.data?.signedUrl||'';
+    }catch(error){
+      console.warn('JOINT Android private-chat thumbnail unavailable.',error);
+      return '';
+    }
+  }
+'''
+    text = require_replace(text, old_helper, new_helper, "private chat thumbnail helper")
+    old_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m);let content='';"
+    new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),posterUrl=m.message_type==='video'?await privateChatThumbnailUrl(m):'';let content='';"
+    text = require_replace(text, old_render, new_render, "private chat video renderer")
+    old_video = '<video class="jconv-media-video joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="metadata"></video>'
+    new_video = '<video class="jconv-media-video joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline crossorigin="anonymous" preload="metadata"></video>'
+    text = require_replace(text, old_video, new_video, "private chat poster attribute")
+    old_bind = "$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});}"
+    new_bind = r'''$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});
+    const optionsButton=$('jconv-options-toggle'),optionsMenu=$('jconv-options-menu');
+    optionsButton?.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(optionsMenu)optionsMenu.hidden=!optionsMenu.hidden;});
+    document.addEventListener('click',event=>{if(optionsMenu&&!event.target.closest('.jconv-native-menu'))optionsMenu.hidden=true;});
+    $('jconv-delete-conversation')?.addEventListener('click',async()=>{
+      if(!activeConversationId||!user?.id)return;
+      if(!confirm('Remove this conversation from your chat list? This will not delete messages for the other member.'))return;
+      const button=$('jconv-delete-conversation');if(button)button.disabled=true;
+      try{
+        const result=await client.from('joint_conversation_user_state').upsert(
+          {conversation_id:activeConversationId,user_id:user.id,is_hidden:true,is_unread:false,updated_at:new Date().toISOString()},
+          {onConflict:'conversation_id,user_id'}
+        );
+        if(result.error)throw result.error;
+        location.href='chat.html';
+      }catch(error){
+        console.error('JOINT Android conversation hide failed.',error);
+        say('Could not remove this conversation: '+(error.message||error),true);
+        if(button)button.disabled=false;
+      }
+    });
+  }'''
+    text = require_replace(text, old_bind, new_bind, "private chat options menu binding")
+    path.write_text(MARKER + "\n" + text, encoding="utf-8")
+
+def patch_conversation_html(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    if MARKER in text:
+        return
+    old_head = '<div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div></div>'
+    new_head = '''<div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div><div class="jconv-native-menu"><button type="button" id="jconv-options-toggle" aria-label="Conversation options" aria-expanded="false">···</button><div id="jconv-options-menu" hidden><button type="button" id="jconv-delete-conversation">Remove conversation</button></div></div></div>'''
+    text = require_replace(text, old_head, new_head, "conversation header options menu")
+    style = r'''
+<style id="joint-android-conversation-menu">
+.jconv-native-menu{position:relative;margin-left:auto;flex:0 0 auto}
+#jconv-options-toggle{min-width:42px;min-height:42px;border:0;border-radius:12px;background:transparent;color:var(--text,#24202b);font-size:27px;line-height:1;cursor:pointer}
+#jconv-options-menu{position:absolute;right:0;top:calc(100% + 5px);z-index:1000;min-width:190px;padding:7px;border:1px solid var(--line,#e5e0ed);border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(30,20,50,.16)}
+#jconv-options-menu[hidden]{display:none!important}
+#jconv-options-menu button{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:#9d263b;text-align:left;font:600 14px system-ui;cursor:pointer}
+#jconv-options-menu button:active{background:#f4effb}
+</style>
+'''
+    text = require_replace(text, "</head>", style + "\n</head>", "conversation menu styles")
+    path.write_text(MARKER + "\n" + text, encoding="utf-8")
+
+def patch_meeting_live(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    if MARKER in text:
+        return
+    helper = r'''  async function createMeetingVideoThumbnail(file){
+    let objectUrl='';
+    try{
+      objectUrl=URL.createObjectURL(file);
+      return await new Promise(resolve=>{
+        const video=document.createElement('video');
+        let settled=false;
+        const timer=setTimeout(()=>finish(null),9000);
+        const finish=value=>{
+          if(settled)return;
+          settled=true;clearTimeout(timer);
+          try{video.pause();video.removeAttribute('src');video.load();}catch(_){}
+          resolve(value);
+        };
+        video.muted=true;video.playsInline=true;video.preload='auto';
+        video.addEventListener('loadeddata',()=>{
+          try{
+            if(!video.videoWidth||!video.videoHeight)return finish(null);
+            const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+            canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+            const context=canvas.getContext('2d');
+            if(!context)return finish(null);
+            context.drawImage(video,0,0,canvas.width,canvas.height);
+            canvas.toBlob(blob=>finish(blob),'image/jpeg',0.82);
+          }catch(_){finish(null);}
+        },{once:true});
+        video.addEventListener('error',()=>finish(null),{once:true});
+        video.src=objectUrl;video.load();
+      });
+    }catch(error){
+      console.warn('JOINT Android meeting thumbnail generation failed.',error);
+      return null;
+    }finally{
+      if(objectUrl)URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+'''
+    text = require_replace(text, "  async function sendFile(file,replyToId=null){", helper + "  async function sendFile(file,replyToId=null){", "meeting thumbnail helper")
+    old_start = '''    let uploadedPath=null;
+    try{'''
+    new_start = '''    let uploadedPath=null,uploadedThumbnailPath=null;
+    try{'''
+    text = require_replace(text, old_start, new_start, "meeting thumbnail cleanup tracking")
+    old_upload = '''      if(up.error)throw up.error;uploadedPath=path;
+      const type=file.type.startsWith('image/')?'image':'video';
+      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body:file.name};if(replyToId)payload.reply_to_message_id=replyToId;
+'''
+    new_upload = r'''      if(up.error)throw up.error;uploadedPath=path;
+      const type=file.type.startsWith('image/')?'image':'video';
+      if(type==='video'){
+        const thumbnailBlob=await createMeetingVideoThumbnail(file);
+        if(thumbnailBlob){
+          const candidate=path.replace(/(\.[^./]+)?$/,'-thumbnail.jpg');
+          try{
+            const thumbnailUpload=await db.storage.from('joint-meeting-media').upload(candidate,thumbnailBlob,{contentType:'image/jpeg',upsert:false,cacheControl:'3600'});
+            if(!thumbnailUpload.error)uploadedThumbnailPath=candidate;
+            else console.warn('JOINT Android meeting thumbnail upload failed; original video will still be shared.',thumbnailUpload.error);
+          }catch(thumbnailError){
+            console.warn('JOINT Android meeting thumbnail upload failed; original video will still be shared.',thumbnailError);
+          }
+        }
+      }
+      const messageBody=[file.name||'Video',uploadedThumbnailPath?'JOINT_MEETING_THUMBNAIL::'+uploadedThumbnailPath:''].filter(Boolean).join('\n');
+      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body:messageBody};if(replyToId)payload.reply_to_message_id=replyToId;
+'''
+    text = require_replace(text, old_upload, new_upload, "meeting upload thumbnail metadata")
+    old_catch = "}catch(e){if(uploadedPath){try{await db.storage.from('joint-meeting-media').remove([uploadedPath]);}catch(_){}}console.error('JOINT room media upload failed',e);"
+    new_catch = "}catch(e){const cleanupPaths=[uploadedPath,uploadedThumbnailPath].filter(Boolean);if(cleanupPaths.length){try{await db.storage.from('joint-meeting-media').remove(cleanupPaths);}catch(_){}}console.error('JOINT room media upload failed',e);"
+    text = require_replace(text, old_catch, new_catch, "meeting upload cleanup")
+    old_sign = "if(!url&&m.media_url)url=m.media_url;\n        if(m.message_type==='image')"
+    new_sign = r'''if(!url&&m.media_url)url=m.media_url;
+        let posterUrl='';
+        if(m.message_type==='video'){
+          const marker='JOINT_MEETING_THUMBNAIL::';
+          const markerLine=String(m.body||'').split(/\r?\n/).find(value=>value.startsWith(marker));
+          const thumbnailPath=markerLine?markerLine.slice(marker.length).trim():'';
+          if(thumbnailPath){
+            try{
+              const thumbnail=await db.storage.from('joint-meeting-media').createSignedUrl(thumbnailPath,3600);
+              if(!thumbnail.error)posterUrl=thumbnail.data?.signedUrl||'';
+              else console.warn('JOINT Android meeting thumbnail URL failed.',thumbnail.error);
+            }catch(thumbnailError){console.warn('JOINT Android meeting thumbnail URL failed.',thumbnailError);}
+          }
+        }
+        if(m.message_type==='image')'''
+    text = require_replace(text, old_sign, new_sign, "meeting thumbnail signing")
+    old_video = '<video class="joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="auto"></video>'
+    new_video = '<video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline crossorigin="anonymous" preload="metadata"></video>'
+    text = require_replace(text, old_video, new_video, "meeting video poster")
+    old_body = '''if(m.body&&m.body!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(m.body)}</p>`;'''
+    new_body = r'''const visibleBody=String(m.body||'').split(/\r?\n/).filter(line=>!line.startsWith('JOINT_MEETING_THUMBNAIL::')).join('\n');if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;'''
+    text = require_replace(text, old_body, new_body, "meeting thumbnail marker display")
+    path.write_text(MARKER + "\n" + text, encoding="utf-8")
+
+def patch_video_thumbnails(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    if MARKER in text:
+        return
+    old = '''  function enhance(video) {
+    if (!(video instanceof HTMLVideoElement) || video.dataset.jointChatVideoReady === '1') return;
+    video.dataset.jointChatVideoReady = '1';
+'''
+    new = r'''  function captureAndroidPoster(video){
+    if(video.poster||video.dataset.jointAndroidPoster==='pending'||video.dataset.jointAndroidPoster==='done')return;
+    video.dataset.jointAndroidPoster='pending';
+    const capture=()=>{
+      if(video.poster||!video.videoWidth||!video.videoHeight)return;
+      try{
+        const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+        canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+        const context=canvas.getContext('2d');
+        if(!context)throw new Error('Canvas unavailable');
+        context.drawImage(video,0,0,canvas.width,canvas.height);
+        video.poster=canvas.toDataURL('image/jpeg',0.82);
+        video.dataset.jointAndroidPoster='done';
+      }catch(error){
+        video.dataset.jointAndroidPoster='unavailable';
+      }
+    };
+    video.addEventListener('loadeddata',capture,{once:true});
+    video.addEventListener('seeked',capture,{once:true});
+    video.addEventListener('loadedmetadata',()=>{
+      if(!video.poster&&Number.isFinite(video.duration)&&video.duration>0){
+        try{video.currentTime=Math.min(0.12,video.duration/20);}catch(_){}
+      }
+    },{once:true});
+    if(video.readyState>=2)capture();
+  }
+
+  function watchAndroidMediaErrors(video){
+    const report=()=>{
+      if(!video.error)return;
+      const code=video.error.code||0;
+      const reasons={1:'Playback was interrupted',2:'Network or signed-media request failed',3:'Video decoding failed',4:'Video format or source is unsupported'};
+      const frame=video.closest('.joint-video-frame')||video.parentElement;
+      if(!frame)return;
+      let note=frame.querySelector('.joint-video-android-error');
+      if(!note){
+        note=document.createElement('div');
+        note.className='joint-video-android-error';
+        note.style.cssText='position:absolute;left:8px;right:8px;top:8px;z-index:6;padding:7px 9px;border-radius:8px;background:rgba(130,20,35,.88);color:#fff;font:11px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;pointer-events:none';
+        frame.appendChild(note);
+      }
+      note.textContent='Android video error '+code+': '+(reasons[code]||'Media could not be loaded')+'.';
+    };
+    video.addEventListener('error',report);
+    video.addEventListener('loadedmetadata',()=>{
+      const frame=video.closest('.joint-video-frame')||video.parentElement;
+      frame?.querySelector('.joint-video-android-error')?.remove();
+    });
+  }
+
+  function enhance(video) {
+    if (!(video instanceof HTMLVideoElement) || video.dataset.jointChatVideoReady === '1') return;
+    video.dataset.jointChatVideoReady = '1';
+    captureAndroidPoster(video);
+    watchAndroidMediaErrors(video);
+'''
+    text = require_replace(text, old, new, "video poster fallback")
+    path.write_text(MARKER + "\n" + text, encoding="utf-8")
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
+    assets = Path(sys.argv[1])
+    required = ["chat-backend.js", "conversation.html", "meeting-live.js", "joint-video-thumbnails.js"]
+    missing = [name for name in required if not (assets / name).is_file()]
+    if missing:
+        raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
+    patch_chat_backend(assets / "chat-backend.js")
+    patch_conversation_html(assets / "conversation.html")
+    patch_meeting_live(assets / "meeting-live.js")
+    patch_video_thumbnails(assets / "joint-video-thumbnails.js")
+    print("Applied Android-only JOINT compatibility patches to packaged assets.")
+
+if __name__ == "__main__":
+    main()
