@@ -232,6 +232,97 @@ def patch_chat_backend(path: Path) -> None:
     text = require_replace(text, old_sticker_payload, new_sticker_payload, "saved sticker bucket and object path")
     path.write_text(MARKER + "\n" + text, encoding="utf-8")
 
+
+def patch_private_chat_video_viewer(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    viewer_marker = "/* JOINT_ANDROID_CHAT_VIDEO_VIEWER_V7 */"
+    if viewer_marker in text:
+        return
+
+    pattern = re.compile(
+        r"  function openPrivateChatMediaViewer\(src,kind\)\{.*?"
+        r"  function bindPrivateChatMediaViewer\(target\)\{.*?"
+        r"  \}\n  function bindRenderedMessages",
+        re.S
+    )
+    replacement = r"""  function openPrivateChatMediaViewer(src,kind,poster=''){
+    if(!src)return;
+    const overlay=ensurePrivateChatMediaViewer();
+    const stage=overlay.querySelector('.jconv-media-viewer-stage');
+    stage.replaceChildren();
+
+    if(kind==='video'){
+      const video=document.createElement('video');
+      video.className='jconv-media-viewer-video';
+      video.controls=true;
+      video.autoplay=false;
+      video.playsInline=true;
+      video.preload='auto';
+      video.setAttribute('controls','controls');
+      video.setAttribute('playsinline','');
+      video.setAttribute('webkit-playsinline','');
+      if(poster)video.poster=poster;
+
+      // Show the viewer before assigning/loading the source. Android WebView can
+      // leave a dynamically-created video stuck on its placeholder when it is
+      // loaded while its parent overlay is still display:none.
+      stage.appendChild(video);
+      overlay.hidden=false;
+      document.body.classList.add('jconv-media-viewer-open');
+      requestAnimationFrame(()=>{
+        if(!video.isConnected)return;
+        video.src=src;
+        video.load();
+      });
+      return;
+    }
+
+    const img=document.createElement('img');
+    img.src=src;
+    img.alt='Expanded chat media';
+    img.className='jconv-media-viewer-image';
+    stage.appendChild(img);
+    overlay.hidden=false;
+    document.body.classList.add('jconv-media-viewer-open');
+  }
+
+  function bindPrivateChatMediaViewer(target){
+    target.querySelectorAll('[data-chat-media-open]').forEach(el=>{
+      const open=()=>{
+        const src=el.currentSrc||el.dataset.chatMediaSrc||el.src;
+        openPrivateChatMediaViewer(src,el.dataset.chatMediaKind||'image',el.poster||'');
+      };
+      el.addEventListener('click',e=>{
+        if(el.tagName==='VIDEO'&&el.controls)return;
+        e.preventDefault();
+        open();
+      });
+      el.addEventListener('keydown',e=>{
+        if((e.key==='Enter'||e.key===' ')&&el.tagName!=='VIDEO'){
+          e.preventDefault();
+          open();
+        }
+      });
+    });
+    target.querySelectorAll('.jconv-video-expand').forEach(button=>{
+      button.addEventListener('click',()=>{
+        const inlineVideo=button.closest('.jconv-video-wrap')?.querySelector('video');
+        const src=inlineVideo?.currentSrc||inlineVideo?.src||button.dataset.chatMediaSrc;
+        const poster=inlineVideo?.poster||'';
+        if(inlineVideo&&!inlineVideo.paused)inlineVideo.pause();
+        openPrivateChatMediaViewer(src,'video',poster);
+      });
+    });
+  }
+  function bindRenderedMessages"""
+    text, count = pattern.subn(replacement, text, count=1)
+    if count != 1:
+        raise SystemExit(
+            f"private chat video viewer: expected exactly one viewer block, found {count}"
+        )
+    text = viewer_marker + "\n" + text
+    path.write_text(text, encoding="utf-8")
+
 def patch_conversation_html(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     # Repair assets produced by the earlier faulty patch, which wrote a JS-style
@@ -452,6 +543,7 @@ def main():
     if missing:
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
     patch_chat_backend(assets / "chat-backend.js")
+    patch_private_chat_video_viewer(assets / "chat-backend.js")
     patch_conversation_html(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
