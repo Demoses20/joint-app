@@ -173,7 +173,7 @@ def patch_chat_backend(path: Path) -> None:
   }"""
     text = require_replace(text, old_media_url, new_media_url, "private chat signed media URL refresh")
     old_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m);let content='';"
-    new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),mediaHint=String(m.media_path||m.media_url||'').split('?')[0].toLowerCase(),mediaKind=m.message_type==='video'||/\\.(mp4|webm|mov|m4v|ogv)(?:$)/i.test(mediaHint)?'video':m.message_type==='image'||/\\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)(?:$)/i.test(mediaHint)?'image':m.message_type,posterUrl=mediaKind==='video'?await privateChatThumbnailUrl(m):'';let content='';" 
+    new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),mediaHint=String(m.media_path||m.media_url||'').split('?')[0].toLowerCase(),mediaKind=m.message_type==='audio'?'audio':m.message_type==='video'||/\\.(mp4|mov|m4v|ogv)(?:$)/i.test(mediaHint)?'video':m.message_type==='image'||/\\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)(?:$)/i.test(mediaHint)?'image':m.message_type,posterUrl=mediaKind==='video'?await privateChatThumbnailUrl(m):'';let content='';" 
     text = require_replace(text, old_render, new_render, "private chat video renderer")
     text = require_replace(text, "if((m.message_type||'text')==='image')", "if(mediaKind==='image')", "media type detection for images")
     text = require_replace(text, "else if(m.message_type==='video')", "else if(mediaKind==='video')", "media type detection for videos")
