@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V5 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V6 */"
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -91,36 +91,94 @@ def patch_chat_backend(path: Path) -> None:
     });
   }
   """
-    text = text.replace(load_anchor, fallback_helper + "async function androidStickerMediaUrl(sticker){\n    const raw=String(sticker?.media_url||'').trim();\n    const signedSupabaseUrl=/\\/storage\\/v1\\/object\\/sign\\//i.test(raw);\n    if(/^https?:\\/\\//i.test(raw)&&!signedSupabaseUrl)return raw;\n    if(/^(data:|blob:)/i.test(raw))return raw;\n    const path=String(sticker?.media_path||raw).replace(/^\\/+/, '');\n    if(!path)return raw;\n    const bucketName=String(sticker?.media_bucket||'joint-saved-stickers');\n    const cacheKey='joint-sticker:'+bucketName+':'+path;\n    const cached=androidMediaUrlCache.get(cacheKey);\n    if(cached&&cached.expires>Date.now())return cached.url;\n    try{\n      const bucket=client.storage.from(bucketName);\n      if(sticker?.media_is_private===true){\n        const signed=await bucket.createSignedUrl(path,3600);\n        if(signed.error)throw signed.error;\n        const url=signed.data?.signedUrl||'';\n        if(url)androidMediaUrlCache.set(cacheKey,{url,expires:Date.now()+50*60*1000});\n        return url;\n      }\n      const url=bucket.getPublicUrl(path).data?.publicUrl||raw;\n      if(url)androidMediaUrlCache.set(cacheKey,{url,expires:Date.now()+50*60*1000});\n      return url;\n    }catch(error){\n      console.warn('JOINT Android sticker media URL could not be resolved.',error);\n      return '';\n    }\n  }\n  async function androidStickerPosterUrl(sticker){\n    const path=String(sticker?.thumbnail_path||'').trim();\n    if(!path)return '';\n    if(/^https?:\\/\\//i.test(path)||/^(data:|blob:)/i.test(path))return path;\n    const bucketName=String(sticker?.thumbnail_bucket||'joint-chat-media');\n    const cacheKey='joint-sticker-thumbnail:'+bucketName+':'+path;\n    const cached=androidMediaUrlCache.get(cacheKey);\n    if(cached&&cached.expires>Date.now())return cached.url;\n    try{\n      const result=await client.storage.from(bucketName).createSignedUrl(path,3600);\n      if(result.error)throw result.error;\n      const url=result.data?.signedUrl||'';\n      if(url)androidMediaUrlCache.set(cacheKey,{url,expires:Date.now()+50*60*1000});\n      return url;\n    }catch(error){\n      console.warn('JOINT Android sticker thumbnail could not be resolved.',error);\n      return '';\n    }\n  }\n  async function renderMessagesInChunks(items,renderer,chunkSize=8){\n    const rendered=[];\n    for(let index=0;index<items.length;index+=chunkSize){\n      const chunk=items.slice(index,index+chunkSize);\n      rendered.push(...await Promise.all(chunk.map(renderer)));\n    }\n    return rendered.join('');\n  }\n" + load_anchor, 1)
+    text = text.replace(load_anchor, fallback_helper + r"""async function androidStickerMediaUrl(sticker){
+    const raw=String(sticker?.media_url||'').trim();
+    if(/^(data:|blob:)/i.test(raw))return raw;
+    const parsed=raw?parseJointStorageUrl(raw):null;
+    const bucketName=String(sticker?.media_bucket||parsed?.bucket||'joint-saved-stickers');
+    const path=String(sticker?.media_path||parsed?.path||raw).replace(/^\/+/, '');
+    if(!path)return '';
+    try{
+      if(parsed||sticker?.media_is_private===true){
+        return await signedStorageUrl(bucketName,path,'joint-sticker-media')||raw;
+      }
+      if(/^https?:\/\//i.test(raw))return raw;
+      const publicUrl=client.storage.from(bucketName).getPublicUrl(path).data?.publicUrl||'';
+      if(publicUrl)return publicUrl;
+      return await signedStorageUrl(bucketName,path,'joint-sticker-media');
+    }catch(error){
+      console.warn('JOINT Android sticker media URL could not be resolved:',error);
+      if(parsed?.mode==='public')return raw;
+      return '';
+    }
+  }
+  async function androidStickerPosterUrl(sticker){
+    const path=String(sticker?.thumbnail_path||'').trim();
+    if(!path)return '';
+    if(/^https?:\/\//i.test(path)||/^(data:|blob:)/i.test(path))return path;
+    const bucketName=String(sticker?.thumbnail_bucket||'joint-chat-media');
+    try{return await signedStorageUrl(bucketName,path,'joint-sticker-thumbnail');}
+    catch(error){console.warn('JOINT Android sticker thumbnail could not be resolved.',error);return '';}
+  }
+  async function renderMessagesInChunks(items,renderer,chunkSize=8){
+    const rendered=[];
+    for(let index=0;index<items.length;index+=chunkSize){
+      const chunk=items.slice(index,index+chunkSize);
+      rendered.push(...await Promise.all(chunk.map(renderer)));
+    }
+    return rendered.join('');
+  }
+""" + load_anchor, 1)
     old_media_url = "async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);return r.data?.signedUrl||'';}return '';}"
     new_media_url = r"""const androidMediaUrlCache=new Map();
+  function parseJointStorageUrl(value){
+    try{
+      const url=new URL(String(value||''),location.href);
+      const match=url.pathname.match(/\/storage\/v1\/object\/(public|sign|authenticated)\/([^/]+)\/(.+)$/i);
+      if(!match)return null;
+      let objectPath=match[3].replace(/^\/+/, '');
+      try{objectPath=decodeURIComponent(objectPath);}catch(_){}
+      return {mode:match[1].toLowerCase(),bucket:decodeURIComponent(match[2]),path:objectPath};
+    }catch(_){return null;}
+  }
+  async function signedStorageUrl(bucketName,path,cachePrefix){
+    if(!bucketName||!path)return '';
+    const key=cachePrefix+':'+bucketName+':'+path;
+    const cached=androidMediaUrlCache.get(key);
+    if(cached&&cached.expires>Date.now())return cached.url;
+    const result=await client.storage.from(bucketName).createSignedUrl(path,3600);
+    if(result.error)throw result.error;
+    const signed=result.data?.signedUrl||'';
+    if(signed)androidMediaUrlCache.set(key,{url:signed,expires:Date.now()+50*60*1000});
+    return signed;
+  }
   async function mediaUrl(m){
     const existing=String(m.media_url||'').trim();
     const path=String(m.media_path||'').trim();
-    const signedSupabaseUrl=/\/storage\/v1\/object\/sign\//i.test(existing);
-    if(existing&&/^https?:\/\//i.test(existing)&&!signedSupabaseUrl)return existing;
     if(existing&&/^(data:|blob:)/i.test(existing))return existing;
-    if(!path)return existing;
-    const cacheKey='joint-chat-media:'+path;
-    const cached=androidMediaUrlCache.get(cacheKey);
-    if(cached&&cached.expires>Date.now())return cached.url;
-    try{
-      const result=await client.storage.from('joint-chat-media').createSignedUrl(path,3600);
-      if(result.error)throw result.error;
-      const signed=result.data?.signedUrl||'';
-      if(signed)androidMediaUrlCache.set(cacheKey,{url:signed,expires:Date.now()+50*60*1000});
-      return signed||existing;
-    }catch(error){
-      console.warn('JOINT Android chat media URL resolution failed.',error);
-      return existing;
+    const parsed=existing?parseJointStorageUrl(existing):null;
+    if(parsed){
+      try{return await signedStorageUrl(parsed.bucket,parsed.path,'joint-chat-media-url')||existing;}
+      catch(error){console.warn('JOINT Android chat media URL refresh failed:',error);return parsed.mode==='public'?existing:'';}
     }
+    if(existing&&/^https?:\/\//i.test(existing))return existing;
+    if(!path)return existing;
+    const pathParsed=parseJointStorageUrl(path);
+    if(pathParsed){
+      try{return await signedStorageUrl(pathParsed.bucket,pathParsed.path,'joint-chat-media-url')||path;}
+      catch(error){console.warn('JOINT Android chat media URL refresh failed:',error);return pathParsed.mode==='public'?path:'';}
+    }
+    try{return await signedStorageUrl('joint-chat-media',path,'joint-chat-media-url')||existing;}
+    catch(error){console.warn('JOINT Android chat media URL resolution failed:',error);return existing;}
   }"""
     text = require_replace(text, old_media_url, new_media_url, "private chat signed media URL refresh")
     old_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m);let content='';"
-    new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),posterUrl=m.message_type==='video'?await privateChatThumbnailUrl(m):'';let content='';"
+    new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),mediaHint=String(m.media_path||m.media_url||'').split('?')[0].toLowerCase(),mediaKind=m.message_type==='video'||/\\.(mp4|webm|mov|m4v|ogv)(?:$)/i.test(mediaHint)?'video':m.message_type==='image'||/\\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)(?:$)/i.test(mediaHint)?'image':m.message_type,posterUrl=mediaKind==='video'?await privateChatThumbnailUrl(m):'';let content='';" 
     text = require_replace(text, old_render, new_render, "private chat video renderer")
+    text = require_replace(text, "if((m.message_type||'text')==='image')", "if(mediaKind==='image')", "media type detection for images")
+    text = require_replace(text, "else if(m.message_type==='video')", "else if(mediaKind==='video')", "media type detection for videos")
     old_video = '<video class="jconv-media-video joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="metadata"></video>'
-    new_video = '<video class="jconv-media-video joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline crossorigin="anonymous" preload="metadata"></video>'
+    new_video = '<video class="jconv-media-video joint-video-preview" data-joint-media-fallback="1" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline webkit-playsinline preload="metadata"></video>' 
     text = require_replace(text, old_video, new_video, "private chat poster attribute")
     old_image = '<img class="jconv-media-image jconv-media-expandable" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(url)}" alt="Image attachment" loading="lazy" role="button" tabindex="0" aria-label="Open image larger">'
     new_image = '<img class="jconv-media-image jconv-media-expandable" data-joint-media-fallback="1" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(url)}" alt="Image attachment" loading="eager" decoding="async" role="button" tabindex="0" aria-label="Open image larger">'
@@ -169,6 +227,9 @@ def patch_chat_backend(path: Path) -> None:
     });
   }'''
     text = require_replace(text, old_bind, new_bind, "private chat options menu binding")
+    old_sticker_payload = "const stickerData={name:item.name,media_url:item.url,media_type:item.type,...(thumbnailPath?{thumbnail_path:thumbnailPath,thumbnail_bucket:'joint-chat-media'}:{})};"
+    new_sticker_payload = "const stickerData={name:item.name,media_url:item.url,media_path:folder+'/'+item.name,media_bucket:'joint-saved-stickers',media_is_private:true,media_type:item.type,...(thumbnailPath?{thumbnail_path:thumbnailPath,thumbnail_bucket:'joint-chat-media'}:{})};"
+    text = require_replace(text, old_sticker_payload, new_sticker_payload, "saved sticker bucket and object path")
     path.write_text(MARKER + "\n" + text, encoding="utf-8")
 
 def patch_conversation_html(path: Path) -> None:
