@@ -10,10 +10,18 @@
     if (!el || !el.matches) return false;
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
     if (el.matches('input[type="file"]')) return false;
+    if (!el.matches('button, input[type="submit"], input[type="button"], [role="button"]')) return false;
+
+    // Reaction controls update counts in place. Never insert a progress element
+    // beside them: doing so creates a new grid/flex item and expands the post card.
+    if (el.classList.contains('action') || el.classList.contains('joint-profile-action')) return false;
+    if (el.closest('.joint-learning-engagement, .mp-post-actions, .joint-profile-action, .post-actions, .reaction-row, [data-reaction], [data-action]')) return false;
+
     var text = ((el.innerText || el.textContent || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.value || '')).replace(/\s+/g, ' ').trim();
+    if (/^(like|unlike|save|unsave|remove saved|share|follow|unfollow|react|show comments|comments|unique views|views|bookmark)(?:\b|\s)/i.test(text)) return false;
     if (!actionPattern.test(text)) return false;
     if (/cancel|clear|preview|download|sign\s*out|log\s*out|search|filter|open|edit\s+this/i.test(text)) return false;
-    return el.matches('button, input[type="submit"], input[type="button"], [role="button"]');
+    return true;
   }
   function clearTimers() { clearTimeout(startTimer); clearTimeout(finishTimer); clearTimeout(stallTimer); }
   function removeBar() {
