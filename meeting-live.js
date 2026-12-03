@@ -44,12 +44,13 @@
       const enteredPrivateCode=sessionStorage.getItem('joint-private-meeting-code:'+meetingId)||'';
       const access=await db.rpc('joint_enter_meeting',{p_meeting_id:meetingId,p_invite_code:enteredPrivateCode||new URLSearchParams(location.search).get('code')||''});
       if(access.error || !access.data) throw access.error || new Error('Meeting not found, or the private invitation code is missing or incorrect.');
-      // The meeting-entry RPC can return either the meeting row directly or a
-      // wrapped { meeting: ... } payload. Normalize both shapes for guests and hosts.
+      // The access RPC can return either the meeting row itself or a wrapper
+      // containing the row. Normalize both shapes so guests and hosts use the
+      // same meeting metadata (including banner_url).
       let accessData=access.data;
       if(typeof accessData==='string'){try{accessData=JSON.parse(accessData);}catch(_){}}
       meeting=accessData?.meeting||accessData?.data?.meeting||accessData?.data||accessData;
-      if(!meeting || typeof meeting!=='object') throw new Error('Meeting details could not be loaded.');
+      if(!meeting||typeof meeting!=='object') throw new Error('Meeting details could not be read.');
       host=meeting.host_id===user.id; chatLocked=!!meeting.chat_locked;
       if(['ended','cancelled'].includes(meeting.status)){say('This meeting has ended.');return;}
       const p=await db.from('joint_profiles').select('*').eq('id',user.id).maybeSingle(); profile=p.data||{};
@@ -58,31 +59,32 @@
         const inv=await db.from('joint_meeting_invitations').select('id,status').eq('meeting_id',meetingId).eq('invitee_id',user.id).in('status',['pending','accepted']).maybeSingle();
         if(!inv.data && meeting.invite_code!==code){say('You need the host invitation to join this private room.',true);return;}
       }
-      // Display the meeting banner for every room participant. Older meeting
-      // records normally store a bucket path; also accept an already-resolved URL.
+      // Some guest access responses omit banner_url even though the meeting
+      // card can read it. Fetch that single field as a fallback, then sign the
+      // storage path using the same bucket used by the meeting cards.
       const banner=$('meeting-banner-view');
-      const bannerValue=typeof meeting.banner_url==='string'?meeting.banner_url.trim():'';
-      if(banner && bannerValue){
-        try{
-          let bannerSrc='';
-          if(/^https?:\/\//i.test(bannerValue) || bannerValue.startsWith('data:') || bannerValue.startsWith('blob:')){
-            bannerSrc=bannerValue;
-          }else{
-            const signed=await db.storage.from('joint-meeting-media').createSignedUrl(bannerValue,3600);
-            if(signed.error) throw signed.error;
-            bannerSrc=signed.data?.signedUrl||'';
-          }
-          if(bannerSrc){
-            banner.onload=()=>{banner.hidden=false;};
-            banner.onerror=()=>{banner.hidden=true;console.warn('Meeting banner could not be displayed.');};
-            banner.src=bannerSrc;
-            if(banner.complete && banner.naturalWidth>0) banner.hidden=false;
-          }
-        }catch(bannerError){
-          banner.hidden=true;
-          console.warn('Meeting banner could not be loaded for this participant:',bannerError);
+      if(banner){
+        let bannerPath=meeting.banner_url||meeting.banner_path||meeting.banner_image_url||'';
+        if(!bannerPath){
+          try{
+            const bannerRow=await db.from('joint_meetings').select('banner_url').eq('id',meetingId).maybeSingle();
+            if(!bannerRow.error) bannerPath=bannerRow.data?.banner_url||'';
+            else console.warn('Could not read meeting banner metadata for this participant:',bannerRow.error);
+          }catch(error){console.warn('Meeting banner metadata fallback failed:',error);}
         }
-      }else if(banner){banner.hidden=true;banner.removeAttribute('src');}
+        if(bannerPath){
+          let bannerSrc='';
+          if(/^https?:\/\//i.test(String(bannerPath))) bannerSrc=String(bannerPath);
+          else {
+            try{
+              const signed=await db.storage.from('joint-meeting-media').createSignedUrl(bannerPath,3600);
+              bannerSrc=signed.data?.signedUrl||'';
+              if(signed.error) console.warn('Could not sign meeting banner URL:',signed.error);
+            }catch(error){console.warn('Meeting banner URL signing failed:',error);}
+          }
+          if(bannerSrc){banner.src=bannerSrc;banner.hidden=false;banner.style.display='block';}
+        }
+      }
       if(host && $('host-live-controls')) $('host-live-controls').hidden=false;
       if(meeting.visibility==='private'&&!host) sessionStorage.removeItem('joint-private-meeting-code:'+meetingId);
       applyChatLockUI();
