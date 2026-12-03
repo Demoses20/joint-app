@@ -980,7 +980,7 @@
   $('live-host-form').addEventListener('submit',wrapError('host-notice',host));
   $('live-join-form').addEventListener('submit',wrapError('join-notice',join));
   $('live-end-button').addEventListener('click',()=>{if(state.role==='host')cleanup(true);});
-  $('live-remove-guest')?.addEventListener('click',async()=>{if(state.role!=='host')return;if(!confirm('Remove the current guest and invalidate the existing invitation code?'))return;const b=$('live-remove-guest');b.disabled=true;try{await removeLiveGuest();}catch(error){show('live-engagement-notice',error.message||'Could not remove guest.',true);}finally{b.disabled=false;}});
+  $('live-remove-guest')?.addEventListener('click',async()=>{if(state.role!=='host')return;if(!(await window.jointConfirm('Remove the current guest and invalidate the existing invitation code?')))return;const b=$('live-remove-guest');b.disabled=true;try{await removeLiveGuest();}catch(error){show('live-engagement-notice',error.message||'Could not remove guest.',true);}finally{b.disabled=false;}});
   $('live-leave-button').addEventListener('click',()=>{if(state.role==='host'||state.role==='guest'||state.role==='viewer')cleanup(false);});
   $('live-viewer-count')?.addEventListener('click',()=>{
     if(state.role==='host'||state.role==='guest')switchLiveCamera();

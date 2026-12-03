@@ -99,7 +99,7 @@
       console.error('JOINT meetings initialization failed:', error);
       const target = $('meeting-success') || $('room-message') || $('public-empty') || $('join-meeting-success');
       if (target) show(target, 'Meetings could not connect to Supabase: ' + friendlyError(error), true);
-      else alert('Meetings could not connect to Supabase: ' + friendlyError(error));
+      else window.jointAlert('Meetings could not connect to Supabase: ' + friendlyError(error));
     }
   }
 
@@ -283,7 +283,7 @@
       target.innerHTML = cards.join('');
       target.querySelectorAll('[data-reject-meeting-invite]').forEach(button => button.addEventListener('click', async () => {
         const meetingId = button.dataset.rejectMeetingInvite;
-        if (!confirm('Reject and remove this meeting invitation?')) return;
+        if (!(await window.jointConfirm('Reject and remove this meeting invitation?'))) return;
         button.disabled = true;
         try {
           const rejected = await db.from('joint_meeting_invitations')
@@ -303,7 +303,7 @@
           await renderInvitedMeetings();
         } catch (error) {
           console.error('Could not reject meeting invitation:', error);
-          alert('Could not remove this invitation: ' + friendlyError(error));
+          window.jointAlert('Could not remove this invitation: ' + friendlyError(error));
           button.disabled = false;
         }
       }));
@@ -375,7 +375,7 @@
 
       target.querySelectorAll('[data-leave-delete-meeting]').forEach(button=>button.addEventListener('click',async()=>{
         const meetingId=button.dataset.leaveDeleteMeeting;
-        if(!confirm('Leave and remove this meeting from your Joined meetings? The meeting will remain available to other members.')) return;
+        if(!(await window.jointConfirm('Leave and remove this meeting from your Joined meetings? The meeting will remain available to other members.'))) return;
         button.disabled=true;
         try{
           // Delete only this member's participant row; never delete the shared meeting.
@@ -387,7 +387,7 @@
           await renderJoinedMeetings();
         }catch(error){
           console.error('Could not remove joined meeting:',error);
-          alert('Could not leave and delete this meeting: '+friendlyError(error));
+          window.jointAlert('Could not leave and delete this meeting: '+friendlyError(error));
           button.disabled=false;
         }
       }));
@@ -410,7 +410,7 @@
       const ownProfileResult=await db.from('joint_profiles').select('display_name,username,avatar_url').eq('id',user.id).maybeSingle();
       const ownHostProfile={name:ownProfileResult.data?.display_name||ownProfileResult.data?.username||'You',avatar:ownProfileResult.data?.avatar_url||''};
       target.innerHTML = (await Promise.all(rows.map(async row => { const banner = await bannerHref(row.banner_url); return `<article class="meeting-card meeting-card-with-host">${hostBadge(row.host_id,ownHostProfile)}${banner ? `<a class="meeting-banner-link" href="meeting-room.html?meeting=${encodeURIComponent(row.id)}" aria-label="Open ${esc(row.title)}"><img class="meeting-card-banner" src="${esc(banner)}" alt="${esc(row.title)} meeting banner" loading="lazy"></a>` : ''}<span class="meeting-label">${row.status === 'active' ? 'Active' : row.status === 'scheduled' ? 'Scheduled' : row.status === 'ended' ? 'Ended' : 'Cancelled'}</span><h3>${esc(row.title)}</h3><p>${esc(row.description || '')}</p><p class="muted">${esc(row.room_type || 'Meeting')} · ${esc(dateFmt(row.scheduled_at))} · ${esc(row.visibility)}</p><div class="meeting-actions">${row.status === 'ended' || row.status === 'cancelled' ? '' : `<a class="btn" href="meeting-room.html?meeting=${encodeURIComponent(row.id)}">Open</a>`}<button type="button" class="btn secondary" data-delete-meeting="${esc(row.id)}">Delete</button></div></article>`; }))).join('');
-      target.querySelectorAll('[data-delete-meeting]').forEach(button => button.addEventListener('click', async () => { if (!confirm('Permanently delete this meeting? This cannot be undone.')) return; button.disabled = true; const result = await db.from('joint_meetings').delete().eq('id', button.dataset.deleteMeeting).eq('host_id', user.id); if (result.error) { alert('Could not delete meeting: ' + friendlyError(result.error)); button.disabled = false; return; } await renderMyMeetings(); }));
+      target.querySelectorAll('[data-delete-meeting]').forEach(button => button.addEventListener('click', async () => { if (!(await window.jointConfirm('Permanently delete this meeting? This cannot be undone.'))) return; button.disabled = true; const result = await db.from('joint_meetings').delete().eq('id', button.dataset.deleteMeeting).eq('host_id', user.id); if (result.error) { window.jointAlert('Could not delete meeting: ' + friendlyError(result.error)); button.disabled = false; return; } await renderMyMeetings(); }));
       if (empty) { empty.hidden = rows.length > 0; empty.style.display = rows.length ? 'none' : 'block'; empty.textContent = 'You have no hosted meetings yet.'; }
     } catch (error) { console.error('Your meetings could not load:', error); target.innerHTML = ''; show(empty, 'Your meetings could not load. ' + friendlyError(error), true); }
   }
@@ -453,7 +453,7 @@
       const target = $('join-meeting-success');
       if (button) { button.disabled = true; button.textContent = 'Checking…'; }
       try { await findMeeting($(input)?.value); }
-      catch (error) { console.error('Meeting join lookup failed:', error); if (target) show(target, friendlyError(error), true); else alert(friendlyError(error)); }
+      catch (error) { console.error('Meeting join lookup failed:', error); if (target) show(target, friendlyError(error), true); else window.jointAlert(friendlyError(error)); }
       finally { if (button) { button.disabled = false; button.textContent = form.id === 'join-quick-form' ? 'Continue' : 'Find meeting'; } }
     });
     attach($('join-quick-form'), 'join-value');
@@ -538,7 +538,7 @@
       if ($('end-delete-room')) $('end-delete-room').onclick = endAndDeleteMeeting;
       if (row.status === 'scheduled' && $('room-controls') && !$('start-room')) {
         const start = document.createElement('button'); start.id = 'start-room'; start.type = 'button'; start.textContent = 'Start meeting';
-        start.onclick = async () => { start.disabled = true; const result = await db.from('joint_meetings').update({status:'active'}).eq('id', row.id).eq('host_id', user.id); if (result.error) { alert('Could not start meeting: ' + friendlyError(result.error)); start.disabled = false; return; } location.reload(); };
+        start.onclick = async () => { start.disabled = true; const result = await db.from('joint_meetings').update({status:'active'}).eq('id', row.id).eq('host_id', user.id); if (result.error) { window.jointAlert('Could not start meeting: ' + friendlyError(result.error)); start.disabled = false; return; } location.reload(); };
         $('room-controls').appendChild(start);
       }
     }
@@ -553,7 +553,7 @@
   }
 
   async function endAndDeleteMeeting() {
-    if (!currentMeeting || !confirm('End this meeting for everyone and permanently delete it? This cannot be undone.')) return;
+    if (!currentMeeting || !(await window.jointConfirm('End this meeting for everyone and permanently delete it? This cannot be undone.'))) return;
     const button = $('end-delete-room');
     if (button) { button.disabled = true; button.textContent = 'Ending and deleting…'; }
     try {
@@ -569,7 +569,7 @@
       location.replace('meetings.html');
     } catch (error) {
       console.error('End/delete meeting failed:', error);
-      alert('The meeting could not be fully ended and deleted: ' + friendlyError(error));
+      window.jointAlert('The meeting could not be fully ended and deleted: ' + friendlyError(error));
       if (button) { button.disabled = false; button.textContent = 'End and delete meeting'; }
     }
   }
@@ -633,7 +633,7 @@
   async function removeMeetingMember(profileId, button) {
     const member = profileCache.find(p => p.id === profileId);
     const memberName = member?.display_name || member?.username || 'this member';
-    if (!confirm(`Remove ${memberName} from this meeting? They will lose access and the meeting will disappear from their Joined meetings. You can invite them again later.`)) return;
+    if (!(await window.jointConfirm(`Remove ${memberName} from this meeting? They will lose access and the meeting will disappear from their Joined meetings. You can invite them again later.`))) return;
     button.disabled = true;
     try {
       const { data, error } = await db.rpc('joint_host_remove_meeting_member', {

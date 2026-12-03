@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script src="joint-dialogs.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#6938d1">
@@ -146,7 +146,7 @@ $('settings-form').addEventListener('submit',async e=>{
 $('visibility-button').addEventListener('click',async()=>{
  if(!app)return;
  const next=!publishedFrom(app),action=next?'publish':'unpublish';
- if(!confirm('Are you sure you want to '+action+' '+app.school_name+'?'))return;
+ if(!(await window.jointConfirm('Are you sure you want to '+action+' '+app.school_name+'?')))return;
  const b=$('visibility-button'),oldLabel=b.textContent;b.disabled=true;b.textContent=next?'Publishing…':'Unpublishing…';
  try{
   const {error}=await db.rpc('joint_update_school_public_settings',{
@@ -169,7 +169,7 @@ $('visibility-button').addEventListener('click',async()=>{
 $('delete-school').addEventListener('click',async()=>{
  if(!app)return;
  if($('confirm-delete').value.trim()!==app.school_name){say('Type the exact approved school / institute name to confirm deletion.',true);$('confirm-delete').focus();return;}
- if(!confirm('FINAL WARNING: Permanently delete '+app.school_name+' and its related learning content? Your JOINT login account will remain. This cannot be undone.'))return;
+ if(!(await window.jointConfirm('FINAL WARNING: Permanently delete '+app.school_name+' and its related learning content? Your JOINT login account will remain. This cannot be undone.')))return;
  const b=$('delete-school');b.disabled=true;b.textContent='Deleting…';
  try{
   // This operation must be performed by the database function in one transaction.

@@ -196,7 +196,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.error('JOINT sign-out failed:', error);
         signout.disabled = false;
         signout.textContent = 'Sign out';
-        alert('Could not sign out. Please try again.');
+        window.jointAlert('Could not sign out. Please try again.');
       }
     });
     topActions.appendChild(signout);
