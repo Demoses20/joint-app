@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false };
+  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
   // individual HTTP requests, so a second tracks/new cannot race an unanswered offer.
@@ -92,6 +92,18 @@
     video.muted=true;video.playsInline=true;
     video.play().catch(()=>{});
   }
+  // Report the real failure category instead of exposing Supabase's generic
+  // fetch/Edge Function transport wording to members.
+  function explainLiveError(error, fallback='Something went wrong. Please try again.'){
+    if(window.jointExplainError)return window.jointExplainError(error,fallback);
+    const message=String(error?.message||error?.details||error?.hint||error||'').trim();
+    if(!navigator.onLine||/failed to fetch|fetch failed|networkerror|network request failed|load failed/i.test(message))return 'Network error. Check your internet connection and try again.';
+    if(/pgrst116|no data|no rows|not found|does not exist/i.test(message))return 'No data found for this request.';
+    if(/jwt|not authenticated|unauthorized|\b401\b/i.test(message))return 'Your sign-in session has expired. Sign in again and retry.';
+    if(/permission denied|not allowed|forbidden|\b403\b/i.test(message))return 'You do not have permission to complete this action.';
+    if(/edge function|functionsfetcherror|\b(500|502|503|504)\b/i.test(message))return 'The JOINT service is temporarily unavailable. Please try again shortly.';
+    return message||fallback;
+  }
   const show = (id, message, error=false) => { const el=$(id); if(!el) return; el.textContent=message; el.classList.add('show'); el.style.background=error?'#fff0f0':''; el.style.color=error?'#a52834':''; };
   const setStatus = (message, error=false) => { const el=$('live-call-status'); if(el){el.textContent=message;el.style.color=error?'#a52834':'';} };
   const randomCode = () => { const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const bytes=new Uint8Array(8); crypto.getRandomValues(bytes); return Array.from(bytes,b=>chars[b%chars.length]).join(''); };
@@ -109,7 +121,7 @@
       state.user=data.user;
       // Session restoration is best-effort and must never block unrelated Live
       // features such as public discovery, search, join requests, or recaps.
-      try{await restoreHostSessionOnReturn();}
+      try{await restoreHostSessionOnReturn(); if(!state.session) await restoreGuestSessionOnReturn();}
       catch(recoveryError){
         console.warn('JOINT Live session recovery could not complete; continuing normal initialization:',recoveryError);
         state.restoreAttempted=false;
@@ -123,6 +135,15 @@
     const overlay=$('live-away-overlay');if(!overlay)return;
     $('live-away-message').textContent=message|| (state.role==='guest'?'The host will be back soon':'The guest will be back soon');
     overlay.hidden=!show;
+  }
+  function setParticipantAway(userId, away, role='guest'){
+    const tile=[...($('live-video-grid')?.querySelectorAll('.live-video-tile')||[])].find(node=>node.dataset.userId===userId);
+    if(!tile)return;
+    let overlay=tile.querySelector('.joint-participant-away');
+    if(away){
+      if(!overlay){overlay=document.createElement('div');overlay.className='joint-participant-away';overlay.innerHTML='<span class="joint-away-orbit" aria-hidden="true"></span><strong>We’ll be right back…</strong><small>Waiting for '+(role==='host'?'the host':'the guest')+' to return</small>';tile.append(overlay);}
+      tile.classList.add('is-away');
+    }else{overlay?.remove();tile.classList.remove('is-away');}
   }
   async function announceAway(away){
     if(!state.channel||!state.role||state.role==='viewer')return;
@@ -614,12 +635,14 @@
     });
     state.channel.on('broadcast',{event:'live-away'},({payload})=>{
       if(!payload||payload.from===state.user.id)return;
+      setParticipantAway(payload.from,!!payload.away,payload.role||'guest');
       if(payload.away)setAwayOverlay(true,payload.role==='host'?'The host will be back soon':'The guest will be back soon');
       else setAwayOverlay(false);
     });
     state.channel.on('broadcast',{event:'live-publisher-ready'},({payload})=>{
       if(payload?.from===state.user.id||!payload?.user_id)return;
       const publisherId=payload.user_id;
+      setParticipantAway(publisherId,false);
       if(!state.sfuSubscribedPublishers.has(publisherId)&&!state.sfuSubscribePending.has(publisherId)) subscribeToSfuPublishers([publisherId]).catch(e=>console.warn('Could not add/reconnect live partner video',e));
     });
     state.channel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'joint_live_participants',filter:'session_id=eq.'+state.session.id},payload=>{
@@ -645,7 +668,9 @@
       if(other?.away)setAwayOverlay(true,other.role==='host'?'The host will be back soon':'The guest will be back soon');
       else if(other)setAwayOverlay(false);
       if(state.role==='host'){
-        const guestPresent=presenceEntries.some(entry=>entry.role==='guest'&&entry.user_id!==state.user.id);
+        const guestEntry=presenceEntries.find(entry=>entry.role==='guest'&&entry.user_id!==state.user.id);
+        const guestPresent=!!guestEntry;
+        if(guestEntry){state.lastGuestUserId=guestEntry.user_id;setParticipantAway(guestEntry.user_id,!!guestEntry.away,'guest');}
         if(guestPresent){
           state.guestWasPresent=true;
           if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}
@@ -656,7 +681,12 @@
             state.guestPresenceTimer=null;
             const latest=state.channel?.presenceState?.()||{};
             const stillPresent=Object.values(latest).flat().some(entry=>entry?.role==='guest'&&entry.user_id!==state.user.id);
-            if(!stillPresent){state.guestWasPresent=false;restoreHostSingleScreen();show('live-engagement-notice','Your guest disconnected. The invitation code remains valid so they can return to this live.');}
+            if(!stillPresent){
+              // Missing realtime presence can mean navigation, background suspension,
+              // or a network interruption. Preserve the guest tile and invitation.
+              if(state.lastGuestUserId)setParticipantAway(state.lastGuestUserId,true,'guest');
+              show('live-engagement-notice','Your guest is temporarily away or reconnecting. Their place is being held; use Remove guest only when you want to end their place and invite someone else.');
+            }
           },12000);
         }else restoreHostSingleScreen();
       }
@@ -775,6 +805,39 @@
     if(updated.error)throw updated.error;
     return updated.data;
   }
+  async function restoreGuestSessionOnReturn(){
+    if(!state.db||!state.user||state.session)return;
+    // The participant row remains connected while a guest navigates away. This
+    // is intentional: a page transition is not an explicit Leave or Remove.
+    const own=await state.db.from('joint_live_participants')
+      .select('id,session_id,user_id,role,status')
+      .eq('user_id',state.user.id).eq('role','guest').eq('status','connected')
+      .limit(1).maybeSingle();
+    if(own.error)throw own.error;
+    if(!own.data?.session_id)return;
+    const found=await state.db.from('joint_live_sessions').select('*')
+      .eq('id',own.data.session_id).eq('status','live').maybeSingle();
+    if(found.error)throw found.error;
+    if(!found.data)return;
+    state.session=found.data;state.role='guest';state.lastGuestUserId=state.user.id;
+    state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();state.eventCache=[];
+    state.participant=await claimLiveParticipant(found.data.id,'guest');
+    $('live-viewer-count').disabled=false;$('live-host-engagement-stats').hidden=false;
+    $('live-engagement-panel').hidden=true;$('live-call-panel').classList.remove('viewer-mode');
+    $('live-room-code-display').textContent=found.data.room_code||'';
+    $('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;
+    openCall();setStatus('Restoring your place in the live session. Reconnecting camera and microphone…');
+    try{
+      await setupEngagementChannel();await startMedia();await publishToSfu();
+      await subscribeToSfuPublishers([found.data.host_user_id]);
+      await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});
+      setStatus('You are back in the same live session. No new invitation code is needed.');
+    }catch(error){
+      console.warn('JOINT Live guest recovery could not reconnect media',error);
+      setStatus('Your place in the live session was restored, but video could not reconnect. Check your connection and camera permission, then retry.',true);
+    }
+  }
+
   async function restoreHostSessionOnReturn(){
     if(state.restoreAttempted||!state.db||!state.user)return;
     state.restoreAttempted=true;
@@ -817,6 +880,7 @@
     $('live-room-code-wrap').hidden=true;
     $('live-add-guest').hidden=false;
     $('live-end-button').hidden=false;
+    $('live-remove-guest').hidden=false;
     $('host-live').hidden=true;
     $('open-host-live').setAttribute('aria-expanded','false');
     openCall();
@@ -931,7 +995,7 @@
     const existing=await state.db.from('joint_live_participants').select('id,user_id,role,status').eq('session_id',session.id).eq('status','connected');if(existing.error)throw existing.error;
     const otherConnected=(existing.data||[]).filter(p=>p.user_id!==state.user.id);
     if(otherConnected.length>=2)throw new Error('This live stream already has two connected on-screen participants.');
-    state.participant=await claimLiveParticipant(session.id,'guest');await setupEngagementChannel();await startMedia();await publishToSfu();await subscribeToSfuPublishers([session.host_user_id]);await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});await loadHostEngagementStats();openCall();$('live-room-code-display').textContent=session.room_code;$('live-room-share').hidden=true;$('live-end-button').hidden=true;setStatus('Joined on screen. Live video is connected.');
+    state.participant=await claimLiveParticipant(session.id,'guest');state.lastGuestUserId=state.user.id;await setupEngagementChannel();await startMedia();await publishToSfu();await subscribeToSfuPublishers([session.host_user_id]);await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});await loadHostEngagementStats();openCall();$('live-room-code-display').textContent=session.room_code;$('live-room-share').hidden=true;$('live-end-button').hidden=true;setStatus('Joined on screen. Live video is connected.');
   }
   // Prevent rapid/double taps from creating multiple viewer sessions or duplicate tiles.
   let joinInFlight = null;
@@ -963,9 +1027,29 @@
     if(result.error)throw new Error(result.data?.error||result.error.message||'Could not remove the guest.');
     if(result.data?.room_code){state.session.room_code=result.data.room_code;$('live-room-code-display').textContent=result.data.room_code;}
     if(state.channel)await state.channel.send({type:'broadcast',event:'live-guest-removed',payload:{from:state.user.id}});
-    state.guestWasPresent=false;restoreHostSingleScreen();$('live-room-code-wrap').hidden=false;
+    state.guestWasPresent=false;state.lastGuestUserId=null;restoreHostSingleScreen();$('live-room-code-wrap').hidden=false;
     show('live-engagement-notice','Guest removed. The previous invitation code is no longer valid. Share the new code to invite someone else.');
 }
+  async function leaveLivePageAndHoldPlace(){
+    if(!state.session||!state.user||!['host','guest'].includes(state.role))return;
+    const role=state.role;
+    try{localStorage.setItem('joint_live_return_'+state.user.id,JSON.stringify({session_id:state.session.id,role,at:Date.now()}));}catch(_){}
+    // Notify the other participant before the document is navigated away from.
+    await announceAway(true);
+    if(state.publisherPollTimer){clearInterval(state.publisherPollTimer);state.publisherPollTimer=null;}
+    try{if(state.channel)await state.db.removeChannel(state.channel);}catch(_){}
+    state.channel=null;
+    try{if(state.sfuSessionId)await closeSfuConnection();}catch(error){console.warn('JOINT Live publisher pause did not close cleanly',error);}
+    state.sfuSessionId=null;
+    if(state.sfuPeer){state.sfuPeer.close();state.sfuPeer=null;}
+    if(state.pc){state.pc.close();state.pc=null;}
+    if(state.localStream){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}
+    if(role==='host')releaseHostTabLock();
+    // Do not mark the participant row left and do not end the live session.
+    // The same session/participant is reactivated automatically on return.
+    location.href='./index.html';
+  }
+
   async function cleanup(endSession=false){
     const leavingRole=state.role;
     if(state.publisherPollTimer){clearInterval(state.publisherPollTimer);state.publisherPollTimer=null;}
@@ -974,14 +1058,15 @@
     if(state.participant&&state.db){await state.db.from('joint_live_participants').update({status:'left',left_at:new Date().toISOString()}).eq('id',state.participant.id);}
     if(endSession&&state.session&&state.role==='host'){await state.db.from('joint_live_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',state.session.id).eq('host_user_id',state.user.id);}
     if(leavingRole==='host')releaseHostTabLock();
+    if(state.user&&leavingRole)try{localStorage.removeItem('joint_live_return_'+state.user.id);}catch(_){}
     state.session=null;state.participant=null;state.role=null;joinInFlight=null;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}state.eventCache=[];$('live-host-engagement-stats').hidden=true;$('live-call-panel').classList.remove('viewer-mode');$('live-viewer-count').disabled=true;$('live-video-grid').replaceChildren();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setAwayOverlay(false);$('live-comment-form').hidden=true;$('live-call-panel').hidden=true;setStatus('Live session ended.');loadRecaps();
   }
-  const wrapError=(id,fn)=>async e=>{e.preventDefault();show(id,'Connecting…');try{await fn();}catch(err){console.error(err);show(id,err?.message||'Live action failed. Check the JOINT Live database setup.',true);if(state.localStream&&!state.session){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}if(state.hostTabOwner&&!state.session)releaseHostTabLock();}};
+  const wrapError=(id,fn)=>async e=>{e.preventDefault();show(id,'Connecting…');try{await fn();}catch(err){console.error(err);show(id,explainLiveError(err,'Live action failed. Please try again.'),true);if(state.localStream&&!state.session){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}if(state.hostTabOwner&&!state.session)releaseHostTabLock();}};
   $('live-host-form').addEventListener('submit',wrapError('host-notice',host));
   $('live-join-form').addEventListener('submit',wrapError('join-notice',join));
   $('live-end-button').addEventListener('click',()=>{if(state.role==='host')cleanup(true);});
-  $('live-remove-guest')?.addEventListener('click',async()=>{if(state.role!=='host')return;if(!(await window.jointConfirm('Remove the current guest and invalidate the existing invitation code?')))return;const b=$('live-remove-guest');b.disabled=true;try{await removeLiveGuest();}catch(error){show('live-engagement-notice',error.message||'Could not remove guest.',true);}finally{b.disabled=false;}});
-  $('live-leave-button').addEventListener('click',()=>{if(state.role==='host'||state.role==='guest'||state.role==='viewer')cleanup(false);});
+  $('live-remove-guest')?.addEventListener('click',async()=>{if(state.role!=='host')return;if(!(await window.jointConfirm('Remove the current guest and invalidate the existing invitation code?')))return;const b=$('live-remove-guest');b.disabled=true;try{await removeLiveGuest();}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not remove guest.'),true);}finally{b.disabled=false;}});
+  $('live-leave-button').addEventListener('click',()=>{if(state.role==='host'||state.role==='guest')leaveLivePageAndHoldPlace();else if(state.role==='viewer')cleanup(false);});
   $('live-viewer-count')?.addEventListener('click',()=>{
     if(state.role==='host'||state.role==='guest')switchLiveCamera();
   });
@@ -1200,8 +1285,14 @@
   $('refresh-live-list')?.addEventListener('click',()=>{const list=$('live-public-list');if(list){const expanded=list.classList.toggle('expanded');$('refresh-live-list').textContent=expanded?'Show less':'View more';if(!expanded)list.scrollTo({left:0,behavior:'smooth'});}});
   loadPublicLives();
   loadRecaps();
-  // Recover an already-running host session on page return/reload so the host
-  // sees the existing live controls instead of being blocked by a stale lock.
+  // Persist the current live identity before a document is suspended or navigated
+  // away. Do not mark the participant as left: return should resume this exact room.
+  window.addEventListener('pagehide',()=>{
+    if(!state.session||!state.user||!['host','guest'].includes(state.role))return;
+    try{localStorage.setItem('joint_live_return_'+state.user.id,JSON.stringify({session_id:state.session.id,role:state.role,at:Date.now()}));}catch(_){}
+  });
+  // Recover an already-running host or guest session on page return/reload.
+  // The host and guest are restored from their existing live session.
   init().catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
@@ -1243,7 +1334,7 @@
       back.style.cssText='border:0;border-radius:10px;padding:10px 13px;background:#fff;color:#5426b8;font-weight:800;font-size:14px;';
       back.addEventListener('click',()=>{shell.style.display='none';});
       const label=document.createElement('span');
-      label.textContent='Your live stream remains active';
+      label.textContent='Your live session remains active';
       label.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
       bar.append(back,label);
       const frame=document.createElement('iframe');
@@ -1280,12 +1371,15 @@
   }
 
   document.addEventListener('click',event=>{
-    const link=event.target.closest('nav.main-nav a, nav.live-bottom-nav a, header .brand, header .avatar');
-    if(!link||!state.session||state.role!=='host')return;
+    const link=event.target.closest('a[href]');
+    if(!link||!state.session||!['host','guest'].includes(state.role))return;
     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
     if(link.target==='_blank'||link.hasAttribute('download'))return;
     const destination=new URL(link.href,location.href);
     if(destination.origin!==location.origin)return;
+    if(destination.pathname===location.pathname&&destination.hash)return;
+    if(destination.pathname.split('/').pop()==='auth.html')return;
+    if(/\.(pdf|png|jpe?g|gif|webp|zip|mp4|mp3)$/i.test(destination.pathname))return;
     event.preventDefault();
     const installedPwa=window.matchMedia?.('(display-mode: standalone)').matches||window.matchMedia?.('(display-mode: minimal-ui)').matches||navigator.standalone===true;
     if(installedPwa){
