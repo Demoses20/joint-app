@@ -825,7 +825,7 @@
     $('live-viewer-count').disabled=false;$('live-host-engagement-stats').hidden=false;
     $('live-engagement-panel').hidden=true;$('live-call-panel').classList.remove('viewer-mode');
     $('live-room-code-display').textContent=found.data.room_code||'';
-    $('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;
+    $('live-room-share').hidden=true;$('live-end-button').hidden=false;$('live-end-button').textContent='End live (guest)';$('live-remove-guest').hidden=true;
     openCall();setStatus('Restoring your place in the live session. Reconnecting camera and microphone…');
     try{
       await setupEngagementChannel();await startMedia();await publishToSfu();
@@ -976,7 +976,7 @@
     await publishToSfu();
     await loadHostEngagementStats();
     if(state.channel)await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});
-    $('live-room-code-display').textContent=code;$('live-room-share').hidden=false;$('live-room-code-wrap').hidden=true;$('live-add-guest').hidden=false;$('live-end-button').hidden=false;$('live-remove-guest').hidden=false;$('host-live').hidden=true;$('open-host-live').setAttribute('aria-expanded','false');openCall();setStatus(state.session.audience==='invite'?'You are live. Share the private room code with authorized people.':'You are live publicly. You can stay on screen alone; use ＋ to invite one guest.');
+    $('live-room-code-display').textContent=code;$('live-room-share').hidden=false;$('live-room-code-wrap').hidden=true;$('live-add-guest').hidden=false;$('live-end-button').hidden=false;$('live-end-button').textContent='End live (host)';$('live-remove-guest').hidden=false;$('host-live').hidden=true;$('open-host-live').setAttribute('aria-expanded','false');openCall();setStatus(state.session.audience==='invite'?'You are live. Share the private room code with authorized people.':'You are live publicly. You can stay on screen alone; use ＋ to invite one guest.');
 
   }
   function parseCode(raw){const val=raw.trim();try{const u=new URL(val);return (u.searchParams.get('room')||u.searchParams.get('code')||u.pathname.split('/').filter(Boolean).pop()||val).toUpperCase().replace(/[^A-Z0-9]/g,'');}catch(_){return val.toUpperCase().replace(/[^A-Z0-9]/g,'');}}
@@ -991,11 +991,11 @@
     const session=found.data;if(session.host_user_id===state.user.id)throw new Error('You are already the host of this live stream.');
     state.session=session;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();state.eventCache=[]; state.role=requestedRole==='viewer'?'viewer':'guest'; $('live-viewer-count').disabled=state.role==='viewer'; $('live-host-engagement-stats').hidden=!['host','guest'].includes(state.role); $('live-engagement-panel').hidden=state.role!=='viewer';
     $('live-call-panel').classList.toggle('viewer-mode',state.role==='viewer');
-    if(state.role==='viewer'){await setupEngagementChannel();await subscribeToSfuPublishers();openCall();await loadHostEngagementStats();updateStreamerOverlays();$('live-room-share').hidden=true;$('live-end-button').hidden=true;setStatus('Watching live.');return;}
+    if(state.role==='viewer'){await setupEngagementChannel();await subscribeToSfuPublishers();openCall();await loadHostEngagementStats();updateStreamerOverlays();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setStatus('Watching live.');return;}
     const existing=await state.db.from('joint_live_participants').select('id,user_id,role,status').eq('session_id',session.id).eq('status','connected');if(existing.error)throw existing.error;
     const otherConnected=(existing.data||[]).filter(p=>p.user_id!==state.user.id);
     if(otherConnected.length>=2)throw new Error('This live stream already has two connected on-screen participants.');
-    state.participant=await claimLiveParticipant(session.id,'guest');state.lastGuestUserId=state.user.id;await setupEngagementChannel();await startMedia();await publishToSfu();await subscribeToSfuPublishers([session.host_user_id]);await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});await loadHostEngagementStats();openCall();$('live-room-code-display').textContent=session.room_code;$('live-room-share').hidden=true;$('live-end-button').hidden=true;setStatus('Joined on screen. Live video is connected.');
+    state.participant=await claimLiveParticipant(session.id,'guest');state.lastGuestUserId=state.user.id;await setupEngagementChannel();await startMedia();await publishToSfu();await subscribeToSfuPublishers([session.host_user_id]);await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});await loadHostEngagementStats();openCall();$('live-room-code-display').textContent=session.room_code;$('live-room-share').hidden=true;$('live-end-button').hidden=false;$('live-end-button').textContent='End live (guest)';$('live-remove-guest').hidden=true;setStatus('Joined on screen. Live video is connected.');
   }
   // Prevent rapid/double taps from creating multiple viewer sessions or duplicate tiles.
   let joinInFlight = null;
@@ -1064,7 +1064,15 @@
   const wrapError=(id,fn)=>async e=>{e.preventDefault();show(id,'Connecting…');try{await fn();}catch(err){console.error(err);show(id,explainLiveError(err,'Live action failed. Please try again.'),true);if(state.localStream&&!state.session){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}if(state.hostTabOwner&&!state.session)releaseHostTabLock();}};
   $('live-host-form').addEventListener('submit',wrapError('host-notice',host));
   $('live-join-form').addEventListener('submit',wrapError('join-notice',join));
-  $('live-end-button').addEventListener('click',()=>{if(state.role==='host')cleanup(true);});
+  $('live-end-button').addEventListener('click',async()=>{
+    if(state.role==='host'){
+      if(!(await window.jointConfirm('End this live stream for everyone?')))return;
+      await cleanup(true);
+    }else if(state.role==='guest'){
+      if(!(await window.jointConfirm('End your guest session and return the host to the full screen?')))return;
+      await cleanup(false);
+    }
+  });
   $('live-remove-guest')?.addEventListener('click',async()=>{if(state.role!=='host')return;if(!(await window.jointConfirm('Remove the current guest and invalidate the existing invitation code?')))return;const b=$('live-remove-guest');b.disabled=true;try{await removeLiveGuest();}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not remove guest.'),true);}finally{b.disabled=false;}});
   $('live-leave-button').addEventListener('click',()=>{if(state.role==='host'||state.role==='guest')leaveLivePageAndHoldPlace();else if(state.role==='viewer')cleanup(false);});
   $('live-viewer-count')?.addEventListener('click',()=>{

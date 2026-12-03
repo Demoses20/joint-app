@@ -84,11 +84,11 @@
     window.jointShowError(error,{fallback:'An unexpected error occurred. Please try again.'});
   });
   window.addEventListener('error',event=>{
-    if(event.target&&event.target!==window){
-      const tag=event.target.tagName;
-      if(tag==='SCRIPT'||tag==='LINK'||tag==='IMG')window.jointShowError('A page resource could not load. Check your connection and refresh the page.');
-      return;
-    }
+    // Resource load events also fire for optional assets (icons, analytics,
+    // images and stylesheets) and can be harmless during navigation. Do not
+    // raise a global error toast for those events. Real application errors
+    // remain visible through explicit request handling and uncaught exceptions.
+    if(event.target&&event.target!==window)return;
     if(event.error)window.jointShowError(event.error,{fallback:'An unexpected page error occurred.'});
   },true);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',connectivity,{once:true});else connectivity();
