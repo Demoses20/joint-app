@@ -133,7 +133,7 @@
   }
   async function markRead(id) {
     const { error } = await client.from('joint_notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('recipient_user_id',user.id);
-    if (error) { alert('Could not update this notification. Please try again.'); return; }
+    if (error) { window.jointAlert('Could not update this notification. Please try again.'); return; }
     await refresh();
   }
   async function openNotification(row) {
@@ -163,7 +163,7 @@
   refreshBtn?.addEventListener('click', refresh);
   markBtn?.addEventListener('click', async () => {
     const { error } = await client.from('joint_notifications').update({read_at:new Date().toISOString()}).eq('recipient_user_id',user.id).is('read_at',null);
-    if (error) { alert('Could not mark notifications as read. Please try again.'); return; }
+    if (error) { window.jointAlert('Could not mark notifications as read. Please try again.'); return; }
     await refresh();
   });
   await refresh();
