@@ -194,6 +194,12 @@
     channel.on('broadcast',{event:'room-format'},({payload})=>{if(payload?.room_type){meeting.room_type=payload.room_type;renderFormat();}});
     channel.on('broadcast',{event:'chat-lock'},({payload})=>{if(typeof payload?.locked==='boolean'){chatLocked=payload.locked;meeting.chat_locked=chatLocked;applyChatLockUI();}});
     channel.on('broadcast',{event:'participant-hello'},async ({payload})=>{if(payload?.user_id&&payload.user_id!==user.id&&localStream&&user.id.localeCompare(payload.user_id)<0) await makeOffer(payload.user_id);});
+    channel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'joint_meeting_live_participants',filter:'meeting_id=eq.'+meetingId},payload=>{
+      const row=payload.new;if(row?.user_id&&row.user_id!==user.id&&(row.left_at||row.is_kicked))removeRemoteMeetingParticipant(row.user_id);
+    });
+    channel.on('postgres_changes',{event:'DELETE',schema:'public',table:'joint_meeting_live_participants',filter:'meeting_id=eq.'+meetingId},payload=>{
+      const row=payload.old;if(row?.user_id&&row.user_id!==user.id)removeRemoteMeetingParticipant(row.user_id);
+    });
     const status=await new Promise(resolve=>{channel.subscribe(s=>{if(s==='SUBSCRIBED')resolve(s); if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')resolve(s);});setTimeout(()=>resolve('TIMEOUT'),10000);});
     if(status!=='SUBSCRIBED'){
       console.warn('JOINT meeting Realtime unavailable; using database polling fallback.',status);
@@ -207,7 +213,16 @@
     if(localStream){const members=await db.from('joint_meeting_live_participants').select('user_id').eq('meeting_id',meetingId).is('left_at',null).eq('is_kicked',false);for(const member of (members.data||[])){if(member.user_id!==user.id&&user.id.localeCompare(member.user_id)<0)await makeOffer(member.user_id);}}
     return true;
   }
-  async function loadParticipants(){
+  function removeRemoteMeetingParticipant(id){
+    if(!id)return;
+    const peer=peers.get(id);if(peer){try{peer.close();}catch(_){}peers.delete(id);}
+    const stream=remoteStreams.get(id);if(stream)stream.getTracks().forEach(track=>{try{track.stop();}catch(_){}});
+    remoteStreams.delete(id);pendingCandidates.delete(id);
+    document.querySelectorAll(`[data-video-user="${CSS.escape(id)}"]`).forEach(tile=>tile.remove());
+    document.querySelectorAll(`audio[data-audio-user="${CSS.escape(id)}"]`).forEach(audio=>{audio.pause();audio.srcObject=null;audio.remove();});
+    raisedHands.delete(id);updateHandBadges();
+  }
+    async function loadParticipants(){
     const target=$('live-participants'); if(!target||!db)return;
     const r=await db.from('joint_meeting_live_participants').select('*').eq('meeting_id',meetingId).is('left_at',null).eq('is_kicked',false).order('joined_at');
     if(r.error){target.textContent='Participants unavailable: '+friendly(r.error);return;}

@@ -633,6 +633,14 @@
         setTimeout(()=>cleanup(false),900);
       }
     });
+    state.channel.on('broadcast',{event:'live-participant-left'},({payload})=>{
+      const id=payload?.user_id;if(!id||id===state.user.id)return;
+      const grid=$('live-video-grid');if(!grid)return;
+      grid.querySelectorAll('.live-video-tile.remote').forEach(tile=>{if(tile.dataset.userId===id)tile.remove();});
+      grid.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===id){audio.pause();audio.srcObject=null;audio.remove();}});
+      state.sfuSubscribedPublishers?.delete(id);state.sfuSubscribePending?.delete(id);
+      updateStreamerOverlays();
+    });
     state.channel.on('broadcast',{event:'live-away'},({payload})=>{
       if(!payload||payload.from===state.user.id)return;
       setParticipantAway(payload.from,!!payload.away,payload.role||'guest');
@@ -652,6 +660,18 @@
         setStatus('You have been removed from this live session.',true);
         setTimeout(()=>cleanup(false),900);
       }
+    });
+    state.channel.on('presence',{event:'leave'},({key,leftPresences})=>{
+      const departed=(leftPresences||[]).map(entry=>entry?.user_id).filter(Boolean);
+      departed.forEach(id=>{
+        if(id===state.user.id)return;
+        const grid=$('live-video-grid');if(!grid)return;
+        grid.querySelectorAll('.live-video-tile.remote').forEach(tile=>{if(tile.dataset.userId===id)tile.remove();});
+        grid.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===id){audio.pause();audio.srcObject=null;audio.remove();}});
+        state.sfuSubscribedPublishers?.delete(id);
+        state.sfuSubscribePending?.delete(id);
+        updateStreamerOverlays();
+      });
     });
     state.channel.on('presence',{event:'sync'},()=>{
       const presence=state.channel.presenceState();
@@ -1034,7 +1054,8 @@
     if(!state.session||!state.user||!['host','guest'].includes(state.role))return;
     const role=state.role;
     try{localStorage.setItem('joint_live_return_'+state.user.id,JSON.stringify({session_id:state.session.id,role,at:Date.now()}));}catch(_){}
-    // Notify the other participant before the document is navigated away from.
+    // Remove this member's on-screen tile immediately for everyone else, while retaining the session for return.
+    try{if(state.channel)await state.channel.send({type:'broadcast',event:'live-participant-left',payload:{user_id:state.user.id,role}});}catch(error){console.warn('JOINT Live participant departure notice failed',error);}
     await announceAway(true);
     if(state.publisherPollTimer){clearInterval(state.publisherPollTimer);state.publisherPollTimer=null;}
     try{if(state.channel)await state.db.removeChannel(state.channel);}catch(_){}
@@ -1182,7 +1203,9 @@
         const time=document.createElement('p');time.className='live-public-time';time.textContent='Started '+(session.started_at?new Date(session.started_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'recently');
         const button=document.createElement('button');button.className='live-btn live-full';button.type='button';button.textContent='Watch live';
         const openPublicLive=()=>{if(state.session){openCall();setStatus('You are already watching a live. Leave it before opening another stream.');return;}if(joinInFlight)return;state.targetSessionId=session.id;$('live-room-code').value='';join('viewer').catch(err=>show('join-notice',err?.message||'Could not open this public live.',true));};
-        button.addEventListener('click',openPublicLive);
+        button.addEventListener('click',ev=>{ev.stopPropagation();openPublicLive();});
+        card.setAttribute('role','button');card.setAttribute('tabindex','0');card.setAttribute('aria-label','Watch '+(session.title||'public live'));
+        card.addEventListener('click',openPublicLive);card.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openPublicLive();}});
         profileLink.addEventListener('click',ev=>ev.stopPropagation());titleLink.addEventListener('click',ev=>ev.stopPropagation());
         card.append(profileLink,badge,titleLink,liveTitle,desc,time,button);list.append(card);
       });

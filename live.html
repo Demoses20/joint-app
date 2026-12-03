@@ -530,3 +530,15 @@
 </style>
 
 </body></html>
+
+<style id="joint-live-two-screen-height-fix">
+#live-video-grid.live-two-participants .live-video-tile,
+#live-video-grid.viewer-two-streams .live-video-tile,
+#live-video-grid:has(.live-video-tile.remote) .live-video-tile{
+  aspect-ratio:2/3!important;
+  min-height:380px!important;
+  max-height:82vh!important;
+}
+#live-public-list .live-public-card{cursor:pointer}
+#live-public-list .live-public-card:focus-visible{outline:3px solid #7137d6;outline-offset:3px}
+</style>
