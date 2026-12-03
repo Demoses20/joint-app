@@ -457,9 +457,28 @@ def patch_meeting_live(path: Path) -> None:
         }
         if(m.message_type==='image')'''
     text = require_replace(text, old_sign, new_sign, "meeting thumbnail signing")
-    old_video = '<video class="joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="auto"></video>'
-    new_video = '<video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline crossorigin="anonymous" preload="metadata"></video>'
-    text = require_replace(text, old_video, new_video, "meeting video poster")
+    # Support both the earlier preview markup and the current meeting-room
+    # renderer. The website source can evolve independently of this Android
+    # packaging branch, so match either known form without weakening the guard.
+    video_variants = [
+        (
+            '<video class="joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="auto"></video>',
+            '<video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline crossorigin="anonymous" preload="metadata"></video>'
+        ),
+        (
+            '<video src="${esc(url)}" controls playsinline preload="metadata"></video>',
+            '<video src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} controls playsinline preload="metadata"></video>'
+        )
+    ]
+    video_matches = [(old, new) for old, new in video_variants if text.count(old) == 1]
+    if len(video_matches) != 1:
+        total_matches = sum(text.count(old) for old, _ in video_variants)
+        raise SystemExit(
+            f"meeting video poster: expected exactly one supported source match, found {total_matches}. "
+            "Refusing to build a partial patch."
+        )
+    old_video, new_video = video_matches[0]
+    text = text.replace(old_video, new_video, 1)
     old_body = '''if(m.body&&m.body!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(m.body)}</p>`;'''
     new_body = r'''const visibleBody=String(m.body||'').split(/\r?\n/).filter(line=>!line.startsWith('JOINT_MEETING_THUMBNAIL::')).join('\n');if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;'''
     text = require_replace(text, old_body, new_body, "meeting thumbnail marker display")
