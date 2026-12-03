@@ -189,6 +189,7 @@
     channel.on('postgres_changes',{event:'*',schema:'public',table:'joint_meeting_room_messages',filter:'meeting_id=eq.'+meetingId},()=>loadMessages());
     channel.on('postgres_changes',{event:'*',schema:'public',table:'joint_meeting_live_participants',filter:'meeting_id=eq.'+meetingId},payload=>{loadParticipants();const r=payload.new;if(r?.user_id===user.id&&r.is_kicked){say('The host removed you from this meeting.',true);stopMedia();setTimeout(()=>location.href='meetings.html',1000);} if(r?.user_id===user.id&&r.is_muted){localStream?.getAudioTracks().forEach(t=>t.enabled=false);document.querySelectorAll('[data-toggle="mic"],[data-own-mic]').forEach(b=>b.textContent=b.hasAttribute('data-toggle')?'🎙️ Mic: Muted':'Unmute mic');say('The host muted your microphone.');}});
     channel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'joint_meetings',filter:'id=eq.'+meetingId},payload=>{if(payload.new){meeting={...meeting,...payload.new};if(payload.new.room_type)renderFormat();if(typeof payload.new.chat_locked==='boolean'){chatLocked=payload.new.chat_locked;applyChatLockUI();}}});
+    channel.on('broadcast',{event:'participant-left'},({payload})=>{if(payload?.user_id&&payload.user_id!==user.id)removeRemoteMeetingParticipant(payload.user_id);});
     channel.on('broadcast',{event:'signal'},async ({payload})=>handleSignal(payload));
     channel.on('broadcast',{event:'hand-state'},({payload})=>{if(!payload?.user_id)return;if(payload.raised)raisedHands.add(payload.user_id);else raisedHands.delete(payload.user_id);updateHandBadges();});
     channel.on('broadcast',{event:'room-format'},({payload})=>{if(payload?.room_type){meeting.room_type=payload.room_type;renderFormat();}});
@@ -220,9 +221,9 @@
     remoteStreams.delete(id);pendingCandidates.delete(id);
     document.querySelectorAll(`[data-video-user="${CSS.escape(id)}"]`).forEach(tile=>tile.remove());
     document.querySelectorAll(`audio[data-audio-user="${CSS.escape(id)}"]`).forEach(audio=>{audio.pause();audio.srcObject=null;audio.remove();});
-    raisedHands.delete(id);updateHandBadges();
+    raisedHands.delete(id);updateHandBadges();loadParticipants();
   }
-    async function loadParticipants(){
+  async function loadParticipants(){
     const target=$('live-participants'); if(!target||!db)return;
     const r=await db.from('joint_meeting_live_participants').select('*').eq('meeting_id',meetingId).is('left_at',null).eq('is_kicked',false).order('joined_at');
     if(r.error){target.textContent='Participants unavailable: '+friendly(r.error);return;}
@@ -416,6 +417,6 @@
   function focusMedia(id){const modal=$('live-media-focus'),body=$('focus-media-body'),name=$('focus-media-name');if(!modal||!body)return;body.innerHTML='';let source,stream;if(id===user.id){stream=localStream;source=$('local-tile-video');}else{stream=remoteStreams.get(id);source=$('live-media-grid')?.querySelector(`[data-video-user="${CSS.escape(id)}"] video`);}if(!stream||!source)return;const clone=document.createElement('video');clone.autoplay=true;clone.playsInline=true;clone.controls=true;clone.className='focus-video';clone.muted=true;clone.srcObject=stream;body.append(clone);if(name)name.textContent=id===user.id?'You · Live media':(source.closest('.live-tile')?.querySelector('strong')?.textContent||'Live participant');modal.hidden=false;document.body.classList.add('media-focus-open');clone.play().catch(()=>{});}
   function closeFocus(){const modal=$('live-media-focus'),body=$('focus-media-body');if(body){body.querySelectorAll('video').forEach(v=>{v.pause();v.srcObject=null;});body.innerHTML='';}if(modal)modal.hidden=true;document.body.classList.remove('media-focus-open');}
 
-  async function cleanup(){if(db&&user&&meetingId){try{await db.from('joint_meeting_live_participants').update({left_at:new Date().toISOString()}).eq('meeting_id',meetingId).eq('user_id',user.id);}catch(_){}}if(pollTimer)clearInterval(pollTimer);stopMedia();if(channel)db.removeChannel(channel);}
+  async function cleanup(){if(channel&&user){try{await channel.send({type:'broadcast',event:'participant-left',payload:{user_id:user.id,meeting_id:meetingId}});}catch(error){console.warn('Meeting departure broadcast failed',error);}}if(db&&user&&meetingId){try{await db.from('joint_meeting_live_participants').update({left_at:new Date().toISOString()}).eq('meeting_id',meetingId).eq('user_id',user.id);}catch(_){}}if(pollTimer)clearInterval(pollTimer);stopMedia();if(channel)db.removeChannel(channel);}
   document.addEventListener('DOMContentLoaded',boot);
 })();
