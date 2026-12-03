@@ -88,6 +88,46 @@ Deno.serve(async (req) => {
     const isConnectedParticipant = participant?.status === "connected" && (participant.role === "host" || participant.role === "guest");
     const isPublisher = isHost || isConnectedParticipant;
 
+    // Host-only guest removal. Rotating the room code revokes the old invite
+    // immediately; marking the participant left also removes publisher rights.
+    if (action === "remove-guest") {
+      if (!isHost) return json({ ok: false, error: "Only the host can remove a guest." }, 403, origin);
+      const guestId = clean(body.guest_user_id, 80);
+      let guestQuery = db.from("joint_live_participants").select("id,user_id,role")
+        .eq("session_id", liveId).eq("role", "guest").eq("status", "connected");
+      if (guestId) guestQuery = guestQuery.eq("user_id", guestId);
+      const { data: guest, error: guestError } = await guestQuery.limit(1).maybeSingle();
+      if (guestError) throw guestError;
+      if (!guest) return json({ ok: false, error: "There is no connected guest to remove." }, 404, origin);
+      const { error: kickError } = await db.from("joint_live_participants")
+        .update({ status: "left", left_at: new Date().toISOString() })
+        .eq("id", guest.id).eq("session_id", liveId);
+      if (kickError) throw kickError;
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      const nextCode = Array.from(bytes, (value) => chars[value % chars.length]).join("");
+      const { data: updatedLive, error: codeError } = await db.from("joint_live_sessions")
+        .update({ room_code: nextCode }).eq("id", liveId).eq("host_user_id", auth.user.id)
+        .eq("status", "live").select("room_code").single();
+      if (codeError) throw codeError;
+      const { data: guestConnection } = await db.from("joint_live_sfu_connections")
+        .select("id,cloudflare_session_id,track_names")
+        .eq("live_session_id", liveId).eq("user_id", guest.user_id).maybeSingle();
+      if (guestConnection) {
+        try {
+          const tracks = Array.isArray(guestConnection.track_names)
+            ? guestConnection.track_names.map((trackName: string) => ({ trackName })) : [];
+          await sfuRequest(appId, appSecret,
+            `/sessions/${encodeURIComponent(guestConnection.cloudflare_session_id)}/tracks/close`, "PUT", { tracks });
+        } catch (closeError) {
+          console.warn("Could not close removed JOINT Live guest tracks", closeError instanceof Error ? closeError.message : closeError);
+        }
+        await db.from("joint_live_sfu_connections").delete().eq("id", guestConnection.id);
+      }
+      return json({ ok: true, room_code: updatedLive.room_code, removed_user_id: guest.user_id }, 200, origin);
+    }
+
     // Enforce audience access before issuing or using any Cloudflare session.
     // joint_follows uses follower_id -> followed_user_id.
     const suppliedRoomCode = clean(body.room_code, 8).toUpperCase();
