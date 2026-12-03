@@ -30,7 +30,7 @@
   }
   const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textContent=text;el.style.color=bad?'#a52834':'';} };
   const say = (text,bad=false) => setStatus('room-message',text,bad);
-  const friendly = e => e?.message || String(e || 'Unknown error');
+  const friendly = e => window.jointExplainError ? window.jointExplainError(e,'Something went wrong. Please try again.') : (e?.message||'Something went wrong. Please try again.');
   async function waitClient(){
     for(let i=0;i<100;i++){ if(window.jointSupabaseConnection) return await window.jointSupabaseConnection; await new Promise(r=>setTimeout(r,100)); }
     throw new Error('Supabase connection did not initialize.');
