@@ -112,7 +112,8 @@
     try{return await state.initPromise;}
     catch(error){state.initPromise=null;throw error;}
   }
-  function openCall(){ $('live-call-panel').hidden=false; $('live-call-panel').scrollIntoView({behavior:'smooth',block:'start'}); }
+  function syncRemoveGuestVisibility(){const button=$('live-remove-guest');if(button)button.hidden=state.role!=='host';}
+  function openCall(){ syncRemoveGuestVisibility();$('live-call-panel').hidden=false; $('live-call-panel').scrollIntoView({behavior:'smooth',block:'start'}); }
   function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function updateHostEngagementStats(){
     const wrap=$('live-host-engagement-stats'); if(!wrap)return;
@@ -587,6 +588,21 @@
     state.channel=state.db.channel('joint-live-engagement-'+state.session.id,{config:{broadcast:{self:false},presence:{key:state.user.id}}});
     state.channel.on('broadcast',{event:'live-activity'},({payload})=>{if(payload&&payload.from!==state.user.id){appendActivity(payload);}});
     state.channel.on('broadcast',{event:'live-comment'},({payload})=>{if(payload&&payload.from!==state.user.id)appendComment(payload);});
+    state.channel.on('broadcast',{event:'live-guest-removed'},({payload})=>{
+      if(payload?.from===state.user.id)return;
+      const removedId=payload?.user_id;
+      if(removedId){
+        const grid=$('live-video-grid');
+        grid?.querySelectorAll('.live-video-tile.remote').forEach(tile=>{if(tile.dataset.userId===removedId)tile.remove();});
+        grid?.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===removedId){audio.pause();audio.srcObject=null;audio.remove();}});
+        state.sfuSubscribedPublishers?.delete(removedId);state.sfuSubscribePending?.delete(removedId);
+        updateStreamerOverlays();
+      }
+      if(state.role==='guest'){
+        setAwayOverlay(true,'The host has removed you from this live');
+        setTimeout(()=>cleanup(false),900);
+      }
+    });
     state.channel.on('broadcast',{event:'live-publisher-ready'},({payload})=>{
       if(payload?.from===state.user.id||!payload?.user_id)return;
       const publisherId=payload.user_id;
@@ -1115,7 +1131,7 @@
         const time=document.createElement('p');time.className='live-public-time';time.textContent='Started '+(session.started_at?new Date(session.started_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'recently');
         const button=document.createElement('button');button.className='live-btn live-full';button.type='button';button.textContent='Watch live';
         const openPublicLive=()=>{if(state.session){openCall();setStatus('You are already watching a live. Leave it before opening another stream.');return;}if(joinInFlight)return;state.targetSessionId=session.id;$('live-room-code').value='';join('viewer').catch(err=>show('join-notice',err?.message||'Could not open this public live.',true));};
-        button.addEventListener('click',ev=>{ev.stopPropagation();openPublicLive();});
+        button.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();openPublicLive();});
         card.setAttribute('role','button');card.setAttribute('tabindex','0');card.setAttribute('aria-label','Watch '+(session.title||'public live'));
         card.addEventListener('click',openPublicLive);card.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openPublicLive();}});
         profileLink.addEventListener('click',ev=>ev.stopPropagation());titleLink.addEventListener('click',ev=>ev.stopPropagation());
