@@ -368,6 +368,14 @@ def patch_meeting_live(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     if MARKER in text:
         return
+    # The website source now owns meeting thumbnail generation, poster signing,
+    # and hiding its internal metadata. Do not inject the same behavior twice
+    # when Android packages that updated source from main.
+    if ("async function createMeetingVideoThumbnail(file)" in text
+            and "JOINT_MEETING_THUMBNAIL::" in text
+            and "const visibleBody=String(m.body||'')" in text
+            and "posterUrl?`poster=\"${esc(posterUrl)}\"`" in text):
+        return
     helper = r'''  async function createMeetingVideoThumbnail(file){
     let objectUrl='';
     try{
