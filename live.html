@@ -531,11 +531,18 @@
 
 <style id="joint-live-role-and-portrait-fixes">
 #live-remove-guest[hidden]{display:none!important}
+#live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote),
+#live-video-grid.viewer-two-streams,
+#live-video-grid.live-two-participants{
+  width:100%!important;max-width:none!important;aspect-ratio:1/1!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:minmax(0,1fr)!important;align-items:stretch!important;
+}
 #live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote) .live-video-tile,
-#live-video-grid.viewer-two-streams .live-video-tile{
-  aspect-ratio:2/3!important;
-  min-height:380px!important;
-  max-height:82vh!important;
+#live-video-grid.viewer-two-streams .live-video-tile,
+#live-video-grid.live-two-participants .live-video-tile{
+  aspect-ratio:auto!important;width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;max-height:none!important;
 }
 #live-public-list .live-public-card{cursor:pointer}
 #live-public-list .live-public-card:focus-visible{outline:3px solid #7137d6;outline-offset:3px}

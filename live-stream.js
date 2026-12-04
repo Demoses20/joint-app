@@ -134,6 +134,10 @@
   function openCall(){ syncRemoveGuestVisibility();$('live-call-panel').hidden=false; $('live-call-panel').scrollIntoView({behavior:'smooth',block:'start'}); }
   function setAwayOverlay(show,message){
     const overlay=$('live-away-overlay');if(!overlay)return;
+    const grid=$('live-video-grid');
+    // In a split host/guest stage, the away state belongs to one participant tile,
+    // never to the shared stage overlay covering both live streams.
+    if(grid&&grid.querySelectorAll('.live-video-tile').length>1){overlay.hidden=true;return;}
     $('live-away-message').textContent=message|| (state.role==='guest'?'The host will be back soon':'The guest will be back soon');
     overlay.hidden=!show;
   }
@@ -654,8 +658,7 @@
     state.channel.on('broadcast',{event:'live-away'},({payload})=>{
       if(!payload||payload.from===state.user.id)return;
       setParticipantAway(payload.from,!!payload.away,payload.role||'guest');
-      if(payload.away)setAwayOverlay(true,payload.role==='host'?'The host will be back soon':'The guest will be back soon');
-      else setAwayOverlay(false);
+      setAwayOverlay(false);
     });
     state.channel.on('broadcast',{event:'live-publisher-ready'},({payload})=>{
       if(payload?.from===state.user.id||!payload?.user_id)return;
@@ -695,8 +698,8 @@
       });
       const count=uniquePresence.size;
       const other=presenceEntries.find(entry=>entry.user_id!==state.user.id&&entry.role!=='viewer');
-      if(other?.away)setAwayOverlay(true,other.role==='host'?'The host will be back soon':'The guest will be back soon');
-      else if(other)setAwayOverlay(false);
+      if(other?.user_id)setParticipantAway(other.user_id,!!other.away,other.role||'guest');
+      setAwayOverlay(false);
       if(state.role==='host'){
         const guestEntry=presenceEntries.find(entry=>entry.role==='guest'&&entry.user_id!==state.user.id);
         const guestPresent=!!guestEntry;
