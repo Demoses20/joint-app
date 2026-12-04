@@ -258,17 +258,10 @@
       if(m.message_type==='text')content=`<p class="room-post-body">${esc(m.body||'')}</p>`;
       else if(['image','video','audio'].includes(m.message_type)){
         let url='',mediaError='';if(m.media_path){try{const signed=await db.storage.from('joint-meeting-media').createSignedUrl(m.media_path,3600);if(signed.error){mediaError=signed.error.message||String(signed.error);console.error('Meeting media signed URL failed',m.id,m.media_path,signed.error);}else url=signed.data?.signedUrl||'';}catch(e){mediaError=e?.message||String(e);console.error('Meeting media signed URL exception',m.id,m.media_path,e);}}if(!url&&m.media_url)url=m.media_url;
-        let posterUrl='';
-        if(m.message_type==='video'){
-          const marker='JOINT_MEETING_THUMBNAIL::';
-          const markerLine=String(m.body||'').split(/\r?\n/).find(line=>line.startsWith(marker));
-          const thumbnailPath=markerLine?markerLine.slice(marker.length).trim():'';
-          if(thumbnailPath){try{const thumbnail=await db.storage.from('joint-meeting-media').createSignedUrl(thumbnailPath,3600);if(!thumbnail.error)posterUrl=thumbnail.data?.signedUrl||'';else console.warn('JOINT meeting thumbnail URL could not be signed.',thumbnail.error);}catch(error){console.warn('JOINT meeting thumbnail URL could not be signed.',error);}}
-        }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
-        else if(m.message_type==='video')content=url?`<video src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} controls playsinline preload="metadata"></video>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
+        else if(m.message_type==='video')content=url?`<video class="joint-video-preview" src="${esc(url)}" controls playsinline preload="metadata"></video>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else content=url?`<audio src="${esc(url)}" controls preload="metadata" playsinline></audio>`:`<p class="muted room-media-error">Voice note unavailable${mediaError?': '+esc(mediaError):'. Signed URL was not returned.'}</p>`;
-        const visibleBody=String(m.body||'').split(/\r?\n/).filter(line=>!line.startsWith('JOINT_MEETING_THUMBNAIL::')).join('\n');if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;
+        if(m.body&&m.body!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(m.body)}</p>`;
       } else if(m.message_type==='link')content=`<p><a href="${esc(m.body||m.media_url||'#')}" target="_blank" rel="noopener">${esc(m.body||m.media_url||'Open link')}</a></p>`;
       else content=`<p>${esc(m.body||'Attachment')}</p>`;
       return content;
@@ -301,22 +294,6 @@
   }
   async function sendText(e){e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const result=await db.from('joint_meeting_room_messages').insert({meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body});if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}input.value='';setStatus('upload-status','');await loadMessages();}
   async function isMuted(){const r=await db.from('joint_meeting_live_participants').select('is_muted,is_kicked').eq('meeting_id',meetingId).eq('user_id',user.id).maybeSingle();if(r.data?.is_kicked){location.href='meetings.html';return true;}return !!r.data?.is_muted;}
-  async function createMeetingVideoThumbnail(file){
-    let objectUrl='';
-    try{
-      objectUrl=URL.createObjectURL(file);
-      return await new Promise(resolve=>{
-        const video=document.createElement('video');let settled=false;
-        const timer=setTimeout(()=>finish(null),9000);
-        const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);try{video.pause();video.removeAttribute('src');video.load();}catch(_){}resolve(value);};
-        video.muted=true;video.playsInline=true;video.preload='auto';
-        video.addEventListener('loadeddata',()=>{try{if(!video.videoWidth||!video.videoHeight)return finish(null);const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));const context=canvas.getContext('2d');if(!context)return finish(null);context.drawImage(video,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>finish(blob),'image/jpeg',0.82);}catch(_){finish(null);}},{once:true});
-        video.addEventListener('error',()=>finish(null),{once:true});video.src=objectUrl;video.load();
-      });
-    }catch(error){console.warn('JOINT meeting video thumbnail generation failed; original video will still be shared.',error);return null;}
-    finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}
-  }
-
   async function sendFile(file,replyToId=null){
     if(!file)return;
     if(file.size>100*1024*1024){setStatus('upload-status','Files must be smaller than 100 MB. Try a shorter/smaller video.',true);return;}
@@ -324,7 +301,7 @@
     if(await isMuted())return setStatus('upload-status','You are muted by the host.',true);
     if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);
     setStatus('upload-status',`Uploading ${file.type.startsWith('video/')?'video':'image'} (${(file.size/1024/1024).toFixed(1)} MB)…`);
-    let uploadedPath=null,uploadedThumbnailPath=null;
+    let uploadedPath=null;
     try{
       if(!db?.storage)throw new Error('Storage is not ready. Refresh the meeting and try again.');
       const ext=(file.name.split('.').pop()||'bin').replace(/[^a-z0-9]/gi,'').toLowerCase()||'bin';
@@ -333,19 +310,10 @@
       const up=await Promise.race([uploadPromise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Upload timed out. Check your connection, video size and Supabase Storage limits, then try again.')),120000))]);
       if(up.error)throw up.error;uploadedPath=path;
       const type=file.type.startsWith('image/')?'image':'video';
-      if(type==='video'){
-        const thumbnailBlob=await createMeetingVideoThumbnail(file);
-        if(thumbnailBlob){
-          const thumbnailPath=path.replace(/(\.[^./]+)?$/,'-thumbnail.jpg');
-          try{const thumbnailUpload=await db.storage.from('joint-meeting-media').upload(thumbnailPath,thumbnailBlob,{contentType:'image/jpeg',upsert:false,cacheControl:'3600'});if(!thumbnailUpload.error)uploadedThumbnailPath=thumbnailPath;else console.warn('JOINT meeting thumbnail upload failed; video will still be shared.',thumbnailUpload.error);}
-          catch(thumbnailError){console.warn('JOINT meeting thumbnail upload failed; video will still be shared.',thumbnailError);}
-        }
-      }
-      const body=[file.name|| (type==='video'?'Video':'Image'),uploadedThumbnailPath?'JOINT_MEETING_THUMBNAIL::'+uploadedThumbnailPath:''].filter(Boolean).join('\n');
-      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body};if(replyToId)payload.reply_to_message_id=replyToId;
+      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body:file.name};if(replyToId)payload.reply_to_message_id=replyToId;
       const ins=await db.from('joint_meeting_room_messages').insert(payload);if(ins.error)throw ins.error;
       setStatus('upload-status',type==='video'?'Video uploaded and shared.':'Image uploaded and shared.');await loadMessages();
-    }catch(e){const cleanupPaths=[uploadedPath,uploadedThumbnailPath].filter(Boolean);if(cleanupPaths.length){try{await db.storage.from('joint-meeting-media').remove(cleanupPaths);}catch(_){}}console.error('JOINT room media upload failed',e);setStatus('upload-status','Upload failed: '+friendly(e)+' Check that the joint-meeting-media bucket exists, allows authenticated uploads, and its file-size/MIME limits allow this video.',true);}
+    }catch(e){if(uploadedPath){try{await db.storage.from('joint-meeting-media').remove([uploadedPath]);}catch(_){}}console.error('JOINT room media upload failed',e);setStatus('upload-status','Upload failed: '+friendly(e)+' Check that the joint-meeting-media bucket exists, allows authenticated uploads, and its file-size/MIME limits allow this video.',true);}
   }
   async function startVoice(){
     if(recorder&&recorder.state!=='inactive')return setStatus('upload-status','A voice note is already recording.',true);
