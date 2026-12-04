@@ -457,28 +457,40 @@ def patch_meeting_live(path: Path) -> None:
         }
         if(m.message_type==='image')'''
     text = require_replace(text, old_sign, new_sign, "meeting thumbnail signing")
-    # Support both the earlier preview markup and the current meeting-room
-    # renderer. The website source can evolve independently of this Android
-    # packaging branch, so match either known form without weakening the guard.
-    video_variants = [
-        (
-            '<video class="joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="auto"></video>',
-            '<video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline crossorigin="anonymous" preload="metadata"></video>'
-        ),
-        (
-            '<video src="${esc(url)}" controls playsinline preload="metadata"></video>',
-            '<video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} controls playsinline preload="metadata"></video>'
-        )
-    ]
-    video_matches = [(old, new) for old, new in video_variants if text.count(old) == 1]
-    if len(video_matches) != 1:
-        total_matches = sum(text.count(old) for old, _ in video_variants)
+    # Match the actual video element inside the meeting video renderer rather
+    # than relying on one exact attribute order. The website may already have
+    # joint-video-preview (the class required by joint-video-thumbnails.js),
+    # controls, or browser-specific attributes.
+    video_branch = re.compile(
+        r"(else\s+if\s*\(\s*m\.message_type\s*===\s*['\"]video['\"]\s*\)\s*content\s*=\s*url\s*\?\s*`)(.*?)(`\s*:\s*`)",
+        re.DOTALL,
+    )
+    branch_matches = list(video_branch.finditer(text))
+    if len(branch_matches) != 1:
         raise SystemExit(
-            f"meeting video poster: expected exactly one supported source match, found {total_matches}. "
+            f"meeting video poster: expected one video-renderer branch, found {len(branch_matches)}. "
             "Refusing to build a partial patch."
         )
-    old_video, new_video = video_matches[0]
-    text = text.replace(old_video, new_video, 1)
+    match = branch_matches[0]
+    markup = match.group(2)
+    video_tag = re.search(r"<video\b[^>]*>", markup, re.IGNORECASE)
+    if not video_tag:
+        raise SystemExit("meeting video poster: video renderer contains no video element. Refusing to build a partial patch.")
+    tag = video_tag.group(0)
+    # The thumbnail helper only enhances video.joint-video-preview. Preserve
+    # existing classes and add the required class if it is not already present.
+    class_match = re.search(r"\bclass\s*=\s*(['\"])(.*?)\1", tag, re.IGNORECASE)
+    if class_match:
+        classes = class_match.group(2).split()
+        if "joint-video-preview" not in classes:
+            updated_class = " ".join(classes + ["joint-video-preview"])
+            tag = tag[:class_match.start(2)] + updated_class + tag[class_match.end(2):]
+    else:
+        tag = tag.replace("<video", '<video class="joint-video-preview"', 1)
+    if not re.search(r"\bposter\s*=", tag, re.IGNORECASE):
+        tag = tag[:-1] + ' ${posterUrl?`poster="${esc(posterUrl)}"`:""}>'
+    updated_markup = markup[:video_tag.start()] + tag + markup[video_tag.end():]
+    text = text[:match.start(2)] + updated_markup + text[match.end(2):]
     old_body = '''if(m.body&&m.body!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(m.body)}</p>`;'''
     new_body = r'''const visibleBody=String(m.body||'').split(/\r?\n/).filter(line=>!line.startsWith('JOINT_MEETING_THUMBNAIL::')).join('\n');if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;'''
     text = require_replace(text, old_body, new_body, "meeting thumbnail marker display")
