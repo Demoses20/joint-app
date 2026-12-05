@@ -322,19 +322,36 @@
   }
   async function sendText(e){e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body};if(activeRoomReplyId)payload.reply_to_message_id=activeRoomReplyId;const result=await db.from('joint_meeting_room_messages').insert(payload);if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}input.value='';clearRoomReplyContext();setStatus('upload-status','');await loadMessages();}
   async function isMuted(){const r=await db.from('joint_meeting_live_participants').select('is_muted,is_kicked').eq('meeting_id',meetingId).eq('user_id',user.id).maybeSingle();if(r.data?.is_kicked){location.href='meetings.html';return true;}return !!r.data?.is_muted;}
+  // Create a poster from a real decoded video frame. Seeking after metadata is
+  // more reliable than drawing immediately on loadeddata in Android WebView.
   async function createMeetingVideoThumbnail(file){
     let objectUrl='';
     try{
       objectUrl=URL.createObjectURL(file);
       return await new Promise(resolve=>{
         const video=document.createElement('video');let settled=false;
-        const timer=setTimeout(()=>finish(null),9000);
+        const timer=setTimeout(()=>finish(null),15000);
         const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);try{video.pause();video.removeAttribute('src');video.load();}catch(_){}resolve(value);};
+        const capture=()=>{try{
+          if(!video.videoWidth||!video.videoHeight||video.readyState<2)return finish(null);
+          const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
+          const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+          const context=canvas.getContext('2d');if(!context)return finish(null);
+          context.drawImage(video,0,0,canvas.width,canvas.height);
+          canvas.toBlob(blob=>finish(blob&&blob.size?blob:null),'image/jpeg',0.82);
+        }catch(_){finish(null);}};
         video.muted=true;video.playsInline=true;video.preload='auto';
-        video.addEventListener('loadeddata',()=>{try{if(!video.videoWidth||!video.videoHeight)return finish(null);const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));const context=canvas.getContext('2d');if(!context)return finish(null);context.drawImage(video,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>finish(blob),'image/jpeg',0.82);}catch(_){finish(null);}},{once:true});
-        video.addEventListener('error',()=>finish(null),{once:true});video.src=objectUrl;video.load();
+        video.addEventListener('loadedmetadata',()=>{
+          if(video.duration&&Number.isFinite(video.duration)){
+            try{video.currentTime=Math.min(1,Math.max(0,video.duration*0.1));}catch(_){capture();}
+          }else capture();
+        },{once:true});
+        video.addEventListener('seeked',capture,{once:true});
+        video.addEventListener('loadeddata',()=>{if(video.readyState>=2)capture();},{once:true});
+        video.addEventListener('error',()=>finish(null),{once:true});
+        video.src=objectUrl;video.load();
       });
-    }catch(error){console.warn('JOINT meeting video thumbnail generation failed; original video will still be shared.',error);return null;}
+    }catch(error){console.warn('JOINT meeting video thumbnail generation failed; video will still be shared.',error);return null;}
     finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}
   }
 
