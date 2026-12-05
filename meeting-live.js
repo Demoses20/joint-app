@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const params = new URLSearchParams(location.search), meetingId = params.get('meeting');
-  let db, user, meeting, host = false, profile = {}, channel, pollTimer, realtimeConnected = false, localStream, recorder, voiceChunks = [], voicePreviewBlob=null, voicePreviewUrl='', voiceRecordingStream=null, replyRecorder=null, replyChunks=[], replyTarget=null, joined = false, chatLocked = false;
+  let db, user, meeting, host = false, profile = {}, channel, pollTimer, realtimeConnected = false, localStream, recorder, voiceChunks = [], voicePreviewBlob=null, voicePreviewUrl='', voiceRecordingStream=null, replyRecorder=null, replyChunks=[], replyTarget=null, activeRoomReplyId=null, activeRoomReplyMessage=null, joined = false, chatLocked = false;
   const peers = new Map(), remoteStreams = new Map(), raisedHands = new Set(), pendingCandidates = new Map(), profileCache = new Map(), micStates = new Map();
   // Keep public STUN servers as a fallback; use short-lived Cloudflare TURN credentials when available.
   let meetingTurnAvailable = false;
@@ -101,6 +101,15 @@
   }
   function bindActions(){
     $('room-chat-form')?.addEventListener('submit',sendText);
+    $('room-chat-input')?.addEventListener('input',()=>{
+      if(!activeRoomReplyId)return;
+      const m=activeRoomReplyMessage||{},p=profileCache.get?.(m.user_id)||{};
+      const handle=String(p.username||p.display_name||m.display_name||'member').trim().replace(/\\s+/g,'');
+      if(!$('room-chat-input').value.trimStart().startsWith('@'+handle)){
+        activeRoomReplyId=null;activeRoomReplyMessage=null;updateRoomReplyContext();
+      }
+    });
+    $('room-reply-cancel')?.addEventListener('click',()=>{clearRoomReplyContext();});
     $('room-file')?.addEventListener('change',e=>{const f=e.target.files?.[0];if(f)sendFile(f);e.target.value='';});
     $('record-voice')?.addEventListener('click',startVoice);
     $('send-voice')?.addEventListener('click',sendRecordedVoice);
@@ -116,6 +125,13 @@
     $('live-media-grid')?.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-focus-user]')){e.preventDefault();focusMedia(e.target.dataset.focusUser);}});
     $('focus-close')?.addEventListener('click',closeFocus);
     $('live-media-focus')?.addEventListener('click',e=>{if(e.target.id==='live-media-focus')closeFocus();});
+    document.addEventListener('click',async e=>{
+      const full=e.target.closest('.room-video-fullscreen');
+      if(full){const frame=full.closest('.room-video-frame'),video=frame?.querySelector('video');try{if(frame?.requestFullscreen)await frame.requestFullscreen();else if(video?.webkitEnterFullscreen)video.webkitEnterFullscreen();}catch(err){console.warn('Video fullscreen unavailable',err);}return;}
+      const sticker=e.target.closest('.room-sticker-message');
+      if(sticker){const overlay=document.getElementById('room-sticker-focus');if(overlay){const media=overlay.querySelector('.room-sticker-focus-media');media.replaceChildren();const clone=sticker.cloneNode(true);clone.removeAttribute('class');clone.style.cssText='max-width:88vw;max-height:82vh;width:auto;height:auto;object-fit:contain;border-radius:14px';if(clone.tagName==='VIDEO'){clone.controls=false;clone.autoplay=true;clone.loop=true;clone.muted=true;}media.appendChild(clone);overlay.hidden=false;}return;}
+      if(e.target.closest('[data-room-sticker-close]')){const overlay=document.getElementById('room-sticker-focus');if(overlay){overlay.hidden=true;overlay.querySelector('.room-sticker-focus-media')?.replaceChildren();}}
+    });
     window.addEventListener('beforeunload',cleanup);
   }
   function applyChatLockUI(){
@@ -127,7 +143,7 @@
     const disabled=chatLocked&&!host;
     ['room-chat-input','room-file','record-voice','send-voice','cancel-voice','room-sticker-open','room-material-title','room-material','add-material'].forEach(id=>{const el=$(id);if(el)el.disabled=disabled;});
     const form=$('room-chat-form');if(form)form.querySelectorAll('button[type="submit"]').forEach(b=>b.disabled=disabled);
-    document.querySelectorAll('[data-reply-form] textarea,[data-reply-form] button[type="submit"],[data-reply-file],[data-reply-voice-start]').forEach(el=>{el.disabled=disabled;});
+    
     const status=$('chat-lock-status');if(status)status.textContent=chatLocked?'Chat locked':'Chat unlocked';
   }
   async function toggleChatLock(){
@@ -254,9 +270,22 @@
     target.querySelectorAll('[data-room-audio-seek]').forEach(range=>{const wrap=range.closest('.room-audio-wrap'),audio=wrap?.querySelector('audio'),time=wrap?.querySelector('[data-room-audio-time]');const update=()=>{if(!audio||!Number.isFinite(audio.duration))return;range.max=String(audio.duration);range.value=String(audio.currentTime);if(time)time.textContent=formatRoomAudioTime(audio.currentTime)+' / '+formatRoomAudioTime(audio.duration);};audio?.addEventListener('loadedmetadata',update);audio?.addEventListener('timeupdate',update);update();range.addEventListener('input',()=>{if(audio&&Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,Math.max(0,Number(range.value)));update();});});
     target.querySelectorAll('[data-room-audio-download]').forEach(button=>button.onclick=async()=>{const audio=button.closest('.room-audio-wrap')?.querySelector('audio');if(!audio?.src)return;try{const response=await fetch(audio.src);if(!response.ok)throw new Error('Download unavailable');const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='joint-meeting-voice-note.'+(blob.type.includes('mp4')?'m4a':'webm');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){window.open(audio.src,'_blank','noopener');setStatus('upload-status','If download did not start, save the audio from the opened page.',true);}});
   }
+  function updateRoomReplyContext(){
+    const box=$('room-reply-context'),label=$('room-reply-context-label'),preview=$('room-reply-context-preview');
+    if(!box)return;
+    if(!activeRoomReplyId){box.hidden=true;return;}
+    const m=activeRoomReplyMessage||{}, prof=profileCache.get?.(m.user_id)||{};
+    const name=prof.display_name||prof.username||m.display_name||'Meeting member';
+    if(label)label.textContent='Replying to '+name;
+    if(preview)preview.textContent=String(m.body||({image:'Photo',video:'Video',audio:'Voice note'}[m.message_type]||'Message')).slice(0,140);
+    box.hidden=false;
+  }
+  function clearRoomReplyContext(){
+    activeRoomReplyId=null;activeRoomReplyMessage=null;updateRoomReplyContext();
+    const input=$('room-chat-input');if(input){input.value=input.value.replace(/^@[^\\s]+\\s*/,'');input.placeholder='Write a message…';}
+  }
   async function loadMessages(){
     const target=$('room-chat-log');if(!target||!db)return;
-    const replyDrafts=new Map([...target.querySelectorAll('[data-reply-composer]')].filter(box=>!box.hidden).map(box=>[box.dataset.replyComposer,box.querySelector('textarea')?.value||'']));
     const r=await db.from('joint_meeting_room_messages').select('*').eq('meeting_id',meetingId).eq('is_deleted',false).order('created_at',{ascending:true}).limit(500);
     if(r.error){target.textContent='Room messages unavailable: '+friendly(r.error);return;}
     const rows=r.data||[],ids=[...new Set(rows.map(x=>x.user_id).filter(Boolean))];let profiles={};
@@ -284,7 +313,7 @@
           visibleBody=visibleBody.split(/\r?\n/).filter(line=>!line.trim().startsWith(marker)).join('\n');
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
-        else if(m.message_type==='video')content=url?`<video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} controls playsinline preload="metadata"></video>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
+        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} controls playsinline preload="metadata"></video><button type="button" class="room-video-fullscreen" aria-label="View video fullscreen" title="Fullscreen">□</button></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else content=url?`<div class="room-audio-wrap"><button type="button" class="room-audio-play" data-room-audio-play="${esc(m.id)}" aria-label="Play voice note">▶</button><input class="room-audio-progress" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-progress="${esc(m.id)}" aria-label="Voice note progress"><span class="room-audio-clock">0:00 / 0:00</span><audio class="room-audio-source" src="${esc(url)}" preload="metadata"></audio><button type="button" class="room-audio-menu-button" data-room-audio-menu-toggle="${esc(m.id)}" aria-label="Voice note options">⋮</button><div class="room-audio-menu" data-room-audio-menu="${esc(m.id)}" hidden><button type="button" data-room-audio-download>Download voice note</button><label>Playback speed</label><div class="room-speed-options"><button type="button" data-room-audio-speed="1">1×</button><button type="button" data-room-audio-speed="1.25">1.25×</button><button type="button" data-room-audio-speed="1.5">1.5×</button><button type="button" data-room-audio-speed="2">2×</button></div><label>Start playback position</label><input class="room-audio-seek" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-seek><small data-room-audio-time>0:00</small></div></div>`:`<p class="muted room-media-error">Voice note unavailable${mediaError?': '+esc(mediaError):'. Signed URL was not returned.'}</p>`;
         if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;
       } else if(m.message_type==='link')content=`<p><a href="${esc(m.body||m.media_url||'#')}" target="_blank" rel="noopener">${esc(m.body||m.media_url||'Open link')}</a></p>`;
@@ -298,27 +327,27 @@
       const content=await contentFor(m),time=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
       const childReplies=isReply?[]:replies.filter(x=>String(x.reply_to_message_id)===String(m.id));
       let nested='';for(const child of childReplies)nested+=await renderOne(child,true);
-      return `<article class="room-post ${isReply?'room-post-reply':''}" data-message-id="${esc(m.id)}"><div class="room-post-author"><a class="room-post-avatar" href="${href}" aria-label="Open ${esc(name)} profile">${avatar?`<img src="${esc(avatar)}" alt="${esc(name)} profile picture">`:'<span>👤</span>'}</a><div><a class="room-post-name" href="${href}">${esc(name)}</a><span class="muted"> · ${esc(time)}</span></div></div>${content}${reactionsFor(m)}<div class="room-post-actions"><button type="button" class="room-reply-btn secondary" data-reply="${esc(m.id)}">Reply</button>${host?`<button type="button" class="secondary" data-delete-message="${esc(m.id)}">Delete message</button>`:''}</div>${!isReply?`<div class="room-inline-replies">${nested}</div>`:''}<div class="room-reply-composer" data-reply-composer="${esc(m.id)}" hidden><form class="inline-reply-form" data-reply-form="${esc(m.id)}"><textarea rows="2" maxlength="3000" placeholder="Write a reply…" aria-label="Write a reply to ${esc(name)}"></textarea><div class="room-post-actions"><button type="submit">Send reply</button><label class="btn secondary" for="room-reply-file-${esc(m.id)}">＋ Image / video</label><input id="room-reply-file-${esc(m.id)}" data-reply-file="${esc(m.id)}" type="file" accept="image/*,video/*" hidden><button type="button" class="secondary" data-reply-voice-start="${esc(m.id)}">🎙️ Voice reply</button><button type="button" class="secondary" data-reply-voice-stop="${esc(m.id)}" hidden>Stop & send voice reply</button><button type="button" class="secondary" data-cancel-reply="${esc(m.id)}">Cancel</button></div></form></div></article>`;
+      return `<article class="room-post ${isReply?'room-post-reply':''}" data-message-id="${esc(m.id)}"><div class="room-post-author"><a class="room-post-avatar" href="${href}" aria-label="Open ${esc(name)} profile">${avatar?`<img src="${esc(avatar)}" alt="${esc(name)} profile picture">`:'<span>👤</span>'}</a><div><a class="room-post-name" href="${href}">${esc(name)}</a><span class="muted"> · ${esc(time)}</span></div></div>${content}${reactionsFor(m)}<div class="room-post-actions"><button type="button" class="room-reply-btn secondary" data-reply="${esc(m.id)}">Reply</button>${host?`<button type="button" class="secondary" data-delete-message="${esc(m.id)}">Delete message</button>`:''}</div>${!isReply?`<div class="room-inline-replies">${nested}</div>`:''}</article>`;
     };
     const rendered=[];for(const m of roots)rendered.push(await renderOne(m));
     const wasNearBottom=target.scrollHeight-target.scrollTop-target.clientHeight<80;
     target.innerHTML=rendered.join('')||'<p class="muted">No messages yet. Start the conversation.</p>';
     bindRoomAudioControls(target);
-    for(const [id,draft] of replyDrafts){const box=target.querySelector(`[data-reply-composer="${CSS.escape(id)}"]`);if(box){box.hidden=false;const area=box.querySelector('textarea');if(area)area.value=draft;}}
-    if(replyTarget){const box=target.querySelector(`[data-reply-composer="${CSS.escape(replyTarget)}"]`);if(box){box.hidden=false;const start=box.querySelector('[data-reply-voice-start]'),stop=box.querySelector('[data-reply-voice-stop]');if(start)start.hidden=true;if(stop)stop.hidden=false;}}
+    updateRoomReplyContext();
     if(wasNearBottom)target.scrollTop=target.scrollHeight;
     applyChatLockUI();
-    target.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-composer="${CSS.escape(b.dataset.reply)}"]`);if(!box)return;box.hidden=!box.hidden;if(!box.hidden)box.querySelector('textarea')?.focus();});
-    target.querySelectorAll('[data-cancel-reply]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-composer="${CSS.escape(b.dataset.cancelReply)}"]`);if(box)box.hidden=true;});
+    target.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{
+      const selected=rows.find(m=>String(m.id)===String(b.dataset.reply));if(!selected)return;
+      activeRoomReplyId=selected.id;activeRoomReplyMessage=selected;updateRoomReplyContext();
+      const prof=profiles[selected.user_id]||{},handle=String(prof.username||prof.display_name||selected.display_name||'member').trim().replace(/\\s+/g,'');
+      const input=$('room-chat-input');if(input){const mention='@'+handle;input.value=input.value.trim()?mention+' '+input.value:mention+' ';input.focus();}
+      $('room-chat-form')?.scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
     target.querySelectorAll('[data-reaction-open]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reaction-picker="${CSS.escape(b.dataset.reactionOpen)}"]`);if(box)box.hidden=!box.hidden;});
     target.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const messageId=b.dataset.react,emoji=b.dataset.emoji;const existing=reactions.find(x=>String(x.message_id)===String(messageId)&&x.user_id===user.id&&x.reaction===emoji);let res;if(existing)res=await db.from('joint_meeting_message_reactions').delete().eq('message_id',messageId).eq('user_id',user.id).eq('reaction',emoji);else res=await db.from('joint_meeting_message_reactions').insert({meeting_id:meetingId,message_id:messageId,user_id:user.id,reaction:emoji});if(res?.error)throw res.error;await loadMessages();}catch(e){console.warn('JOINT meeting reaction was not saved. It may already exist or the connection may have failed.',e);b.disabled=false;}});
-    target.querySelectorAll('[data-reply-form]').forEach(form=>form.onsubmit=async e=>{e.preventDefault();const textarea=form.querySelector('textarea'),body=textarea.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const ins=await db.from('joint_meeting_room_messages').insert({meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body,reply_to_message_id:form.dataset.replyForm});if(ins.error){setStatus('upload-status','Reply was not sent: '+friendly(ins.error)+'. If the reply column is new, run the included SQL migration.',true);return;}setStatus('upload-status','');await loadMessages();});
-    target.querySelectorAll('[data-reply-file]').forEach(input=>input.addEventListener('change',async e=>{const file=e.target.files?.[0];if(file)await sendFile(file,input.dataset.replyFile);e.target.value='';}));
-    target.querySelectorAll('[data-reply-voice-start]').forEach(b=>b.onclick=()=>startReplyVoice(b.dataset.replyVoiceStart));
-    target.querySelectorAll('[data-reply-voice-stop]').forEach(b=>b.onclick=stopReplyVoice);
     target.querySelectorAll('[data-delete-message]').forEach(b=>b.onclick=async()=>{if(!(await window.jointConfirm('Delete this message for everyone?')))return;const d=await db.from('joint_meeting_room_messages').update({is_deleted:true,body:'',media_path:null,media_url:null}).eq('id',b.dataset.deleteMessage).eq('meeting_id',meetingId);if(d.error)window.jointAlert('Could not delete message: '+friendly(d.error));else await loadMessages();});
   }
-  async function sendText(e){e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const result=await db.from('joint_meeting_room_messages').insert({meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body});if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}input.value='';setStatus('upload-status','');await loadMessages();}
+  async function sendText(e){e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body};if(activeRoomReplyId)payload.reply_to_message_id=activeRoomReplyId;const result=await db.from('joint_meeting_room_messages').insert(payload);if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}input.value='';clearRoomReplyContext();setStatus('upload-status','');await loadMessages();}
   async function isMuted(){const r=await db.from('joint_meeting_live_participants').select('is_muted,is_kicked').eq('meeting_id',meetingId).eq('user_id',user.id).maybeSingle();if(r.data?.is_kicked){location.href='meetings.html';return true;}return !!r.data?.is_muted;}
 
   // Meeting-room video poster support. Downloading through Supabase Storage avoids
@@ -400,7 +429,7 @@
 
   window.addEventListener('pagehide',()=>{for(const value of meetingPosterObjectUrls.values()){try{URL.revokeObjectURL(value);}catch(_){}}meetingPosterObjectUrls.clear();},{once:true});
   async function sendFile(file,replyToId=null){
-    if(!file)return;
+    if(!file)return;replyToId=replyToId||activeRoomReplyId;
     if(file.size>100*1024*1024){setStatus('upload-status','Files must be smaller than 100 MB. Try a shorter/smaller video.',true);return;}
     if(!file.type.startsWith('image/')&&!file.type.startsWith('video/')){setStatus('upload-status','Choose an image or video file.',true);return;}
     if(await isMuted())return setStatus('upload-status','You are muted by the host.',true);
@@ -424,9 +453,9 @@
         }
       }
       const body=[file.name||(type==='video'?'Video':'Image'),uploadedThumbnailPath?'JOINT_MEETING_THUMBNAIL::'+uploadedThumbnailPath:''].filter(Boolean).join('\n');
-      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body};if(replyToId)payload.reply_to_message_id=replyToId;
+      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body};if(replyToId)payload.reply_to_message_id=replyToId;if(replyToId)payload.reply_to_message_id=replyToId;
       const ins=await db.from('joint_meeting_room_messages').insert(payload);if(ins.error)throw ins.error;
-      setStatus('upload-status',type==='video'?'Video uploaded and shared.':'Image uploaded and shared.');await loadMessages();
+      clearRoomReplyContext();setStatus('upload-status',type==='video'?'Video uploaded and shared.':'Image uploaded and shared.');await loadMessages();
     }catch(e){const cleanupPaths=[uploadedPath,uploadedThumbnailPath].filter(Boolean);if(cleanupPaths.length){try{await db.storage.from('joint-meeting-media').remove(cleanupPaths);}catch(_){}}console.error('JOINT room media upload failed',e);setStatus('upload-status','Upload failed: '+friendly(e)+' Check that the joint-meeting-media bucket exists, allows authenticated uploads, and its file-size/MIME limits allow this video.',true);}
   }
   async function startVoice(){
@@ -503,7 +532,7 @@
     }catch(e){console.error('JOINT meeting sticker gallery failed',e);gallery.textContent='Saved stickers could not be loaded. Check joint-saved-stickers Storage list permissions.';}
   }
   async function uploadAudio(file,replyToId=null){
-    let path=null;
+    replyToId=replyToId||activeRoomReplyId;let path=null;
     try{
       if(!file||!file.size)throw new Error('The recording is empty. Please record again.');
       if(await isMuted())return;
@@ -516,11 +545,16 @@
       if(replyToId)payload.reply_to_message_id=replyToId;
       const ins=await db.from('joint_meeting_room_messages').insert(payload);
       if(ins.error){try{await db.storage.from('joint-meeting-media').remove([path]);}catch(_){}throw ins.error;}
-      setStatus('upload-status',replyToId?'Voice reply shared.':'Voice note shared.');await loadMessages();return true;
+      clearRoomReplyContext();setStatus('upload-status',replyToId?'Voice reply shared.':'Voice note shared.');await loadMessages();return true;
     }catch(e){console.error('JOINT meeting voice note save failed',e);setStatus('upload-status','Voice note failed: '+friendly(e),true);return false;}
   }
-  async function startReplyVoice(messageId){if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);if(replyRecorder&&replyRecorder.state!=='inactive')return setStatus('upload-status','Finish the current voice reply first.',true);if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return setStatus('upload-status','Voice recording is not supported by this browser.',true);try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});replyChunks=[];replyTarget=messageId;replyRecorder=new MediaRecorder(stream);replyRecorder.ondataavailable=e=>{if(e.data.size)replyChunks.push(e.data);};replyRecorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(replyChunks,{type:replyRecorder.mimeType||'audio/webm'});const file=new File([blob],`voice-reply.${blob.type.includes('mp4')?'m4a':'webm'}`,{type:blob.type});const target=replyTarget;replyRecorder=null;replyTarget=null;if(blob.size)await uploadAudio(file,target);};replyRecorder.start();const form=document.querySelector(`[data-reply-form="${CSS.escape(messageId)}"]`);const start=form?.querySelector('[data-reply-voice-start]'),stop=form?.querySelector('[data-reply-voice-stop]');if(start)start.hidden=true;if(stop)stop.hidden=false;setStatus('upload-status','Recording voice reply… tap Stop & send voice reply when finished.');}catch(e){setStatus('upload-status','Microphone permission failed: '+friendly(e),true);}}
-  function stopReplyVoice(){if(replyRecorder&&replyRecorder.state!=='inactive'){const target=replyTarget,form=document.querySelector(`[data-reply-form="${CSS.escape(target)}"]`);if(form){const start=form.querySelector('[data-reply-voice-start]'),stop=form.querySelector('[data-reply-voice-stop]');if(start)start.hidden=false;if(stop)stop.hidden=true;}replyRecorder.stop();}}
+  async function startReplyVoice(messageId){
+    const selected=activeRoomReplyMessage;
+    if(messageId&&!activeRoomReplyId){activeRoomReplyId=messageId;activeRoomReplyMessage=selected;updateRoomReplyContext();}
+    await startVoice();
+    setStatus('upload-status','Recording voice reply… use Stop & send voice note when finished.');
+  }
+  function stopReplyVoice(){if(recorder&&recorder.state!=='inactive'){try{recorder.requestData?.();}catch(_){}recorder.stop();}}
   function parseMaterial(body){
     try{const x=JSON.parse(body);if(x&&typeof x==='object'&&x.url)return {title:String(x.title||x.url),url:String(x.url)};}catch(_){}
     return {title:String(body||'Shared link'),url:String(body||'')};
