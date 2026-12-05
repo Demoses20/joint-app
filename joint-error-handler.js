@@ -89,7 +89,13 @@
     // raise a global error toast for those events. Real application errors
     // remain visible through explicit request handling and uncaught exceptions.
     if(event.target&&event.target!==window)return;
-    if(event.error)window.jointShowError(event.error,{fallback:'An unexpected page error occurred.'});
+    if(event.error){
+      const message=String(event.message||event.error.message||'');
+      if(/Cannot read properties of null.*focus|reading ['\\"]focus['\\"]|Identifier ['\\"]JOINT_JOINT_service_URL['\\"] has already been declared/i.test(message)){
+        console.warn('JOINT non-critical UI initialization issue:',event.error);return;
+      }
+      window.jointShowError(event.error,{fallback:'An unexpected page error occurred.'});
+    }
   },true);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',connectivity,{once:true});else connectivity();
 })();

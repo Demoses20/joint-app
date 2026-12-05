@@ -69,7 +69,15 @@
   }
   function bindActions(){
     $('room-chat-form')?.addEventListener('submit',sendText);
-    $('room-reply-cancel')?.addEventListener('click',()=>{clearRoomReplyContext();setStatus('upload-status','Reply cancelled. You can send a normal message.');$('room-chat-input')?.focus();});
+    $('room-chat-input')?.addEventListener('input',()=>{
+      if(!activeRoomReplyId)return;
+      const m=activeRoomReplyMessage||{},p=profileCache.get?.(m.user_id)||{};
+      const handle=String(p.username||p.display_name||m.display_name||'member').trim().replace(/\\s+/g,'');
+      if(!$('room-chat-input').value.trimStart().startsWith('@'+handle)){
+        activeRoomReplyId=null;activeRoomReplyMessage=null;updateRoomReplyContext();
+      }
+    });
+    $('room-reply-cancel')?.addEventListener('click',()=>{clearRoomReplyContext();const input=$('room-chat-input');if(input){input.value=input.value.replace(/^@[^\\s]+\\s*/,'');input.placeholder='Write a message…';input.focus();}setStatus('upload-status','Reply cancelled. You can send a normal message.');});
     $('room-file')?.addEventListener('change',e=>{const f=e.target.files?.[0];if(f)sendFile(f);e.target.value='';});
     $('record-voice')?.addEventListener('click',startVoice);
     $('send-voice')?.addEventListener('click',sendRecordedVoice);
@@ -86,6 +94,13 @@
     $('live-media-grid')?.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-focus-user]')){e.preventDefault();focusMedia(e.target.dataset.focusUser);}});
     $('focus-close')?.addEventListener('click',closeFocus);
     $('live-media-focus')?.addEventListener('click',e=>{if(e.target.id==='live-media-focus')closeFocus();});
+    document.addEventListener('click',async e=>{
+      const full=e.target.closest('.room-video-fullscreen');
+      if(full){const frame=full.closest('.room-video-frame'),video=frame?.querySelector('video');try{if(frame?.requestFullscreen)await frame.requestFullscreen();else if(video?.webkitEnterFullscreen)video.webkitEnterFullscreen();}catch(err){console.warn('Video fullscreen unavailable',err);}return;}
+      const sticker=e.target.closest('.room-sticker-message');
+      if(sticker){const overlay=document.getElementById('room-sticker-focus');if(overlay){const media=overlay.querySelector('.room-sticker-focus-media');media.replaceChildren();const clone=sticker.cloneNode(true);clone.removeAttribute('class');clone.style.cssText='max-width:88vw;max-height:82vh;width:auto;height:auto;object-fit:contain;border-radius:14px';if(clone.tagName==='VIDEO'){clone.controls=false;clone.autoplay=true;clone.loop=true;clone.muted=true;}media.appendChild(clone);overlay.hidden=false;}return;}
+      if(e.target.closest('[data-room-sticker-close]')){const overlay=document.getElementById('room-sticker-focus');if(overlay){overlay.hidden=true;overlay.querySelector('.room-sticker-focus-media')?.replaceChildren();}}
+    });
     window.addEventListener('beforeunload',cleanup);
   }
   function applyChatLockUI(){
@@ -286,7 +301,7 @@
           if(thumbnailPath){try{const thumbnail=await db.storage.from('joint-meeting-media').createSignedUrl(thumbnailPath,3600);if(!thumbnail.error)posterUrl=thumbnail.data?.signedUrl||'';else console.warn('JOINT meeting thumbnail URL could not be signed.',thumbnail.error);}catch(error){console.warn('JOINT meeting thumbnail URL could not be signed.',error);}}
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
-        else if(m.message_type==='video')content=url?`<video src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} controls playsinline preload="metadata"></video>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
+        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} controls playsinline preload="metadata"></video><button type="button" class="room-video-fullscreen" aria-label="View video fullscreen" title="Fullscreen">□</button></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else content=url?`<div class="room-audio-wrap"><button type="button" class="room-audio-play" data-room-audio-play="${esc(m.id)}" aria-label="Play voice note">▶</button><input class="room-audio-progress" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-progress="${esc(m.id)}" aria-label="Voice note progress"><span class="room-audio-clock">0:00 / 0:00</span><audio class="room-audio-source" src="${esc(url)}" preload="metadata"></audio><button type="button" class="room-audio-menu-button" data-room-audio-menu-toggle="${esc(m.id)}" aria-label="Voice note options">⋮</button><div class="room-audio-menu" data-room-audio-menu="${esc(m.id)}" hidden><button type="button" data-room-audio-download>Download voice note</button><label>Playback speed</label><div class="room-speed-options"><button type="button" data-room-audio-speed="1">1×</button><button type="button" data-room-audio-speed="1.25">1.25×</button><button type="button" data-room-audio-speed="1.5">1.5×</button><button type="button" data-room-audio-speed="2">2×</button></div><label>Start playback position</label><input class="room-audio-seek" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-seek><small data-room-audio-time>0:00</small></div></div>`:`<p class="muted room-media-error">Voice note unavailable${mediaError?': '+esc(mediaError):'. Signed URL was not returned.'}</p>`;
         const visibleBody=String(m.body||'').split(/\r?\n/).filter(line=>!line.trim().startsWith('JOINT_MEETING_THUMBNAIL::')).join('\n');if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;
       } else if(m.message_type==='link')content=`<p><a href="${esc(m.body||m.media_url||'#')}" target="_blank" rel="noopener">${esc(m.body||m.media_url||'Open link')}</a></p>`;
@@ -314,7 +329,9 @@
       if(!selected)return;
       activeRoomReplyId=selected.id;activeRoomReplyMessage=selected;
       updateRoomReplyContext();
-      $('room-chat-input')?.focus();
+      const prof=profiles[selected.user_id]||{},handle=String(prof.username||prof.display_name||selected.display_name||'member').trim().replace(/\\s+/g,'');
+      const input=$('room-chat-input');if(input){const mention='@'+handle;input.value=input.value.trim()?mention+' '+input.value:mention+' ';input.focus();}
+
       $('room-chat-form')?.scrollIntoView({behavior:'smooth',block:'nearest'});
     });
     target.querySelectorAll('[data-reaction-open]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reaction-picker="${CSS.escape(b.dataset.reactionOpen)}"]`);if(box)box.hidden=!box.hidden;});
