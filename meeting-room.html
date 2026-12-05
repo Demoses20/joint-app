@@ -72,6 +72,21 @@
 #live-media-grid .live-tile .tile-own-tools{display:none!important}
 @media(max-width:520px){#live-media-grid .live-tile{padding:7px!important;gap:5px}#live-media-grid .live-tile .live-media{height:clamp(95px,28vw,170px)}#live-media-grid .live-tile .live-tile-avatar{width:27px;height:27px;min-width:27px;flex-basis:27px}#live-media-grid .live-tile .live-tile-username{font-size:.78rem}}
 </style>
+
+<style id="joint-live-audio-activity">
+#live-media-grid .live-tile .live-audio-activity{position:absolute;z-index:3;left:50%;bottom:3px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:3px;height:4px;min-height:4px;margin:0;opacity:.28;pointer-events:none}
+#live-media-grid .live-tile .live-audio-activity i{display:block;width:4px;height:4px;border-radius:50%;background:#6732c7;transform:scale(.8);opacity:.65}
+#live-media-grid .live-tile .live-audio-activity i:nth-child(2){background:#e83d76}
+#live-media-grid .live-tile .live-audio-activity i:nth-child(3){background:#f0b83b}
+#live-media-grid .live-tile .live-audio-activity.is-active{opacity:1}
+#live-media-grid .live-tile .live-audio-activity.is-active i{animation:jointLiveDotPulse .72s ease-in-out infinite alternate}
+#live-media-grid .live-tile .live-audio-activity.is-active i:nth-child(2){animation-delay:.16s}
+#live-media-grid .live-tile .live-audio-activity.is-active i:nth-child(3){animation-delay:.32s}
+#live-media-grid .live-tile[data-audio-only="true"] .live-audio-activity{position:absolute;z-index:3;top:50%;left:50%;bottom:auto;transform:translate(-50%,-50%);height:10px;min-height:10px;padding:5px 7px;border-radius:20px;background:rgba(255,255,255,.88);box-shadow:0 1px 5px rgba(0,0,0,.16)}
+#live-media-grid .live-tile[data-audio-only="true"] .live-audio-activity i{width:5px;height:5px}
+@keyframes jointLiveDotPulse{from{transform:scale(.65);opacity:.45}to{transform:scale(1.35);opacity:1}}
+@media(prefers-reduced-motion:reduce){#live-media-grid .live-tile .live-audio-activity.is-active i{animation:none;opacity:1}}
+</style>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
 <nav class="main-nav" aria-label="Main navigation">
