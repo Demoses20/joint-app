@@ -261,10 +261,10 @@
         let posterUrl='',visibleBody=String(m.body||'');
         if(m.message_type==='video'){
           const marker='JOINT_MEETING_THUMBNAIL::';
-          const markerLine=visibleBody.split(/\\r?\\n/).find(line=>line.startsWith(marker));
+          const markerLine=visibleBody.split(/\r?\n/).find(line=>line.trim().startsWith(marker));
           const thumbnailPath=markerLine?markerLine.slice(marker.length).trim():'';
           if(thumbnailPath){try{const thumbnail=await db.storage.from('joint-meeting-media').createSignedUrl(thumbnailPath,3600);if(!thumbnail.error)posterUrl=thumbnail.data?.signedUrl||'';else console.warn('JOINT meeting thumbnail URL could not be signed.',thumbnail.error);}catch(error){console.warn('JOINT meeting thumbnail URL could not be signed.',error);}}
-          visibleBody=visibleBody.split(/\\r?\\n/).filter(line=>!line.startsWith(marker)).join('\\n');
+          visibleBody=visibleBody.split(/\r?\n/).filter(line=>!line.trim().startsWith(marker)).join('\n');
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else if(m.message_type==='video')content=url?`<video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} controls playsinline preload="metadata"></video>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
