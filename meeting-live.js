@@ -302,6 +302,66 @@
   }
   async function sendText(e){e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const result=await db.from('joint_meeting_room_messages').insert({meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body});if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}input.value='';setStatus('upload-status','');await loadMessages();}
   async function isMuted(){const r=await db.from('joint_meeting_live_participants').select('is_muted,is_kicked').eq('meeting_id',meetingId).eq('user_id',user.id).maybeSingle();if(r.data?.is_kicked){location.href='meetings.html';return true;}return !!r.data?.is_muted;}
+  async function createMeetingVideoThumbnail(file){
+    let objectUrl='';
+    try{
+      objectUrl=URL.createObjectURL(file);
+      return await new Promise(resolve=>{
+        const video=document.createElement('video');
+        let settled=false,capturing=false;
+        const timer=setTimeout(()=>finish(null),15000);
+        const finish=value=>{
+          if(settled)return;
+          settled=true;clearTimeout(timer);
+          try{video.pause();video.removeAttribute('src');video.load();}catch(_){}
+          resolve(value);
+        };
+        const capture=()=>{
+          if(settled||capturing||!video.videoWidth||!video.videoHeight||video.readyState<2)return;
+          capturing=true;
+          try{
+            const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+            canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+            const context=canvas.getContext('2d');
+            if(!context){capturing=false;return;}
+            context.drawImage(video,0,0,canvas.width,canvas.height);
+            canvas.toBlob(blob=>{
+              if(blob&&blob.size>1000)finish(blob);
+              else{capturing=false;}
+            },'image/jpeg',0.84);
+          }catch(error){capturing=false;console.warn('JOINT Android thumbnail frame capture failed.',error);}
+        };
+        video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');video.preload='auto';
+        ['loadeddata','canplay','seeked','timeupdate'].forEach(eventName=>video.addEventListener(eventName,capture));
+        video.addEventListener('error',()=>finish(null),{once:true});
+        video.addEventListener('loadedmetadata',()=>{
+          try{
+            if(Number.isFinite(video.duration)&&video.duration>0){
+              video.currentTime=Math.min(0.35,Math.max(0.05,video.duration*0.04));
+            }
+          }catch(_){}
+          // Muted playback prompts Android WebView to decode a real frame;
+          // seeking alone is not reliable on some device/codec combinations.
+          const playback=video.play();
+          if(playback&&typeof playback.catch==='function')playback.catch(()=>{});
+          if(typeof video.requestVideoFrameCallback==='function'){
+            video.requestVideoFrameCallback(()=>capture());
+          }
+          setTimeout(capture,500);
+        },{once:true});
+        video.src=objectUrl;video.load();
+      });
+    }catch(error){
+      console.warn('JOINT Android meeting thumbnail generation failed.',error);
+      return null;
+    }finally{
+      if(objectUrl)URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+
   async function sendFile(file,replyToId=null){
     if(!file)return;
     if(file.size>100*1024*1024){setStatus('upload-status','Files must be smaller than 100 MB. Try a shorter/smaller video.',true);return;}
