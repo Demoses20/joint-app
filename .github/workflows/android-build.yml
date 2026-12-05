@@ -72,7 +72,22 @@ jobs:
 
       # Preserve the existing debug APK build
       - name: Build debug APK
-        run: gradle -p android assembleDebug
+        run: |
+          set -euo pipefail
+          gradle_retry() {
+            local attempt=1 max_attempts=4
+            until "$@"; do
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "Gradle failed after ${max_attempts} attempts."
+                return 1
+              fi
+              local delay=$((attempt * 20))
+              echo "Gradle dependency/build request failed; retrying in ${delay}s (attempt ${attempt}/${max_attempts})."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          gradle_retry gradle -p android assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -99,7 +114,22 @@ jobs:
           JOINT_KEYSTORE_PASSWORD: ${{ secrets.JOINT_KEYSTORE_PASSWORD }}
           JOINT_KEY_ALIAS: ${{ secrets.JOINT_KEY_ALIAS }}
           JOINT_KEY_PASSWORD: ${{ secrets.JOINT_KEY_PASSWORD }}
-        run: gradle -p android bundleRelease
+        run: |
+          set -euo pipefail
+          gradle_retry() {
+            local attempt=1 max_attempts=4
+            until "$@"; do
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "Gradle failed after ${max_attempts} attempts."
+                return 1
+              fi
+              local delay=$((attempt * 20))
+              echo "Gradle dependency/build request failed; retrying in ${delay}s (attempt ${attempt}/${max_attempts})."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          gradle_retry gradle -p android bundleRelease
 
       - name: Upload signed release AAB
         uses: actions/upload-artifact@v4
