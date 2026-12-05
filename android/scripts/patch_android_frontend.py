@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V6 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V7 */"
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -374,29 +374,49 @@ def patch_meeting_live(path: Path) -> None:
       objectUrl=URL.createObjectURL(file);
       return await new Promise(resolve=>{
         const video=document.createElement('video');
-        let settled=false;
-        const timer=setTimeout(()=>finish(null),9000);
+        let settled=false,capturing=false;
+        const timer=setTimeout(()=>finish(null),15000);
         const finish=value=>{
           if(settled)return;
           settled=true;clearTimeout(timer);
           try{video.pause();video.removeAttribute('src');video.load();}catch(_){}
           resolve(value);
         };
-        video.muted=true;video.playsInline=true;video.preload='auto';
-        video.addEventListener('loadeddata',()=>{
+        const capture=()=>{
+          if(settled||capturing||!video.videoWidth||!video.videoHeight||video.readyState<2)return;
+          capturing=true;
           try{
-            if(!video.videoWidth||!video.videoHeight)return finish(null);
             const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
             const canvas=document.createElement('canvas');
             canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
             canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
             const context=canvas.getContext('2d');
-            if(!context)return finish(null);
+            if(!context){capturing=false;return;}
             context.drawImage(video,0,0,canvas.width,canvas.height);
-            canvas.toBlob(blob=>finish(blob),'image/jpeg',0.82);
-          }catch(_){finish(null);}
-        },{once:true});
+            canvas.toBlob(blob=>{
+              if(blob&&blob.size>1000)finish(blob);
+              else{capturing=false;}
+            },'image/jpeg',0.84);
+          }catch(error){capturing=false;console.warn('JOINT Android thumbnail frame capture failed.',error);}
+        };
+        video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');video.preload='auto';
+        ['loadeddata','canplay','seeked','timeupdate'].forEach(eventName=>video.addEventListener(eventName,capture));
         video.addEventListener('error',()=>finish(null),{once:true});
+        video.addEventListener('loadedmetadata',()=>{
+          try{
+            if(Number.isFinite(video.duration)&&video.duration>0){
+              video.currentTime=Math.min(0.35,Math.max(0.05,video.duration*0.04));
+            }
+          }catch(_){}
+          // Muted playback prompts Android WebView to decode a real frame;
+          // seeking alone is not reliable on some device/codec combinations.
+          const playback=video.play();
+          if(playback&&typeof playback.catch==='function')playback.catch(()=>{});
+          if(typeof video.requestVideoFrameCallback==='function'){
+            video.requestVideoFrameCallback(()=>capture());
+          }
+          setTimeout(capture,500);
+        },{once:true});
         video.src=objectUrl;video.load();
       });
     }catch(error){
@@ -408,6 +428,7 @@ def patch_meeting_live(path: Path) -> None:
   }
 
 '''
+
     text = require_replace(text, "  async function sendFile(file,replyToId=null){", helper + "  async function sendFile(file,replyToId=null){", "meeting thumbnail helper")
     old_start = '''    let uploadedPath=null;
     try{'''
