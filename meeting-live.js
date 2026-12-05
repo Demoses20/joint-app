@@ -253,80 +253,6 @@
     const chatRows=rows.filter(m=>m.message_type!=='link');const roots=chatRows.filter(m=>!m.reply_to_message_id), replies=chatRows.filter(m=>m.reply_to_message_id);
     const reactionChoices=[['👍','Up like'],['👎','Down like'],['❤️','Love'],['🗳️','Vote'],['😡','Angry'],['😊','Happy'],['😂','Laugh'],['😢','Cry'],['🫂','Care']];
     const reactionsFor=m=>{const list=reactions.filter(x=>String(x.message_id)===String(m.id));const counts=reactionChoices.map(([emoji,label])=>{const matching=list.filter(x=>x.reaction===emoji);return matching.length?`<button type="button" class="room-reaction-count ${matching.some(x=>x.user_id===user.id)?'is-mine':''}" data-react="${esc(m.id)}" data-emoji="${emoji}" title="${label}">${emoji} <span>${matching.length}</span></button>`:''}).join('');return `<div class="room-reactions"><button type="button" class="room-reaction-open secondary" data-reaction-open="${esc(m.id)}" aria-label="React to message" title="Add reaction">＋</button><div class="room-reaction-picker" data-reaction-picker="${esc(m.id)}" hidden>${reactionChoices.map(([emoji,label])=>`<button type="button" data-react="${esc(m.id)}" data-emoji="${emoji}" title="${label}" aria-label="${label}">${emoji}</button>`).join('')}</div>${counts}</div>`;};
-    // Older Android meeting-room uploads may contain the video object but no
-    // JOINT_MEETING_THUMBNAIL metadata. Build a poster from the actual signed
-    // video URL on the website so those existing messages show a real frame.
-    const meetingVideoPosterCache=new Map();
-    const createMeetingVideoPosterFromUrl=async videoUrl=>{
-      if(!videoUrl)return '';
-      if(meetingVideoPosterCache.has(videoUrl))return meetingVideoPosterCache.get(videoUrl);
-      const task=new Promise(resolve=>{
-        const video=document.createElement('video');
-        let settled=false,capturing=false;
-        const timer=setTimeout(()=>finish(''),12000);
-        const finish=poster=>{
-          if(settled)return;
-          settled=true;clearTimeout(timer);
-          try{video.pause();video.removeAttribute('src');video.load();}catch(_){}
-          resolve(poster||'');
-        };
-        const capture=()=>{
-          if(settled||capturing||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
-          capturing=true;
-          try{
-            const scale=Math.min(1,720/video.videoWidth,405/video.videoHeight);
-            const canvas=document.createElement('canvas');
-            canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
-            canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
-            const context=canvas.getContext('2d');
-            if(!context){finish('');return;}
-            context.drawImage(video,0,0,canvas.width,canvas.height);
-            canvas.toBlob(blob=>{
-              if(blob&&blob.size>1000)finish(URL.createObjectURL(blob));
-              else{capturing=false;}
-            },'image/jpeg',0.86);
-          }catch(error){
-            console.warn('JOINT meeting poster frame could not be captured (video CORS/codec may prevent canvas access).',error);
-            finish('');
-          }
-        };
-        video.muted=true;
-        video.defaultMuted=true;
-        video.playsInline=true;
-        video.autoplay=true;
-        video.preload='auto';
-        // Set CORS mode before src so a same-origin-authorized Supabase object
-        // can be drawn to canvas without tainting it.
-        video.crossOrigin='anonymous';
-        video.setAttribute('crossorigin','anonymous');
-        video.setAttribute('playsinline','');
-        video.setAttribute('webkit-playsinline','');
-        ['loadeddata','canplay','seeked','timeupdate','playing'].forEach(eventName=>{
-          video.addEventListener(eventName,capture);
-        });
-        video.addEventListener('error',()=>finish(''),{once:true});
-        video.addEventListener('loadedmetadata',()=>{
-          try{
-            if(Number.isFinite(video.duration)&&video.duration>0){
-              video.currentTime=Math.min(0.6,Math.max(0.12,video.duration*0.06));
-            }
-          }catch(_){}
-          const playback=video.play();
-          if(playback&&typeof playback.catch==='function')playback.catch(()=>{});
-          if(typeof video.requestVideoFrameCallback==='function'){
-            video.requestVideoFrameCallback(()=>capture());
-          }
-          setTimeout(capture,450);
-        },{once:true});
-        video.src=videoUrl;
-        video.load();
-      });
-      meetingVideoPosterCache.set(videoUrl,task);
-      const poster=await task;
-      if(!poster)meetingVideoPosterCache.delete(videoUrl);
-      return poster;
-    };
-
     const contentFor=async m=>{
       const prof=profiles[m.user_id]||{},name=prof.display_name||prof.username||m.display_name||'JOINT member';let content='';
       if(m.message_type==='text')content=`<p class="room-post-body">${esc(m.body||'')}</p>`;
@@ -337,10 +263,11 @@
           const marker='JOINT_MEETING_THUMBNAIL::';
           const markerLine=visibleBody.split(/\r?\n/).find(line=>line.trim().startsWith(marker));
           const thumbnailPath=markerLine?markerLine.slice(marker.length).trim():'';
-          if(thumbnailPath){try{const thumbnail=await db.storage.from('joint-meeting-media').createSignedUrl(thumbnailPath,3600);if(!thumbnail.error)posterUrl=thumbnail.data?.signedUrl||'';else console.warn('JOINT meeting thumbnail URL could not be signed.',thumbnail.error);}catch(error){console.warn('JOINT meeting thumbnail URL could not be signed.',error);}}
-          // Backfill display for app-uploaded videos that predate thumbnail metadata.
-          // Also handles metadata whose thumbnail object was not uploaded successfully.
-          if(!posterUrl&&url)posterUrl=await createMeetingVideoPosterFromUrl(url);
+          if(thumbnailPath)posterUrl=await getMeetingPosterObjectUrl(thumbnailPath);
+          // Older Android uploads may have no usable poster object. Download the
+          // video through the authenticated Storage client and capture a real frame
+          // locally, avoiding signed-URL canvas/CORS restrictions.
+          if(!posterUrl&&m.media_path)posterUrl=await generateMeetingPosterFromStoredVideo(m.media_path);
           visibleBody=visibleBody.split(/\r?\n/).filter(line=>!line.trim().startsWith(marker)).join('\n');
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
@@ -379,6 +306,85 @@
   }
   async function sendText(e){e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const result=await db.from('joint_meeting_room_messages').insert({meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body});if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}input.value='';setStatus('upload-status','');await loadMessages();}
   async function isMuted(){const r=await db.from('joint_meeting_live_participants').select('is_muted,is_kicked').eq('meeting_id',meetingId).eq('user_id',user.id).maybeSingle();if(r.data?.is_kicked){location.href='meetings.html';return true;}return !!r.data?.is_muted;}
+
+  // Meeting-room video poster support. Downloading through Supabase Storage avoids
+  // cross-origin canvas restrictions that can leave Android-uploaded videos black.
+  const meetingPosterObjectUrls=new Map();
+  async function createMeetingVideoThumbnail(file){
+    let objectUrl='';
+    try{
+      objectUrl=URL.createObjectURL(file);
+      return await new Promise(resolve=>{
+        const video=document.createElement('video');let settled=false,capturing=false;
+        const timer=setTimeout(()=>finish(null),18000);
+        const finish=value=>{
+          if(settled)return;settled=true;clearTimeout(timer);
+          try{video.pause();video.removeAttribute('src');video.load();}catch(_){}
+          resolve(value);
+        };
+        const capture=()=>{
+          if(settled||capturing||!video.videoWidth||!video.videoHeight||video.readyState<2)return;
+          capturing=true;
+          try{
+            const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+            canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+            const context=canvas.getContext('2d');
+            if(!context){capturing=false;return;}
+            context.drawImage(video,0,0,canvas.width,canvas.height);
+            canvas.toBlob(blob=>{
+              if(blob&&blob.size>1000)finish(blob);
+              else{capturing=false;}
+            },'image/jpeg',0.84);
+          }catch(error){capturing=false;console.warn('JOINT meeting video frame capture failed.',error);}
+        };
+        video.muted=true;video.defaultMuted=true;video.playsInline=true;
+        video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
+        video.preload='auto';
+        ['loadeddata','canplay','seeked','timeupdate'].forEach(type=>video.addEventListener(type,capture));
+        video.addEventListener('error',()=>finish(null),{once:true});
+        video.addEventListener('loadedmetadata',()=>{
+          try{
+            if(Number.isFinite(video.duration)&&video.duration>0)
+              video.currentTime=Math.min(0.8,Math.max(0.15,video.duration*0.08));
+          }catch(_){}
+          const playback=video.play();if(playback?.catch)playback.catch(()=>{});
+          if(typeof video.requestVideoFrameCallback==='function')video.requestVideoFrameCallback(capture);
+          setTimeout(capture,700);
+        },{once:true});
+        video.src=objectUrl;video.load();
+      });
+    }catch(error){console.warn('JOINT meeting video thumbnail generation failed.',error);return null;}
+    finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}
+  }
+  async function getMeetingPosterObjectUrl(path){
+    if(!path||!db?.storage)return '';
+    if(meetingPosterObjectUrls.has(path))return meetingPosterObjectUrls.get(path);
+    try{
+      const result=await db.storage.from('joint-meeting-media').download(path);
+      if(result.error||!result.data){console.warn('JOINT meeting poster download failed.',path,result.error);return '';}
+      const objectUrl=URL.createObjectURL(result.data);
+      meetingPosterObjectUrls.set(path,objectUrl);
+      return objectUrl;
+    }catch(error){console.warn('JOINT meeting poster download failed.',path,error);return '';}
+  }
+  async function generateMeetingPosterFromStoredVideo(path){
+    if(!path||!db?.storage)return '';
+    const cacheKey='generated:'+path;
+    if(meetingPosterObjectUrls.has(cacheKey))return meetingPosterObjectUrls.get(cacheKey);
+    try{
+      const result=await db.storage.from('joint-meeting-media').download(path);
+      if(result.error||!result.data){console.warn('JOINT meeting video download for poster failed.',path,result.error);return '';}
+      const thumbnail=await createMeetingVideoThumbnail(result.data);
+      if(!thumbnail)return '';
+      const objectUrl=URL.createObjectURL(thumbnail);
+      meetingPosterObjectUrls.set(cacheKey,objectUrl);
+      return objectUrl;
+    }catch(error){console.warn('JOINT meeting video poster generation failed.',path,error);return '';}
+  }
+
+  window.addEventListener('pagehide',()=>{for(const value of meetingPosterObjectUrls.values()){try{URL.revokeObjectURL(value);}catch(_){}}meetingPosterObjectUrls.clear();},{once:true});
   async function sendFile(file,replyToId=null){
     if(!file)return;
     if(file.size>100*1024*1024){setStatus('upload-status','Files must be smaller than 100 MB. Try a shorter/smaller video.',true);return;}
