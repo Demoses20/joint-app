@@ -59,6 +59,19 @@
 #room-chat-log .room-reply-composer form{display:flex!important;flex-direction:column!important;gap:8px!important;width:100%!important}
 #room-chat-log .room-reply-composer textarea{width:100%!important;max-width:100%!important;min-width:0!important}
 </style><script defer src="./joint-error-handler.js"></script>
+
+<style id="joint-compact-live-participant-cards">
+#live-media-grid .live-tile{position:relative;display:flex;flex-direction:column;gap:7px;padding:9px!important;min-width:0;overflow:hidden}
+#live-media-grid .live-tile .live-media{order:1;width:100%;height:clamp(105px,27vw,220px);max-height:220px;object-fit:cover;border-radius:12px;margin:0;background:#100d19}
+#live-media-grid .live-tile .live-tile-identity{order:2;display:flex;align-items:center;gap:8px;min-width:0;padding:1px 2px}
+#live-media-grid .live-tile .live-tile-avatar{width:30px;height:30px;min-width:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#7540d7,#32116d);color:#fff;font-size:13px;font-weight:850;border:2px solid rgba(255,255,255,.9)}
+#live-media-grid .live-tile .live-tile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+#live-media-grid .live-tile .live-tile-username{display:block;min-width:0;margin:0!important;color:#fff;font-size:.86rem;line-height:1.25;font-weight:800;overflow-wrap:anywhere}
+#live-media-grid .live-tile .tile-admin-tools{order:3;display:flex;justify-content:flex-end;margin:0;padding-top:2px}
+#live-media-grid .live-tile .tile-admin-tools button{min-height:27px;padding:3px 10px;border-radius:8px;background:#fff0f2;color:#b4233d;border:1px solid #ffc6d0;font-size:.76rem;font-weight:800}
+#live-media-grid .live-tile .tile-own-tools{display:none!important}
+@media(max-width:520px){#live-media-grid .live-tile{padding:7px!important;gap:5px}#live-media-grid .live-tile .live-media{height:clamp(95px,28vw,170px)}#live-media-grid .live-tile .live-tile-avatar{width:27px;height:27px;min-width:27px;flex-basis:27px}#live-media-grid .live-tile .live-tile-username{font-size:.78rem}}
+</style>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
 <nav class="main-nav" aria-label="Main navigation">
