@@ -170,7 +170,7 @@
     channel.on('broadcast',{event:'chat-lock'},({payload})=>{if(typeof payload?.locked==='boolean'){chatLocked=payload.locked;meeting.chat_locked=chatLocked;applyChatLockUI();}});
     channel.on('broadcast',{event:'participant-hello'},async ({payload})=>{if(payload?.user_id&&payload.user_id!==user.id&&localStream&&user.id.localeCompare(payload.user_id)<0) await makeOffer(payload.user_id);});
     channel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'joint_meeting_live_participants',filter:'meeting_id=eq.'+meetingId},payload=>{
-      const row=payload.new;if(row?.user_id){if(typeof row.is_muted==='boolean'){micStates.set(row.user_id,!row.is_muted);const tile=$('live-media-grid')?.querySelector(`[data-video-user="${CSS.escape(row.user_id)}"]`);updateLiveAudioActivity(tile,row.user_id,remoteStreams.get(row.user_id));}if(row.user_id!==user.id&&(row.left_at||row.is_kicked))removeRemoteMeetingParticipant(row.user_id);}
+      const row=payload.new;if(row?.user_id){if(row.is_muted===true){micStates.set(row.user_id,false);const tile=$('live-media-grid')?.querySelector(`[data-video-user="${CSS.escape(row.user_id)}"]`);updateLiveAudioActivity(tile,row.user_id,remoteStreams.get(row.user_id));}if(row.user_id!==user.id&&(row.left_at||row.is_kicked))removeRemoteMeetingParticipant(row.user_id);}
     });
     channel.on('postgres_changes',{event:'DELETE',schema:'public',table:'joint_meeting_live_participants',filter:'meeting_id=eq.'+meetingId},payload=>{
       const row=payload.old;if(row?.user_id&&row.user_id!==user.id)removeRemoteMeetingParticipant(row.user_id);
@@ -205,7 +205,7 @@
     let profiles={}; if(ids.length){const pr=await db.from('joint_profiles').select('id,display_name,avatar_url,photo_url,username').in('id',ids);(pr.data||[]).forEach(p=>{profiles[p.id]=p;profileCache.set(p.id,p);});}
     target.innerHTML=rows.map(row=>{const p=profiles[row.user_id]||{},name=p.display_name||p.username||row.display_name||'JOINT member',avatar=p.avatar_url||p.photo_url||row.avatar_url,href='member-profile.html?id='+encodeURIComponent(row.user_id);return `<article class="participant" data-member="${esc(row.user_id)}"><a class="participant-profile-link" href="${href}" aria-label="Open ${esc(name)} profile">${avatar?`<img src="${esc(avatar)}" alt="${esc(name)} profile picture">`:'<span style="font-size:28px">👤</span>'}</a><a class="participant-name-link" href="${href}"><strong>${esc(name)}${row.user_id===meeting.host_id?' · Host':''}</strong></a><div class="muted">${row.is_muted?'🔇 Muted':'🟢 Joined'}${row.user_id===user.id?' · You':''}</div>${host&&row.user_id!==user.id?`<div class="post-tools"><button type="button" class="secondary" data-mute="${esc(row.user_id)}">${row.is_muted?'Unmute':'Mute'}</button><button type="button" class="danger" data-kick="${esc(row.user_id)}">Remove</button></div>`:''}</article>`;}).join('')||'<p>No participants yet.</p>';
     target.querySelectorAll('[data-mute]').forEach(b=>b.onclick=()=>moderate(b.dataset.mute,'mute',b));target.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>moderate(b.dataset.kick,'kick',b));
-    const grid=$('live-media-grid'); if(grid){ensureLocalTile();const existing=new Set([...grid.querySelectorAll('[data-video-user]')].map(x=>x.dataset.videoUser)); for(const row of rows){if(row.user_id===user.id||existing.has(row.user_id))continue; const stream=remoteStreams.get(row.user_id);if(stream)addRemoteVideo(row.user_id,stream,profiles[row.user_id]?.display_name||row.display_name||'Participant');} rows.forEach(row=>{micStates.set(row.user_id,!row.is_muted);const tile=grid.querySelector(`[data-video-user="${CSS.escape(row.user_id)}"]`);if(tile){participantIdentity(tile,row.user_id,profiles[row.user_id]?.username||profiles[row.user_id]?.display_name||row.display_name||'Participant');const tools=tile.querySelector('.tile-admin-tools');if(tools)tools.remove();if(host&&row.user_id!==user.id){const actions=document.createElement('div');actions.className='tile-admin-tools';actions.innerHTML=`<button type="button" class="danger" data-tile-kick="${esc(row.user_id)}">Remove</button>`;tile.append(actions);actions.querySelector('[data-tile-kick]').onclick=()=>moderate(row.user_id,'kick',actions.querySelector('[data-tile-kick]'));}}});}
+    const grid=$('live-media-grid'); if(grid){ensureLocalTile();const existing=new Set([...grid.querySelectorAll('[data-video-user]')].map(x=>x.dataset.videoUser)); for(const row of rows){if(row.user_id===user.id||existing.has(row.user_id))continue; const stream=remoteStreams.get(row.user_id);if(stream)addRemoteVideo(row.user_id,stream,profiles[row.user_id]?.display_name||row.display_name||'Participant');} rows.forEach(row=>{if(!micStates.has(row.user_id))micStates.set(row.user_id,!row.is_muted);const tile=grid.querySelector(`[data-video-user="${CSS.escape(row.user_id)}"]`);if(tile){participantIdentity(tile,row.user_id,profiles[row.user_id]?.username||profiles[row.user_id]?.display_name||row.display_name||'Participant');const tools=tile.querySelector('.tile-admin-tools');if(tools)tools.remove();if(host&&row.user_id!==user.id){const actions=document.createElement('div');actions.className='tile-admin-tools';actions.innerHTML=`<button type="button" class="danger" data-tile-kick="${esc(row.user_id)}">Remove</button>`;tile.append(actions);actions.querySelector('[data-tile-kick]').onclick=()=>moderate(row.user_id,'kick',actions.querySelector('[data-tile-kick]'));}}});}
   }
   async function moderate(id,action,button){
     if(!host)return; const label=action==='kick'?'Remove this member from the meeting?':'Change this member’s microphone mute status?';if(!(await window.jointConfirm(label)))return;button.disabled=true;
@@ -496,12 +496,18 @@
   function updateLiveAudioActivity(tile,id,stream){
     if(!tile)return;
     const tracks=stream?.getAudioTracks?.()||[];
-    const micOn=micStates.has(id)?micStates.get(id):tracks.some(t=>t.readyState==='live'&&t.enabled);
+    // For the local participant, the live MediaStream track is authoritative.
+    // For remote participants, use the latest mic-state broadcast.
+    const micOn=id===user?.id
+      ? tracks.some(t=>t.readyState==='live'&&t.enabled)
+      : (micStates.has(id)?micStates.get(id):tracks.some(t=>t.readyState==='live'&&t.enabled));
     const videoTracks=stream?.getVideoTracks?.()||[];
     const hasVideo=videoTracks.some(t=>t.readyState==='live'&&t.enabled);
     tile.dataset.audioOnly=String(!hasVideo);
     const indicator=tile.querySelector('.live-audio-activity');
     if(indicator){
+      // Fully remove the dots while muted; do not leave dim/inactive dots visible.
+      indicator.hidden=!micOn;
       indicator.classList.toggle('is-active',!!micOn);
       indicator.setAttribute('aria-label',micOn?'Microphone active':'Microphone muted');
       indicator.title=micOn?'Microphone active':'Microphone muted';
