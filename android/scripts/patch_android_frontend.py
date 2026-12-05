@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V8 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V7 */"
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -429,17 +429,8 @@ def patch_meeting_live(path: Path) -> None:
 
 '''
 
-    # Newer website ZIPs already contain the upload metadata changes. Add
-    # only the Android frame-extraction helper if it is not already present.
     if "async function createMeetingVideoThumbnail(file)" not in text:
-        text = require_replace(
-            text,
-            "  async function sendFile(file,replyToId=null){",
-            helper + "  async function sendFile(file,replyToId=null){",
-            "meeting thumbnail helper",
-        )
-
-    # Accept the exact shared website implementation as already patched.
+        text = require_replace(text, "  async function sendFile(file,replyToId=null){", helper + "  async function sendFile(file,replyToId=null){", "meeting thumbnail helper")
     if "let uploadedPath=null,uploadedThumbnailPath=null;" not in text:
         old_start = '''    let uploadedPath=null;
     try{'''
@@ -468,14 +459,15 @@ def patch_meeting_live(path: Path) -> None:
       const messageBody=[file.name||'Video',uploadedThumbnailPath?'JOINT_MEETING_THUMBNAIL::'+uploadedThumbnailPath:''].filter(Boolean).join('\n');
       const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body:messageBody};if(replyToId)payload.reply_to_message_id=replyToId;
 '''
-    if "uploadedThumbnailPath" not in text or "JOINT_MEETING_THUMBNAIL::" not in text:
+    if "uploadedThumbnailPath?'JOINT_MEETING_THUMBNAIL::'+uploadedThumbnailPath" not in text:
         text = require_replace(text, old_upload, new_upload, "meeting upload thumbnail metadata")
-    old_catch = "}catch(e){if(uploadedPath){try{await db.storage.from('joint-meeting-media').remove([uploadedPath]);}catch(_){}}console.error('JOINT room media upload failed',e);"
-    new_catch = "}catch(e){const cleanupPaths=[uploadedPath,uploadedThumbnailPath].filter(Boolean);if(cleanupPaths.length){try{await db.storage.from('joint-meeting-media').remove(cleanupPaths);}catch(_){}}console.error('JOINT room media upload failed',e);"
-    if "cleanupPaths=[uploadedPath,uploadedThumbnailPath]" not in text:
+    if "const cleanupPaths=[uploadedPath,uploadedThumbnailPath].filter(Boolean)" not in text:
+        old_catch = "}catch(e){if(uploadedPath){try{await db.storage.from('joint-meeting-media').remove([uploadedPath]);}catch(_){}}console.error('JOINT room media upload failed',e);"
+        new_catch = "}catch(e){const cleanupPaths=[uploadedPath,uploadedThumbnailPath].filter(Boolean);if(cleanupPaths.length){try{await db.storage.from('joint-meeting-media').remove(cleanupPaths);}catch(_){}}console.error('JOINT room media upload failed',e);"
         text = require_replace(text, old_catch, new_catch, "meeting upload cleanup")
-    old_sign = "if(!url&&m.media_url)url=m.media_url;\n        if(m.message_type==='image')"
-    new_sign = r'''if(!url&&m.media_url)url=m.media_url;
+    if "let posterUrl=" not in text:
+        old_sign = "if(!url&&m.media_url)url=m.media_url;\n        if(m.message_type==='image')"
+        new_sign = r'''if(!url&&m.media_url)url=m.media_url;
         let posterUrl='';
         if(m.message_type==='video'){
           const marker='JOINT_MEETING_THUMBNAIL::';
@@ -490,7 +482,6 @@ def patch_meeting_live(path: Path) -> None:
           }
         }
         if(m.message_type==='image')'''
-    if "let posterUrl" not in text or "JOINT_MEETING_THUMBNAIL::" not in text:
         text = require_replace(text, old_sign, new_sign, "meeting thumbnail signing")
     # Match the actual video element inside the meeting video renderer rather
     # than relying on one exact attribute order. The website may already have
@@ -528,7 +519,7 @@ def patch_meeting_live(path: Path) -> None:
     text = text[:match.start(2)] + updated_markup + text[match.end(2):]
     old_body = '''if(m.body&&m.body!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(m.body)}</p>`;'''
     new_body = r'''const visibleBody=String(m.body||'').split(/\r?\n/).filter(line=>!line.startsWith('JOINT_MEETING_THUMBNAIL::')).join('\n');if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;'''
-    if "visibleBody=visibleBody.split(/\\r?\\n/)" not in text and "JOINT_MEETING_THUMBNAIL::" not in text:
+    if "visibleBody=visibleBody.split" not in text and "JOINT_MEETING_THUMBNAIL::" not in text:
         text = require_replace(text, old_body, new_body, "meeting thumbnail marker display")
     path.write_text(MARKER + "\n" + text, encoding="utf-8")
 
