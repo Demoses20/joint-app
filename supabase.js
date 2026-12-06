@@ -394,6 +394,7 @@
     };
     window.addEventListener('scroll', () => writePosition(false), { passive: true });
     window.addEventListener('pagehide', () => writePosition(true));
+    window.addEventListener('beforeunload', () => writePosition(true));
     try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
     if (!saved || Date.now() - Number(saved.at || 0) >= 12 * 60 * 60 * 1000) return;
 
@@ -416,7 +417,7 @@
     const beginRestore = () => {
       requestAnimationFrame(() => requestAnimationFrame(restore));
     };
-    window.addEventListener('pageshow', (event) => { if (!event.persisted) beginRestore(); });
+    window.addEventListener('pageshow', beginRestore);
     if (document.readyState === 'complete') beginRestore();
     else window.addEventListener('load', beginRestore, { once: true });
     // Retry as data arrives after DOMContentLoaded (feed and chat are async).
