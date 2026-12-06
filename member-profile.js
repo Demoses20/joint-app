@@ -356,13 +356,15 @@
         } catch (e) { commentList.innerHTML = ''; const msg = document.createElement('p'); msg.className = 'mp-muted'; msg.textContent = 'Comments could not be loaded: ' + e.message; commentList.append(msg); }
       }
       // Realtime keeps comments and nested replies current while this panel is open.
-      let commentRefreshTimer=null, commentRealtimeChannel=null, commentRefreshBusy=false;
+      let commentRefreshTimer=null, commentRealtimeChannel=null, commentRefreshBusy=false, commentRowsSignature='';
+      const readCommentSignature=async()=>{const {data,error}=await client.from('joint_comments').select('id,content,created_at,parent_comment_id').eq('post_id',post.id).order('created_at',{ascending:false});if(error)throw error;return (data||[]).map(r=>[r.id,r.content,r.created_at,r.parent_comment_id||''].join('|')).join('\n');};
       const startCommentAutoRefresh=async()=>{
         if(commentRefreshTimer)return;
+        try{commentRowsSignature=await readCommentSignature()}catch(_){}
         const refresh=async()=>{
           if(commentRefreshBusy||commentPanel.hidden||!commentPanel.isConnected)return;
           commentRefreshBusy=true;const top=commentList.scrollTop;
-          try{await loadComments();commentList.scrollTop=top;}catch(e){console.warn('Member profile live comments refresh failed:',e.message)}
+          try{const nextSignature=await readCommentSignature();if(nextSignature!==commentRowsSignature){commentRowsSignature=nextSignature;await loadComments();commentList.scrollTop=top;}}catch(e){console.warn('Member profile live comments refresh failed:',e.message)}
           finally{commentRefreshBusy=false;}
         };
         try{commentRealtimeChannel=client.channel('joint-member-comments-'+String(post.id)+'-'+Math.random().toString(36).slice(2))

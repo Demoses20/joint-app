@@ -821,15 +821,17 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           } catch(err){const msg=document.createElement('p');msg.textContent='Could not load comments: '+err.message;commentList.appendChild(msg);}
         };
         // Keep an open post's complete comment/reply thread live across sessions.
-        let commentRefreshTimer=null, commentRealtimeChannel=null, commentRefreshBusy=false;
+        let commentRefreshTimer=null, commentRealtimeChannel=null, commentRefreshBusy=false, commentRowsSignature='';
+        const readCommentSignature=async(c)=>{const {data,error}=await c.from('joint_comments').select('id,content,created_at,parent_comment_id').eq('post_id',post.id).order('created_at',{ascending:false});if(error)throw error;return (data||[]).map(r=>[r.id,r.content,r.created_at,r.parent_comment_id||''].join('|')).join('\n');};
         const startCommentAutoRefresh=async()=>{
           if(commentRefreshTimer)return;
           const c=await getClient();
+          try{commentRowsSignature=await readCommentSignature(c)}catch(_){}
           const refresh=async()=>{
             if(commentRefreshBusy||commentPanel.hidden||!commentPanel.isConnected)return;
             commentRefreshBusy=true;
             const top=commentList.scrollTop;
-            try{await loadComments();commentList.scrollTop=top;}catch(e){console.warn('Live post comments refresh failed:',e.message)}
+            try{const nextSignature=await readCommentSignature(c);if(nextSignature!==commentRowsSignature){commentRowsSignature=nextSignature;await loadComments();commentList.scrollTop=top;}}catch(e){console.warn('Live post comments refresh failed:',e.message)}
             finally{commentRefreshBusy=false;}
           };
           try{

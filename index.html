@@ -396,7 +396,51 @@ giftPin.value='';giftPinPrompt.hidden=true;giftPinPrompt.style.display='none';co
 
 }
 function interestScore(p){const words=currentInterests.map(x=>String(x).trim().toLowerCase()).filter(x=>x.length>1);const hay=[p.text,p.category,p.role,p.authorInterests].join(" ").toLowerCase();return words.reduce((n,w)=>n+(hay.includes(w)?1:0),0)}
+// Keep Home-feed comment and reply counts synchronized without rebuilding posts on every poll.
+let homeCommentsRefreshTimer=null,homeCommentsRefreshBusy=false,homeCommentsSignature='';
+async function refreshHomeComments(){
+ if(homeCommentsRefreshBusy||!client||!remotePosts.length||document.visibilityState==='hidden')return;
+ homeCommentsRefreshBusy=true;
+ try{
+  const ids=remotePosts.map(p=>p.id).filter(Boolean);if(!ids.length)return;
+  const {data,error}=await client.from("joint_comments").select("id,post_id,user_id,content,created_at,parent_comment_id").in("post_id",ids).order("created_at",{ascending:false});
+  if(error)throw error;
+  const rows=data||[],signature=rows.map(r=>[r.id,r.post_id,r.content,r.created_at,r.parent_comment_id||""].join("|")).join("\n");
+  if(signature===homeCommentsSignature)return;
+  const hadSnapshot=homeCommentsSignature!=='';homeCommentsSignature=signature;
+  if(!hadSnapshot){
+   // First snapshot establishes a baseline; initial feed rendering already has its own data.
+   return;
+  }
+  await loadSocialState(ids);
+  // Patch only comment counters and already-open comment lists. Post cards,
+  // media, composers and the page scroll position are never rebuilt by polling.
+  for(const post of remotePosts){
+   const card=document.querySelector('.post[data-post-id="'+CSS.escape(String(post.id))+'"]');
+   if(!card)continue;
+   const countNode=card.querySelectorAll('.actions .action-count')[1];
+   if(countNode)countNode.textContent=compactCount(commentCounts[post.id]||0);
+   const section=card.querySelector('.comments.open'),list=section?.querySelector('.comment-list');
+   if(!list)continue;
+   const listTop=list.scrollTop,rows=commentRows[post.id]||[],byParent=new Map();
+   for(const row of rows){const key=row.parentCommentId||null;if(!byParent.has(key))byParent.set(key,[]);byParent.get(key).push(row)}
+   const fragment=document.createDocumentFragment();
+   const appendThread=(parentId,depth=0)=>{for(const row of byParent.get(parentId)||[]){const node=makeCommentNode(row,depth,row.id);node.dataset.commentId=String(row.id);fragment.appendChild(node);appendThread(row.id,depth+1)}};
+   appendThread(null,0);
+   if(!rows.length){const empty=el('p','No comments yet. Start the conversation.','meta');fragment.appendChild(empty)}
+   list.replaceChildren(fragment);list.scrollTop=listTop;
+  }
+ }catch(error){console.warn("JOINT Home comments refresh failed:",error.message||error)}
+ finally{homeCommentsRefreshBusy=false;}
+}
+function startHomeCommentsAutoRefresh(){
+ if(homeCommentsRefreshTimer)return;
+ homeCommentsRefreshTimer=window.setInterval(refreshHomeComments,5000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==='visible')refreshHomeComments()});
+}
+
 function render(){
+ if(client&&remotePosts.length)startHomeCommentsAutoRefresh();
  const root=$("feed");
  // Preserve the user's exact feed position across pagination/re-renders.
  // Use the first visible post as an anchor instead of a stale absolute scrollY.
@@ -502,7 +546,7 @@ const homePreloadCache=new Set(),homePreloadElements=[];
  const feedSentinel=$("feed-load-sentinel");if(feedSentinel&&"IntersectionObserver" in window){const feedObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)&&count<remotePosts.length){preloadHomeMedia(remotePosts.slice(count,count+PAGE*3));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*3));count+=PAGE;render()}},{rootMargin:"1800px 0px"});feedObserver.observe(feedSentinel)}else{window.addEventListener("scroll",()=>{if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-500&&count<remotePosts.length){preloadHomeMedia(remotePosts.slice(count,count+PAGE*3));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*3));count+=PAGE;render()}},{passive:true})};$("saved-filter").addEventListener("click",()=>{savedOnly=!savedOnly;count=PAGE;$("saved-filter").classList.toggle("active",savedOnly);$("saved-filter").textContent=savedOnly?"Back to all posts":"Show saved posts";render()});render();loadSharedFeed();
 })();
 </script>
-<script src="social.js?v=20261206-live-comments"></script><script src="learning-discovery.js"></script><script src="learning-engagement.js?v=20261130-reactionfix"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
+<script src="social.js?v=20261206-live-comments-stable"></script><script src="learning-discovery.js"></script><script src="learning-engagement.js?v=20261130-reactionfix"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-install-push.js" defer></script>
 
