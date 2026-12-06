@@ -417,7 +417,7 @@
       if (event && event.persisted) return; // Browser kept this exact page alive; preserve its DOM and scroll as-is.
       requestAnimationFrame(() => requestAnimationFrame(restore));
     };
-    window.addEventListener('pageshow', beginRestore);
+    window.addEventListener('pageshow', (event) => { if (!event.persisted) beginRestore(); });
     if (document.readyState === 'complete') beginRestore();
     else window.addEventListener('load', beginRestore, { once: true });
     // Retry as data arrives after DOMContentLoaded (feed and chat are async).
