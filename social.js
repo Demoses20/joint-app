@@ -820,37 +820,10 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             if(!rows?.length){const empty=document.createElement('p');empty.textContent='No comments yet. Start the conversation.';empty.style.color='#777486';commentList.appendChild(empty);}
           } catch(err){const msg=document.createElement('p');msg.textContent='Could not load comments: '+err.message;commentList.appendChild(msg);}
         };
-        // Keep an open post's complete comment/reply thread live across sessions.
-        let commentRefreshTimer=null, commentRealtimeChannel=null, commentRefreshBusy=false, commentRowsSignature='';
-        const readCommentSignature=async(c)=>{const {data,error}=await c.from('joint_comments').select('id,content,created_at,parent_comment_id').eq('post_id',post.id).order('created_at',{ascending:false});if(error)throw error;return (data||[]).map(r=>[r.id,r.content,r.created_at,r.parent_comment_id||''].join('|')).join('\n');};
-        const startCommentAutoRefresh=async()=>{
-          if(commentRefreshTimer)return;
-          const c=await getClient();
-          try{commentRowsSignature=await readCommentSignature(c)}catch(_){}
-          const refresh=async()=>{
-            if(commentRefreshBusy||commentPanel.hidden||!commentPanel.isConnected)return;
-            commentRefreshBusy=true;
-            const top=commentList.scrollTop;
-            try{const nextSignature=await readCommentSignature(c);if(nextSignature!==commentRowsSignature){commentRowsSignature=nextSignature;await loadComments();commentList.scrollTop=top;}}catch(e){console.warn('Live post comments refresh failed:',e.message)}
-            finally{commentRefreshBusy=false;}
-          };
-          try{
-            commentRealtimeChannel=c.channel('joint-post-comments-'+String(post.id)+'-'+Math.random().toString(36).slice(2))
-              .on('postgres_changes',{event:'*',schema:'public',table:'joint_comments',filter:'post_id=eq.'+String(post.id)},refresh)
-              .subscribe();
-          }catch(e){console.warn('Post comment realtime subscription unavailable; polling remains active:',e.message)}
-          // Polling is a fallback for projects where joint_comments is not enabled
-          // in the Supabase Realtime publication. It also catches missed events.
-          commentRefreshTimer=window.setInterval(refresh,4000);
-        };
-        const stopCommentAutoRefresh=()=>{
-          if(commentRefreshTimer){clearInterval(commentRefreshTimer);commentRefreshTimer=null;}
-          if(commentRealtimeChannel){try{getClient().then(c=>c.removeChannel(commentRealtimeChannel)).catch(()=>{});}catch(_){}commentRealtimeChannel=null;}
-        };
         commentForm.onsubmit=async ev=>{ev.preventDefault();const text=commentInput.value.trim();if(!text&&!selectedSavedStickerForComment)return;sendComment.disabled=true;try{const c=await getClient();const content=selectedSavedStickerForComment?'JOINT_GIFT_CARD::'+JSON.stringify({...selectedSavedStickerForComment,caption:text}):text;const parentId=replyTargetCommentId;const {error}=await c.from('joint_comments').insert({post_id:post.id,user_id:currentUser.id,content,parent_comment_id:parentId});if(error)throw error;replyTargetCommentId=null;replyMentionToken=null;commentInput.value='';commentInput.placeholder='Write a comment…';selectedSavedStickerForComment=null;commentStickerInline.replaceChildren();commentStickerInline.style.display='none';mediaSavedUrl='';await loadComments();}catch(err){window.jointAlert('Could not post comment: '+err.message);}finally{sendComment.disabled=false;}};
         // Load comment threads on demand; replies are stored against their parent comment.
         const originalCommentClick=actionRow.children[1].onclick;
-        actionRow.children[1].onclick=async()=>{commentPanel.hidden=!commentPanel.hidden;commentPanel.style.display=commentPanel.hidden?'none':'flex';if(!commentPanel.hidden){await loadComments();await startCommentAutoRefresh();commentInput?.focus?.();}else stopCommentAutoRefresh();};
+        actionRow.children[1].onclick=async()=>{commentPanel.hidden=!commentPanel.hidden;commentPanel.style.display=commentPanel.hidden?'none':'flex';if(!commentPanel.hidden){await loadComments();commentInput?.focus?.();}};
 
         const menuWrap=document.createElement('div');menuWrap.className='joint-post-menu-wrap';
         const menuButton=document.createElement('button');menuButton.type='button';menuButton.className='joint-post-menu';menuButton.textContent='⋯';menuButton.setAttribute('aria-label','Post options');menuButton.setAttribute('aria-expanded','false');
