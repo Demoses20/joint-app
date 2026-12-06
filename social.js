@@ -439,6 +439,50 @@
     container.appendChild(box);
   }
 
+  function normalizeOwnPostMedia(value) {
+    if (typeof value === 'string') {
+      const raw = value.trim();
+      if (!raw) return [];
+      try { const parsed = JSON.parse(raw); value = parsed; }
+      catch (_) { value = [raw]; }
+    }
+    if (!Array.isArray(value)) value = value ? [value] : [];
+    return value.map(item => {
+      if (typeof item === 'string') return { url: item, type: '' };
+      if (!item || typeof item !== 'object') return null;
+      return {
+        ...item,
+        url: item.url || item.publicUrl || item.public_url || item.src || item.href ||
+          item.media_url || item.video_url || item.image_url || item.file_url ||
+          item.download_url || item.media_path || item.storage_path || item.object_path || item.path || '',
+        type: String(item.type || item.media_type || item.mediaType || item.mime_type ||
+          item.content_type || item.contentType || item.mimetype || item.file_type || ''),
+        name: String(item.name || item.filename || '')
+      };
+    }).filter(item => item && item.url);
+  }
+
+  function resolveOwnPostMediaUrl(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    if (/^(https?:|data:|blob:|\/\/)/i.test(raw)) return raw.startsWith('//') ? location.protocol + raw : raw;
+    let path = raw.replace(/^\/+/, '');
+    path = path.replace(/^storage\/v1\/object\/(?:public|sign)\/joint-post-media\//i, '')
+      .replace(/^joint-post-media\//i, '');
+    try {
+      const storage = supabaseClient?.storage?.from?.('joint-post-media');
+      return storage?.getPublicUrl(path)?.data?.publicUrl || raw;
+    } catch (_) { return raw; }
+  }
+
+  function isOwnPostVideo(media, resolvedUrl) {
+    const type = String(media.type || '').toLowerCase();
+    return type === 'video' || type.startsWith('video/') ||
+      /^(mp4|webm|mov|m4v|ogv|mpeg|mpg|avi)$/i.test(type) ||
+      /\.(mp4|webm|mov|m4v|ogv|mpeg|mpg|avi)(?:[?#]|$)/i.test(resolvedUrl) ||
+      /\.(mp4|webm|mov|m4v|ogv|mpeg|mpg|avi)$/i.test(media.name || '');
+  }
+
   async function renderOwnPosts(target, profile) {
     if (!target) return;
     const previousY = window.scrollY;
@@ -524,22 +568,36 @@
         body.textContent = post.content || '';
         card.append(head, body);
         appendPostLinkButtons(card, post.content || '');
-        const ownPostMedia = (() => { const value = post.media_urls; if (Array.isArray(value)) return value; if (typeof value === 'string') { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []); } catch (_) { return []; } } return value && typeof value === 'object' ? [value] : []; })();
+        const ownPostMedia = normalizeOwnPostMedia(post.media_urls);
         ownPostMedia.forEach(media => {
-          if (!media || !media.url) return;
-          const mediaUrl = String(media.url || '');
-          const mediaType = String(media.type || media.mime_type || media.content_type || '').toLowerCase();
-          const isVideo = mediaType.startsWith('video') || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(mediaUrl);
-          if (isVideo) {
+          const mediaUrl = resolveOwnPostMediaUrl(media.url);
+          if (!mediaUrl) return;
+          if (isOwnPostVideo(media, mediaUrl)) {
             const video = document.createElement('video');
-            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = true; video.defaultMuted = true; video.autoplay = true; video.loop = true; video.playsInline = true;
-            video.preload = 'auto'; video.setAttribute('muted',''); video.setAttribute('autoplay',''); video.src = mediaUrl; video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
-            video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
+            video.className = 'joint-post-media joint-autoplay-video';
+            video.controls = false; video.muted = true; video.defaultMuted = true;
+            video.autoplay = true; video.loop = true; video.playsInline = true;
+            video.preload = 'auto';
+            video.setAttribute('muted', ''); video.setAttribute('autoplay', '');
+            video.setAttribute('loop', ''); video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', 'true');
+            video.setAttribute('aria-label', 'Video post');
+            const poster = media.poster_url || media.poster || media.thumbnail_url ||
+              media.thumbnailUrl || media.thumbnail || media.preview_url || media.cover_url;
+            if (poster) video.poster = resolveOwnPostMediaUrl(poster);
+            video.src = mediaUrl;
+            video.addEventListener('error', () => console.warn(
+              'JOINT profile video could not load:', mediaUrl, video.error?.code || 'unknown'
+            ), { once: true });
             card.appendChild(video);
           } else {
             const image = document.createElement('img');
-            image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
-            image.src = media.url; card.appendChild(image);
+            image.className = 'joint-post-media'; image.loading = 'lazy';
+            image.alt = 'Image shared in this post'; image.src = mediaUrl;
+            image.onerror = () => image.replaceWith(Object.assign(document.createElement('p'), {
+              className: 'muted', textContent: 'This image could not be displayed.'
+            }));
+            card.appendChild(image);
           }
         });
         const viewCount = Number(metrics.views[post.id] || 0);

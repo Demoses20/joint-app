@@ -136,19 +136,27 @@
     return value.map(item => {
       if (typeof item === 'string') return { url: item, type: '' };
       if (!item || typeof item !== 'object') return null;
-      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || '', type: String(item.type || item.mime_type || item.contentType || item.mimetype || ''), name: String(item.name || item.filename || '') };
+      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || item.media_url || item.video_url || item.image_url || item.file_url || item.download_url || item.media_path || item.storage_path || item.object_path || '', type: String(item.type || item.media_type || item.mediaType || item.mime_type || item.content_type || item.contentType || item.mimetype || item.file_type || ''), name: String(item.name || item.filename || '') };
     }).filter(item => item && item.url);
   }
   function mediaUrl(item) {
-    const url = String(item.url || '').trim();
-    if (!url) return '';
-    if (/^(https?:|data:image\/|blob:|\/\/)/i.test(url)) return url;
+    const raw = String(item.url || '').trim();
+    if (!raw) return '';
+    if (/^(https?:|data:|blob:|\/\/)/i.test(raw)) return raw.startsWith('//') ? location.protocol + raw : raw;
     try {
-      let path = url.replace(/^\/+/, '').replace(/^joint-post-media\//, '');
-      return client.storage.from('joint-post-media').getPublicUrl(path).data?.publicUrl || url;
-    } catch (_) { return url; }
+      let path = raw.replace(/^\/+/, '');
+      path = path.replace(/^storage\/v1\/object\/(?:public|sign)\/joint-post-media\//i, '')
+        .replace(/^joint-post-media\//i, '');
+      return client.storage.from('joint-post-media').getPublicUrl(path).data?.publicUrl || raw;
+    } catch (_) { return raw; }
   }
-  function isVideo(item, url) { return /video/i.test(item.type) || /\.(mp4|webm|ogg|mov|m4v)(?:[?#].*)?$/i.test(url) || /\.(mp4|webm|ogg|mov|m4v)$/i.test(item.name); }
+  function isVideo(item, url) {
+    const type = String(item.type || '').toLowerCase();
+    return type === 'video' || type.startsWith('video/') ||
+      /^(mp4|webm|ogg|mov|m4v|ogv|mpeg|mpg|avi)$/i.test(type) ||
+      /\.(mp4|webm|ogg|mov|m4v|ogv|mpeg|mpg|avi)(?:[?#].*)?$/i.test(url) ||
+      /\.(mp4|webm|ogg|mov|m4v|ogv|mpeg|mpg|avi)$/i.test(item.name);
+  }
 
   function ensureFollowListStyles() {
     if (document.getElementById('joint-follow-list-styles')) return;
@@ -256,9 +264,24 @@
       parseMedia(post.media_urls).forEach(item => {
         const url = mediaUrl(item); if (!url) return;
         let media;
-        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.muted = true; media.defaultMuted = true; media.autoplay = true; media.loop = true; media.playsInline = true; media.preload = 'auto'; media.classList.add('joint-autoplay-video'); media.setAttribute('muted',''); media.setAttribute('autoplay',''); media.setAttribute('webkit-playsinline','true'); }
-        else { media = document.createElement('img'); media.loading = 'lazy'; media.alt = 'Photo shared in this post'; }
-        media.className = 'mp-media'; media.src = url;
+        if (isVideo(item, url)) {
+          media = document.createElement('video');
+          media.controls = false; media.muted = true; media.defaultMuted = true;
+          media.autoplay = true; media.loop = true; media.playsInline = true;
+          media.preload = 'auto';
+          media.setAttribute('muted', ''); media.setAttribute('autoplay', '');
+          media.setAttribute('loop', ''); media.setAttribute('playsinline', '');
+          media.setAttribute('webkit-playsinline', 'true');
+          media.className = 'mp-media joint-autoplay-video';
+          const poster = item.poster_url || item.poster || item.thumbnail_url ||
+            item.thumbnailUrl || item.thumbnail || item.preview_url || item.cover_url;
+          if (poster) media.poster = mediaUrl({ url: poster });
+        } else {
+          media = document.createElement('img');
+          media.loading = 'lazy'; media.alt = 'Photo shared in this post';
+          media.className = 'mp-media';
+        }
+        media.src = url;
         media.onerror = () => { const err = document.createElement('p'); err.className = 'mp-media-error'; err.textContent = 'This media could not be displayed. It may be private or unavailable.'; media.replaceWith(err); };
         card.append(media);
       });
