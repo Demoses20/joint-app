@@ -218,16 +218,9 @@ async function jointPrivateMediaCacheFirst(request) {
   const cache = await caches.open(JOINT_PRIVATE_MEDIA_CACHE);
   const url = new URL(request.url);
   const range = request.headers.get('range') || '';
-  const keyUrl = new URL(url.origin + url.pathname);
-  if (range) {
-    // Reuse the prefetched first segment for browsers asking for bytes=0-.
-    const match = range.match(/^bytes=(\d*)-(\d*)$/i);
-    if (match && Number(match[1] || 0) === 0) {
-      keyUrl.searchParams.set('__joint_private_range_v1', 'bytes=0-1048575');
-    } else {
-      keyUrl.searchParams.set('__joint_private_range_v1', range);
-    }
-  }
+  // Keep the complete signed URL in the key. Stripping its token could make
+  // one member's cached private attachment visible through another signed URL.
+  const keyUrl = new URL(url.href);
   const key = new Request(keyUrl.href, { method: 'GET' });
   const cached = await cache.match(key);
   if (cached) return jointRestoreCachedPartial(cached, range);
@@ -288,19 +281,10 @@ self.addEventListener('fetch', event => {
   if (!request || request.method !== 'GET') return;
   const url = new URL(request.url);
   if (jointIsApiUrl(url)) return;
-  if (request.headers.has('range')) {
-    if (url.hostname === 'pkadxjsadopktlnlxnhc.supabase.co' &&
-        url.pathname.includes('/storage/v1/object/sign/joint-chat-media/')) {
-      event.respondWith(jointPrivateMediaCacheFirst(request));
-      return;
-    }
-    if (url.hostname === 'pkadxjsadopktlnlxnhc.supabase.co' &&
-        url.pathname.includes('/storage/v1/object/public/')) {
-      event.respondWith(jointServeCachedRange(request));
-      return;
-    }
-    return;
-  }
+  // Do not synthesize partial-content responses for media. Chromium/WebView
+  // must receive the origin's native 206 + Content-Range response for reliable
+  // seeking and playback. Full image/audio/video responses remain cacheable below.
+  if (request.headers.has('range')) return;
 
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
     event.respondWith(jointStaleWhileRevalidateNavigation(request));
