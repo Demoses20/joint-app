@@ -12,6 +12,20 @@ async function trackPromotionOnce(db,uid,id,type,source,metadata={}){
  finally{promotionTrackPending.delete(key)}
 }
 async function init(){
+ /* JOINT_COURSE_RESULTS_CACHE_V1: cached cards are a visual first paint only.
+    Fresh authenticated data and handlers are rebuilt by the existing classes() flow. */
+ const courseCacheKey='joint_course_results_v1:'+location.pathname;
+ try {
+   const cached=JSON.parse(localStorage.getItem(courseCacheKey)||'null');
+   const box=$('course-results');
+   if(box&&cached&&typeof cached.html==='string'&&cached.html.length<2000000){
+     box.innerHTML=cached.html;
+     box.dataset.jointCachedCourses='1';
+     const heading=$('results-heading'); if(heading&&cached.heading)heading.textContent=cached.heading;
+     const empty=$('course-empty'); if(empty)empty.hidden=true;
+   }
+ } catch(cacheError) { console.warn('JOINT course cache could not be restored.',cacheError); }
+
  if(!document.getElementById('joint-learning-compact-buttons-css')){const st=document.createElement('style');st.id='joint-learning-compact-buttons-css';st.textContent='.course-card .course-buttons .btn,.course-card .course-buttons .course-share-btn{min-height:40px!important;height:auto;padding:7px 10px!important;line-height:1.2;font-size:.84rem;box-sizing:border-box}.course-card .course-buttons{gap:7px}.course-card .course-buttons>*{min-width:0}.joint-engage-comment-form{margin-top:12px}.joint-engage-comment-list{margin-bottom:4px}';document.head.append(st)}
  try{
   const db=await getClient();const {data:auth,error:ae}=await db.auth.getUser();if(ae)throw ae;if(!auth.user){location.href='auth.html?next='+encodeURIComponent(location.pathname.split('/').pop()+location.search);return}
@@ -701,8 +715,18 @@ async function classes(db,uid){
      }else console.warn('Sponsored courses unavailable; apply joint-school-promotion-delivery.sql:',pr.error.message);
    }catch(promoError){console.warn('Sponsored courses unavailable:',promoError)}
  }
+   /* JOINT_COURSE_CACHE_SAVE_V1: persist the fully rendered cards after each refresh. */
+   try {
+     const cachedBox=$('course-results');
+     if(cachedBox) localStorage.setItem('joint_course_results_v1:'+location.pathname,
+       JSON.stringify({html:cachedBox.innerHTML,heading:$('results-heading')?.textContent||'',updatedAt:Date.now()}));
+   } catch(cacheError) { console.warn('JOINT course results could not be cached.',cacheError); }
+
  }
- function setupLocationFilters(){const geo=window.JOINT_GEO_DATA||{},countries=geo.countries||[],country=$('filter-country'),state=$('filter-state');if(!country||!state)return;countries.forEach(([code,name])=>country.add(new Option(name,name)));function fill(){const selected=country.value,code=countries.find(x=>x[1]===selected)?.[0]||'',rows=(geo.states||{})[code]||[],old=state.value;state.replaceChildren(new Option('Any state or province',''));rows.forEach(name=>state.add(new Option(name,name)));if(old&&rows.includes(old))state.value=old;}country.addEventListener('change',()=>{fill();render()});fill();}setupLocationFilters();$('class-search-form').addEventListener('submit',e=>{e.preventDefault();render()});['class-search','filter-country','filter-state'].forEach(id=>$(id).addEventListener('input',render));const params=new URLSearchParams(location.search);if(params.get('school'))$('class-search').value=params.get('school');if(params.get('q'))$('class-search').value=params.get('q');$('library-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){view=b.dataset.view;render()}});await render();const courseId=params.get('course'),schoolId=params.get('schoolId'),classId=params.get('class');if(courseId){const found=all.find(x=>!x.school_entity&&!x.class_entity&&String(x.id)===courseId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(classId){const found=all.find(x=>x.class_entity&&String(x.original_class_id)===classId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(schoolId){const found=all.find(x=>x.school_entity&&String(x.application_id)===schoolId);if(found)openDetail(found,db,uid,enroll,saved,render);else{$('class-search').value=schoolId;render()}}
+
+
+ function setupLocationFilters(){const geo=window.JOINT_GEO_DATA||{},countries=geo.countries||[],country=$('filter-country'),state=$('filter-state');if(!country||!state)return;countries.forEach(([code,name])=>country.add(new Option(name,name)));function fill(){const selected=country.value,code=countries.find(x=>x[1]===selected)?.[0]||'',rows=(geo.states||{})[code]||[],old=state.value;state.replaceChildren(new Option('Any state or province',''));rows.forEach(name=>state.add(new Option(name,name)));if(old&&rows.includes(old))state.value=old;}country.addEventListener('change',()=>{fill();render()});fill();}
+ setupLocationFilters();$('class-search-form').addEventListener('submit',e=>{e.preventDefault();render()});['class-search','filter-country','filter-state'].forEach(id=>$(id).addEventListener('input',render));const params=new URLSearchParams(location.search);if(params.get('school'))$('class-search').value=params.get('school');if(params.get('q'))$('class-search').value=params.get('q');$('library-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){view=b.dataset.view;render()}});await render();const courseId=params.get('course'),schoolId=params.get('schoolId'),classId=params.get('class');if(courseId){const found=all.find(x=>!x.school_entity&&!x.class_entity&&String(x.id)===courseId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(classId){const found=all.find(x=>x.class_entity&&String(x.original_class_id)===classId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(schoolId){const found=all.find(x=>x.school_entity&&String(x.application_id)===schoolId);if(found)openDetail(found,db,uid,enroll,saved,render);else{$('class-search').value=schoolId;render()}}
 }
 async function learning(db,uid){
  const {data:en,error}=await db.from('joint_course_enrollments').select('course_id,status,created_at').eq('user_id',uid).in('status',['joined','enrolled','completed','pending_payment']).order('created_at',{ascending:false});
