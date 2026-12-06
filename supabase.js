@@ -6,10 +6,13 @@
   if (window.JOINTOffline) return;
 
   const DB_NAME = 'joint-offline-v1';
-  const DB_VERSION = 1;
-  const API_MAX_BYTES = 2 * 1024 * 1024;
-  const API_MAX_ROWS = 450;
+  const DB_VERSION = 2;
+  const API_MAX_BYTES = 4 * 1024 * 1024;
+  const API_MAX_ROWS = 1400;
   const API_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+  const APP_PAGES = ['index.html','meetings.html','classes.html','my-learning.html','friends.html','chat.html','conversation.html','member-profile.html','profile.html','settings.html','notifications.html'];
+  const inflight = new Map();
+  let warmUserId = '';
   const READ_TABLES = new Set([
     'joint_posts', 'joint_post_media', 'joint_post_views', 'joint_post_shares',
     'joint_comments', 'joint_comment_reactions', 'joint_likes', 'joint_saves',
@@ -18,6 +21,12 @@
   ]);
   const QUEUE_TABLES = new Set(['joint_message_reads', 'joint_conversation_user_state']);
   const nativeFetch = window.fetch.bind(window);
+  // Ask Chromium/Android to retain JOINT's local cache under storage pressure.
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (_) {}
   let dbPromise;
 
   function openDb() {
@@ -205,27 +214,45 @@
     const meta = cacheMeta(request);
     const writeMeta = request.method === 'POST' ? requestMeta(request) : null;
     return (async () => {
-      // Fast revisit: serve this user's recently viewed, RLS-filtered read result
-      // immediately, while refreshing it quietly for the next visit.
       if (meta) {
         const cached = await readApiCache(meta);
         if (cached) {
-          nativeFetch(request.clone()).then(async response => {
-            if (response && response.ok) {
-              await saveApiResponse(meta, response);
-              try {
-                window.dispatchEvent(new CustomEvent('joint-offline-cache-updated', {
-                  detail: { table: meta.table, url: request.url }
-                }));
-              } catch (_) {}
-            }
-          }).catch(() => {});
+          const refresh = () => {
+            if (inflight.has(meta.key)) return inflight.get(meta.key);
+            const task = nativeFetch(request.clone()).then(async response => {
+              if (response && response.ok) {
+                await saveApiResponse(meta, response);
+                try {
+                  window.dispatchEvent(new CustomEvent('joint-offline-cache-updated', {
+                    detail: { table: meta.table, url: request.url }
+                  }));
+                } catch (_) {}
+              }
+              return response;
+            }).catch(() => null).finally(() => inflight.delete(meta.key));
+            inflight.set(meta.key, task);
+            return task;
+          };
+          // Return local data immediately; refresh the stored copy without blocking UI.
+          refresh().catch(() => {});
           return cached;
+        }
+        if (inflight.has(meta.key)) {
+          const shared = await inflight.get(meta.key);
+          return shared ? shared.clone() : nativeFetch(request.clone());
         }
       }
       try {
+        let task;
+        if (meta) {
+          task = nativeFetch(request.clone()).then(async response => {
+            if (meta) await saveApiResponse(meta, response);
+            return response;
+          }).finally(() => inflight.delete(meta.key));
+          inflight.set(meta.key, task);
+          return await task;
+        }
         const response = await nativeFetch(request.clone());
-        if (meta) await saveApiResponse(meta, response);
         return response;
       } catch (networkError) {
         if (meta) {
@@ -242,6 +269,9 @@
 
   function clearUserCache(userId) {
     if (!userId) return;
+    // Private signed chat media is shared only within the active device session.
+    // Clear it on sign-out/account switch so another account cannot inherit it.
+    try { if ('caches' in window) caches.delete('joint-private-media-v1'); } catch (_) {}
     openDb().then(db => {
       const tx = db.transaction(['apiCache', 'pendingActions'], 'readwrite');
       ['apiCache', 'pendingActions'].forEach(name => {
@@ -288,6 +318,7 @@
         else localStorage.removeItem('joint_offline_user_scope_v1');
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
           setTimeout(() => flushPendingActions(), 0);
+          if (session && session.user) scheduleWarmStart(client);
         }
       } catch (_) {}
     });
@@ -300,6 +331,7 @@
         else localStorage.removeItem('joint_offline_user_scope_v1');
       } catch (_) {}
       flushPendingActions();
+      if (data && data.session && data.session.user) scheduleWarmStart(client);
     }).catch(() => {});
   }
 
@@ -317,7 +349,7 @@
         }
         observer.unobserve(el);
       });
-    }, { rootMargin: '1800px 0px' });
+    }, { rootMargin: '2400px 0px' });
     const scan = root => {
       (root || document).querySelectorAll('img,video').forEach(el => {
         if (el.dataset.jointPreloadObserved) return;
@@ -366,10 +398,256 @@
     }
   }
 
+
+  function lowDataMode() {
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    return !!(c && (c.saveData || /^(slow-2g|2g)$/i.test(c.effectiveType || '')));
+  }
+
+  async function prefetchPages() {
+    if (!('caches' in window) || !navigator.onLine) return;
+    const cache = await caches.open('joint-shell-v3');
+    for (const page of APP_PAGES) {
+      const url = new URL(page, location.origin);
+      const key = new Request(url.origin + url.pathname, { method: 'GET' });
+      try {
+        if (await cache.match(key)) continue;
+        const response = await nativeFetch(new Request(url.href, {
+          method: 'GET', credentials: 'same-origin',
+          headers: { 'Accept': 'text/html' }
+        }));
+        const type = (response.headers.get('content-type') || '').toLowerCase();
+        if (response.ok && type.includes('text/html') && response.type !== 'opaque') {
+          await cache.put(key, response.clone());
+        }
+      } catch (_) { /* A single unavailable page must not stop other pages. */ }
+    }
+  }
+
+  async function preloadMediaUrl(url, kind, privateMedia) {
+    try {
+      if (!url || !navigator.onLine) return;
+      const parsed = new URL(url, location.href);
+      if (parsed.hostname !== 'pkadxjsadopktlnlxnhc.supabase.co') return;
+      const isPublic = parsed.pathname.includes('/storage/v1/object/public/');
+      const isPrivateChat = parsed.pathname.includes('/storage/v1/object/sign/joint-chat-media/');
+      if (privateMedia ? !isPrivateChat : !isPublic) return;
+      const isVideo = String(kind || '').toLowerCase() === 'video';
+      const headers = {};
+      if (isVideo) headers.Range = 'bytes=0-1048575';
+      const response = await nativeFetch(parsed.href, { method: 'GET', headers });
+      if (!response || (!response.ok && response.status !== 206)) return;
+      // The service worker stores public and signed private media in Cache Storage.
+      // If it is not controlling this first visit yet, store a bounded response here.
+      if (!('caches' in window)) return;
+      const cacheName = privateMedia ? 'joint-private-media-v1' : 'joint-media-v3';
+      const cache = await caches.open(cacheName);
+      const cacheUrl = new URL(parsed.origin + parsed.pathname);
+      if (isVideo) cacheUrl.searchParams.set(
+        privateMedia ? '__joint_private_range_v1' : '__joint_range_cache_v2',
+        'bytes=0-1048575'
+      );
+      const key = new Request(cacheUrl.href, { method: 'GET' });
+      const length = Number(response.headers.get('content-length') || 0);
+      const limit = isVideo ? 4 * 1024 * 1024 : 8 * 1024 * 1024;
+      if (length && length > limit) return;
+      const clone = response.clone();
+      const blob = await clone.blob();
+      if (blob.size > limit) return;
+      const storedHeaders = new Headers(response.headers);
+      if (response.status === 206) {
+        storedHeaders.set('X-JOINT-Cached-Status', '206');
+        storedHeaders.delete('content-length');
+      }
+      await cache.put(key, new Response(blob, {
+        status: 200, statusText: 'OK', headers: storedHeaders
+      }));
+      const keys = await cache.keys();
+      const maxEntries = privateMedia ? 160 : 260;
+      if (keys.length > maxEntries) {
+        await Promise.all(keys.slice(0, keys.length - maxEntries).map(k => cache.delete(k)));
+      }
+    } catch (_) { /* Preloading is optional and never blocks visible media. */ }
+  }
+
+  async function preloadFeedMedia(posts) {
+    if (!Array.isArray(posts) || lowDataMode()) return;
+    const tasks = [];
+    for (const post of posts) {
+      const media = Array.isArray(post.mediaItems) ? post.mediaItems :
+        (Array.isArray(post.media_urls) ? post.media_urls : []);
+      for (const item of media) {
+        const entry = typeof item === 'string'
+          ? { url: item, type: /\.(mp4|webm|mov)(\?|$)/i.test(item) ? 'video' : 'image' }
+          : item;
+        if (entry && entry.url) tasks.push({ url: entry.url, kind: entry.type || entry.media_type || 'image' });
+      }
+      if (post.mediaUrl) tasks.push({ url: post.mediaUrl, kind: post.mediaType || 'image' });
+      if (tasks.length >= 28) break;
+    }
+    const seen = new Set();
+    const unique = tasks.filter(item => {
+      if (seen.has(item.url)) return false;
+      seen.add(item.url); return true;
+    }).slice(0, 28);
+    // Images are cached in full; videos get only an initial segment to avoid
+    // unexpectedly consuming a large amount of mobile data.
+    for (let i = 0; i < unique.length; i += 3) {
+      await Promise.all(unique.slice(i, i + 3).map(item =>
+        preloadMediaUrl(item.url, item.kind, false)));
+    }
+  }
+
+  async function warmChatData(client, user) {
+    try {
+      const uid = user.id;
+      const [profilesResult, conversationsResult] = await Promise.all([
+        client.from('joint_profiles').select('id,display_name,avatar_url,account_type,country,state_region,username')
+          .neq('id', uid).order('display_name').limit(500),
+        client.from('joint_conversations').select('id,user1_id,user2_id,updated_at')
+          .or(`user1_id.eq.${uid},user2_id.eq.${uid}`).order('updated_at', { ascending: false }).limit(100)
+      ]);
+      const conversations = conversationsResult.data || [];
+      if (conversationsResult.error || !conversations.length) return;
+      const ids = conversations.map(c => c.id);
+      const others = [...new Set(conversations.map(c => c.user1_id === uid ? c.user2_id : c.user1_id))];
+      const [otherProfiles, listMessages, states, reads] = await Promise.all([
+        client.from('joint_profiles').select('id,display_name,avatar_url,account_type').in('id', others),
+        client.from('joint_messages').select('id,conversation_id,body,message_type,created_at,sender_id')
+          .in('conversation_id', ids).order('created_at', { ascending: false }).limit(1000),
+        client.from('joint_conversation_user_state').select('conversation_id,is_hidden,is_unread,last_read_at')
+          .eq('user_id', uid).in('conversation_id', ids),
+        client.from('joint_message_reads').select('conversation_id,last_read_at')
+          .eq('user_id', uid).in('conversation_id', ids)
+      ]);
+      const recent = conversations.slice(0, 8);
+      const mediaItems = [];
+      for (let i = 0; i < recent.length; i += 2) {
+        const group = recent.slice(i, i + 2);
+        await Promise.all(group.map(async conversation => {
+          try {
+            const [messagesResult] = await Promise.all([
+              client.from('joint_messages').select('*').eq('conversation_id', conversation.id)
+                .order('created_at', { ascending: true }).limit(500)
+            ]);
+            const messages = messagesResult.data || [];
+            const messageIds = messages.map(m => m.id).filter(Boolean);
+            const senderIds = [...new Set(messages.map(m => m.sender_id).filter(Boolean))];
+            const otherId = conversation.user1_id === uid ? conversation.user2_id : conversation.user1_id;
+            await Promise.all([
+              messageIds.length ? client.from('joint_message_reactions')
+                .select('message_id,user_id,reaction').in('message_id', messageIds) : Promise.resolve(),
+              senderIds.length ? client.from('joint_profiles')
+                .select('id,display_name,avatar_url').in('id', senderIds) : Promise.resolve(),
+              client.from('joint_message_reads').select('last_read_at')
+                .eq('conversation_id', conversation.id).eq('user_id', otherId).maybeSingle()
+            ]);
+            messages.filter(m => m.media_path && ['image','audio','video'].includes(String(m.message_type || '').toLowerCase()))
+              .forEach(m => mediaItems.push({ path: m.media_path, type: m.message_type }));
+          } catch (_) {}
+        }));
+      }
+      if (!lowDataMode() && navigator.onLine) {
+        const unique = [];
+        const seen = new Set();
+        for (const item of mediaItems) {
+          if (!seen.has(item.path)) { seen.add(item.path); unique.push(item); }
+        }
+        // Warm the newest private attachments first; cap work to keep mobile data
+        // and local storage predictable. Videos are prefetched as a 1 MB first chunk.
+        for (let i = 0; i < Math.min(unique.length, 24); i += 2) {
+          await Promise.all(unique.slice(i, i + 2).map(async item => {
+            try {
+              const signed = await client.storage.from('joint-chat-media').createSignedUrl(item.path, 3600);
+              if (signed.data?.signedUrl) await preloadMediaUrl(signed.data.signedUrl, item.type, true);
+            } catch (_) {}
+          }));
+        }
+      }
+    } catch (_) { /* Chat warming must never block the visible page. */ }
+  }
+
+  async function warmStart(client) {
+    try {
+      const { data, error } = await client.auth.getSession();
+      const user = data && data.session && data.session.user;
+      if (error || !user || !user.id || !navigator.onLine) return;
+      // Never warm private data for an account that the live JOINT status gate
+      // has suspended or permanently deleted.
+      const statusResult = await client.from('joint_profiles').select('account_status')
+        .eq('id', user.id).maybeSingle();
+      if (statusResult.error) return;
+      if (statusResult.data?.account_status === 'suspended' ||
+          statusResult.data?.account_status === 'permanently_deleted') {
+        clearUserCache(user.id);
+        return;
+      }
+      if (warmUserId === user.id) return;
+      const warmKey = 'joint_device_warm_v2:' + user.id;
+      let lastWarm = 0;
+      try { lastWarm = Number(localStorage.getItem(warmKey) || 0); } catch (_) {}
+      if (Date.now() - lastWarm < 10 * 60 * 1000) return;
+      warmUserId = user.id;
+      try { localStorage.setItem(warmKey, String(Date.now())); } catch (_) {}
+      // Warm the common feed and private inbox in the background. Queries mirror
+      // the current JOINT screens so their first render can hit the same cache keys.
+      const feedPromise = (async () => {
+        try {
+          const result = await client.from('joint_posts').select('*')
+            .order('created_at', { ascending: false }).limit(100);
+          if (result.error || !Array.isArray(result.data)) return;
+          const rows = result.data;
+          const ids = [...new Set(rows.map(r => r.author_id || r.user_id).filter(Boolean))];
+          if (ids.length) await client.from('joint_profiles')
+            .select('id,display_name,avatar_url,account_type,interests').in('id', ids);
+          const postIds = rows.map(r => r.id).filter(Boolean);
+          const authorIds = [...new Set(rows.map(r => r.author_id || r.user_id).filter(Boolean))];
+          const socialResults = await Promise.all([
+            postIds.length ? client.from('joint_likes').select('post_id,user_id').in('post_id', postIds) : Promise.resolve({data:[]}),
+            postIds.length ? client.from('joint_saves').select('post_id,user_id').in('post_id', postIds) : Promise.resolve({data:[]}),
+            client.from('joint_follows').select('follower_id,followed_user_id').eq('follower_id', user.id),
+            postIds.length ? client.from('joint_comments').select('id,post_id,user_id,content,created_at,parent_comment_id')
+              .in('post_id', postIds).order('created_at', { ascending: false }) : Promise.resolve({data:[]}),
+            postIds.length ? client.from('joint_post_views').select('post_id,user_id').in('post_id', postIds) : Promise.resolve({data:[]}),
+            postIds.length ? client.from('joint_post_shares').select('post_id,user_id,share_method').in('post_id', postIds) : Promise.resolve({data:[]}),
+            authorIds.length ? client.from('joint_follows').select('followed_user_id').in('followed_user_id', authorIds) : Promise.resolve({data:[]})
+          ]);
+          const commentAuthors = [...new Set((socialResults[3]?.data || []).map(row => row.user_id).filter(Boolean))];
+          if (commentAuthors.length) await client.from('joint_profiles')
+            .select('id,display_name,username,avatar_url').in('id', commentAuthors);
+          await preloadFeedMedia(rows.slice(0, 24).map(r => ({
+            mediaItems: Array.isArray(r.media_urls) ? r.media_urls : [],
+            mediaUrl: r.media_url || r.image_url || r.video_url || '',
+            mediaType: r.media_type || (r.video_url ? 'video' : 'image')
+          })));
+        } catch (_) {}
+      })();
+      const friendsPromise = (async () => {
+        try {
+          await Promise.all([
+            client.from('joint_profiles').select('id,username,display_name,bio,avatar_url,account_type,country,state_region')
+              .neq('id', user.id).order('display_name', { ascending: true }).limit(200),
+            client.from('joint_follows').select('follower_id,followed_user_id'),
+            client.from('joint_profiles').select('country,state_region').eq('id', user.id).maybeSingle()
+          ]);
+        } catch (_) {}
+      })();
+      const chatPromise = warmChatData(client, user);
+      await Promise.allSettled([feedPromise, chatPromise, friendsPromise]);
+
+    } catch (_) {}
+  }
+
+  function scheduleWarmStart(client) {
+    const run = () => warmStart(client);
+    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 3500 });
+    else setTimeout(run, 900);
+  }
+
   function registerOfflineWorker() {
     if (!('serviceWorker' in navigator) ||
         (location.protocol !== 'https:' && location.hostname !== 'localhost')) return;
-    navigator.serviceWorker.register('/joint-sw.js')
+    navigator.serviceWorker.register('/joint-sw.js', { updateViaCache: 'none' })
       .then(registration => {
         if (registration.sync && registration.sync.register) {
           window.addEventListener('online', () => flushPendingActions());
@@ -387,6 +665,9 @@
     flushPendingActions,
     clearUserCache,
     attachAuth,
+    prefetchPages,
+    preloadFeedMedia,
+    warmStart,
     getPendingCount: async () => {
       try { return (await idbRequest('pendingActions', 'readonly', store => store.getAll())).length; }
       catch (_) { return 0; }
