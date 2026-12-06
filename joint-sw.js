@@ -81,26 +81,30 @@ function jointNavigationKey(request) {
   return new Request(url.origin + url.pathname, { method: 'GET' });
 }
 
-async function jointNetworkFirstNavigation(request) {
+async function jointStaleWhileRevalidateNavigation(request) {
   const cache = await caches.open(JOINT_SHELL_CACHE);
   const key = jointNavigationKey(request);
-  try {
-    const response = await fetch(request);
+  const update = fetch(request).then(async response => {
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
-    const requestUrl = new URL(request.url);
     if (response.ok && !response.redirected && contentType.includes('text/html') &&
-        !requestUrl.search && response.type !== 'opaque') {
+        response.type !== 'opaque') {
       await cache.put(key, response.clone());
     }
     return response;
-  } catch (_) {
-    const cached = await cache.match(key);
-    if (cached) return cached;
-    return new Response(JOINT_OFFLINE_FALLBACK, {
-      status: 200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
-    });
+  }).catch(() => null);
+
+  // A previously opened JOINT screen appears immediately; the network refresh
+  // updates the cached document for the next visit without interrupting this one.
+  const cached = await cache.match(key);
+  if (cached) {
+    update.catch(() => {});
+    return cached;
   }
+  const response = await update;
+  return response || new Response(JOINT_OFFLINE_FALLBACK, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
 }
 
 async function jointStaleWhileRevalidate(request) {
@@ -205,7 +209,7 @@ self.addEventListener('fetch', event => {
   }
 
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
-    event.respondWith(jointNetworkFirstNavigation(request));
+    event.respondWith(jointStaleWhileRevalidateNavigation(request));
     return;
   }
 

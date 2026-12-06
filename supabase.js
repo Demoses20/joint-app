@@ -205,6 +205,24 @@
     const meta = cacheMeta(request);
     const writeMeta = request.method === 'POST' ? requestMeta(request) : null;
     return (async () => {
+      // Fast revisit: serve this user's recently viewed, RLS-filtered read result
+      // immediately, while refreshing it quietly for the next visit.
+      if (meta) {
+        const cached = await readApiCache(meta);
+        if (cached) {
+          nativeFetch(request.clone()).then(async response => {
+            if (response && response.ok) {
+              await saveApiResponse(meta, response);
+              try {
+                window.dispatchEvent(new CustomEvent('joint-offline-cache-updated', {
+                  detail: { table: meta.table, url: request.url }
+                }));
+              } catch (_) {}
+            }
+          }).catch(() => {});
+          return cached;
+        }
+      }
       try {
         const response = await nativeFetch(request.clone());
         if (meta) await saveApiResponse(meta, response);
@@ -299,7 +317,7 @@
         }
         observer.unobserve(el);
       });
-    }, { rootMargin: '650px 0px' });
+    }, { rootMargin: '1800px 0px' });
     const scan = root => {
       (root || document).querySelectorAll('img,video').forEach(el => {
         if (el.dataset.jointPreloadObserved) return;
@@ -323,6 +341,29 @@
     };
     if (document.body) start();
     else document.addEventListener('DOMContentLoaded', start, { once: true });
+  }
+
+  function restorePagePosition() {
+    const key = 'joint-page-position-v1:' + location.pathname + location.search;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+    window.addEventListener('pagehide', () => {
+      try {
+        sessionStorage.setItem(key, JSON.stringify({
+          x: window.scrollX || 0, y: window.scrollY || 0, at: Date.now()
+        }));
+      } catch (_) {}
+    });
+    if (saved && Date.now() - Number(saved.at || 0) < 12 * 60 * 60 * 1000) {
+      const restore = () => {
+        if (Number.isFinite(Number(saved.y))) window.scrollTo(Number(saved.x) || 0, Number(saved.y) || 0);
+      };
+      window.addEventListener('pageshow', () => {
+        requestAnimationFrame(() => requestAnimationFrame(restore));
+        setTimeout(restore, 250);
+        setTimeout(restore, 900);
+      }, { once: true });
+    }
   }
 
   function registerOfflineWorker() {
@@ -354,6 +395,7 @@
 
   registerOfflineWorker();
   setupMediaPreloading();
+  restorePagePosition();
   window.addEventListener('online', flushPendingActions);
   window.addEventListener('pageshow', flushPendingActions);
 })();
