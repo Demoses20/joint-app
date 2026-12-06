@@ -368,6 +368,41 @@ def patch_meeting_live(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     if MARKER in text:
         return
+
+    # The website frontend now has a newer queued-attachment pipeline. It
+    # already captures a real video frame, queues the poster Blob, uploads the
+    # poster beside the video, stores its marker in the message body, and
+    # resolves the poster when rendering. Do not run the legacy direct-upload
+    # patch against this newer implementation.
+    modern_meeting_thumbnail_requirements = (
+        "async function createMeetingVideoThumbnail(file)",
+        "queueRoomAttachment({kind,file,posterBlob,posterUrl,url:imageUrl})",
+        "if(item.kind==='video'&&item.posterBlob)",
+        "JOINT_MEETING_THUMBNAIL::",
+        "getMeetingPosterObjectUrl(thumbnailPath)",
+        "generateMeetingPosterFromStoredVideo(m.media_path)",
+    )
+    present = [token in text for token in modern_meeting_thumbnail_requirements]
+    if all(present):
+        print(
+            "Skipped legacy meeting thumbnail patch: packaged frontend already "
+            "has the complete queued video-thumbnail pipeline."
+        )
+        return
+    if any(present):
+        missing = [
+            label for label, found in zip(
+                ("thumbnail capture", "queued poster attachment", "poster upload",
+                 "thumbnail metadata", "poster lookup", "local poster fallback"),
+                present
+            ) if not found
+        ]
+        raise SystemExit(
+            "Meeting thumbnail compatibility: found a partial modern pipeline "
+            "but missing " + ", ".join(missing) +
+            ". Refusing to apply the legacy patch to a mixed implementation."
+        )
+
     helper = r'''  async function createMeetingVideoThumbnail(file){
     let objectUrl='';
     try{
