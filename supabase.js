@@ -394,8 +394,7 @@
     };
     window.addEventListener('scroll', () => writePosition(false), { passive: true });
     window.addEventListener('pagehide', () => writePosition(true));
-    window.addEventListener('beforeunload', () => writePosition(true));
-    try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+        try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
     if (!saved || Date.now() - Number(saved.at || 0) >= 12 * 60 * 60 * 1000) return;
 
     let attempts = 0;
@@ -414,7 +413,8 @@
       }
       if (!finished) setTimeout(restore, 200);
     };
-    const beginRestore = () => {
+    const beginRestore = (event) => {
+      if (event && event.persisted) return; // Browser kept this exact page alive; preserve its DOM and scroll as-is.
       requestAnimationFrame(() => requestAnimationFrame(restore));
     };
     window.addEventListener('pageshow', beginRestore);
@@ -471,7 +471,7 @@
           else media.addEventListener('loadedmetadata', apply, { once: true });
         });
       };
-      window.addEventListener('pageshow', () => requestAnimationFrame(restore), { once: true });
+      window.addEventListener('pageshow', event => { if (!event.persisted) requestAnimationFrame(restore); }, { once: true });
       if (document.readyState !== 'loading') requestAnimationFrame(restore);
       else document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(restore), { once: true });
     }
@@ -530,7 +530,8 @@
       const isPublic = parsed.pathname.includes('/storage/v1/object/public/');
       const isPrivateChat = parsed.pathname.includes('/storage/v1/object/sign/joint-chat-media/');
       if (privateMedia ? !isPrivateChat : !isPublic) return;
-      const isVideo = String(kind || '').toLowerCase() === 'video';
+      const normalizedKind = String(kind || '').toLowerCase();
+      const isVideo = normalizedKind === 'video' || normalizedKind.startsWith('video/');
       const headers = {};
       if (isVideo) headers.Range = 'bytes=0-1048575';
       const response = await nativeFetch(parsed.href, { method: 'GET', headers });
@@ -582,23 +583,20 @@
         const entry = typeof item === 'string'
           ? { url: item, type: /\.(mp4|webm|mov)(\?|$)/i.test(item) ? 'video' : 'image' }
           : item;
-        if (!entry) continue;
-        const poster = entry.poster_url || entry.poster || entry.thumbnail_url ||
-          entry.thumbnail || entry.preview_url || entry.cover_url;
+        if (entry && entry.url) tasks.push({ url: entry.url, kind: entry.type || entry.media_type || entry.mime_type || 'image' });
+        const poster = entry && (entry.poster_url || entry.poster || entry.thumbnail_url || entry.thumbnailUrl || entry.thumbnail || entry.preview_url || entry.previewUrl || entry.cover_url);
         if (poster) tasks.push({ url: poster, kind: 'image' });
-        if (entry.url) tasks.push({ url: entry.url, kind: entry.type || entry.media_type || entry.mime_type || 'image' });
       }
-      const postPoster = post.mediaPosterUrl || post.thumbnail_url || post.poster_url ||
-        post.preview_url || post.cover_url;
+      const postPoster = post.mediaPosterUrl || post.thumbnail_url || post.thumbnailUrl || post.poster_url || post.poster;
       if (postPoster) tasks.push({ url: postPoster, kind: 'image' });
       if (post.mediaUrl) tasks.push({ url: post.mediaUrl, kind: post.mediaType || 'image' });
-      if (tasks.length >= 36) break;
+      if (tasks.length >= 28) break;
     }
     const seen = new Set();
     const unique = tasks.filter(item => {
       if (seen.has(item.url)) return false;
       seen.add(item.url); return true;
-    }).slice(0, 36);
+    }).slice(0, 28);
     // Images are cached in full; videos get only an initial segment to avoid
     // unexpectedly consuming a large amount of mobile data.
     for (let i = 0; i < unique.length; i += 3) {

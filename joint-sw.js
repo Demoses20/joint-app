@@ -281,9 +281,14 @@ self.addEventListener('fetch', event => {
   if (!request || request.method !== 'GET') return;
   const url = new URL(request.url);
   if (jointIsApiUrl(url)) return;
-  // Do not synthesize partial-content responses for media. Chromium/WebView
-  // must receive the origin's native 206 + Content-Range response for reliable
-  // seeking and playback. Full image/audio/video responses remain cacheable below.
+  // Public video range requests can use a previously prefetched first segment.
+  // Uncached ranges still pass through to the origin and retain native 206 semantics.
+  if (request.headers.has('range') && url.hostname === 'pkadxjsadopktlnlxnhc.supabase.co' &&
+      url.pathname.includes('/storage/v1/object/public/')) {
+    event.respondWith(jointServeCachedRange(request));
+    return;
+  }
+  // Do not synthesize ranges for unrelated/private media endpoints.
   if (request.headers.has('range')) return;
 
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
