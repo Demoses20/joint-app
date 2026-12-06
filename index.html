@@ -473,12 +473,13 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("share-sheet").h
 const feedSentinel=$("feed-load-sentinel");if(feedSentinel&&"IntersectionObserver" in window){const feedObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)&&count<remotePosts.length){count+=PAGE;render()}},{rootMargin:"500px 0px"});feedObserver.observe(feedSentinel)}else{window.addEventListener("scroll",()=>{if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-500&&count<remotePosts.length){count+=PAGE;render()}},{passive:true})};$("saved-filter").addEventListener("click",()=>{savedOnly=!savedOnly;count=PAGE;$("saved-filter").classList.toggle("active",savedOnly);$("saved-filter").textContent=savedOnly?"Back to all posts":"Show saved posts";render()});render();loadSharedFeed();
 })();
 </script>
-<script src="social.js?v=20261206-focus-safe"></script><script src="learning-discovery.js"></script><script src="learning-engagement.js?v=20261130-reactionfix"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
+<script src="social.js?v=20261206-social-singleton-refresh"></script><script src="learning-discovery.js"></script><script src="learning-engagement.js?v=20261130-reactionfix"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-install-push.js" defer></script>
 
 <script src="joint-post-video-controls.js?v=20261112d" defer></script>
 <script src="joint-media-menu-download.js?v=20261028g" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
+<script src="joint-video-thumbnails.js?v=20261206-fullscreen-one-button"></script>
 </body>
 </html>
