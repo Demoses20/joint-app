@@ -35,6 +35,16 @@
     for(let i=0;i<100;i++){ if(window.jointSupabaseConnection) return await window.jointSupabaseConnection; await new Promise(r=>setTimeout(r,100)); }
     throw new Error('Supabase connection did not initialize.');
   }
+
+  function ensureRoomStickerViewer(){
+    let overlay=document.getElementById('room-sticker-focus');
+    if(overlay)return overlay;
+    overlay=document.createElement('div');overlay.id='room-sticker-focus';overlay.className='room-sticker-viewer';overlay.hidden=true;
+    overlay.innerHTML='<button type="button" class="room-sticker-viewer-close" data-room-sticker-close aria-label="Close enlarged sticker">×</button><div class="room-sticker-viewer-content"><div class="room-sticker-viewer-media room-sticker-focus-media"></div></div>';
+    document.body.appendChild(overlay);return overlay;
+  }
+  function closeRoomStickerViewer(){const overlay=document.getElementById('room-sticker-focus');if(!overlay)return;const media=overlay.querySelector('.room-sticker-focus-media');media?.querySelectorAll('video').forEach(video=>{try{video.pause();video.removeAttribute('src');video.load();}catch(_){}});if(media)media.replaceChildren();overlay.hidden=true;document.body.classList.remove('room-sticker-viewer-open');}
+  function openRoomStickerViewer(sticker){const overlay=ensureRoomStickerViewer(),media=overlay.querySelector('.room-sticker-focus-media');if(!media)return;media.replaceChildren();const clone=sticker.cloneNode(true);clone.classList.remove('room-sticker-message');clone.classList.add('room-sticker-viewer-media');clone.removeAttribute('loading');clone.style.cssText='display:block;max-width:min(88vw,760px);max-height:78vh;width:auto;height:auto;object-fit:contain;border-radius:14px';if(clone.tagName==='VIDEO'){clone.controls=false;clone.autoplay=true;clone.loop=true;clone.muted=true;clone.playsInline=true;clone.setAttribute('playsinline','');clone.play().catch(()=>{});}media.appendChild(clone);overlay.hidden=false;document.body.classList.add('room-sticker-viewer-open');}
   async function boot(){
     if(!meetingId) return;
     try {
@@ -76,7 +86,7 @@
     $('cancel-voice')?.addEventListener('click',cancelRecordedVoice);
     $('room-sticker-open')?.addEventListener('click',openMeetingStickers);
     $('room-sticker-close')?.addEventListener('click',()=>{$('room-sticker-panel').hidden=true;});
-    document.addEventListener('click',e=>{if(!e.target.closest('.room-audio-wrap'))document.querySelectorAll('.room-audio-menu').forEach(menu=>menu.hidden=true);});
+    document.addEventListener('click',e=>{if(!e.target.closest('.room-audio-wrap'))document.querySelectorAll('.room-audio-menu').forEach(menu=>menu.hidden=true);const sticker=e.target.closest('.room-sticker-message');if(sticker){openRoomStickerViewer(sticker);return;}if(e.target.closest('[data-room-sticker-close]'))closeRoomStickerViewer();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeRoomStickerViewer();});
     $('start-live-media')?.addEventListener('click',startMedia);
     $('stop-live-media')?.addEventListener('click',stopMedia);
     $('apply-room-format')?.addEventListener('click',switchFormat);$('add-material')?.addEventListener('click',addMaterial);
@@ -286,7 +296,7 @@
           if(thumbnailPath){try{const thumbnail=await db.storage.from('joint-meeting-media').createSignedUrl(thumbnailPath,3600);if(!thumbnail.error)posterUrl=thumbnail.data?.signedUrl||'';else console.warn('JOINT meeting thumbnail URL could not be signed.',thumbnail.error);}catch(error){console.warn('JOINT meeting thumbnail URL could not be signed.',error);}}
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
-        else if(m.message_type==='video')content=url?`<video src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} controls playsinline preload="metadata"></video>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
+        else if(m.message_type==='video')content=url?`<video src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} controls playsinline preload="metadata" controlslist="nofullscreen nodownload noplaybackrate noremoteplayback"></video>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else content=url?`<div class="room-audio-wrap"><button type="button" class="room-audio-play" data-room-audio-play="${esc(m.id)}" aria-label="Play voice note">▶</button><input class="room-audio-progress" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-progress="${esc(m.id)}" aria-label="Voice note progress"><span class="room-audio-clock">0:00 / 0:00</span><audio class="room-audio-source" src="${esc(url)}" preload="metadata"></audio><button type="button" class="room-audio-menu-button" data-room-audio-menu-toggle="${esc(m.id)}" aria-label="Voice note options">⋮</button><div class="room-audio-menu" data-room-audio-menu="${esc(m.id)}" hidden><button type="button" data-room-audio-download>Download voice note</button><label>Playback speed</label><div class="room-speed-options"><button type="button" data-room-audio-speed="1">1×</button><button type="button" data-room-audio-speed="1.25">1.25×</button><button type="button" data-room-audio-speed="1.5">1.5×</button><button type="button" data-room-audio-speed="2">2×</button></div><label>Start playback position</label><input class="room-audio-seek" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-seek><small data-room-audio-time>0:00</small></div></div>`:`<p class="muted room-media-error">Voice note unavailable${mediaError?': '+esc(mediaError):'. Signed URL was not returned.'}</p>`;
         const visibleBody=String(m.body||'').split(/\r?\n/).filter(line=>!line.trim().startsWith('JOINT_MEETING_THUMBNAIL::')).join('\n');if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;
       } else if(m.message_type==='link')content=`<p><a href="${esc(m.body||m.media_url||'#')}" target="_blank" rel="noopener">${esc(m.body||m.media_url||'Open link')}</a></p>`;
