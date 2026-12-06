@@ -76,6 +76,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.location.replace('auth.html?next=' + encodeURIComponent(next || 'index.html'));
       return;
     }
+
+    // Warm common JOINT page shells on this device after sign-in. This keeps
+    // navigation responsive without changing existing page-specific behaviour.
+    if (window.JOINTOffline && typeof window.JOINTOffline.prefetchPages === 'function') {
+      const warmPages = () => window.JOINTOffline.prefetchPages().catch(() => {});
+      if ('requestIdleCallback' in window) requestIdleCallback(warmPages, { timeout: 2500 });
+      else setTimeout(warmPages, 700);
+    }
   } catch (error) {
     console.error('JOINT session check failed:', error);
     document.body.innerHTML = '<main style="max-width:560px;margin:12vh auto;padding:24px;font:16px/1.6 Arial,sans-serif"><h1>JOINT could not verify your sign-in</h1><p>Check your internet connection and reload this page. If the problem continues, return to the sign-in page.</p><p><a href="auth.html">Go to JOINT sign in</a></p></main>';
