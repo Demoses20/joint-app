@@ -432,29 +432,94 @@
   }
 
 
+  function restoreMediaPlayback() {
+    const storageKey = 'joint-media-state-v1:' + location.pathname + location.search + location.hash;
+    const snapshot = () => {
+      const items = Array.from(document.querySelectorAll('video,audio')).map((media, index) => {
+        const source = media.currentSrc || media.src ||
+          (media.querySelector('source') && media.querySelector('source').src) || '';
+        if (!source) return null;
+        return {
+          index, source, time: Number.isFinite(media.currentTime) ? media.currentTime : 0,
+          paused: media.paused, muted: media.muted, volume: media.volume,
+          rate: media.playbackRate
+        };
+      }).filter(Boolean);
+      try { sessionStorage.setItem(storageKey, JSON.stringify({ at: Date.now(), items })); } catch (_) {}
+    };
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (_) {}
+    if (saved && Date.now() - Number(saved.at || 0) < 12 * 60 * 60 * 1000) {
+      const restore = () => {
+        const mediaElements = Array.from(document.querySelectorAll('video,audio'));
+        (saved.items || []).forEach(item => {
+          const media = mediaElements[item.index];
+          if (!media) return;
+          const source = media.currentSrc || media.src ||
+            (media.querySelector('source') && media.querySelector('source').src) || '';
+          if (!source || source !== item.source) return;
+          const apply = () => {
+            try {
+              if (Number.isFinite(item.time) && item.time > 0) media.currentTime = item.time;
+              media.muted = !!item.muted;
+              if (Number.isFinite(item.volume)) media.volume = Math.max(0, Math.min(1, item.volume));
+              if (Number.isFinite(item.rate)) media.playbackRate = item.rate;
+              // Never force autoplay after a return; restore the playback position safely.
+            } catch (_) {}
+          };
+          if (media.readyState >= 1) apply();
+          else media.addEventListener('loadedmetadata', apply, { once: true });
+        });
+      };
+      window.addEventListener('pageshow', () => requestAnimationFrame(restore), { once: true });
+      if (document.readyState !== 'loading') requestAnimationFrame(restore);
+      else document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(restore), { once: true });
+    }
+    let writeTimer = 0;
+    const save = () => {
+      if (writeTimer) clearTimeout(writeTimer);
+      writeTimer = setTimeout(snapshot, 250);
+    };
+    document.addEventListener('timeupdate', save, true);
+    document.addEventListener('pause', save, true);
+    document.addEventListener('play', save, true);
+    window.addEventListener('pagehide', snapshot);
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') snapshot();
+    });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', snapshot, { once: true });
+    } else snapshot();
+  }
+
   function lowDataMode() {
     const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     return !!(c && (c.saveData || /^(slow-2g|2g)$/i.test(c.effectiveType || '')));
   }
 
   async function prefetchPages() {
-    if (!('caches' in window) || !navigator.onLine) return;
-    const cache = await caches.open('joint-shell-v3');
-    for (const page of APP_PAGES) {
-      const url = new URL(page, location.origin);
-      const key = new Request(url.origin + url.pathname, { method: 'GET' });
-      try {
-        if (await cache.match(key)) continue;
-        const response = await nativeFetch(new Request(url.href, {
-          method: 'GET', credentials: 'same-origin',
-          headers: { 'Accept': 'text/html' }
-        }));
-        const type = (response.headers.get('content-type') || '').toLowerCase();
-        if (response.ok && type.includes('text/html') && response.type !== 'opaque') {
-          await cache.put(key, response.clone());
-        }
-      } catch (_) { /* A single unavailable page must not stop other pages. */ }
-    }
+    if (!('caches' in window) || !navigator.onLine || lowDataMode()) return;
+    const cache = await caches.open('joint-shell-v4');
+    const pages = APP_PAGES.slice();
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < pages.length) {
+        const page = pages[cursor++];
+        const url = new URL(page, location.origin);
+        const key = new Request(url.origin + url.pathname, { method: 'GET' });
+        try {
+          if (await cache.match(key)) continue;
+          const response = await nativeFetch(new Request(url.href, {
+            method: 'GET', credentials: 'same-origin',
+            headers: { 'Accept': 'text/html' }
+          }));
+          const type = (response.headers.get('content-type') || '').toLowerCase();
+          if (response.ok && !response.redirected && type.includes('text/html') &&
+              response.type !== 'opaque') await cache.put(key, response.clone());
+        } catch (_) { /* A single unavailable page must not stop other pages. */ }
+      }
+    };
+    await Promise.all([worker(), worker()]);
   }
 
   async function preloadMediaUrl(url, kind, privateMedia) {
@@ -714,6 +779,7 @@
   registerOfflineWorker();
   setupMediaPreloading();
   restorePagePosition();
+  restoreMediaPlayback();
   window.addEventListener('online', flushPendingActions);
   window.addEventListener('pageshow', flushPendingActions);
 })();

@@ -68,7 +68,7 @@ self.addEventListener('notificationclick', event => {
 
 
 /* JOINT offline support. Network/API writes are never cached by this worker. */
-const JOINT_SHELL_CACHE = 'joint-shell-v3';
+const JOINT_SHELL_CACHE = 'joint-shell-v4';
 const JOINT_MEDIA_CACHE = 'joint-media-v3';
 const JOINT_PRIVATE_MEDIA_CACHE = 'joint-private-media-v1';
 const JOINT_OFFLINE_FALLBACK = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#6938d1"><title>JOINT offline</title><body style="margin:0;background:#f7f4fc;color:#242033;font:16px/1.5 Arial,sans-serif;display:grid;min-height:100vh;place-items:center"><main style="max-width:420px;padding:28px;text-align:center"><div style="font-size:42px;font-weight:900;color:#6938d1">J</div><h1 style="font-size:24px">You're offline</h1><p>Previously opened JOINT pages and cached content remain available. Connect to the internet to load something new.</p><button onclick="location.href='/'" style="border:0;border-radius:10px;background:#6938d1;color:#fff;padding:12px 20px;font-weight:700">Try JOINT home</button></main></body></html>`;
