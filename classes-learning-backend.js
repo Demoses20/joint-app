@@ -44,6 +44,34 @@ function createJointLessonAudioPlayer(url){
   wrap.append(audio,play,time,seek,volume);return wrap;
 }
 
+function createJointLessonVideoPlayer(url,title){
+  const wrap=node('div',undefined,'joint-lesson-video-player');
+  wrap.style.cssText='position:relative;display:block;width:100%;max-width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:12px;margin:14px 0;background:#17121f';
+  const video=node('video');video.controls=false;video.preload='metadata';video.crossOrigin='anonymous';video.playsInline=true;video.setAttribute('playsinline','');video.src=url;video.setAttribute('aria-label',title||'Lesson video');
+  video.style.cssText='display:block;width:100%;height:100%;max-width:100%;object-fit:cover;background:transparent;border:0';
+  const center=node('button','▶','joint-lesson-video-center-play');center.type='button';center.setAttribute('aria-label','Play video');center.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;font-size:25px;line-height:1;text-shadow:0 1px 5px #000;cursor:pointer;opacity:1';
+  const bar=node('div',undefined,'joint-lesson-video-controls');
+  bar.style.cssText='position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:9px;box-sizing:border-box;padding:9px 11px;color:#fff;background:linear-gradient(180deg,rgba(30,20,48,.18),rgba(30,20,48,.88));';
+  const play=node('button','▶','joint-lesson-video-play');play.type='button';play.setAttribute('aria-label','Play video');play.style.cssText='flex:0 0 28px;width:28px;height:28px;border:0;border-radius:50%;background:#6d35c8;color:#fff;font-size:13px;font-weight:800;cursor:pointer';
+  const time=node('span','0:00 / 0:00','joint-lesson-video-time');time.style.cssText='font-size:11px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums';
+  const seek=node('input');seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.setAttribute('aria-label','Seek video');seek.style.cssText='flex:1;min-width:24px;width:100%;accent-color:#a879ff;cursor:pointer';
+  const mute=node('button','◖))','joint-lesson-video-mute');mute.type='button';mute.setAttribute('aria-label','Mute video');mute.style.cssText='flex:0 0 27px;border:0;background:transparent;color:#fff;font-size:15px;padding:2px;cursor:pointer';
+  const full=node('button','⛶','joint-lesson-video-fullscreen');full.type='button';full.setAttribute('aria-label','Enter fullscreen');full.style.cssText='flex:0 0 27px;border:0;background:transparent;color:#fff;font-size:21px;padding:0;cursor:pointer';
+  const fmt=n=>{if(!Number.isFinite(n))return'0:00';const m=Math.floor(n/60),sec=Math.floor(n%60);return m+':'+String(sec).padStart(2,'0')};
+  const update=()=>{time.textContent=fmt(video.currentTime)+' / '+fmt(video.duration);seek.value=String(video.duration?Math.round(video.currentTime/video.duration*1000):0)};
+  const toggle=()=>{if(video.paused)video.play().catch(()=>{});else video.pause()};
+  play.addEventListener('click',toggle);center.addEventListener('click',toggle);video.addEventListener('click',toggle);
+  video.addEventListener('play',()=>{play.textContent='Ⅱ';play.setAttribute('aria-label','Pause video');center.style.display='none'});
+  video.addEventListener('pause',()=>{play.textContent='▶';play.setAttribute('aria-label','Play video');center.style.display='grid'});
+  video.addEventListener('ended',()=>{play.textContent='▶';play.setAttribute('aria-label','Play video');center.style.display='grid';video.currentTime=0;update()});
+  video.addEventListener('loadedmetadata',update);video.addEventListener('timeupdate',update);video.addEventListener('durationchange',update);
+  seek.addEventListener('input',()=>{if(Number.isFinite(video.duration))video.currentTime=(Number(seek.value)/1000)*video.duration});
+  mute.addEventListener('click',()=>{video.muted=!video.muted;mute.textContent=video.muted?'×':'◖))';mute.setAttribute('aria-label',video.muted?'Unmute video':'Mute video')});
+  full.addEventListener('click',()=>{const target=wrap;if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});}else if(target.requestFullscreen){target.requestFullscreen().catch(()=>{});}else if(video.webkitEnterFullscreen){video.webkitEnterFullscreen();}});
+  wrap.append(video,center,bar);bar.append(play,time,seek,mute,full);return wrap;
+}
+
+
 function addShareButton(actions,c){const b=node('button','⋮ Share / Copy link','btn secondary');b.type='button';b.className+=' course-share-btn';b.style.cssText='min-height:40px;padding:7px 10px;line-height:1.2;font-size:.84rem';b.setAttribute('aria-label','Copy share link for '+(c.title||'this course'));b.onclick=async()=>{let path;if(c.school_entity)path='classes.html?schoolId='+encodeURIComponent(c.application_id||c.id);else if(c.class_entity)path='classes.html?class='+encodeURIComponent(c.original_class_id||String(c.id).replace(/^school-class:/,''))+'&schoolId='+encodeURIComponent(c.application_id||'');else path='classes.html?course='+encodeURIComponent(c.id);const url=new URL(path,location.href).href;try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(url);else{const t=document.createElement('textarea');t.value=url;t.readOnly=true;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok)throw new Error('copy unavailable')}b.textContent='✓ Link copied';setTimeout(()=>b.textContent='⋮ Share / Copy link',2200)}catch(e){window.prompt('Copy this sharing link:',url)}};actions.append(b)}
 async function currentStudentName(db,uid){try{const r=await db.from('joint_profiles').select('*').eq('id',uid).maybeSingle();const p=r.data||{};return p.full_name||p.display_name||p.username||p.email||null}catch(e){return null}}
 async function saveCourseLessonProgress(db,uid,courseId,lessonId,completed){
@@ -222,16 +250,13 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
             } else if (block.type === 'audio-upload' || block.type === 'audio' || block.type === 'voice-note') {
               lessonBody.append(createJointLessonAudioPlayer(block.url));
             } else if (block.type === 'video-upload') {
-              const video = node('video'); video.controls = true; video.preload = 'metadata'; video.crossOrigin = 'anonymous'; video.src = block.url;
-              video.style.cssText = 'display:block;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:16/9;object-fit:cover;background:transparent;border-radius:12px;margin:14px 0';
-              lessonBody.append(video);
+              lessonBody.append(createJointLessonVideoPlayer(block.url,lesson.title));
             } else if (block.type === 'embed' && typeof youtubeEmbed === 'function' && youtubeEmbed(block.url)) {
               const frame = node('iframe'); frame.src = youtubeEmbed(block.url); frame.title = lesson.title || 'Lesson video';
               frame.loading = 'lazy'; frame.referrerPolicy='strict-origin-when-cross-origin'; frame.setAttribute('data-joint-youtube-frame','1'); frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'; frame.allowFullscreen = true;
               frame.style.cssText = 'display:block;width:100%;max-width:100%;aspect-ratio:16/9;border:0;border-radius:12px;margin:14px 0'; lessonBody.append(frame);
             } else if (block.type === 'video' || block.type === 'video-upload') {
-              const video = node('video'); video.controls = true; video.preload = 'metadata'; video.crossOrigin = 'anonymous'; video.src = block.url;
-              video.style.cssText = 'display:block;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:16/9;object-fit:cover;background:transparent;border-radius:12px;margin:14px 0'; lessonBody.append(video);
+              lessonBody.append(createJointLessonVideoPlayer(block.url,lesson.title));
             } else {
               const link = node('a', block.type === 'file-upload' ? ('Open document: ' + (block.fileName || 'lesson file')) : 'Open learning resource');
               link.href = block.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
