@@ -1,6 +1,6 @@
-/* JOINT in-app navigation continuity.
-   Reuse a previously visited page entry where possible. This lets the browser
-   restore its live document (feed DOM, media elements, playback and scroll). */
+/* JOINT in-app navigation continuity + distinct single/double tap handling.
+   A single tap restores a visited entry. A double tap refreshes the destination
+   instead of allowing the first tap to navigate away before the second arrives. */
 (function () {
   if (window.__jointNavigationContinuityInstalled) return;
   window.__jointNavigationContinuityInstalled = true;
@@ -8,17 +8,17 @@
   const STORE_KEY = 'joint_navigation_history_v3';
   const STATE_KEY = '__jointNavigationIndex';
   const HOME_TOP_KEY = 'joint_home_force_top_v1';
+  const DOUBLE_TAP_MS = 320;
   let historyData = { entries: [], index: -1 };
   let currentIndex = -1;
-  let lastTap = { href: '', at: 0 };
+  let pendingTap = null;
 
   function routeKey(value) {
     try {
       const url = value instanceof URL ? value : new URL(value, location.href);
       if (url.origin !== location.origin) return '';
-      let path = url.pathname.replace(/\/+$/, '') || '/';
-      const isHome = path === '/' || /\/index\.html?$/i.test(path);
-      if (isHome) return '/index.html'; // Home aliases and post query links are one feed.
+      const path = url.pathname.replace(/\/+$/, '') || '/';
+      if (path === '/' || /\/index\.html?$/i.test(path)) return '/index.html';
       return path + url.search + url.hash;
     } catch (_) { return ''; }
   }
@@ -52,9 +52,8 @@
     const key = routeKey(location.href);
     const stateIndex = history.state && Number.isInteger(history.state[STATE_KEY])
       ? history.state[STATE_KEY] : -1;
-    if (stateIndex >= 0 && historyData.entries[stateIndex] === key) {
-      currentIndex = stateIndex;
-    } else {
+    if (stateIndex >= 0 && historyData.entries[stateIndex] === key) currentIndex = stateIndex;
+    else {
       const previousIndex = Number.isInteger(historyData.index) ? historyData.index : -1;
       historyData.entries = historyData.entries.slice(0, Math.max(0, previousIndex + 1));
       currentIndex = historyData.entries.length;
@@ -63,19 +62,16 @@
     }
     writeStore();
   }
-  function isCurrentPage(url) {
-    return !!url && routeKey(url) === routeKey(location.href);
-  }
+  function isCurrentPage(url) { return !!url && routeKey(url) === routeKey(location.href); }
   function targetOf(anchor) {
     try { return new URL(anchor.href, location.href); } catch (_) { return null; }
   }
   function eligibleInternalLink(anchor, url) {
-    if (!anchor || !url || url.origin !== location.origin) return false;
-    if (anchor.target && anchor.target !== '_self') return false;
-    if (anchor.hasAttribute('download')) return false;
-    if (!/\.html?$/i.test(url.pathname) && url.pathname !== '/') return false;
-    if (anchor.closest('[data-no-joint-history], .external-navigation')) return false;
-    return true;
+    return !!(anchor && url && url.origin === location.origin &&
+      (!anchor.target || anchor.target === '_self') &&
+      !anchor.hasAttribute('download') &&
+      (/\.html?$/i.test(url.pathname) || url.pathname === '/') &&
+      !anchor.closest('[data-no-joint-history], .external-navigation'));
   }
   function findPreviousEntry(key) {
     for (let i = Math.min(currentIndex - 1, historyData.entries.length - 1); i >= 0; i--) {
@@ -83,112 +79,115 @@
     }
     return -1;
   }
-  function clearHomeScrollSnapshots() {
+  function clearHomeSnapshots() {
     try {
-      const paths = new Set([location.pathname, '/index.html', '/']);
-      for (const path of paths) {
-        const suffix = location.search + location.hash;
-        sessionStorage.removeItem('joint_page_scroll_v1:' + path + suffix);
-        sessionStorage.removeItem('joint_page_scroll_v1:' + path);
-        sessionStorage.removeItem('joint-page-position-v2:' + path + suffix);
-        sessionStorage.removeItem('joint-page-position-v2:' + path);
-        sessionStorage.removeItem('joint-media-state-v1:' + path + suffix);
-        sessionStorage.removeItem('joint-media-state-v1:' + path);
+      const prefixes = [
+        'joint_page_scroll_v1:', 'joint-page-position-v2:', 'joint-media-state-v1:'
+      ];
+      const homePaths = new Set(['/', '/index.html', location.pathname]);
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (!key) continue;
+        for (const prefix of prefixes) {
+          if (!key.startsWith(prefix)) continue;
+          const suffix = key.slice(prefix.length);
+          const path = suffix.split(/[?#]/)[0];
+          if (homePaths.has(path) || /\/index\.html?$/i.test(path)) {
+            sessionStorage.removeItem(key);
+          }
+        }
       }
     } catch (_) {}
   }
-  function forceHomeTopAfterReload() {
-    try {
-      if (sessionStorage.getItem(HOME_TOP_KEY) !== '1') return;
-    } catch (_) { return; }
-
-    // Manual restoration prevents Chrome/WebView from reapplying the old
-    // scroll offset after the intentional Home refresh.
-    try { history.scrollRestoration = 'manual'; } catch (_) {}
-    const top = () => {
-      window.scrollTo(0, 0);
-      if (document.documentElement) document.documentElement.scrollTop = 0;
-      if (document.body) document.body.scrollTop = 0;
-    };
-    top();
-    window.addEventListener('pageshow', top);
-    document.addEventListener('DOMContentLoaded', top, { once: true });
-    requestAnimationFrame(top);
-    setTimeout(top, 80);
-    setTimeout(top, 350);
-    setTimeout(top, 900);
-    setTimeout(() => {
-      window.removeEventListener('pageshow', top);
-      try { sessionStorage.removeItem(HOME_TOP_KEY); } catch (_) {}
-    }, 1500);
+  function refreshDestination(url) {
+    const destination = new URL(url.href);
+    if (isHomeRoute(destination)) {
+      destination.search = '';
+      destination.hash = '';
+      try {
+        sessionStorage.setItem(HOME_TOP_KEY, '1');
+        history.scrollRestoration = 'manual';
+      } catch (_) {}
+      clearHomeSnapshots();
+    }
+    // Use replace for a double-tap so the stale destination entry is not
+    // retained as another back-stack copy. The destination loads afresh.
+    if (isCurrentPage(destination)) location.reload();
+    else location.replace(destination.href);
   }
-  function refreshCurrentPage(url) {
-    if (isHomeRoute(url)) {
-      try { sessionStorage.setItem(HOME_TOP_KEY, '1'); } catch (_) {}
-      clearHomeScrollSnapshots();
-      try { history.scrollRestoration = 'manual'; } catch (_) {}
-      const cleanUrl = new URL(url.href);
-      cleanUrl.search = '';
-      cleanUrl.hash = '';
-      // A clean Home URL forces the latest feed query, not an old post deep link.
-      if (cleanUrl.href === location.href) location.reload();
-      else location.replace(cleanUrl.href);
+  function singleTap(url) {
+    if (isCurrentPage(url)) return; // One tap on the current tab never reloads.
+    const previousIndex = findPreviousEntry(routeKey(url));
+    if (previousIndex >= 0) {
+      history.go(previousIndex - currentIndex);
       return;
     }
-    location.reload();
+    location.assign(url.href);
+  }
+  function cancelPending() {
+    if (!pendingTap) return null;
+    clearTimeout(pendingTap.timer);
+    const item = pendingTap;
+    pendingTap = null;
+    return item;
   }
 
   initializeEntry();
-  forceHomeTopAfterReload();
 
-  window.addEventListener('popstate', function (event) {
+  window.addEventListener('popstate', event => {
     const index = event.state && Number.isInteger(event.state[STATE_KEY])
       ? event.state[STATE_KEY] : -1;
     if (index >= 0) currentIndex = index;
     writeStore();
-    lastTap = { href: '', at: 0 };
+    cancelPending();
   });
-  window.addEventListener('pageshow', function (event) {
+  window.addEventListener('pageshow', event => {
     const index = history.state && Number.isInteger(history.state[STATE_KEY])
       ? history.state[STATE_KEY] : -1;
     if (index >= 0) currentIndex = index;
     writeStore();
-    if (event.persisted) lastTap = { href: '', at: 0 };
+    if (event.persisted) cancelPending();
   });
 
-  document.addEventListener('click', function (event) {
+  document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 ||
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target && event.target.closest
       ? event.target.closest('a[href]') : null;
     if (!anchor) return;
     const url = targetOf(anchor);
-    if (!eligibleInternalLink(anchor, url)) {
-      lastTap = { href: '', at: 0 };
-      return;
-    }
+    if (!eligibleInternalLink(anchor, url)) return;
 
+    event.preventDefault();
     const key = routeKey(url);
-    if (isCurrentPage(url)) {
-      const now = Date.now();
-      if (lastTap.href === key && now - lastTap.at <= 800) {
-        event.preventDefault();
-        lastTap = { href: '', at: 0 };
-        refreshCurrentPage(url);
-        return;
-      }
-      event.preventDefault();
-      lastTap = { href: key, at: now };
+    if (pendingTap && pendingTap.key === key &&
+        Date.now() - pendingTap.at <= DOUBLE_TAP_MS) {
+      cancelPending();
+      refreshDestination(url);
       return;
     }
 
-    lastTap = { href: '', at: 0 };
-    const priorIndex = findPreviousEntry(key);
-    if (priorIndex >= 0) {
+    // A different tap first commits the earlier single tap, then starts its own.
+    const earlier = cancelPending();
+    if (earlier) singleTap(earlier.url);
+
+    const tap = { key, url, at: Date.now(), timer: 0 };
+    tap.timer = setTimeout(() => {
+      if (pendingTap !== tap) return;
+      pendingTap = null;
+      singleTap(tap.url);
+    }, DOUBLE_TAP_MS);
+    pendingTap = tap;
+  }, true);
+
+  // Prevent the browser's native double-click zoom from swallowing the gesture.
+  document.addEventListener('dblclick', event => {
+    const anchor = event.target && event.target.closest
+      ? event.target.closest('a[href]') : null;
+    if (anchor && eligibleInternalLink(anchor, targetOf(anchor))) {
       event.preventDefault();
-      history.go(priorIndex - currentIndex);
+      event.stopPropagation();
     }
-    // First visit uses the existing native navigation and page initialization.
   }, true);
 })();
 
