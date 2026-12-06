@@ -241,6 +241,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         // Stable marker lets the website select native FCM onboarding before bridge checks.
         webView.settings.userAgentString = "${webView.settings.userAgentString} JOINTNativeAndroid"
         webView.settings.domStorageEnabled = true
+        webView.settings.databaseEnabled = true
+        webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        webView.settings.loadsImagesAutomatically = true
+        webView.isSaveEnabled = true
         // Allow playback after a real user tap and avoid WebView's extra media gate.
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.allowFileAccess = false
@@ -603,11 +607,11 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         )
 
-        // Restore the existing WebView session (current page, history and scroll)
-        // when Android recreates this Activity after background process pressure.
-        // Only start at Home when there is no restorable WebView state.
-        val restoredWebViewState = savedInstanceState?.let { webView.restoreState(it) }
-        if (restoredWebViewState == null || restoredWebViewState.size == 0) {
+        // Restore the existing WebView history/current page after Android recreates
+        // the Activity (for example, after memory pressure while JOINT is backgrounded).
+        // This keeps the signed-in screen and navigation stack instead of forcing Home.
+        val restoredState = savedInstanceState?.let { webView.restoreState(it) }
+        if (restoredState == null || restoredState.size() == 0) {
             webView.loadUrl("https://myjointapp.com/index.html")
         }
     }
@@ -908,27 +912,36 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleNotificationIntent(intent)
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
         if (::webView.isInitialized) {
             webView.saveState(outState)
         }
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onPause() {
+        if (::webView.isInitialized) {
+            webView.onPause()
+        }
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-
+        if (::webView.isInitialized) {
+            webView.onResume()
+        }
         if (::billingClient.isInitialized &&
             billingClient.isReady
         ) {
             queryExistingPurchases()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
     }
 
     override fun onDestroy() {
