@@ -28,22 +28,23 @@
       return false;
     }
   }
-  let pendingRoomAttachment=null;
-  function clearPendingRoomAttachment(){pendingRoomAttachment=null;const box=$('room-chat-attachment-preview');if(box){box.replaceChildren();box.hidden=true;}}
-  function stageRoomAttachment(item){
-    pendingRoomAttachment=item;const box=$('room-chat-attachment-preview');if(!box)return;box.replaceChildren();
-    const details=document.createElement('div');details.className='attachment-details';const title=document.createElement('strong');title.textContent=item.label||'Attachment ready';const hint=document.createElement('div');hint.textContent='Add a message above, then tap Send message.';details.append(title,hint);
-    if(item.file){const media=item.file.type.startsWith('video/')?document.createElement('video'):document.createElement('img');media.className='attachment-thumb';media.src=URL.createObjectURL(item.file);if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.controls=true;}box.append(media);}
-    else if(item.url){const media=(item.type||'').startsWith('video/')?document.createElement('video'):document.createElement('img');media.className='attachment-thumb';media.src=item.url;if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.controls=true;}box.append(media);}
-    box.append(details);const remove=document.createElement('button');remove.type='button';remove.className='attachment-remove';remove.textContent='×';remove.setAttribute('aria-label','Remove attachment');remove.addEventListener('click',()=>{clearPendingRoomAttachment();setStatus('upload-status','Attachment removed.');});box.append(remove);box.hidden=false;
-  }
-const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textContent=text;el.style.color=bad?'#a52834':'';} };
+  const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textContent=text;el.style.color=bad?'#a52834':'';} };
   const say = (text,bad=false) => setStatus('room-message',text,bad);
   const friendly = e => window.jointExplainError ? window.jointExplainError(e,'Something went wrong. Please try again.') : (e?.message||'Something went wrong. Please try again.');
   async function waitClient(){
     for(let i=0;i<100;i++){ if(window.jointSupabaseConnection) return await window.jointSupabaseConnection; await new Promise(r=>setTimeout(r,100)); }
     throw new Error('Supabase connection did not initialize.');
   }
+
+  function ensureRoomStickerViewer(){
+    let overlay=document.getElementById('room-sticker-focus');
+    if(overlay)return overlay;
+    overlay=document.createElement('div');overlay.id='room-sticker-focus';overlay.className='room-sticker-viewer';overlay.hidden=true;
+    overlay.innerHTML='<button type="button" class="room-sticker-viewer-close" data-room-sticker-close aria-label="Close enlarged sticker">×</button><div class="room-sticker-viewer-content"><div class="room-sticker-viewer-media room-sticker-focus-media"></div></div>';
+    document.body.appendChild(overlay);return overlay;
+  }
+  function closeRoomStickerViewer(){const overlay=document.getElementById('room-sticker-focus');if(!overlay)return;const media=overlay.querySelector('.room-sticker-focus-media');media?.querySelectorAll('video').forEach(video=>{try{video.pause();video.removeAttribute('src');video.load();}catch(_){}});if(media)media.replaceChildren();overlay.hidden=true;document.body.classList.remove('room-sticker-viewer-open');}
+  function openRoomStickerViewer(sticker){const overlay=ensureRoomStickerViewer(),media=overlay.querySelector('.room-sticker-focus-media');if(!media)return;media.replaceChildren();const clone=sticker.cloneNode(true);clone.classList.remove('room-sticker-message');clone.classList.add('room-sticker-viewer-media');clone.removeAttribute('loading');clone.style.cssText='display:block;max-width:min(88vw,760px);max-height:78vh;width:auto;height:auto;object-fit:contain;border-radius:14px';if(clone.tagName==='VIDEO'){clone.controls=false;clone.autoplay=true;clone.loop=true;clone.muted=true;clone.playsInline=true;clone.setAttribute('playsinline','');clone.play().catch(()=>{});}media.appendChild(clone);overlay.hidden=false;document.body.classList.add('room-sticker-viewer-open');}
   async function boot(){
     if(!meetingId) return;
     try {
@@ -119,7 +120,7 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
       }
     });
     $('room-reply-cancel')?.addEventListener('click',()=>{clearRoomReplyContext();});
-    $('room-file')?.addEventListener('change',e=>{const f=e.target.files?.[0];if(f){if(f.size>100*1024*1024)setStatus('upload-status','Files must be smaller than 100 MB.',true);else stageRoomAttachment({kind:'file',file:f,label:f.name||(f.type.startsWith('video/')?'Video selected':'Image selected')});}e.target.value='';});
+    $('room-file')?.addEventListener('change',e=>{const f=e.target.files?.[0];if(f)sendFile(f);e.target.value='';});
     $('record-voice')?.addEventListener('click',startVoice);
     $('send-voice')?.addEventListener('click',sendRecordedVoice);
     $('cancel-voice')?.addEventListener('click',cancelRecordedVoice);
@@ -135,31 +136,11 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
     $('focus-close')?.addEventListener('click',closeFocus);
     $('live-media-focus')?.addEventListener('click',e=>{if(e.target.id==='live-media-focus')closeFocus();});
     document.addEventListener('click',async e=>{
-      const inlinePlay=e.target.closest('.room-video-play');
-      if(inlinePlay){const video=inlinePlay.closest('.room-video-frame')?.querySelector('video');if(video){if(video.paused||video.ended)video.play().catch(()=>{});else video.pause();}return;}
-      const full=e.target.closest('.room-video-fullscreen');
-      if(full){
-        const frame=full.closest('.room-video-frame'),source=frame?.querySelector('video'),overlay=document.getElementById('room-video-focus'),media=overlay?.querySelector('.room-video-focus-media');
-        if(source&&overlay&&media){
-          media.replaceChildren();
-          const player=document.createElement('video');
-          player.src=source.currentSrc||source.src;
-          if(source.poster)player.poster=source.poster;
-          player.autoplay=true;player.playsInline=true;player.preload='auto';player.controls=false;
-          player.style.cssText='display:block;width:100%;height:100%;max-width:100vw;max-height:100dvh;object-fit:cover;object-position:center;background:transparent;border:0;border-radius:0';
-          media.appendChild(player);attachJointFullscreenControls(player,media);overlay.hidden=false;document.body.classList.add('room-video-focus-open');
-          const playAttempt=player.play();if(playAttempt?.catch)playAttempt.catch(()=>{const toggle=media.querySelector('.joint-room-video-toggle');if(toggle){toggle.textContent='▶';toggle.setAttribute('aria-label','Play video');}});
-        }
-        return;
-      }
-      if(e.target.closest('[data-room-video-close]')||e.target.id==='room-video-focus'){
-        closeRoomVideoFocus();return;
-      }
       const sticker=e.target.closest('.room-sticker-message');
-      if(sticker){const overlay=document.getElementById('room-sticker-focus');if(overlay){const media=overlay.querySelector('.room-sticker-focus-media');media.replaceChildren();const clone=sticker.cloneNode(true);clone.removeAttribute('class');clone.style.cssText='max-width:88vw;max-height:82vh;width:auto;height:auto;object-fit:contain;border-radius:14px';if(clone.tagName==='VIDEO'){clone.controls=false;clone.autoplay=true;clone.loop=true;clone.muted=true;}media.appendChild(clone);overlay.hidden=false;}return;}
-      if(e.target.closest('[data-room-sticker-close]')){const overlay=document.getElementById('room-sticker-focus');if(overlay){overlay.hidden=true;overlay.querySelector('.room-sticker-focus-media')?.replaceChildren();}}
+      if(sticker){openRoomStickerViewer(sticker);return;}
+      if(e.target.closest('[data-room-sticker-close]')){closeRoomStickerViewer();}
     });
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeRoomVideoFocus();const sticker=document.getElementById('room-sticker-focus');if(sticker&&!sticker.hidden){sticker.hidden=true;sticker.querySelector('.room-sticker-focus-media')?.replaceChildren();}}});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeRoomVideoFocus();closeRoomStickerViewer();}});
     window.addEventListener('beforeunload',cleanup);
   }
   function applyChatLockUI(){
@@ -325,7 +306,7 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
     const reactionsFor=m=>{const list=reactions.filter(x=>String(x.message_id)===String(m.id));const counts=reactionChoices.map(([emoji,label])=>{const matching=list.filter(x=>x.reaction===emoji);return matching.length?`<button type="button" class="room-reaction-count ${matching.some(x=>x.user_id===user.id)?'is-mine':''}" data-react="${esc(m.id)}" data-emoji="${emoji}" title="${label}">${emoji} <span>${matching.length}</span></button>`:''}).join('');return `<div class="room-reactions"><button type="button" class="room-reaction-open secondary" data-reaction-open="${esc(m.id)}" aria-label="React to message" title="Add reaction">＋</button><div class="room-reaction-picker" data-reaction-picker="${esc(m.id)}" hidden>${reactionChoices.map(([emoji,label])=>`<button type="button" data-react="${esc(m.id)}" data-emoji="${emoji}" title="${label}" aria-label="${label}">${emoji}</button>`).join('')}</div>${counts}</div>`;};
     const contentFor=async m=>{
       const prof=profiles[m.user_id]||{},name=prof.display_name||prof.username||m.display_name||'JOINT member';let content='';
-      if(m.message_type==='text'&&String(m.body||'').startsWith('JOINT_CHAT_STICKER::')){try{const sticker=JSON.parse(String(m.body).slice('JOINT_CHAT_STICKER::'.length)),stickerUrl=String(sticker.media_url||''),isVideo=String(sticker.media_type||'').startsWith('video/')||/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(stickerUrl);content=stickerUrl?(isVideo?`<video class="room-sticker-message" src="${esc(stickerUrl)}" autoplay muted loop playsinline></video>`:`<img class="room-sticker-message" src="${esc(stickerUrl)}" alt="Sticker" loading="lazy">`)+(sticker.caption?`<p class="room-post-body">${esc(sticker.caption)}</p>`:''):'<p>Sticker unavailable.</p>';}catch(_){content='<p>Sticker unavailable.</p>';}}else if(m.message_type==='text')content=`<p class="room-post-body">${esc(m.body||'')}</p>`;
+      if(m.message_type==='text'&&String(m.body||'').startsWith('JOINT_CHAT_STICKER::')){try{const sticker=JSON.parse(String(m.body).slice('JOINT_CHAT_STICKER::'.length)),stickerUrl=String(sticker.media_url||''),isVideo=String(sticker.media_type||'').startsWith('video/')||/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(stickerUrl);content=stickerUrl?(isVideo?`<video class="room-sticker-message" src="${esc(stickerUrl)}" autoplay muted loop playsinline></video>`:`<img class="room-sticker-message" src="${esc(stickerUrl)}" alt="Sticker" loading="lazy">`):'<p>Sticker unavailable.</p>';}catch(_){content='<p>Sticker unavailable.</p>';}}else if(m.message_type==='text')content=`<p class="room-post-body">${esc(m.body||'')}</p>`;
       else if(['image','video','audio'].includes(m.message_type)){
         let url='',mediaError='';if(m.media_path){try{const signed=await db.storage.from('joint-meeting-media').createSignedUrl(m.media_path,3600);if(signed.error){mediaError=signed.error.message||String(signed.error);console.error('Meeting media signed URL failed',m.id,m.media_path,signed.error);}else url=signed.data?.signedUrl||'';}catch(e){mediaError=e?.message||String(e);console.error('Meeting media signed URL exception',m.id,m.media_path,e);}}if(!url&&m.media_url)url=m.media_url;
         let posterUrl='',visibleBody=String(m.body||'');
@@ -341,9 +322,9 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
           visibleBody=visibleBody.split(/\r?\n/).filter(line=>!line.trim().startsWith(marker)).join('\n');
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
-        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} playsinline preload="metadata" controlslist="nodownload noplaybackrate noremoteplayback"></video><button type="button" class="room-video-play" aria-label="Play video">▶</button><button type="button" class="room-video-fullscreen" aria-label="View video fullscreen" title="Fullscreen">□</button></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
+        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} controls playsinline preload="metadata" controlslist="nofullscreen nodownload noplaybackrate noremoteplayback"></video></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else content=url?`<div class="room-audio-wrap"><button type="button" class="room-audio-play" data-room-audio-play="${esc(m.id)}" aria-label="Play voice note">▶</button><input class="room-audio-progress" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-progress="${esc(m.id)}" aria-label="Voice note progress"><span class="room-audio-clock">0:00 / 0:00</span><audio class="room-audio-source" src="${esc(url)}" preload="metadata"></audio><button type="button" class="room-audio-menu-button" data-room-audio-menu-toggle="${esc(m.id)}" aria-label="Voice note options">⋮</button><div class="room-audio-menu" data-room-audio-menu="${esc(m.id)}" hidden><button type="button" data-room-audio-download>Download voice note</button><label>Playback speed</label><div class="room-speed-options"><button type="button" data-room-audio-speed="1">1×</button><button type="button" data-room-audio-speed="1.25">1.25×</button><button type="button" data-room-audio-speed="1.5">1.5×</button><button type="button" data-room-audio-speed="2">2×</button></div><label>Start playback position</label><input class="room-audio-seek" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-seek><small data-room-audio-time>0:00</small></div></div>`:`<p class="muted room-media-error">Voice note unavailable${mediaError?': '+esc(mediaError):'. Signed URL was not returned.'}</p>`;
-        if(m.message_type==='audio'){const audioCaption=String(m.body||'').split(/\r?\n/).slice(1).join('\n').trim();if(audioCaption)content+=`<p class="muted">${esc(audioCaption)}</p>`;}else if(visibleBody&&visibleBody!=='Voice note')content+=`<p class="muted">${esc(visibleBody)}</p>`;
+        if(visibleBody&&visibleBody!=='Voice note'&&m.message_type!=='audio')content+=`<p class="muted">${esc(visibleBody)}</p>`;
       } else if(m.message_type==='link')content=`<p><a href="${esc(m.body||m.media_url||'#')}" target="_blank" rel="noopener">${esc(m.body||m.media_url||'Open link')}</a></p>`;
       else content=`<p>${esc(m.body||'Attachment')}</p>`;
       return content;
@@ -376,26 +357,7 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
     target.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const messageId=b.dataset.react,emoji=b.dataset.emoji;const existing=reactions.find(x=>String(x.message_id)===String(messageId)&&x.user_id===user.id&&x.reaction===emoji);let res;if(existing)res=await db.from('joint_meeting_message_reactions').delete().eq('message_id',messageId).eq('user_id',user.id).eq('reaction',emoji);else res=await db.from('joint_meeting_message_reactions').insert({meeting_id:meetingId,message_id:messageId,user_id:user.id,reaction:emoji});if(res?.error)throw res.error;await loadMessages();}catch(e){console.warn('JOINT meeting reaction was not saved. It may already exist or the connection may have failed.',e);b.disabled=false;}});
     target.querySelectorAll('[data-delete-message]').forEach(b=>b.onclick=async()=>{if(!(await window.jointConfirm('Delete this message for everyone?')))return;const d=await db.from('joint_meeting_room_messages').update({is_deleted:true,body:'',media_path:null,media_url:null}).eq('id',b.dataset.deleteMessage).eq('meeting_id',meetingId);if(d.error)window.jointAlert('Could not delete message: '+friendly(d.error));else await loadMessages();});
   }
-  async function sendText(e){
-    e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim()||'';
-    if(!body&&!pendingRoomAttachment)return;
-    if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);
-    if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);
-    const attachment=pendingRoomAttachment;
-    if(attachment){
-      let ok=false;
-      if(attachment.kind==='file')ok=await sendFile(attachment.file,activeRoomReplyId,body);
-      else if(attachment.kind==='sticker')ok=await insertMeetingSticker(attachment.item,body);
-      else if(attachment.kind==='audio')ok=await uploadAudio(attachment.file,activeRoomReplyId,body);
-      if(ok){input.value='';clearPendingRoomAttachment();resetMeetingVoice();clearRoomReplyContext();setStatus('upload-status','');await loadMessages();}
-      return;
-    }
-    const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body};
-    if(activeRoomReplyId)payload.reply_to_message_id=activeRoomReplyId;
-    const result=await db.from('joint_meeting_room_messages').insert(payload);
-    if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}
-    input.value='';clearRoomReplyContext();setStatus('upload-status','');await loadMessages();
-  }
+  async function sendText(e){e.preventDefault();const input=$('room-chat-input'),body=input?.value.trim();if(!body)return;if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send messages.',true);if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true);const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body};if(activeRoomReplyId)payload.reply_to_message_id=activeRoomReplyId;const result=await db.from('joint_meeting_room_messages').insert(payload);if(result.error){setStatus('upload-status','Message was not sent: '+friendly(result.error),true);return;}input.value='';clearRoomReplyContext();setStatus('upload-status','');await loadMessages();}
   async function isMuted(){const r=await db.from('joint_meeting_live_participants').select('is_muted,is_kicked').eq('meeting_id',meetingId).eq('user_id',user.id).maybeSingle();if(r.data?.is_kicked){location.href='meetings.html';return true;}return !!r.data?.is_muted;}
 
   // Meeting-room video poster support. Downloading through Supabase Storage avoids
@@ -476,7 +438,7 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
   }
 
   window.addEventListener('pagehide',()=>{for(const value of meetingPosterObjectUrls.values()){try{URL.revokeObjectURL(value);}catch(_){}}meetingPosterObjectUrls.clear();},{once:true});
-  async function sendFile(file,replyToId=null,caption=''){
+  async function sendFile(file,replyToId=null){
     if(!file)return;replyToId=replyToId||activeRoomReplyId;
     if(file.size>100*1024*1024){setStatus('upload-status','Files must be smaller than 100 MB. Try a shorter/smaller video.',true);return;}
     if(!file.type.startsWith('image/')&&!file.type.startsWith('video/')){setStatus('upload-status','Choose an image or video file.',true);return;}
@@ -503,7 +465,7 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
       const body=[file.name||(type==='video'?'Video':'Image'),uploadedThumbnailPath?'JOINT_MEETING_THUMBNAIL::'+uploadedThumbnailPath:''].filter(Boolean).join('\n');
       const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:type,media_path:path,body};if(replyToId)payload.reply_to_message_id=replyToId;if(replyToId)payload.reply_to_message_id=replyToId;
       const ins=await db.from('joint_meeting_room_messages').insert(payload);if(ins.error)throw ins.error;
-      clearRoomReplyContext();setStatus('upload-status',type==='video'?'Video uploaded and shared.':'Image uploaded and shared.');await loadMessages();return true;
+      clearRoomReplyContext();setStatus('upload-status',type==='video'?'Video uploaded and shared.':'Image uploaded and shared.');await loadMessages();
     }catch(e){const cleanupPaths=[uploadedPath,uploadedThumbnailPath].filter(Boolean);if(cleanupPaths.length){try{await db.storage.from('joint-meeting-media').remove(cleanupPaths);}catch(_){}}console.error('JOINT room media upload failed',e);setStatus('upload-status','Upload failed: '+friendly(e)+' Check that the joint-meeting-media bucket exists, allows authenticated uploads, and its file-size/MIME limits allow this video.',true);}
   }
   async function startVoice(){
@@ -551,18 +513,17 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
     if($('send-voice'))$('send-voice').hidden=true;if($('cancel-voice'))$('cancel-voice').hidden=true;
   }
   async function sendRecordedVoice(){
-    if(!voicePreviewBlob)return;const type=voicePreviewBlob.type||'audio/webm',ext=type.includes('mp4')?'m4a':'webm';
+    if(!voicePreviewBlob)return;const button=$('send-voice');if(!button||button.disabled)return;button.disabled=true;
+    const type=voicePreviewBlob.type||'audio/webm',ext=type.includes('mp4')?'m4a':'webm';
     const file=new File([voicePreviewBlob],`voice-note.${ext}`,{type});
-    stageRoomAttachment({kind:'audio',file,label:'Voice note ready'});
-    const button=$('send-voice');if(button){button.hidden=true;button.disabled=false;}const cancel=$('cancel-voice');if(cancel)cancel.hidden=true;
-    setStatus('upload-status','Voice note added. Write a caption, then tap Send message.');$('room-chat-input')?.focus();
+    const ok=await uploadAudio(file);
+    if(ok){resetMeetingVoice();setStatus('upload-status','Voice note sent.');}else button.disabled=false;
   }
-
-  function cancelRecordedVoice(){if(pendingRoomAttachment?.kind==='audio')clearPendingRoomAttachment();resetMeetingVoice();setStatus('upload-status','Voice note cancelled.');}
-  async function insertMeetingSticker(item,caption=''){
+  function cancelRecordedVoice(){resetMeetingVoice();setStatus('upload-status','Voice note cancelled.');}
+  async function insertMeetingSticker(item){
     if(await isMuted())return setStatus('upload-status','You are muted by the host and cannot send stickers.',true),false;
     if(await chatWriteBlocked())return setStatus('upload-status','The host has locked the chat. Only the host can write or upload.',true),false;
-    const body='JOINT_CHAT_STICKER::'+JSON.stringify({name:item.name,media_url:item.url,media_type:item.type,caption:String(caption||'')});
+    const body='JOINT_CHAT_STICKER::'+JSON.stringify({name:item.name,media_url:item.url,media_type:item.type});
     const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'text',body};
     const result=await db.from('joint_meeting_room_messages').insert(payload);
     if(result.error){setStatus('upload-status','Sticker was not sent: '+friendly(result.error),true);return false;}
@@ -577,10 +538,10 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
       const roots=await listAll('');for(const x of roots)if(x?.name&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x.name)&&(!x.id||x.metadata==null))owners.add(x.name);
       const entries=[];for(const owner of owners){const folder=owner+'/saved-stickers';for(const item of await listAll(folder)){if(!item?.name||item.name.startsWith('.'))continue;const ext=(item.name.split('.').pop()||'').toLowerCase(),type=String(item.metadata?.mimetype||({gif:'image/gif',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',avif:'image/avif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',ogv:'video/ogg',m4v:'video/mp4'}[ext]||'')),url=bucket.getPublicUrl(folder+'/'+item.name).data?.publicUrl;if(url)entries.push({name:item.name,url,type:type||(/^(mp4|webm|mov|ogv|m4v)$/.test(ext)?'video/'+(ext==='ogv'?'ogg':ext):'image/'+(ext==='jpg'?'jpeg':ext))});}}
       gallery.replaceChildren();if(!entries.length){gallery.textContent='No edited saved stickers are available yet.';return;}
-      entries.sort((a,b)=>a.name.localeCompare(b.name));for(const item of entries){const button=document.createElement('button');button.type='button';button.className='room-sticker-choice';button.title=item.name;const media=document.createElement(item.type.startsWith('video/')?'video':'img');media.src=item.url;if(media.tagName==='VIDEO'){media.muted=true;media.loop=true;media.autoplay=true;media.playsInline=true;media.addEventListener('loadedmetadata',()=>media.play().catch(()=>{}),{once:true});}else media.alt=item.name;button.append(media);button.onclick=()=>{stageRoomAttachment({kind:'sticker',item,url:item.url,type:item.type,label:'Sticker selected'});panel.hidden=true;$('room-chat-input')?.focus();};gallery.append(button);}
+      entries.sort((a,b)=>a.name.localeCompare(b.name));for(const item of entries){const button=document.createElement('button');button.type='button';button.className='room-sticker-choice';button.title=item.name;const media=document.createElement(item.type.startsWith('video/')?'video':'img');media.src=item.url;if(media.tagName==='VIDEO'){media.muted=true;media.loop=true;media.autoplay=true;media.playsInline=true;media.addEventListener('loadedmetadata',()=>media.play().catch(()=>{}),{once:true});}else media.alt=item.name;button.append(media);button.onclick=async()=>{button.disabled=true;try{if(await insertMeetingSticker(item))panel.hidden=true;}finally{button.disabled=false;}};gallery.append(button);}
     }catch(e){console.error('JOINT meeting sticker gallery failed',e);gallery.textContent='Saved stickers could not be loaded. Check joint-saved-stickers Storage list permissions.';}
   }
-  async function uploadAudio(file,replyToId=null,caption=''){
+  async function uploadAudio(file,replyToId=null){
     replyToId=replyToId||activeRoomReplyId;let path=null;
     try{
       if(!file||!file.size)throw new Error('The recording is empty. Please record again.');
@@ -590,7 +551,7 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
       const ext=file.name.split('.').pop()||'webm';path=`room/${meetingId}/${user.id}/${crypto.randomUUID()}.${ext}`;
       const up=await db.storage.from('joint-meeting-media').upload(path,file,{contentType:file.type||'audio/webm',upsert:false});
       if(up.error)throw up.error;
-      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'audio',media_path:path,body:[replyToId?'Voice reply':'Voice note',caption].filter(Boolean).join('\n')};
+      const payload={meeting_id:meetingId,user_id:user.id,display_name:profile.display_name||user.email?.split('@')[0]||'JOINT member',message_type:'audio',media_path:path,body:replyToId?'Voice reply':'Voice note'};
       if(replyToId)payload.reply_to_message_id=replyToId;
       const ins=await db.from('joint_meeting_room_messages').insert(payload);
       if(ins.error){try{await db.storage.from('joint-meeting-media').remove([path]);}catch(_){}throw ins.error;}
@@ -737,17 +698,13 @@ const setStatus = (id, text, bad=false) => { const el=$(id); if(el){el.textConte
   function wireJointVideoFrames(root){
     (root||document).querySelectorAll('.room-video-frame').forEach(frame=>{
       const video=frame.querySelector('video');if(!video||video.dataset.jointWired==='1')return;
-      video.dataset.jointWired='1';video.controls=false;video.removeAttribute('controls');
+      video.dataset.jointWired='1';video.controls=true;video.setAttribute('controls','');
       video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
       video.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');
       video.disablePictureInPicture=true;video.disableRemotePlayback=true;
       video.addEventListener('contextmenu',event=>event.preventDefault());
       const size=()=>setJointVideoFrameSize(frame,video);
       video.addEventListener('loadedmetadata',size);video.addEventListener('loadeddata',size);size();
-      const playButton=frame.querySelector('.room-video-play');
-      const sync=()=>{frame.classList.toggle('is-playing',!video.paused&&!video.ended);if(playButton){playButton.textContent=video.paused||video.ended?'▶':'Ⅱ';playButton.setAttribute('aria-label',video.paused||video.ended?'Play video':'Pause video');}};
-      video.addEventListener('play',sync);video.addEventListener('pause',sync);video.addEventListener('ended',sync);
-      video.addEventListener('click',()=>{if(video.paused)video.play().catch(()=>{});else video.pause();});
     });
   }
   function attachJointFullscreenControls(player,media){
