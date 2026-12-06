@@ -603,8 +603,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         )
 
-        // index.html and its frontend dependencies are packaged in app/src/main/assets.
-        webView.loadUrl("https://myjointapp.com/index.html")
+        // Restore the existing WebView session (current page, history and scroll)
+        // when Android recreates this Activity after background process pressure.
+        // Only start at Home when there is no restorable WebView state.
+        val restoredWebViewState = savedInstanceState?.let { webView.restoreState(it) }
+        if (restoredWebViewState == null || restoredWebViewState.size == 0) {
+            webView.loadUrl("https://myjointapp.com/index.html")
+        }
     }
 
     private fun publishFcmTokenIfAllowed() {
@@ -907,6 +912,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         super.onNewIntent(intent)
         setIntent(intent)
         handleNotificationIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::webView.isInitialized) {
+            webView.saveState(outState)
+        }
     }
 
     override fun onResume() {
