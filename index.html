@@ -252,7 +252,7 @@ function addMedia(p,card,feedIndex=99){
  const ratioOf=item=>{const w=Number(item&& (item.width||item.video_width)),h=Number(item&&(item.height||item.video_height));if(w>0&&h>0){const r=Math.max(.5625,Math.min(1.7778,w/h));return r.toFixed(4)+' / 1'}return '16 / 9'};
  const frame=ratio=>{const box=document.createElement('div');box.className='joint-feed-media-frame';if(ratio&&ratio!=='auto')box.style.aspectRatio=ratio;return box};
  const posterOf=item=>item&&(item.poster_url||item.poster||item.thumbnail_url||item.thumbnailUrl||item.thumbnail||item.preview_url||item.previewUrl||item.cover_url)||p.mediaPosterUrl||p.thumbnail_url||p.thumbnailUrl||p.poster_url||p.poster||'';
- const addVideo=(u,item)=>{const box=frame('auto');const v=document.createElement('video');v.className='media video joint-autoplay-video';v.controls=false;v.muted=true;v.defaultMuted=true;v.autoplay=true;v.loop=true;v.playsInline=true;v.preload='auto';v.setAttribute('muted','');v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('aria-label','Video shared in this post');const poster=posterOf(item);if(poster&&/^https?:\/\//i.test(String(poster))){v.poster=String(poster);v.setAttribute('data-joint-poster',String(poster))}if(feedIndex===0)v.fetchPriority='high';box.appendChild(v);card.appendChild(box);v.src=u;v.load();v.play().catch(()=>{});};
+ const addVideo=(u,item)=>{const box=frame('auto');const v=document.createElement('video');v.className='media video joint-autoplay-video';v.src=u;v.controls=true;v.muted=true;v.loop=true;v.playsInline=true;v.preload='metadata';v.setAttribute('webkit-playsinline','true');v.setAttribute('aria-label','Video shared in this post');const poster=posterOf(item);if(poster&&/^https?:\/\//i.test(String(poster))){v.poster=String(poster);v.setAttribute('data-joint-poster',String(poster))}if(feedIndex===0)v.fetchPriority='high';box.appendChild(v);card.appendChild(box)};
  const addImage=(u,item)=>{const box=frame('auto');const img=document.createElement('img');img.className='media';img.src=u;img.alt='Image shared in this post';img.loading=feedIndex<3?'eager':'lazy';img.decoding='async';if(feedIndex<3)img.fetchPriority=feedIndex===0?'high':'auto';img.onerror=()=>box.replaceWith(el('p','This image could not be displayed.','meta'));img.onload=()=>{if(img.naturalWidth&&img.naturalHeight)box.style.aspectRatio='auto'};box.appendChild(img);card.appendChild(box)};
  if(media.length){media.forEach(item=>{const u=resolvePostMediaUrl(item&&item.url);if(!u)return;const type=String(item.type||item.media_type||item.mime_type||item.content_type||'').toLowerCase();if(type==='video'||type.startsWith('video/'))addVideo(u,item);else addImage(u,item)});return}
  const u=url(p.mediaUrl);if(!u)return;
@@ -512,11 +512,11 @@ render();
 
 })();
 </script>
-<script src="social.js?v=20261206-video-fix1"></script><script src="learning-discovery.js"></script><script src="learning-engagement.js?v=20261130-reactionfix"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
+<script src="social.js?v=20261112a"></script><script src="learning-discovery.js"></script><script src="learning-engagement.js?v=20261130-reactionfix"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-install-push.js" defer></script>
 
-<script src="joint-post-video-controls.js?v=20261206-video-fix1" defer></script>
+<script src="joint-post-video-controls.js?v=20261206v4" defer></script>
 <script src="joint-media-menu-download.js?v=20261028g" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
 </body>
