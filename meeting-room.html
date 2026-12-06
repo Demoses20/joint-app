@@ -88,7 +88,10 @@
 @keyframes jointLiveDotPulse{from{transform:scale(.65);opacity:.45}to{transform:scale(1.35);opacity:1}}
 @media(prefers-reduced-motion:reduce){#live-media-grid .live-tile .live-audio-activity.is-active i{animation:none;opacity:1}}
 </style>
-</head><body><header class="topbar"><div class="topbar-inner">
+<style>
+/* Native browser video play affordance: transparent, without duplicate JOINT controls. */
+#room-chat-log video::-webkit-media-controls-start-playback-button,#room-chat-log video::-webkit-media-controls-play-button{background-color:transparent!important;opacity:.82!important;-webkit-filter:none!important}
+</style></head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
 <nav class="main-nav" aria-label="Main navigation">
 <a href="index.html">Home</a><a href="meetings.html" class="active">Meetings</a><a href="classes.html">Classes</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a>
