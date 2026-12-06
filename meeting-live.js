@@ -329,15 +329,12 @@
           const marker='JOINT_MEETING_THUMBNAIL::';
           const markerLine=visibleBody.split(/\r?\n/).find(line=>line.trim().startsWith(marker));
           const thumbnailPath=markerLine?markerLine.slice(marker.length).trim():'';
-          if(thumbnailPath)posterUrl=await getMeetingPosterObjectUrl(thumbnailPath);
-          // Older Android uploads may have no usable poster object. Download the
-          // video through the authenticated Storage client and capture a real frame
-          // locally, avoiding signed-URL canvas/CORS restrictions.
-          if(!posterUrl&&m.media_path)posterUrl=await generateMeetingPosterFromStoredVideo(m.media_path);
+          // Never block message rendering on a thumbnail/video download. The
+          // cached message list appears first; poster retrieval continues after paint.
           visibleBody=visibleBody.split(/\r?\n/).filter(line=>!line.trim().startsWith(marker)).join('\n');
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
-        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} controls playsinline preload="metadata" controlslist="nofullscreen nodownload noplaybackrate noremoteplayback"></video></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
+        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} ${(()=>{const marker='JOINT_MEETING_THUMBNAIL::';const line=String(m.body||'').split(/\r?\n/).find(x=>x.trim().startsWith(marker));const path=line?line.slice(marker.length).trim():'';return path?`data-poster-path="${esc(path)}"`:''})()} data-media-path="${esc(m.media_path||'')}" controls playsinline preload="metadata" controlslist="nofullscreen nodownload noplaybackrate noremoteplayback"></video></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else content=url?`<div class="room-audio-wrap"><button type="button" class="room-audio-play" data-room-audio-play="${esc(m.id)}" aria-label="Play voice note">▶</button><input class="room-audio-progress" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-progress="${esc(m.id)}" aria-label="Voice note progress"><span class="room-audio-clock">0:00 / 0:00</span><audio class="room-audio-source" src="${esc(url)}" preload="metadata"></audio><button type="button" class="room-audio-menu-button" data-room-audio-menu-toggle="${esc(m.id)}" aria-label="Voice note options">⋮</button><div class="room-audio-menu" data-room-audio-menu="${esc(m.id)}" hidden><button type="button" data-room-audio-download>Download voice note</button><label>Playback speed</label><div class="room-speed-options"><button type="button" data-room-audio-speed="1">1×</button><button type="button" data-room-audio-speed="1.25">1.25×</button><button type="button" data-room-audio-speed="1.5">1.5×</button><button type="button" data-room-audio-speed="2">2×</button></div><label>Start playback position</label><input class="room-audio-seek" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-seek><small data-room-audio-time>0:00</small></div></div>`:`<p class="muted room-media-error">Voice note unavailable${mediaError?': '+esc(mediaError):'. Signed URL was not returned.'}</p>`;
         if(visibleBody&&visibleBody!=='Voice note')content+=`<p class="muted">${esc(visibleBody)}</p>`;
       } else if(m.message_type==='link')content=`<p><a href="${esc(m.body||m.media_url||'#')}" target="_blank" rel="noopener">${esc(m.body||m.media_url||'Open link')}</a></p>`;
@@ -350,12 +347,20 @@
       const avatar=prof.avatar_url||prof.photo_url||prof.profile_image_url||prof.profile_picture_url||prof.image_url||prof.picture_url||'';
       const content=await contentFor(m),time=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
       const childReplies=isReply?[]:replies.filter(x=>String(x.reply_to_message_id)===String(m.id));
-      let nested='';for(const child of childReplies)nested+=await renderOne(child,true);
+      const nestedParts=await Promise.all(childReplies.map(child=>renderOne(child,true)));const nested=nestedParts.join('');
       return `<article class="room-post ${isReply?'room-post-reply':''}" data-message-id="${esc(m.id)}"><div class="room-post-author"><a class="room-post-avatar" href="${href}" aria-label="Open ${esc(name)} profile">${avatar?`<img src="${esc(avatar)}" alt="${esc(name)} profile picture">`:'<span>👤</span>'}</a><div><a class="room-post-name" href="${href}">${esc(name)}</a><span class="muted"> · ${esc(time)}</span></div></div>${content}${reactionsFor(m)}<div class="room-post-actions"><button type="button" class="room-reply-btn secondary" data-reply="${esc(m.id)}">Reply</button>${host?`<button type="button" class="secondary" data-delete-message="${esc(m.id)}">Delete message</button>`:''}</div>${!isReply?`<div class="room-inline-replies">${nested}</div>`:''}</article>`;
     };
-    const rendered=[];for(const m of roots)rendered.push(await renderOne(m));
+    const rendered=await Promise.all(roots.map(m=>renderOne(m)));
     const wasNearBottom=target.scrollHeight-target.scrollTop-target.clientHeight<80;
     target.innerHTML=rendered.join('')||'<p class="muted">No messages yet. Start the conversation.</p>';
+    // Resolve video posters after the chat is visible; never download full videos just to paint a thumbnail.
+    target.querySelectorAll('video.joint-video-preview[data-poster-path]').forEach(video=>{
+      const path=video.dataset.posterPath;
+      if(!path||video.poster)return;
+      getMeetingPosterObjectUrl(path).then(poster=>{
+        if(poster&&video.isConnected&&!video.poster)video.poster=poster;
+      }).catch(error=>console.warn('Meeting thumbnail will load later.',error));
+    });
     wireJointVideoFrames(target);
     bindRoomAudioControls(target);
     updateRoomReplyContext();
