@@ -611,7 +611,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         // the Activity (for example, after memory pressure while JOINT is backgrounded).
         // This keeps the signed-in screen and navigation stack instead of forcing Home.
         val restoredState = savedInstanceState?.let { webView.restoreState(it) }
-        if (restoredState == null || restoredState.size() == 0) {
+        if (restoredState == null || restoredState.size == 0) {
             webView.loadUrl("https://myjointapp.com/index.html")
         }
     }
