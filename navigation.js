@@ -1,48 +1,3 @@
-/* JOINT navigation continuity: a single tap never refreshes the current screen.
-   A deliberate double tap on the current navigation item performs a refresh. */
-(function () {
-  if (window.__jointNavigationContinuityInstalled) return;
-  window.__jointNavigationContinuityInstalled = true;
-  let lastTap = { href: '', at: 0 };
-  function targetOf(anchor) {
-    try { return new URL(anchor.href, location.href); } catch (_) { return null; }
-  }
-  function isCurrentPage(url) {
-    return !!url && url.origin === location.origin &&
-      url.pathname === location.pathname &&
-      url.search === location.search &&
-      url.hash === location.hash;
-  }
-  document.addEventListener('click', function (event) {
-    if (event.defaultPrevented || event.button !== 0 ||
-        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const anchor = event.target && event.target.closest
-      ? event.target.closest('a[href]') : null;
-    if (!anchor || anchor.target && anchor.target !== '_self' ||
-        anchor.hasAttribute('download')) return;
-    const url = targetOf(anchor);
-    if (!isCurrentPage(url)) { lastTap = { href: '', at: 0 }; return; }
-    const now = Date.now();
-    const key = url.href;
-    if (lastTap.href === key && now - lastTap.at <= 650) {
-      lastTap = { href: '', at: 0 };
-      return; // Allow the second click's native navigation to refresh.
-    }
-    event.preventDefault();
-    lastTap = { href: key, at: now };
-  }, true);
-  document.addEventListener('dblclick', function (event) {
-    const anchor = event.target && event.target.closest
-      ? event.target.closest('a[href]') : null;
-    if (!anchor) return;
-    const url = targetOf(anchor);
-    if (isCurrentPage(url)) {
-      event.preventDefault();
-      location.reload();
-    }
-  }, true);
-})();
-
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Standardize the account navigation on every authenticated page.
@@ -120,14 +75,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.location.search + window.location.hash;
       window.location.replace('auth.html?next=' + encodeURIComponent(next || 'index.html'));
       return;
-    }
-
-    // Warm common JOINT page shells on this device after sign-in. This keeps
-    // navigation responsive without changing existing page-specific behaviour.
-    if (window.JOINTOffline && typeof window.JOINTOffline.prefetchPages === 'function') {
-      const warmPages = () => window.JOINTOffline.prefetchPages().catch(() => {});
-      if ('requestIdleCallback' in window) requestIdleCallback(warmPages, { timeout: 2500 });
-      else setTimeout(warmPages, 700);
     }
   } catch (error) {
     console.error('JOINT session check failed:', error);
@@ -284,37 +231,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   const s = document.createElement('script');
   s.src = './notifications-center.js'; s.defer = true; s.dataset.jointNotificationsCenter = 'true';
   document.head.appendChild(s);
-})();
-
-
-/* JOINT_PAGE_SCROLL_RESTORE_V1: restore the previous reading position on page return. */
-(function () {
-  const key = 'joint_page_scroll_v1:' + location.pathname + location.search + location.hash;
-  let saved = null;
-  try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
-  function persist() {
-    try {
-      sessionStorage.setItem(key, JSON.stringify({
-        x: window.scrollX || 0,
-        y: window.scrollY || 0,
-        at: Date.now()
-      }));
-    } catch (_) {}
-  }
-  window.addEventListener('pagehide', persist, { capture: true });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') persist();
-  });
-  if (saved && Number.isFinite(saved.y)) {
-    const restore = () => {
-      window.scrollTo({ left: Number(saved.x) || 0, top: Number(saved.y) || 0, behavior: 'instant' });
-    };
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => {
-        requestAnimationFrame(() => { restore(); setTimeout(restore, 350); setTimeout(restore, 1200); });
-      }, { once: true });
-    } else {
-      requestAnimationFrame(() => { restore(); setTimeout(restore, 350); setTimeout(restore, 1200); });
-    }
-  }
 })();
