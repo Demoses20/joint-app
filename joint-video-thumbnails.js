@@ -9,20 +9,20 @@
   const previewSelector = 'video.joint-video-preview';
   const hostSelector = '.joint-video-player,.joint-video-frame,.room-video-frame,.jconv-video-wrap,.jconv-media-viewer,.joint-notification-media-wrap';
   const existingFullscreenSelector = '.room-video-fullscreen,.jconv-video-expand,.joint-video-fullscreen-button,[data-joint-video-fullscreen]';
-  const excludedSelector = '[data-joint-video-no-fullscreen],.live-media,.focus-video,#local-tile-video,.joint-comment-media-viewer video';
+  const excludedSelector = '[data-joint-video-no-fullscreen],.live-media,.focus-video,#local-tile-video,.joint-comment-media-viewer video,.joint-comment-sticker-media,.comment-sticker,.jconv-sticker-message,.room-sticker-message,[data-jointCommentSticker],.joint-sticker-preview-overlay video';
 
   const style = document.createElement('style');
   style.id = 'joint-video-thumbnails-v3-style';
   style.textContent = `
     .joint-video-fullscreen-host{position:relative!important;isolation:isolate}
-    .joint-video-fullscreen-button{position:absolute!important;right:8px!important;top:8px!important;z-index:30!important;display:grid!important;place-items:center!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;padding:0!important;margin:0!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;color:#fff!important;cursor:pointer!important;-webkit-tap-highlight-color:transparent!important}
+    .joint-video-fullscreen-button{position:absolute!important;right:8px!important;top:8px!important;z-index:30!important;display:grid!important;place-items:center!important;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;padding:0!important;margin:0!important;border:1px solid rgba(255,255,255,.78)!important;border-radius:50%!important;background:rgba(30,22,42,.22)!important;box-shadow:none!important;color:#fff!important;cursor:pointer!important;-webkit-tap-highlight-color:transparent!important}
     .joint-video-fullscreen-button svg{display:block!important;width:25px!important;height:25px!important;overflow:visible!important;pointer-events:none!important}
     .joint-video-fullscreen-button:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important}
-    .joint-video-fullscreen-host:fullscreen{width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;overflow:hidden!important;border-radius:0!important;background:#100d16!important}
-    .joint-video-fullscreen-host:fullscreen>video{width:100%!important;height:100%!important;max-width:100vw!important;max-height:100vh!important;max-height:100dvh!important;object-fit:contain!important;object-position:center!important;background:transparent!important;border-radius:0!important}
+    .joint-video-fullscreen-host:fullscreen{width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;overflow:hidden!important;border-radius:0!important;background:transparent!important}
+    .joint-video-fullscreen-host:fullscreen>video{display:block!important;width:auto!important;height:auto!important;max-width:100vw!important;max-height:100vh!important;max-height:100dvh!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center!important;background:transparent!important;border-radius:0!important}
     .joint-video-fullscreen-host:fullscreen .joint-video-fullscreen-button{top:max(12px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important}
-    .joint-video-fullscreen-host:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;overflow:hidden!important;border-radius:0!important;background:#100d16!important}
-    .joint-video-fullscreen-host:-webkit-full-screen>video{width:100%!important;height:100%!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;background:transparent!important;border-radius:0!important}
+    .joint-video-fullscreen-host:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;overflow:hidden!important;border-radius:0!important;background:transparent!important}
+    .joint-video-fullscreen-host:-webkit-full-screen>video{display:block!important;width:auto!important;height:auto!important;max-width:100vw!important;max-height:100vh!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center!important;background:transparent!important;border-radius:0!important}
     .joint-video-frame{position:relative;display:block;width:100%;max-width:100%;overflow:hidden;border-radius:12px;background:#100d16;isolation:isolate}
     .joint-video-frame>video{display:block;width:100%;height:auto;max-width:100%;max-height:420px;object-fit:contain;object-position:center;background:transparent;border-radius:12px;cursor:pointer}
     .joint-video-frame .joint-video-play-overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:transparent!important;color:#fff;font:700 18px/1 system-ui,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,.85);box-shadow:none;cursor:pointer;z-index:3;opacity:1;transition:opacity .15s ease;-webkit-tap-highlight-color:transparent}
@@ -101,7 +101,7 @@
     button.type = 'button'; button.className = 'joint-video-fullscreen-button';
     button.dataset.jointVideoFullscreen = '1';
     button.setAttribute('aria-label', 'View video fullscreen'); button.title = 'Fullscreen';
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="13" height="13" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4.5H4.5V9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     button.addEventListener('click', event => {
       event.preventDefault(); event.stopPropagation();
       const request = host.requestFullscreen || host.webkitRequestFullscreen || host.msRequestFullscreen;
@@ -129,7 +129,7 @@
     const frame = getHost(video, true);
     if (!frame) return;
     if (!frame.classList.contains('room-video-frame') && !frame.classList.contains('joint-video-player')) frame.classList.add('joint-video-frame');
-    let playButton = frame.querySelector('.room-video-play,.joint-video-play-overlay');
+    let playButton = frame.querySelector('.room-video-play,.joint-video-play-overlay,.jconv-video-play,.joint-post-video-play');
     const ownsPlayButton = !playButton;
     if (!playButton) {
       playButton = document.createElement('button');
