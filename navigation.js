@@ -44,17 +44,6 @@
 })();
 
 
-/* Restore the previous scroll position when returning to a JOINT screen.
-   Page-specific data caches render saved content first and refresh in the background. */
-(function(){
-  const key='joint_page_scroll_v2:'+location.pathname+location.search;
-  try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved&&Date.now()-saved.at<86400000){requestAnimationFrame(()=>{window.scrollTo(0,Number(saved.y)||0);});}}
-  catch(_){}
-  const save=()=>{try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),y:window.scrollY||0}));}catch(_){}};
-  window.addEventListener('pagehide',save,{capture:true});
-  window.addEventListener('beforeunload',save,{capture:true});
-})();
-
 document.addEventListener('DOMContentLoaded', async () => {
   // Standardize the account navigation on every authenticated page.
   // Keep page-specific links in the markup for compatibility, but ensure these
@@ -295,4 +284,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   const s = document.createElement('script');
   s.src = './notifications-center.js'; s.defer = true; s.dataset.jointNotificationsCenter = 'true';
   document.head.appendChild(s);
+})();
+
+
+/* JOINT_PAGE_SCROLL_RESTORE_V1: restore the previous reading position on page return. */
+(function () {
+  const key = 'joint_page_scroll_v1:' + location.pathname + location.search + location.hash;
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+  function persist() {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({
+        x: window.scrollX || 0,
+        y: window.scrollY || 0,
+        at: Date.now()
+      }));
+    } catch (_) {}
+  }
+  window.addEventListener('pagehide', persist, { capture: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') persist();
+  });
+  if (saved && Number.isFinite(saved.y)) {
+    const restore = () => {
+      window.scrollTo({ left: Number(saved.x) || 0, top: Number(saved.y) || 0, behavior: 'instant' });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        requestAnimationFrame(() => { restore(); setTimeout(restore, 350); setTimeout(restore, 1200); });
+      }, { once: true });
+    } else {
+      requestAnimationFrame(() => { restore(); setTimeout(restore, 350); setTimeout(restore, 1200); });
+    }
+  }
 })();

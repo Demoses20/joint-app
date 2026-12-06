@@ -60,6 +60,8 @@
       let accessData=access.data;
       if(typeof accessData==='string'){try{accessData=JSON.parse(accessData);}catch(_){}}
       meeting=accessData?.meeting||accessData?.data?.meeting||accessData?.data||accessData;
+
+
       if(!meeting||typeof meeting!=='object') throw new Error('Meeting details could not be read.');
       host=meeting.host_id===user.id; chatLocked=!!meeting.chat_locked;
       if(['ended','cancelled'].includes(meeting.status)){say('This meeting has ended.');return;}
@@ -99,6 +101,21 @@
       if(meeting.visibility==='private'&&!host) sessionStorage.removeItem('joint-private-meeting-code:'+meetingId);
       applyChatLockUI();
       if($('switch-room-format')) $('switch-room-format').value=meeting.room_type||'Video meeting';
+      /* JOINT_MEETING_MESSAGE_CACHE_V1: show this user's last authorized room snapshot
+         immediately after the server confirms room access; live data refreshes afterwards. */
+      const roomCacheKey='joint_room_messages_v1:'+user.id+':'+meetingId;
+      try {
+        const cachedRoom=localStorage.getItem(roomCacheKey);
+        const roomLog=$('room-chat-log');
+        if(cachedRoom&&roomLog&&!roomLog.childElementCount){
+          const parsed=JSON.parse(cachedRoom);
+          if(parsed&&typeof parsed.html==='string'&&parsed.html.length<1500000){
+            roomLog.innerHTML=parsed.html;
+            roomLog.dataset.jointCachedRoom='1';
+            roomLog.scrollTop=Number(parsed.scrollTop)||roomLog.scrollHeight;
+          }
+        }
+      } catch(cacheError) { console.warn('JOINT room cache could not be restored.',cacheError); }
       bindActions(); await joinPresence(); await loadMessages(); await loadParticipants(); await loadMaterials();
       await connectRealtime();
       // Keep room updates working if Supabase Realtime is not enabled or its channel is blocked.
@@ -354,6 +371,11 @@
     target.querySelectorAll('[data-reaction-open]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reaction-picker="${CSS.escape(b.dataset.reactionOpen)}"]`);if(box)box.hidden=!box.hidden;});
     target.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const messageId=b.dataset.react,emoji=b.dataset.emoji;const existing=reactions.find(x=>String(x.message_id)===String(messageId)&&x.user_id===user.id&&x.reaction===emoji);let res;if(existing)res=await db.from('joint_meeting_message_reactions').delete().eq('message_id',messageId).eq('user_id',user.id).eq('reaction',emoji);else res=await db.from('joint_meeting_message_reactions').insert({meeting_id:meetingId,message_id:messageId,user_id:user.id,reaction:emoji});if(res?.error)throw res.error;await loadMessages();}catch(e){console.warn('JOINT meeting reaction was not saved. It may already exist or the connection may have failed.',e);b.disabled=false;}});
     target.querySelectorAll('[data-delete-message]').forEach(b=>b.onclick=async()=>{if(!(await window.jointConfirm('Delete this message for everyone?')))return;const d=await db.from('joint_meeting_room_messages').update({is_deleted:true,body:'',media_path:null,media_url:null}).eq('id',b.dataset.deleteMessage).eq('meeting_id',meetingId);if(d.error)window.jointAlert('Could not delete message: '+friendly(d.error));else await loadMessages();});
+    try {
+      localStorage.setItem('joint_room_messages_v1:'+user.id+':'+meetingId,
+        JSON.stringify({html:target.innerHTML,scrollTop:target.scrollTop,updatedAt:Date.now()}));
+    } catch(cacheError) { console.warn('JOINT room messages could not be cached.',cacheError); }
+
   }
   function clearPendingRoomAttachment(){
     if(pendingRoomPreviewUrl){URL.revokeObjectURL(pendingRoomPreviewUrl);pendingRoomPreviewUrl='';}

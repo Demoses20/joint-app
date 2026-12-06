@@ -439,6 +439,11 @@ function render(){
   }
  }
  $("feed-loading").hidden=!feedLoading;
+  try {
+   if(remotePosts.length) localStorage.setItem('joint_index_feed_v1',
+     JSON.stringify({html:root.innerHTML,updatedAt:Date.now()}));
+  } catch(cacheError) { console.warn('JOINT feed could not be cached.',cacheError); }
+
  $("empty").hidden=feedLoading||found.length>0;
  const moreButton=$("more");
  if(moreButton)moreButton.hidden=shown.length>=found.length;
@@ -470,7 +475,21 @@ $("share-joint").addEventListener("click",async()=>{if(!sharingPost)return;const
 $("share-outside").addEventListener("click",async()=>{if(!sharingPost)return;const post=sharingPost;const shareData={title:"JOINT post by "+post.author,text:post.author+" on JOINT: "+post.text,url:postUrl(post)};closeShare();try{if(navigator.share){await navigator.share(shareData);await recordShareRemote(post,"external")}else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(shareData.text+"\n"+shareData.url);await recordShareRemote(post,"copy_link");window.jointAlert("Post text copied. You can paste it into another app.")}else{prompt("Copy this post to share it:",shareData.text+"\n"+shareData.url);await recordShareRemote(post,"copy_link")}}catch(e){if(e.name!=="AbortError")window.jointAlert("Sharing was not completed.")}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("share-sheet").hidden)closeShare()});
 
-const feedSentinel=$("feed-load-sentinel");if(feedSentinel&&"IntersectionObserver" in window){const feedObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)&&count<remotePosts.length){if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*2));count+=PAGE;render()}},{rootMargin:"500px 0px"});feedObserver.observe(feedSentinel)}else{window.addEventListener("scroll",()=>{if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-500&&count<remotePosts.length){if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*2));count+=PAGE;render()}},{passive:true})};$("saved-filter").addEventListener("click",()=>{savedOnly=!savedOnly;count=PAGE;$("saved-filter").classList.toggle("active",savedOnly);$("saved-filter").textContent=savedOnly?"Back to all posts":"Show saved posts";render()});render();loadSharedFeed();
+const feedSentinel=$("feed-load-sentinel");if(feedSentinel&&"IntersectionObserver" in window){const feedObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)&&count<remotePosts.length){if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*2));count+=PAGE;render()}},{rootMargin:"500px 0px"});feedObserver.observe(feedSentinel)}else{window.addEventListener("scroll",()=>{if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-500&&count<remotePosts.length){if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*2));count+=PAGE;render()}},{passive:true})};$("saved-filter").addEventListener("click",()=>{savedOnly=!savedOnly;count=PAGE;$("saved-filter").classList.toggle("active",savedOnly);$("saved-filter").textContent=savedOnly?"Back to all posts":"Show saved posts";render()});
+render();
+ /* JOINT_INDEX_FEED_CACHE_V1: restore the last feed snapshot immediately while
+    loadSharedFeed fetches current authorized posts in the background. */
+ try {
+   const cache=JSON.parse(localStorage.getItem('joint_index_feed_v1')||'null');
+   const feed=$('feed');
+   if(cache&&feed&&typeof cache.html==='string'&&cache.html.length<4000000){
+     feed.innerHTML=cache.html;
+     $('feed-loading').hidden=true;
+     $('empty').hidden=true;
+   }
+ } catch(cacheError) { console.warn('JOINT feed cache could not be restored.',cacheError); }
+ loadSharedFeed();
+
 })();
 </script>
 <script src="social.js?v=20261112a"></script><script src="learning-discovery.js"></script><script src="learning-engagement.js?v=20261130-reactionfix"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
