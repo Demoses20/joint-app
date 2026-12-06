@@ -44,6 +44,17 @@
 })();
 
 
+/* Restore the previous scroll position when returning to a JOINT screen.
+   Page-specific data caches render saved content first and refresh in the background. */
+(function(){
+  const key='joint_page_scroll_v2:'+location.pathname+location.search;
+  try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved&&Date.now()-saved.at<86400000){requestAnimationFrame(()=>{window.scrollTo(0,Number(saved.y)||0);});}}
+  catch(_){}
+  const save=()=>{try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),y:window.scrollY||0}));}catch(_){}};
+  window.addEventListener('pagehide',save,{capture:true});
+  window.addEventListener('beforeunload',save,{capture:true});
+})();
+
 document.addEventListener('DOMContentLoaded', async () => {
   // Standardize the account navigation on every authenticated page.
   // Keep page-specific links in the markup for compatibility, but ensure these
