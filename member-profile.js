@@ -134,21 +134,17 @@
     if (typeof value === 'string') { try { value = JSON.parse(value); } catch (_) { value = [value]; } }
     if (!Array.isArray(value)) value = value ? [value] : [];
     return value.map(item => {
-      if (typeof item === 'string') return { url: item, type: /\.(mp4|webm|ogg|mov|m4v|ogv|mpeg|mpg)(?:[?#]|$)/i.test(item) ? 'video' : '' };
+      if (typeof item === 'string') return { url: item, type: '' };
       if (!item || typeof item !== 'object') return null;
-      const media = item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || item.media_url || item.video_url || item.image_url || item.file_url || item.download_url || item.media_path || item.storage_path || item.object_path || '';
-      return { ...item, url: String(media || ''), type: String(item.type || item.media_type || item.mime_type || item.content_type || item.contentType || item.mimetype || item.file_type || ''), name: String(item.name || item.filename || '') };
+      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || '', type: String(item.type || item.mime_type || item.contentType || item.mimetype || ''), name: String(item.name || item.filename || '') };
     }).filter(item => item && item.url);
   }
   function mediaUrl(item) {
     const url = String(item.url || '').trim();
     if (!url) return '';
-    if (/^(https?:|data:|blob:|\/\/)/i.test(url)) return url.startsWith('//') ? location.protocol + url : url;
+    if (/^(https?:|data:image\/|blob:|\/\/)/i.test(url)) return url;
     try {
-      let path = url.replace(/^\/+/, '');
-      const publicPrefix = 'storage/v1/object/public/joint-post-media/';
-      if (path.startsWith(publicPrefix)) path = path.slice(publicPrefix.length);
-      path = path.replace(/^joint-post-media\//, '');
+      let path = url.replace(/^\/+/, '').replace(/^joint-post-media\//, '');
       return client.storage.from('joint-post-media').getPublicUrl(path).data?.publicUrl || url;
     } catch (_) { return url; }
   }
@@ -260,11 +256,15 @@
       parseMedia(post.media_urls).forEach(item => {
         const url = mediaUrl(item); if (!url) return;
         let media;
-        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.autoplay = true; media.muted = true; media.defaultMuted = true; media.loop = true; media.playsInline = true; media.preload = 'auto'; media.classList.add('joint-autoplay-video'); media.setAttribute('autoplay',''); media.setAttribute('muted',''); media.setAttribute('webkit-playsinline','true'); }
+        const videoPost = isVideo(item, url);
+        if (videoPost) { media = document.createElement('video'); media.controls = false; media.muted = true; media.defaultMuted = true; media.autoplay = true; media.loop = true; media.playsInline = true; media.preload = 'auto'; media.classList.add('joint-autoplay-video'); media.setAttribute('muted',''); media.setAttribute('autoplay',''); media.setAttribute('playsinline',''); media.setAttribute('webkit-playsinline','true'); }
         else { media = document.createElement('img'); media.loading = 'lazy'; media.alt = 'Photo shared in this post'; }
-        media.className = 'mp-media'; media.src = url;
+        media.className = 'mp-media' + (videoPost ? ' joint-post-media' : '');
         media.onerror = () => { const err = document.createElement('p'); err.className = 'mp-media-error'; err.textContent = 'This media could not be displayed. It may be private or unavailable.'; media.replaceWith(err); };
         card.append(media);
+        // Attach video sources after insertion so mobile browsers can initialize the decoder reliably.
+        media.src = url;
+        if (videoPost) { media.load(); media.play().catch(() => {}); }
       });
       const actions = document.createElement('div'); actions.className = 'actions mp-post-actions';
       const makeAction = (icon, label, count = '0') => { const button = document.createElement('button'); button.type = 'button'; button.className = 'action'; button.title = label; button.setAttribute('aria-label', label); const glyph = document.createElement('span'); glyph.className = 'action-icon'; glyph.setAttribute('aria-hidden', 'true'); const svgStart = '<svg xmlns="http://www.w3.org/2000/svg" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;width:27px;height:27px;flex:0 0 27px;">'; if (icon === 'bookmark') { glyph.innerHTML = svgStart + '<path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.8L6 21z"/></svg>'; } else if (icon === 'views') { glyph.innerHTML = svgStart + '<path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>'; } else if (icon === 'share') { glyph.innerHTML = svgStart + '<path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>'; } else { glyph.textContent = icon; } const badge = document.createElement('span'); badge.className = 'action-count'; badge.textContent = count; button.append(glyph, badge); actions.append(button); return button; };

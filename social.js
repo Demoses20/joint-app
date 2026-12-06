@@ -524,34 +524,21 @@
         body.textContent = post.content || '';
         card.append(head, body);
         appendPostLinkButtons(card, post.content || '');
-        let profileMedia = post.media_urls;
-        if (typeof profileMedia === 'string') { try { profileMedia = JSON.parse(profileMedia); } catch (_) { profileMedia = [profileMedia]; } }
-        if (!Array.isArray(profileMedia)) profileMedia = profileMedia ? [profileMedia] : [];
-        profileMedia.forEach(rawMedia => {
-          const media = typeof rawMedia === 'string' ? { url: rawMedia } : rawMedia;
-          if (!media || typeof media !== 'object') return;
-          const rawMediaUrl = String(media.url || media.publicUrl || media.public_url || media.src || media.href || media.media_url || media.video_url || media.image_url || media.file_url || media.download_url || media.media_path || media.storage_path || media.object_path || media.path || '').trim();
-          if (!rawMediaUrl) return;
-          let mediaUrl = rawMediaUrl;
-          if (!/^(https?:|data:|blob:|\/\/)/i.test(mediaUrl)) {
-            let storagePath = mediaUrl.replace(/^\/+/, '');
-            const publicPrefix = 'storage/v1/object/public/joint-post-media/';
-            if (storagePath.startsWith(publicPrefix)) storagePath = storagePath.slice(publicPrefix.length);
-            storagePath = storagePath.replace(/^joint-post-media\//, '');
-            try { mediaUrl = client.storage.from('joint-post-media').getPublicUrl(storagePath).data?.publicUrl || mediaUrl; } catch (_) {}
-          } else if (mediaUrl.startsWith('//')) mediaUrl = location.protocol + mediaUrl;
-          const mediaType = String(media.type || media.media_type || media.mime_type || media.content_type || media.contentType || media.file_type || '').toLowerCase();
-          const isVideo = mediaType.startsWith('video') || /\.(mp4|webm|mov|m4v|ogv|ogg|mpeg|mpg)(?:$|[?#])/i.test(mediaUrl);
+        (Array.isArray(post.media_urls) ? post.media_urls : []).forEach(media => {
+          if (!media || !media.url) return;
+          const mediaUrl = String(media.url || '');
+          const mediaType = String(media.type || media.mime_type || media.content_type || '').toLowerCase();
+          const isVideo = mediaType.startsWith('video') || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(mediaUrl);
           if (isVideo) {
             const video = document.createElement('video');
-            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.autoplay = true; video.muted = true; video.defaultMuted = true; video.loop = true; video.playsInline = true;
-            video.preload = 'auto'; video.setAttribute('autoplay',''); video.setAttribute('muted',''); video.src = mediaUrl; video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
+            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = true; video.defaultMuted = true; video.autoplay = true; video.loop = true; video.playsInline = true;
+            video.preload = 'auto'; video.setAttribute('muted',''); video.setAttribute('autoplay',''); video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
             video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
-            card.appendChild(video);
+            card.appendChild(video); video.src = mediaUrl; video.load(); video.play().catch(()=>{});
           } else {
             const image = document.createElement('img');
             image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
-            image.src = mediaUrl; card.appendChild(image);
+            image.src = media.url; card.appendChild(image);
           }
         });
         const viewCount = Number(metrics.views[post.id] || 0);
