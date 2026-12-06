@@ -82,8 +82,6 @@
     $('room-reply-cancel')?.addEventListener('click',()=>{clearRoomReplyContext();setStatus('upload-status','Reply cancelled. You can send a normal message.');$('room-chat-input')?.focus();});
     $('room-file')?.addEventListener('change',e=>{const f=e.target.files?.[0];if(f)sendFile(f);e.target.value='';});
     $('record-voice')?.addEventListener('click',startVoice);
-    $('send-voice')?.addEventListener('click',sendRecordedVoice);
-    $('cancel-voice')?.addEventListener('click',cancelRecordedVoice);
     $('room-sticker-open')?.addEventListener('click',openMeetingStickers);
     $('room-sticker-close')?.addEventListener('click',()=>{$('room-sticker-panel').hidden=true;});
     document.addEventListener('click',e=>{if(!e.target.closest('.room-audio-wrap'))document.querySelectorAll('.room-audio-menu').forEach(menu=>menu.hidden=true);const sticker=e.target.closest('.room-sticker-message');if(sticker){openRoomStickerViewer(sticker);return;}if(e.target.closest('[data-room-sticker-close]'))closeRoomStickerViewer();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeRoomStickerViewer();});
@@ -105,7 +103,7 @@
     if(toggle){toggle.textContent=chatLocked?'🔓 Unlock chat':'🔒 Lock chat';toggle.setAttribute('aria-pressed',String(chatLocked));}
     if(notice){notice.hidden=!chatLocked;notice.textContent=chatLocked?'The host has locked the chat. Only the host can write or upload until the chat is unlocked.':'The chat is open.';}
     const disabled=chatLocked&&!host;
-    ['room-chat-input','room-file','record-voice','send-voice','cancel-voice','room-sticker-open','room-material-title','room-material','add-material'].forEach(id=>{const el=$(id);if(el)el.disabled=disabled;});
+    ['room-chat-input','room-file','record-voice','room-sticker-open','room-material-title','room-material','add-material'].forEach(id=>{const el=$(id);if(el)el.disabled=disabled;});
     const form=$('room-chat-form');if(form)form.querySelectorAll('button[type="submit"]').forEach(b=>b.disabled=disabled);
     document.querySelectorAll('[data-reply-form] textarea,[data-reply-form] button[type="submit"],[data-reply-file],[data-reply-voice-start]').forEach(el=>{el.disabled=disabled;});
     const status=$('chat-lock-status');if(status)status.textContent=chatLocked?'Chat locked':'Chat unlocked';
@@ -467,13 +465,11 @@
         queueRoomAttachment({kind:'audio',file:voiceFile});
         const preview=$('room-voice-preview');if(preview){preview.pause();preview.removeAttribute('src');preview.hidden=true;}
         const button=$('record-voice');if(button){button.textContent='🎙️ Voice note';button.disabled=false;}
-        $('send-voice').hidden=true;$('cancel-voice').hidden=true;
         voicePreviewBlob=null;
         setStatus('upload-status','Voice note ready. Add a message above, then tap Send message.');
       };
       activeRecorder.start(250);
       const button=$('record-voice');button.hidden=false;button.disabled=false;button.textContent='Recording…';
-      $('send-voice').hidden=true;$('cancel-voice').hidden=true;
       setStatus('upload-status','Recording… tap Recording to finish.');
     }catch(e){stream?.getTracks().forEach(t=>t.stop());voiceRecordingStream=null;recorder=null;setStatus('upload-status','Microphone permission failed: '+friendly(e),true);}
   }
@@ -483,7 +479,6 @@
     if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);voicePreviewUrl='';
     const preview=$('room-voice-preview');if(preview){preview.pause();preview.removeAttribute('src');preview.hidden=true;}
     const button=$('record-voice');if(button){button.hidden=false;button.disabled=false;button.textContent='🎙️ Voice note';}
-    if($('send-voice'))$('send-voice').hidden=true;if($('cancel-voice'))$('cancel-voice').hidden=true;
   }
   async function sendRecordedVoice(){
     if(!voicePreviewBlob)return;
