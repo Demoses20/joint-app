@@ -177,7 +177,7 @@ body.jconv-media-viewer-open{overflow:hidden}
 <script src="navigation.js"></script>
 <script src="supabase.js"></script>
 <script src="chat-backend.js"></script>
-<script src="joint-video-thumbnails.js?v=20261206-sticker-isolation-fix1"></script><script>document.querySelectorAll("[data-jconv-insert]").forEach(b=>b.addEventListener("click",()=>{const input=document.getElementById("jconv-input");if(!input)return;const value=b.dataset.jconvInsert||b.getAttribute("data-jconv-insert")||"";const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;input.value=input.value.slice(0,start)+value+input.value.slice(end);input.focus();input.setSelectionRange(start+value.length,start+value.length);input.dispatchEvent(new Event("input",{bubbles:true}));}));</script>
+<script src="joint-video-thumbnails.js"></script><script>document.querySelectorAll("[data-jconv-insert]").forEach(b=>b.addEventListener("click",()=>{const input=document.getElementById("jconv-input");if(!input)return;const value=b.dataset.jconvInsert||b.getAttribute("data-jconv-insert")||"";const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;input.value=input.value.slice(0,start)+value+input.value.slice(end);input.focus();input.setSelectionRange(start+value.length,start+value.length);input.dispatchEvent(new Event("input",{bubbles:true}));}));</script>
 <script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
 </body></html>
