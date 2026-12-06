@@ -20,8 +20,7 @@
  function unlockAudiblePlayback(event){
   if(audioUnlockHandled||!event||!event.isTrusted)return;
   const target=event.target;
-  if(!(target instanceof Element)||!target.closest('.joint-video-player'))return;
-  if(target.closest('.joint-video-controls button'))return;
+  if(target instanceof Element && target.closest('.joint-video-controls button'))return;
   audioUnlockHandled=true;
   try{sessionStorage.setItem('jointVideoAudioUnlocked','1')}catch(_){}
   const videos=[...document.querySelectorAll('.joint-video-player video')];
@@ -33,16 +32,11 @@
  ['pointerdown','touchstart','keydown'].forEach(type=>document.addEventListener(type,unlockAudiblePlayback,{capture:true,passive:true}));
  function setup(v){
   if(!(v instanceof HTMLVideoElement)||v.dataset.jointVideoUi==='ready')return;
-  v.dataset.jointVideoUi='ready';v.controls=false;v.loop=true;v.autoplay=true;v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto';v.setAttribute('autoplay','');v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('preload','auto');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
-  // Muted autoplay is the reliable browser policy on Android Chrome and desktop.
-  // Sound is enabled only after a deliberate user interaction with the player.
+  v.dataset.jointVideoUi='ready';v.controls=false;v.loop=true;v.autoplay=true;v.muted=true;v.defaultMuted=true;v.preload='auto';v.setAttribute('autoplay','');v.setAttribute('muted','');v.setAttribute('preload','auto');v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
+  // Muted autoplay is permitted by Android Chrome and desktop browser autoplay policies.
   let player=v.closest('.joint-video-player');if(!player){player=document.createElement('div');player.className='joint-video-player';v.parentNode?.insertBefore(player,v);player.appendChild(v)}
   const fitUploadedAspect=()=>{if(v.videoWidth>0&&v.videoHeight>0){const ratio=v.videoWidth+'/'+v.videoHeight;if(player.style.aspectRatio!==ratio)player.style.aspectRatio=ratio;player.dataset.jointVideoRatio=ratio;}};
   v.addEventListener('loadedmetadata',fitUploadedAspect);v.addEventListener('resize',fitUploadedAspect);fitUploadedAspect();
-  // If the post has no stored thumbnail, try to capture the decoded first frame.
-  // This works for same-origin/CORS-enabled media; otherwise the video remains playable.
-  const captureFirstFrame=()=>{if(v.poster||v.dataset.jointPosterCaptured==='1'||!v.videoWidth||!v.videoHeight)return;try{const canvas=document.createElement('canvas');canvas.width=Math.min(v.videoWidth,960);canvas.height=Math.round(canvas.width*v.videoHeight/v.videoWidth);const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(v,0,0,canvas.width,canvas.height);const poster=canvas.toDataURL('image/jpeg',.82);if(poster&&poster.length>1000){v.poster=poster;v.dataset.jointPosterCaptured='1';}}catch(_){/* Cross-origin media may prevent canvas thumbnail extraction. */}};
-  v.addEventListener('loadeddata',captureFirstFrame,{once:true});
   let bar=player.querySelector('.joint-video-controls');if(!bar){
    bar=document.createElement('div');bar.className='joint-video-controls';
    const play=document.createElement('button');play.type='button';play.textContent=v.paused?'▶':'Ⅱ';play.setAttribute('aria-label',v.paused?'Play video':'Pause video');
@@ -52,7 +46,7 @@
    bar.append(play,seek,time,mute);player.appendChild(bar);
    const syncPlay=()=>{play.textContent=v.paused?'▶':'Ⅱ';play.setAttribute('aria-label',v.paused?'Play video':'Pause video')};
    const syncMute=()=>{mute.textContent=v.muted?'🔇':'🔊';mute.setAttribute('aria-label',v.muted?'Unmute video':'Mute video')};
-   play.addEventListener('click',e=>{e.stopPropagation();if(v.paused){if(v.dataset.jointUserMuted!=='0')v.muted=true;v.play().catch(()=>{});}else v.pause();showControls(player)});
+   play.addEventListener('click',e=>{e.stopPropagation();if(v.paused){v.muted=false;v.play().catch(()=>{v.muted=true;syncMute();v.play().catch(()=>{})})}else v.pause();showControls(player)});
    mute.addEventListener('click',e=>{e.stopPropagation();v.muted=!v.muted;v.dataset.jointUserMuted=v.muted?'1':'0';if(!v.muted){try{sessionStorage.setItem('jointVideoAudioUnlocked','1')}catch(_){};audioUnlockHandled=true;if(v.paused)v.play().catch(()=>{})}syncMute();showControls(player)});
    seek.addEventListener('input',()=>{if(Number.isFinite(v.duration)&&v.duration>0)v.currentTime=Number(seek.value)/1000*v.duration;showControls(player)});
    const update=()=>{if(!seek.matches(':active')&&Number.isFinite(v.duration)&&v.duration>0)seek.value=String(Math.round(v.currentTime/v.duration*1000));time.textContent=fmt(v.currentTime)+' / '+fmt(v.duration)};
@@ -60,13 +54,13 @@
   }
   let timer;function showControls(target){target.classList.add('joint-controls-visible');clearTimeout(timer);timer=setTimeout(()=>target.classList.remove('joint-controls-visible'),3200)}
   // Capture first so legacy page handlers cannot re-enable native Download/Playback speed controls.
-  v.addEventListener('click',e=>{e.stopImmediatePropagation();showControls(player);if(v.paused){if(v.dataset.jointUserMuted!=='0')v.muted=true;v.play().catch(()=>{})}else if(v.muted&&v.dataset.jointUserMuted!=='1'){/* A deliberate tap may enable sound. */v.muted=false;try{sessionStorage.setItem('jointVideoAudioUnlocked','1')}catch(_){};audioUnlockHandled=true}},true);
+  v.addEventListener('click',e=>{e.stopImmediatePropagation();showControls(player);if(v.paused){if(v.dataset.jointUserMuted!=='1')v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else if(v.muted&&v.dataset.jointUserMuted!=='1'){/* A tap is a user gesture: restore sound unless explicitly muted. */v.muted=false;try{sessionStorage.setItem('jointVideoAudioUnlocked','1')}catch(_){};audioUnlockHandled=true}},true);
   v.addEventListener('contextmenu',e=>e.preventDefault());
   v.controls=false;
  }
  function scan(root=document){if(root instanceof HTMLVideoElement)setup(root);root.querySelectorAll?.('video').forEach(setup)}
  function start(){scan();new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
-  if('IntersectionObserver'in window){const io=new IntersectionObserver(entries=>entries.forEach(e=>{const v=e.target;if(e.isIntersecting&&e.intersectionRatio>=.6){document.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause()});if(v.dataset.jointUserMuted!=='0')v.muted=true;v.play().catch(()=>{if(!v.isConnected)return;v.muted=true;v.play().catch(()=>{})})}else if(v.isConnected)v.pause()}),{threshold:[0,.6,1]});const observe=()=>document.querySelectorAll('video').forEach(v=>{if(v.dataset.jointVideoObserved!=='1'){v.dataset.jointVideoObserved='1';io.observe(v)}});observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true})}
+  if('IntersectionObserver'in window){const io=new IntersectionObserver(entries=>entries.forEach(e=>{const v=e.target;if(e.isIntersecting&&e.intersectionRatio>=.6){document.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause()});v.muted=true;v.play().catch(()=>{})}else if(v.isConnected)v.pause()}),{threshold:[0,.6,1]});const observe=()=>document.querySelectorAll('video').forEach(v=>{if(v.dataset.jointVideoObserved!=='1'){v.dataset.jointVideoObserved='1';io.observe(v)}});observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true})}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

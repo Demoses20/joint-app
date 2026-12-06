@@ -134,17 +134,21 @@
     if (typeof value === 'string') { try { value = JSON.parse(value); } catch (_) { value = [value]; } }
     if (!Array.isArray(value)) value = value ? [value] : [];
     return value.map(item => {
-      if (typeof item === 'string') return { url: item, type: '' };
+      if (typeof item === 'string') return { url: item, type: /\.(mp4|webm|ogg|mov|m4v|ogv|mpeg|mpg)(?:[?#]|$)/i.test(item) ? 'video' : '' };
       if (!item || typeof item !== 'object') return null;
-      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || '', type: String(item.type || item.mime_type || item.contentType || item.mimetype || ''), name: String(item.name || item.filename || '') };
+      const media = item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || item.media_url || item.video_url || item.image_url || item.file_url || item.download_url || item.media_path || item.storage_path || item.object_path || '';
+      return { ...item, url: String(media || ''), type: String(item.type || item.media_type || item.mime_type || item.content_type || item.contentType || item.mimetype || item.file_type || ''), name: String(item.name || item.filename || '') };
     }).filter(item => item && item.url);
   }
   function mediaUrl(item) {
     const url = String(item.url || '').trim();
     if (!url) return '';
-    if (/^(https?:|data:image\/|blob:|\/\/)/i.test(url)) return url;
+    if (/^(https?:|data:|blob:|\/\/)/i.test(url)) return url.startsWith('//') ? location.protocol + url : url;
     try {
-      let path = url.replace(/^\/+/, '').replace(/^joint-post-media\//, '');
+      let path = url.replace(/^\/+/, '');
+      const publicPrefix = 'storage/v1/object/public/joint-post-media/';
+      if (path.startsWith(publicPrefix)) path = path.slice(publicPrefix.length);
+      path = path.replace(/^joint-post-media\//, '');
       return client.storage.from('joint-post-media').getPublicUrl(path).data?.publicUrl || url;
     } catch (_) { return url; }
   }
@@ -256,7 +260,7 @@
       parseMedia(post.media_urls).forEach(item => {
         const url = mediaUrl(item); if (!url) return;
         let media;
-        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.muted = false; media.loop = true; media.playsInline = true; media.preload = 'metadata'; media.classList.add('joint-autoplay-video'); media.setAttribute('webkit-playsinline','true'); }
+        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.autoplay = true; media.muted = true; media.defaultMuted = true; media.loop = true; media.playsInline = true; media.preload = 'auto'; media.classList.add('joint-autoplay-video'); media.setAttribute('autoplay',''); media.setAttribute('muted',''); media.setAttribute('webkit-playsinline','true'); }
         else { media = document.createElement('img'); media.loading = 'lazy'; media.alt = 'Photo shared in this post'; }
         media.className = 'mp-media'; media.src = url;
         media.onerror = () => { const err = document.createElement('p'); err.className = 'mp-media-error'; err.textContent = 'This media could not be displayed. It may be private or unavailable.'; media.replaceWith(err); };
