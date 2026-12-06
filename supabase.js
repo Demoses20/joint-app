@@ -376,25 +376,58 @@
   }
 
   function restorePagePosition() {
-    const key = 'joint-page-position-v1:' + location.pathname + location.search;
+    // Save each screen independently, including conversation IDs/query strings.
+    // Persist while scrolling as well as on pagehide so Android can restore the
+    // last position even if it kills the WebView while the app is backgrounded.
+    const key = 'joint-page-position-v2:' + location.pathname + location.search + location.hash;
     let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
-    window.addEventListener('pagehide', () => {
+    let lastWrite = 0;
+    const writePosition = (force) => {
+      const now = Date.now();
+      if (!force && now - lastWrite < 350) return;
+      lastWrite = now;
       try {
         sessionStorage.setItem(key, JSON.stringify({
-          x: window.scrollX || 0, y: window.scrollY || 0, at: Date.now()
+          x: window.scrollX || 0, y: window.scrollY || 0, at: now
         }));
       } catch (_) {}
-    });
-    if (saved && Date.now() - Number(saved.at || 0) < 12 * 60 * 60 * 1000) {
-      const restore = () => {
-        if (Number.isFinite(Number(saved.y))) window.scrollTo(Number(saved.x) || 0, Number(saved.y) || 0);
-      };
-      window.addEventListener('pageshow', () => {
-        requestAnimationFrame(() => requestAnimationFrame(restore));
-        setTimeout(restore, 250);
-        setTimeout(restore, 900);
-      }, { once: true });
+    };
+    window.addEventListener('scroll', () => writePosition(false), { passive: true });
+    window.addEventListener('pagehide', () => writePosition(true));
+    window.addEventListener('beforeunload', () => writePosition(true));
+    try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+    if (!saved || Date.now() - Number(saved.at || 0) >= 12 * 60 * 60 * 1000) return;
+
+    let attempts = 0;
+    let finished = false;
+    const targetY = Math.max(0, Number(saved.y) || 0);
+    const targetX = Math.max(0, Number(saved.x) || 0);
+    const restore = () => {
+      if (finished) return;
+      attempts += 1;
+      // Wait until async feed/chat rendering has produced enough height; an
+      // early scrollTo would otherwise clamp to zero and lose the old position.
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (maxY >= targetY || attempts >= 40) {
+        window.scrollTo(targetX, Math.min(targetY, maxY));
+        if (maxY >= targetY || attempts >= 40) finished = true;
+      }
+      if (!finished) setTimeout(restore, 200);
+    };
+    const beginRestore = () => {
+      requestAnimationFrame(() => requestAnimationFrame(restore));
+    };
+    window.addEventListener('pageshow', beginRestore);
+    if (document.readyState === 'complete') beginRestore();
+    else window.addEventListener('load', beginRestore, { once: true });
+    // Retry as data arrives after DOMContentLoaded (feed and chat are async).
+    if ('MutationObserver' in window && document.documentElement) {
+      const observer = new MutationObserver(() => {
+        if (!finished) restore();
+        else observer.disconnect();
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      setTimeout(() => observer.disconnect(), 9000);
     }
   }
 
@@ -442,7 +475,11 @@
       if (!('caches' in window)) return;
       const cacheName = privateMedia ? 'joint-private-media-v1' : 'joint-media-v3';
       const cache = await caches.open(cacheName);
-      const cacheUrl = new URL(parsed.origin + parsed.pathname);
+      // Signed chat URLs are bearer credentials. Keep their signature/token in
+      // the cache key so two signed URLs for the same path cannot share bytes.
+      const cacheUrl = privateMedia
+        ? new URL(parsed.href)
+        : new URL(parsed.origin + parsed.pathname);
       if (isVideo) cacheUrl.searchParams.set(
         privateMedia ? '__joint_private_range_v1' : '__joint_range_cache_v2',
         'bytes=0-1048575'
