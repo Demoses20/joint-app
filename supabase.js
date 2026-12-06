@@ -582,16 +582,23 @@
         const entry = typeof item === 'string'
           ? { url: item, type: /\.(mp4|webm|mov)(\?|$)/i.test(item) ? 'video' : 'image' }
           : item;
-        if (entry && entry.url) tasks.push({ url: entry.url, kind: entry.type || entry.media_type || 'image' });
+        if (!entry) continue;
+        const poster = entry.poster_url || entry.poster || entry.thumbnail_url ||
+          entry.thumbnail || entry.preview_url || entry.cover_url;
+        if (poster) tasks.push({ url: poster, kind: 'image' });
+        if (entry.url) tasks.push({ url: entry.url, kind: entry.type || entry.media_type || entry.mime_type || 'image' });
       }
+      const postPoster = post.mediaPosterUrl || post.thumbnail_url || post.poster_url ||
+        post.preview_url || post.cover_url;
+      if (postPoster) tasks.push({ url: postPoster, kind: 'image' });
       if (post.mediaUrl) tasks.push({ url: post.mediaUrl, kind: post.mediaType || 'image' });
-      if (tasks.length >= 28) break;
+      if (tasks.length >= 36) break;
     }
     const seen = new Set();
     const unique = tasks.filter(item => {
       if (seen.has(item.url)) return false;
       seen.add(item.url); return true;
-    }).slice(0, 28);
+    }).slice(0, 36);
     // Images are cached in full; videos get only an initial segment to avoid
     // unexpectedly consuming a large amount of mobile data.
     for (let i = 0; i < unique.length; i += 3) {
