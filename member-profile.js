@@ -355,7 +355,27 @@
           (byParent.get(null) || []).forEach(c => renderComment(c, 0, commentList));
         } catch (e) { commentList.innerHTML = ''; const msg = document.createElement('p'); msg.className = 'mp-muted'; msg.textContent = 'Comments could not be loaded: ' + e.message; commentList.append(msg); }
       }
-      commentBtn.addEventListener('click', async () => { commentPanel.hidden = !commentPanel.hidden; commentPanel.style.display = commentPanel.hidden ? 'none' : 'flex'; if (!commentPanel.hidden) { await loadComments(); input?.focus?.(); } });
+      // Realtime keeps comments and nested replies current while this panel is open.
+      let commentRefreshTimer=null, commentRealtimeChannel=null, commentRefreshBusy=false;
+      const startCommentAutoRefresh=async()=>{
+        if(commentRefreshTimer)return;
+        const refresh=async()=>{
+          if(commentRefreshBusy||commentPanel.hidden||!commentPanel.isConnected)return;
+          commentRefreshBusy=true;const top=commentList.scrollTop;
+          try{await loadComments();commentList.scrollTop=top;}catch(e){console.warn('Member profile live comments refresh failed:',e.message)}
+          finally{commentRefreshBusy=false;}
+        };
+        try{commentRealtimeChannel=client.channel('joint-member-comments-'+String(post.id)+'-'+Math.random().toString(36).slice(2))
+          .on('postgres_changes',{event:'*',schema:'public',table:'joint_comments',filter:'post_id=eq.'+String(post.id)},refresh)
+          .subscribe();}catch(e){console.warn('Member profile comment realtime unavailable; polling remains active:',e.message)}
+        // Fallback also covers missed realtime events and deployments without publication enabled.
+        commentRefreshTimer=window.setInterval(refresh,4000);
+      };
+      const stopCommentAutoRefresh=()=>{
+        if(commentRefreshTimer){clearInterval(commentRefreshTimer);commentRefreshTimer=null;}
+        if(commentRealtimeChannel){try{client.removeChannel(commentRealtimeChannel);}catch(_){}commentRealtimeChannel=null;}
+      };
+      commentBtn.addEventListener('click', async () => { commentPanel.hidden = !commentPanel.hidden; commentPanel.style.display = commentPanel.hidden ? 'none' : 'flex'; if (!commentPanel.hidden) { await loadComments(); await startCommentAutoRefresh(); input?.focus?.(); } else stopCommentAutoRefresh(); });
       const commentPlus=document.createElement('button');commentPlus.type='button';commentPlus.textContent='+';commentPlus.setAttribute('aria-label','Add sticker, upload or gift');commentPlus.style.cssText='border:0;border-radius:50%;width:34px;height:34px;background:#eee5ff;color:#5424b5;font-weight:900;font-size:20px;cursor:pointer';
         const commentToolsPanel=document.createElement('div');commentToolsPanel.hidden=true;commentToolsPanel.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;height:50vh;max-height:50vh;overflow:hidden;box-sizing:border-box;padding:14px 14px calc(14px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e5daf5;border-radius:18px 18px 0 0;background:#fff;display:none;gap:9px;box-shadow:0 -10px 35px #20133130;grid-template-rows:auto auto 1fr auto';
         const pickerHeader=document.createElement('div');pickerHeader.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px';const pickerTitle=document.createElement('strong');pickerTitle.textContent='Stickers & Gifts';pickerTitle.style.cssText='font-size:16px;color:#241735';const pickerClose=document.createElement('button');pickerClose.type='button';pickerClose.textContent='×';pickerClose.setAttribute('aria-label','Close sticker and gift picker');pickerClose.style.cssText='width:32px;height:32px;border:0;border-radius:50%;background:#f3eef9;color:#4b3268;font-size:24px;line-height:1;cursor:pointer';pickerClose.onclick=()=>{commentToolsPanel.hidden=true;commentToolsPanel.style.display='none';giftPinPrompt.hidden=true;giftPinPrompt.style.display='none';selectedGift=null;giftPin.value=''};commentToolsPanel.appendChild(pickerHeader);pickerHeader.append(pickerTitle,pickerClose);
