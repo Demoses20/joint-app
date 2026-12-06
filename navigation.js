@@ -1,13 +1,13 @@
-/* JOINT navigation continuity + in-session page restoration.
-   Reuse an already-visited page through browser history (and its BFCache entry)
-   instead of opening a second copy of that page. A double tap on the current
-   navigation destination still performs the deliberate refresh. */
+/* JOINT in-app navigation continuity.
+   Reuse a previously visited page entry where possible. This lets the browser
+   restore its live document (feed DOM, media elements, playback and scroll). */
 (function () {
   if (window.__jointNavigationContinuityInstalled) return;
   window.__jointNavigationContinuityInstalled = true;
 
-  const STORE_KEY = 'joint_navigation_history_v2';
+  const STORE_KEY = 'joint_navigation_history_v3';
   const STATE_KEY = '__jointNavigationIndex';
+  const HOME_TOP_KEY = 'joint_home_force_top_v1';
   let historyData = { entries: [], index: -1 };
   let currentIndex = -1;
   let lastTap = { href: '', at: 0 };
@@ -16,8 +16,18 @@
     try {
       const url = value instanceof URL ? value : new URL(value, location.href);
       if (url.origin !== location.origin) return '';
-      return url.pathname + url.search + url.hash;
+      let path = url.pathname.replace(/\/+$/, '') || '/';
+      const isHome = path === '/' || /\/index\.html?$/i.test(path);
+      if (isHome) return '/index.html'; // Home aliases and post query links are one feed.
+      return path + url.search + url.hash;
     } catch (_) { return ''; }
+  }
+  function isHomeRoute(value) {
+    try {
+      const url = value instanceof URL ? value : new URL(value, location.href);
+      return url.origin === location.origin &&
+        (url.pathname.replace(/\/+$/, '') === '' || /\/index\.html?$/i.test(url.pathname));
+    } catch (_) { return false; }
   }
   function readStore() {
     try {
@@ -40,14 +50,13 @@
   function initializeEntry() {
     readStore();
     const key = routeKey(location.href);
-    let index = history.state && Number.isInteger(history.state[STATE_KEY])
+    const stateIndex = history.state && Number.isInteger(history.state[STATE_KEY])
       ? history.state[STATE_KEY] : -1;
-
-    if (index >= 0 && historyData.entries[index] === key) {
-      currentIndex = index;
+    if (stateIndex >= 0 && historyData.entries[stateIndex] === key) {
+      currentIndex = stateIndex;
     } else {
-      // This is a newly opened history entry. Discard stale forward routes.
-      historyData.entries = historyData.entries.slice(0, Math.max(0, historyData.index + 1));
+      const previousIndex = Number.isInteger(historyData.index) ? historyData.index : -1;
+      historyData.entries = historyData.entries.slice(0, Math.max(0, previousIndex + 1));
       currentIndex = historyData.entries.length;
       historyData.entries.push(key);
       stampCurrentEntry();
@@ -64,7 +73,7 @@
     if (!anchor || !url || url.origin !== location.origin) return false;
     if (anchor.target && anchor.target !== '_self') return false;
     if (anchor.hasAttribute('download')) return false;
-    if (!/\.html?$/i.test(url.pathname)) return false;
+    if (!/\.html?$/i.test(url.pathname) && url.pathname !== '/') return false;
     if (anchor.closest('[data-no-joint-history], .external-navigation')) return false;
     return true;
   }
@@ -74,8 +83,63 @@
     }
     return -1;
   }
+  function clearHomeScrollSnapshots() {
+    try {
+      const paths = new Set([location.pathname, '/index.html', '/']);
+      for (const path of paths) {
+        const suffix = location.search + location.hash;
+        sessionStorage.removeItem('joint_page_scroll_v1:' + path + suffix);
+        sessionStorage.removeItem('joint_page_scroll_v1:' + path);
+        sessionStorage.removeItem('joint-page-position-v2:' + path + suffix);
+        sessionStorage.removeItem('joint-page-position-v2:' + path);
+        sessionStorage.removeItem('joint-media-state-v1:' + path + suffix);
+        sessionStorage.removeItem('joint-media-state-v1:' + path);
+      }
+    } catch (_) {}
+  }
+  function forceHomeTopAfterReload() {
+    try {
+      if (sessionStorage.getItem(HOME_TOP_KEY) !== '1') return;
+    } catch (_) { return; }
+
+    // Manual restoration prevents Chrome/WebView from reapplying the old
+    // scroll offset after the intentional Home refresh.
+    try { history.scrollRestoration = 'manual'; } catch (_) {}
+    const top = () => {
+      window.scrollTo(0, 0);
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    };
+    top();
+    window.addEventListener('pageshow', top);
+    document.addEventListener('DOMContentLoaded', top, { once: true });
+    requestAnimationFrame(top);
+    setTimeout(top, 80);
+    setTimeout(top, 350);
+    setTimeout(top, 900);
+    setTimeout(() => {
+      window.removeEventListener('pageshow', top);
+      try { sessionStorage.removeItem(HOME_TOP_KEY); } catch (_) {}
+    }, 1500);
+  }
+  function refreshCurrentPage(url) {
+    if (isHomeRoute(url)) {
+      try { sessionStorage.setItem(HOME_TOP_KEY, '1'); } catch (_) {}
+      clearHomeScrollSnapshots();
+      try { history.scrollRestoration = 'manual'; } catch (_) {}
+      const cleanUrl = new URL(url.href);
+      cleanUrl.search = '';
+      cleanUrl.hash = '';
+      // A clean Home URL forces the latest feed query, not an old post deep link.
+      if (cleanUrl.href === location.href) location.reload();
+      else location.replace(cleanUrl.href);
+      return;
+    }
+    location.reload();
+  }
 
   initializeEntry();
+  forceHomeTopAfterReload();
 
   window.addEventListener('popstate', function (event) {
     const index = event.state && Number.isInteger(event.state[STATE_KEY])
@@ -84,12 +148,12 @@
     writeStore();
     lastTap = { href: '', at: 0 };
   });
-  window.addEventListener('pageshow', function () {
-    // BFCache restores the original DOM, JS heap, scroll position and media.
+  window.addEventListener('pageshow', function (event) {
     const index = history.state && Number.isInteger(history.state[STATE_KEY])
       ? history.state[STATE_KEY] : -1;
     if (index >= 0) currentIndex = index;
     writeStore();
+    if (event.persisted) lastTap = { href: '', at: 0 };
   });
 
   document.addEventListener('click', function (event) {
@@ -107,9 +171,10 @@
     const key = routeKey(url);
     if (isCurrentPage(url)) {
       const now = Date.now();
-      if (lastTap.href === key && now - lastTap.at <= 650) {
+      if (lastTap.href === key && now - lastTap.at <= 800) {
+        event.preventDefault();
         lastTap = { href: '', at: 0 };
-        // Let the browser perform a real reload on the second tap.
+        refreshCurrentPage(url);
         return;
       }
       event.preventDefault();
@@ -120,24 +185,10 @@
     lastTap = { href: '', at: 0 };
     const priorIndex = findPreviousEntry(key);
     if (priorIndex >= 0) {
-      // Going back to the existing entry lets the browser restore its live
-      // document from BFCache, including video playback and loaded feed nodes.
       event.preventDefault();
       history.go(priorIndex - currentIndex);
     }
-    // A never-visited destination keeps its normal link behaviour. Its next
-    // document load is recorded as a new entry and can be restored thereafter.
-  }, true);
-
-  document.addEventListener('dblclick', function (event) {
-    const anchor = event.target && event.target.closest
-      ? event.target.closest('a[href]') : null;
-    if (!anchor) return;
-    const url = targetOf(anchor);
-    if (isCurrentPage(url)) {
-      event.preventDefault();
-      location.reload();
-    }
+    // First visit uses the existing native navigation and page initialization.
   }, true);
 })();
 

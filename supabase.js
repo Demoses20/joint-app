@@ -382,6 +382,8 @@
     const key = 'joint-page-position-v2:' + location.pathname + location.search + location.hash;
     let saved = null;
     let lastWrite = 0;
+    let forceHomeTop = false;
+    try { forceHomeTop = sessionStorage.getItem('joint_home_force_top_v1') === '1'; } catch (_) {}
     const writePosition = (force) => {
       const now = Date.now();
       if (!force && now - lastWrite < 350) return;
@@ -395,6 +397,11 @@
     window.addEventListener('scroll', () => writePosition(false), { passive: true });
     window.addEventListener('pagehide', () => writePosition(true));
     try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+    if (forceHomeTop) {
+      try { sessionStorage.removeItem(key); } catch (_) {}
+      try { history.scrollRestoration = 'manual'; } catch (_) {}
+      return;
+    }
     if (!saved || Date.now() - Number(saved.at || 0) >= 12 * 60 * 60 * 1000) return;
 
     let attempts = 0;
@@ -413,10 +420,11 @@
       }
       if (!finished) setTimeout(restore, 200);
     };
-    const beginRestore = () => {
+    const beginRestore = (event) => {
+      if (event && event.persisted) return; // BFCache kept the exact live page and scroll.
       requestAnimationFrame(() => requestAnimationFrame(restore));
     };
-    window.addEventListener('pageshow', (event) => { if (!event.persisted) beginRestore(); });
+    window.addEventListener('pageshow', beginRestore);
     if (document.readyState === 'complete') beginRestore();
     else window.addEventListener('load', beginRestore, { once: true });
     // Retry as data arrives after DOMContentLoaded (feed and chat are async).
@@ -447,8 +455,13 @@
       try { sessionStorage.setItem(storageKey, JSON.stringify({ at: Date.now(), items })); } catch (_) {}
     };
     let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (_) {}
-    if (saved && Date.now() - Number(saved.at || 0) < 12 * 60 * 60 * 1000) {
+    let forceHomeTop = false;
+    try {
+      forceHomeTop = sessionStorage.getItem('joint_home_force_top_v1') === '1';
+      saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      if (forceHomeTop) sessionStorage.removeItem(storageKey);
+    } catch (_) {}
+    if (!forceHomeTop && saved && Date.now() - Number(saved.at || 0) < 12 * 60 * 60 * 1000) {
       const restore = () => {
         const mediaElements = Array.from(document.querySelectorAll('video,audio'));
         (saved.items || []).forEach(item => {
@@ -470,7 +483,7 @@
           else media.addEventListener('loadedmetadata', apply, { once: true });
         });
       };
-      window.addEventListener('pageshow', () => requestAnimationFrame(restore), { once: true });
+      window.addEventListener('pageshow', event => { if (!event.persisted) requestAnimationFrame(restore); }, { once: true });
       if (document.readyState !== 'loading') requestAnimationFrame(restore);
       else document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(restore), { once: true });
     }
