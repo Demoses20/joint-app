@@ -169,6 +169,7 @@
     follows: 'joint_social_follows_demo_v1'
   };
   let supabaseClient = null;
+  let supabaseClientPromise = null;
   let currentUser = null;
   let remoteProfile = null;
   let selectedAvatarFile = null;
@@ -204,21 +205,47 @@
 
   async function getClient() {
     if (supabaseClient) return supabaseClient;
-    if (!window.jointSupabaseConnection) {
-      await new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = './supabase.js';
-        script.onload = resolve;
-        script.onerror = () => reject(new Error('Could not load JOINT Supabase.'));
-        document.head.appendChild(script);
-      });
+    // Several profile widgets can request Supabase at the same time. Share one
+    // in-flight loader so supabase.js is never appended/executed more than once.
+    if (!supabaseClientPromise) {
+      supabaseClientPromise = (async () => {
+        if (!window.jointSupabaseConnection) {
+          if (!window.__jointSupabaseScriptLoadPromise) {
+            window.__jointSupabaseScriptLoadPromise = new Promise((resolve, reject) => {
+              const existing = document.querySelector('script[data-joint-supabase-loader="1"]');
+              if (existing) {
+                if (window.jointSupabaseConnection) return resolve();
+                existing.addEventListener('load', resolve, { once: true });
+                existing.addEventListener('error', () => reject(new Error('Could not load JOINT Supabase.')), { once: true });
+                return;
+              }
+              const script = document.createElement('script');
+              script.src = './supabase.js';
+              script.dataset.jointSupabaseLoader = '1';
+              script.onload = resolve;
+              script.onerror = () => reject(new Error('Could not load JOINT Supabase.'));
+              document.head.appendChild(script);
+            });
+          }
+          await window.__jointSupabaseScriptLoadPromise;
+        }
+        if (!window.jointSupabaseConnection) {
+          throw new Error('JOINT Supabase did not initialize. Please refresh and try again.');
+        }
+        return await window.jointSupabaseConnection;
+      })();
     }
-    supabaseClient = await window.jointSupabaseConnection;
-    const { data, error } = await supabaseClient.auth.getUser();
-    if (error) throw error;
-    currentUser = data.user;
-    if (!currentUser) throw new Error('Please sign in to manage your profile.');
-    return supabaseClient;
+    try {
+      supabaseClient = await supabaseClientPromise;
+      const { data, error } = await supabaseClient.auth.getUser();
+      if (error) throw error;
+      currentUser = data.user;
+      if (!currentUser) throw new Error('Please sign in to manage your profile.');
+      return supabaseClient;
+    } catch (error) {
+      supabaseClientPromise = null;
+      throw error;
+    }
   }
 
   function fallbackProfile() {
@@ -531,10 +558,10 @@
           const isVideo = mediaType.startsWith('video') || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(mediaUrl);
           if (isVideo) {
             const video = document.createElement('video');
-            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = true; video.defaultMuted = true; video.autoplay = true; video.loop = true; video.playsInline = true;
-            video.preload = 'auto'; video.setAttribute('muted',''); video.setAttribute('autoplay',''); video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
+            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = false; video.loop = true; video.playsInline = true;
+            video.preload = 'metadata'; video.src = mediaUrl; video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
             video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
-            card.appendChild(video); video.src = mediaUrl; video.load(); video.play().catch(()=>{});
+            card.appendChild(video);
           } else {
             const image = document.createElement('img');
             image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
