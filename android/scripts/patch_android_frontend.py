@@ -9,7 +9,101 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V9 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V10 */"
+
+ANDROID_LONGPRESS_CODE = r'''  let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false;
+  const jointQuickReactions=[['❤️','Love'],['😂','Laugh'],['😭','Cry'],['👍','Like'],['😡','Angry'],['🤔','Thinking']];
+  function closeMessageActionMenu(){if(messageActionMenu){messageActionMenu.remove();messageActionMenu=null;}document.removeEventListener('pointerdown',outsideMessageActionMenu,true);}
+  function outsideMessageActionMenu(event){if(messageActionMenu&&!messageActionMenu.contains(event.target))closeMessageActionMenu();}
+  function showMessageActionMenu(message){
+    closeMessageActionMenu();const menu=document.createElement('div');menu.className='jconv-hold-menu';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Message actions');
+    const reactionRow=document.createElement('div');reactionRow.className='jconv-hold-reactions';
+    jointQuickReactions.forEach(([emoji,label])=>{const button=document.createElement('button');button.type='button';button.className='jconv-hold-emoji';button.textContent=emoji;button.title=label;button.setAttribute('aria-label',label);button.dataset.holdReact=emoji;reactionRow.append(button);});
+    const divider=document.createElement('div');divider.className='jconv-hold-divider';
+    const del=document.createElement('button');del.type='button';del.className='jconv-hold-delete';del.innerHTML='<span aria-hidden="true">♲</span><strong>Delete for me</strong>';del.dataset.holdDelete='1';
+    menu.append(reactionRow,divider,del);document.body.append(menu);messageActionMenu=menu;menu.dataset.messageId=String(message.dataset.messageId||'');
+    const rect=message.getBoundingClientRect(),pad=12;menu.style.visibility='hidden';menu.style.left='12px';menu.style.top='12px';
+    requestAnimationFrame(()=>{if(!menu.isConnected)return;const width=menu.offsetWidth,height=menu.offsetHeight;let left=Math.max(pad,Math.min(window.innerWidth-width-pad,rect.right-width));let top=rect.top-height-10;if(top<pad)top=Math.min(window.innerHeight-height-pad,rect.bottom+10);menu.style.left=Math.round(left)+'px';menu.style.top=Math.round(top)+'px';menu.style.visibility='visible';});
+    menu.addEventListener('click',async event=>{
+      const reaction=event.target.closest('[data-hold-react]'),deleteButton=event.target.closest('[data-hold-delete]'),id=menu.dataset.messageId;
+      if(reaction){
+        const emoji=reaction.dataset.holdReact;reaction.disabled=true;
+        try{
+          const current=await client.from('joint_message_reactions').select('message_id').eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji).maybeSingle();
+          if(current.error)throw current.error;
+          const result=current.data
+            ?await client.from('joint_message_reactions').delete().eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji)
+            :await client.from('joint_message_reactions').insert({conversation_id:activeConversationId,message_id:id,user_id:user.id,reaction:emoji});
+          if(result.error)throw result.error;
+          closeMessageActionMenu();await loadMessages(true);
+        }catch(error){console.error('JOINT quick reaction failed:',error);say('Reaction could not be saved. Please try again.',true);reaction.disabled=false;}
+        return;
+      }
+      if(deleteButton){
+        deleteButton.disabled=true;
+        try{
+          const prompt='Delete this message from your chat only? The other person will still see it.';
+          const confirmed=typeof window.jointConfirm==='function'?await window.jointConfirm(prompt):window.confirm(prompt);
+          if(!confirmed){deleteButton.disabled=false;return;}
+          const result=await client.from('joint_message_user_deletions').insert({message_id:id,user_id:user.id});
+          if(result.error)throw result.error;
+          closeMessageActionMenu();lastRenderedSignature='';await loadMessages(true);
+        }catch(error){
+          console.error('JOINT delete-for-me failed:',error);
+          const message=String(error?.message||error);
+          say(/joint_message_user_deletions|does not exist|schema cache/i.test(message)
+            ?'Message delete needs the JOINT private-chat message visibility migration. Run the included SQL migration in Supabase first.'
+            :'Could not delete this message: '+message,true);
+          deleteButton.disabled=false;
+        }
+      }
+    });
+    document.addEventListener('pointerdown',outsideMessageActionMenu,true);
+  }
+  function bindMessageLongPress(target){
+    if(!target||target.dataset.jointHoldBound==='1')return;target.dataset.jointHoldBound='1';
+    const clear=()=>{if(messageHoldTimer)clearTimeout(messageHoldTimer);messageHoldTimer=null;messageHoldTarget=null;};
+    const start=bubble=>{
+      if(!bubble)return;if(messageHoldTimer)clearTimeout(messageHoldTimer);
+      messageHoldTarget=bubble;messageHoldTriggered=false;
+      messageHoldTimer=setTimeout(()=>{if(!messageHoldTarget?.isConnected)return;messageHoldTriggered=true;showMessageActionMenu(messageHoldTarget);},500);
+    };
+    target.addEventListener('pointerdown',event=>{
+      const bubble=event.target.closest('.jconv-bubble[data-message-id]');
+      if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;
+      if(event.pointerType==='mouse'&&event.button!==0)return;start(bubble);
+    },{passive:true});
+    target.addEventListener('touchstart',event=>{
+      const bubble=event.target.closest?.('.jconv-bubble[data-message-id]');
+      if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;
+      if(!messageHoldTimer)start(bubble);
+    },{passive:true});
+    ['pointerup','pointercancel','pointerleave','touchend','touchcancel'].forEach(type=>target.addEventListener(type,clear,{passive:true}));
+    target.addEventListener('contextmenu',event=>{
+      const bubble=event.target.closest('.jconv-bubble[data-message-id]');
+      if(!bubble||event.target.closest('button,a,input,textarea,video,audio'))return;
+      event.preventDefault();clear();messageHoldTriggered=true;showMessageActionMenu(bubble);
+    });
+    target.addEventListener('click',event=>{if(messageHoldTriggered){event.preventDefault();event.stopPropagation();messageHoldTriggered=false;}},{capture:true});
+  }
+'''
+
+ANDROID_TOUCH_FALLBACK_CODE = r'''  function bindAndroidMessageTouchFallback(target){
+    if(!target||target.dataset.jointAndroidHoldTouchBound==='1')return;
+    target.dataset.jointAndroidHoldTouchBound='1';
+    const clear=()=>{if(messageHoldTimer)clearTimeout(messageHoldTimer);messageHoldTimer=null;messageHoldTarget=null;};
+    target.addEventListener('touchstart',event=>{
+      const bubble=event.target.closest?.('.jconv-bubble[data-message-id]');
+      if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;
+      // Pointer Events normally cover touch; this is a fallback for older
+      // Android System WebView versions that omit pointerdown in nested panes.
+      if(messageHoldTimer)return;
+      messageHoldTarget=bubble;messageHoldTriggered=false;
+      messageHoldTimer=setTimeout(()=>{if(!messageHoldTarget?.isConnected)return;messageHoldTriggered=true;showMessageActionMenu(messageHoldTarget);},520);
+    },{passive:true});
+    ['touchend','touchcancel'].forEach(type=>target.addEventListener(type,clear,{passive:true}));
+  }
+'''
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -127,6 +221,18 @@ def patch_chat_backend(path: Path) -> None:
       rendered.push(...await Promise.all(chunk.map(renderer)));
     }
     return rendered.join('');
+  }
+  async function fetchJointRowsByIds(table,columns,idColumn,ids,filters=[]){
+    const values=[...new Set((ids||[]).filter(value=>value!==null&&value!==undefined).map(String))];
+    const rows=[];
+    for(let offset=0;offset<values.length;offset+=60){
+      let query=client.from(table).select(columns);
+      for(const [field,value] of filters)query=query.eq(field,value);
+      const result=await query.in(idColumn,values.slice(offset,offset+60));
+      if(result.error)throw result.error;
+      rows.push(...(result.data||[]));
+    }
+    return rows;
   }
 """ + load_anchor, 1)
     old_media_url = "async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);return r.data?.signedUrl||'';}return '';}"
@@ -302,7 +408,15 @@ def patch_chat_backend(path: Path) -> None:
         match = query_matches[0]
         direction = "false"
         rows_expr = "(r.data||[]).reverse()"
-        replacement = match.group("start") + direction + match.group("end") + "const rows=" + rows_expr + ",ids=rows.map(m=>m.id);"
+        query_end = re.sub(r"\s*const\s+rows\s*=.*$", "", match.group("end"), flags=re.S)
+        replacement = (
+            match.group("start") + direction + query_end
+            + "let rows=" + rows_expr + ";"
+            + "let hiddenRows=[];try{hiddenRows=await fetchJointRowsByIds('joint_message_user_deletions','message_id','message_id',rows.map(m=>m.id),[['user_id',user.id]]);}catch(hiddenError){console.warn('JOINT per-user message visibility lookup unavailable; keeping the conversation readable.',hiddenError);}"
+            + "const hiddenIds=new Set(hiddenRows.map(item=>String(item.message_id)));"
+            + "rows=rows.filter(message=>!hiddenIds.has(String(message.id))&&!hiddenIds.has(String(message.reply_to_message_id||'')));"
+            + "const ids=rows.map(m=>m.id);"
+        )
         text = text[:match.start()] + replacement + text[match.end():]
     elif len(query_matches) > 1:
         raise SystemExit("newest-first private chat history query: multiple candidate queries found; refusing an ambiguous patch.")
@@ -312,6 +426,20 @@ def patch_chat_backend(path: Path) -> None:
         pass
     else:
         print("Android patch note: private-chat history query shape differs; optional newest-first optimisation skipped.")
+
+    # Chunk reaction lookups to avoid oversized PostgREST URLs on conversations
+    # with hundreds of messages.
+    reaction_pattern = re.compile(
+        r"const\s+rr\s*=\s*await\s+client\.from\(['\"]joint_message_reactions['\"]\)"
+        r"\.select\(['\"]message_id,user_id,reaction['\"]\)\.in\(['\"]message_id['\"],\s*(ids|visibleIds)\s*\)"
+    )
+    text, reaction_count = reaction_pattern.subn(
+        lambda m: "let rr={data:[],error:null};try{rr.data=await fetchJointRowsByIds('joint_message_reactions','message_id,user_id,reaction','message_id'," + m.group(1) + ");}catch(reactionError){rr.error=reactionError;console.warn('JOINT message reactions could not be loaded:',reactionError);}",
+        text
+    )
+    if reaction_count == 0 and "joint_message_reactions" in text:
+        if ".in('message_id',ids)" in text or '.in("message_id",ids)' in text:
+            raise SystemExit("private chat reaction lookup: found an unrecognised ID query; refusing an unsafe partial patch.")
 
     old_refresh_catch = "catch(e){console.error(e);say('Messages could not be refreshed. Check your connection and chat migration.',true);}"
     new_refresh_catch = "catch(e){console.error('JOINT private chat refresh failed:',e);const code=e?.code?(' ['+e.code+']'):'';say('Messages could not be refreshed'+code+'. Check your connection and chat migration.',true);}"
@@ -359,6 +487,28 @@ def patch_chat_backend(path: Path) -> None:
         print("Android patch note: sticker payload shape differs; optional bucket/path enrichment skipped.")
     else:
         print("Android patch note: no saved-sticker payload found; sticker payload enrichment skipped.")
+    # Add Android touch-compatible JOINT long-press actions to the packaged app.
+    bind_anchor = "function bindRenderedMessages(target,reactionsData){"
+    if text.count(bind_anchor) != 1:
+        raise SystemExit("private chat long-press actions: expected one message binder.")
+    if "function bindMessageLongPress(target)" not in text:
+        text = text.replace(bind_anchor, ANDROID_LONGPRESS_CODE + "\n  " + bind_anchor, 1)
+        text = text.replace(bind_anchor, bind_anchor + "bindMessageLongPress(target);", 1)
+    else:
+        # The website already has the menu. Add a touch-only fallback for Android
+        # WebViews that do not reliably dispatch pointerdown in scrollable panes.
+        if "function bindAndroidMessageTouchFallback(target)" not in text:
+            text = text.replace(bind_anchor, ANDROID_TOUCH_FALLBACK_CODE + "\n  " + bind_anchor, 1)
+        binder_pos = text.find(bind_anchor)
+        binder_end = binder_pos + len(bind_anchor)
+        binder_tail = text[binder_end:binder_end+500]
+        calls = ""
+        if "bindMessageLongPress(target);" not in binder_tail:
+            calls += "bindMessageLongPress(target);"
+        if "bindAndroidMessageTouchFallback(target);" not in binder_tail:
+            calls += "bindAndroidMessageTouchFallback(target);"
+        if calls:
+            text = text[:binder_end] + calls + text[binder_end:]
     path.write_text(MARKER + "\n" + text, encoding="utf-8")
 
 
@@ -453,9 +603,17 @@ def patch_private_chat_video_viewer(path: Path) -> None:
   }
   function bindRenderedMessages"""
     text, count = pattern.subn(replacement, text, count=1)
+    if count == 0:
+        # Some website builds have a newer or differently formatted viewer.
+        # Keep it intact instead of failing the whole APK build on an optional
+        # viewer enhancement.
+        print("Android patch note: private-chat media viewer shape differs; keeping the website viewer implementation.")
+        text = viewer_marker + "\n" + text
+        path.write_text(text, encoding="utf-8")
+        return
     if count != 1:
         raise SystemExit(
-            f"private chat video viewer: expected exactly one viewer block, found {count}"
+            f"private chat video viewer: expected one viewer block, found {count}"
         )
     text = viewer_marker + "\n" + text
     path.write_text(text, encoding="utf-8")
@@ -475,6 +633,20 @@ def patch_conversation_html(path: Path) -> None:
     new_head = '''<div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div><div class="jconv-native-menu"><button type="button" id="jconv-options-toggle" aria-label="Conversation options" aria-expanded="false">···</button><div id="jconv-options-menu" hidden><button type="button" id="jconv-delete-conversation">Remove conversation</button></div></div></div>'''
     text = require_replace(text, old_head, new_head, "conversation header options menu")
     style = r'''
+<style id="joint-android-message-hold-menu">
+.jconv-hold-menu{position:fixed;z-index:1000002;display:flex;flex-direction:column;gap:9px;width:max-content;max-width:calc(100vw - 24px);padding:11px 12px;background:#fff;border:1px solid #e9def7;border-radius:22px;box-shadow:0 12px 34px rgba(35,18,58,.22);box-sizing:border-box;color:#24163a;visibility:visible;animation:jconv-hold-in .14s ease-out}
+.jconv-hold-reactions{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.jconv-hold-emoji{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:#f4edff;color:#35204e;font-size:25px;font-weight:900;line-height:1;cursor:pointer;transition:transform .12s ease,background .12s ease}
+.jconv-hold-emoji:active{transform:scale(1.16);background:#e6d5ff}
+.jconv-hold-divider{height:1px;background:#eee7f6;margin:0 2px}
+.jconv-hold-delete{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:#fff4f5;color:#b42336;text-align:left;font-family:inherit;font-size:15px;font-weight:800;line-height:1.2;cursor:pointer}
+.jconv-hold-delete span{font-size:23px;font-weight:900}
+.jconv-hold-delete:disabled,.jconv-hold-emoji:disabled{opacity:.55;cursor:wait}
+@keyframes jconv-hold-in{from{opacity:0;transform:translateY(5px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.jconv-hold-menu{padding:9px 10px;border-radius:20px}.jconv-hold-emoji{width:39px;height:39px;flex-basis:39px;font-size:24px;gap:3px}}
+@media(prefers-reduced-motion:reduce){.jconv-hold-menu,.jconv-hold-emoji{animation:none;transition:none}}
+</style>
+
 <style id="joint-android-conversation-menu">
 .jconv-native-menu{position:relative;margin-left:auto;flex:0 0 auto}
 #jconv-options-toggle{min-width:42px;min-height:42px;border:0;border-radius:12px;background:transparent;color:var(--text,#24202b);font-size:27px;line-height:1;cursor:pointer}
