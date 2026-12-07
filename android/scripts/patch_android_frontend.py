@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V8 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V9 */"
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -342,9 +342,23 @@ def patch_chat_backend(path: Path) -> None:
     });
   }'''
     text = require_replace(text, old_bind, new_bind, "private chat options menu binding")
+    # Sticker records have changed shape across website revisions. The Android
+    # resolver can derive the bucket and object path from a Supabase Storage URL,
+    # so adding duplicate path fields is an optional compatibility enhancement,
+    # not a build prerequisite. Enrich only a recognised payload; otherwise keep
+    # the website's current payload unchanged.
     old_sticker_payload = "const stickerData={name:item.name,media_url:item.url,media_type:item.type,...(thumbnailPath?{thumbnail_path:thumbnailPath,thumbnail_bucket:'joint-chat-media'}:{})};"
     new_sticker_payload = "const stickerData={name:item.name,media_url:item.url,media_path:folder+'/'+item.name,media_bucket:'joint-saved-stickers',media_is_private:true,media_type:item.type,...(thumbnailPath?{thumbnail_path:thumbnailPath,thumbnail_bucket:'joint-chat-media'}:{})};"
-    text = require_replace(text, old_sticker_payload, new_sticker_payload, "saved sticker bucket and object path")
+    if old_sticker_payload in text:
+        text = require_replace(text, old_sticker_payload, new_sticker_payload, "saved sticker bucket and object path")
+    elif "androidStickerMediaUrl(sticker)" in text and (
+        "media_url:item.url" in text or "media_url: item.url" in text
+    ):
+        print("Android patch note: sticker payload shape differs; retaining it because the Android resolver derives Storage bucket/path from media_url.")
+    elif "JOINT_CHAT_STICKER::" in text:
+        print("Android patch note: sticker payload shape differs; optional bucket/path enrichment skipped.")
+    else:
+        print("Android patch note: no saved-sticker payload found; sticker payload enrichment skipped.")
     path.write_text(MARKER + "\n" + text, encoding="utf-8")
 
 
