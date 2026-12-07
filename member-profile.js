@@ -24,7 +24,10 @@
     .mp-comment-reply-list{background:#eee8f5!important}
     .mp-comment-reply-list .mp-comment{background:#f2eafa!important;border-color:#e4d7f3!important}
     .mp-avatar,.mp-post-avatar{cursor:zoom-in}
-    .mp-identity > .mp-avatar{width:80px!important;height:80px!important;min-width:80px!important;min-height:80px!important;max-width:80px!important;max-height:80px!important;flex:0 0 80px!important;object-fit:cover!important;border-radius:50%!important;box-sizing:border-box!important}
+    .mp-identity>.mp-avatar-frame{width:92px!important;height:92px!important;min-width:92px!important;min-height:92px!important;max-width:92px!important;max-height:92px!important;flex:0 0 92px!important;display:grid!important;place-items:center!important;padding:4px!important;border:0!important;border-radius:50%!important;overflow:hidden!important;box-sizing:border-box!important;background:conic-gradient(from 210deg,#5422b8,#a879ff 24%,#e5d5ff 43%,#7541db 64%,#49209e 82%,#5422b8)!important;box-shadow:0 0 0 3px #fff,0 0 0 5px rgba(128,83,218,.22),0 8px 20px rgba(75,40,145,.2)!important;cursor:zoom-in!important;touch-action:manipulation!important;transition:box-shadow .2s ease,transform .2s ease!important}
+    .mp-identity>.mp-avatar-frame:active{transform:scale(.98)!important}
+    .mp-identity>.mp-avatar-frame>.mp-avatar{display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;flex:none!important;object-fit:cover!important;border:2px solid #fff!important;border-radius:50%!important;box-sizing:border-box!important;background:#f2edfa!important}
+    .mp-identity>.mp-avatar-frame>div.mp-avatar{display:grid!important;place-items:center!important;color:#5424b5!important;font-weight:800!important}
     .joint-profile-image-preview{position:fixed;inset:0;z-index:100100;background:rgba(17,13,27,.88);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
     .joint-profile-image-preview img{display:block;max-width:min(88vw,620px);max-height:82vh;width:auto;height:auto;object-fit:contain;border-radius:18px;box-shadow:0 16px 60px #0008}
     .joint-profile-image-preview button{position:absolute;top:max(16px,env(safe-area-inset-top));right:18px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#211b2b;font-size:30px;font-weight:800;line-height:1;cursor:pointer}
@@ -44,14 +47,16 @@
     }
     .mp-hero{gap:8px!important;align-items:center!important}
     .mp-identity{gap:15px!important;align-items:center!important;flex-wrap:nowrap!important}
-    .mp-identity>.mp-avatar{
-      width:90px!important;height:90px!important;min-width:90px!important;
-      min-height:90px!important;max-width:90px!important;max-height:90px!important;
-      flex:0 0 90px!important;border:3px solid #fff!important;
+    .mp-identity>.mp-avatar-frame{
+      width:92px!important;height:92px!important;min-width:92px!important;
+      min-height:92px!important;max-width:92px!important;max-height:92px!important;
+      flex:0 0 92px!important;padding:4px!important;border:0!important;
       outline:0!important;outline-offset:0!important;
-      box-shadow:0 3px 12px rgba(39,25,58,.18)!important;
-      background:#f2edfa!important;object-fit:cover!important;
+      background:conic-gradient(from 210deg,#5422b8,#a879ff 24%,#e5d5ff 43%,#7541db 64%,#49209e 82%,#5422b8)!important;
+      box-shadow:0 0 0 3px #fff,0 0 0 5px rgba(128,83,218,.22),0 8px 20px rgba(75,40,145,.2)!important;
     }
+    .mp-identity>.mp-avatar-frame>.mp-avatar{width:100%!important;height:100%!important;border:2px solid #fff!important;border-radius:50%!important;object-fit:cover!important;box-sizing:border-box!important;background:#f2edfa!important}
+    .mp-identity>.mp-avatar-frame>div.mp-avatar{display:grid!important;place-items:center!important;color:#5424b5!important;font-weight:800!important}
     .mp-details{min-width:0!important}
     .mp-details h1{font-size:clamp(1.35rem,4.2vw,1.9rem)!important;line-height:1.14!important;letter-spacing:-.035em!important;margin:0 0 3px!important}
     .mp-meta{font-size:.9rem!important;margin:0!important}
@@ -69,7 +74,7 @@
     @media(max-width:520px){
       .mp-wrap>.card{padding:13px!important}
       .mp-identity{gap:13px!important}
-      .mp-identity>.mp-avatar{width:86px!important;height:86px!important;min-width:86px!important;min-height:86px!important;max-width:86px!important;max-height:86px!important;flex-basis:86px!important}
+      .mp-identity>.mp-avatar-frame{width:86px!important;height:86px!important;min-width:86px!important;min-height:86px!important;max-width:86px!important;max-height:86px!important;flex-basis:86px!important}
       .mp-stats{gap:6px!important}
       .mp-stats .mp-stat-follow,.mp-stats>.mp-stat-post-compact{padding:7px 8px!important;font-size:.78rem!important}
     }
@@ -219,7 +224,7 @@
 
   function renderProfile() {
     const p = profile;
-    const avatar = p.avatar_url ? '<img class="mp-avatar" src="' + esc(p.avatar_url) + '" alt="' + esc(p.display_name || 'Member') + ' profile picture">' : '<div class="mp-avatar">' + esc(initials(p.display_name)) + '</div>';
+    const avatar = '<span class="mp-avatar-frame">' + (p.avatar_url ? '<img class="mp-avatar" src="' + esc(p.avatar_url) + '" alt="' + esc(p.display_name || 'Member') + ' profile picture">' : '<span class="mp-avatar">' + esc(initials(p.display_name)) + '</span>') + '</span>';
     $('mp-hero').innerHTML = '<div class="mp-identity">' + avatar + '<div class="mp-details"><h1>' + esc(p.display_name || 'JOINT member') + '</h1><p class="mp-meta">' + esc(p.username ? '@' + p.username : '') + '</p></div></div>'; 
     if (p.id !== me.id) { const wrap=document.createElement('div');wrap.className='mp-profile-report-wrap';wrap.style.cssText='position:relative;margin-left:auto';const btn=document.createElement('button');btn.type='button';btn.className='mp-post-menu-simple';btn.textContent='⋯';btn.setAttribute('aria-label','Profile options');const menu=document.createElement('div');menu.hidden=true;menu.style.cssText='position:absolute;right:0;top:100%;z-index:50;min-width:190px;background:#fff;border:1px solid #e6e0ee;border-radius:12px;padding:7px;box-shadow:0 10px 28px #20133424';['sexual content','violence','scam','misleading'].forEach(reason=>{const item=document.createElement('button');item.type='button';item.textContent=reason;item.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';item.onclick=async()=>{menu.hidden=true;try{const {data,error}=await client.rpc('joint_submit_report',{p_target_type:'profile',p_reason:reason,p_post_id:null,p_target_user_id:profile.id});if(error)throw error;window.jointAlert(data?.message||'Reported.')}catch(e){window.jointAlert('Could not submit report: '+e.message)}};menu.append(item)});btn.onclick=()=>menu.hidden=!menu.hidden;wrap.append(btn,menu);$('mp-hero').append(wrap); }
     $('mp-bio').textContent = p.bio || 'No introduction has been added yet.';
