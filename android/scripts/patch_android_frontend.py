@@ -172,27 +172,115 @@ def patch_chat_backend(path: Path) -> None:
     catch(error){console.warn('JOINT Android chat media URL resolution failed:',error);return existing;}
   }"""
     text = require_replace(text, old_media_url, new_media_url, "private chat signed media URL refresh")
-    old_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m);let content='';"
-    new_render = "const renderOne=async(m,reply=false)=>{const p=pmap.get(m.sender_id)||{},name=p.display_name||'JOINT member',url=await mediaUrl(m),mediaHint=String(m.media_path||m.media_url||'').split('?')[0].toLowerCase(),mediaKind=m.message_type==='audio'?'audio':m.message_type==='video'||/\\.(mp4|mov|m4v|ogv)(?:$)/i.test(mediaHint)?'video':m.message_type==='image'||/\\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)(?:$)/i.test(mediaHint)?'image':m.message_type,posterUrl=mediaKind==='video'?await privateChatThumbnailUrl(m):'';let content='';" 
-    text = require_replace(text, old_render, new_render, "private chat video renderer")
-    text = require_replace(text, "if((m.message_type||'text')==='image')", "if(mediaKind==='image')", "media type detection for images")
-    text = require_replace(text, "else if(m.message_type==='video')", "else if(mediaKind==='video')", "media type detection for videos")
-    old_video = '<video class="jconv-media-video joint-video-preview" src="${esc(url)}" playsinline crossorigin="anonymous" preload="metadata"></video>'
-    new_video = '<video class="jconv-media-video joint-video-preview" data-joint-media-fallback="1" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:""} playsinline webkit-playsinline preload="metadata"></video>' 
-    text = require_replace(text, old_video, new_video, "private chat poster attribute")
-    old_image = '<img class="jconv-media-image jconv-media-expandable" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(url)}" alt="Image attachment" loading="lazy" role="button" tabindex="0" aria-label="Open image larger">'
-    new_image = '<img class="jconv-media-image jconv-media-expandable" data-joint-media-fallback="1" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(url)}" alt="Image attachment" loading="eager" decoding="async" role="button" tabindex="0" aria-label="Open image larger">'
-    text = require_replace(text, old_image, new_image, "private chat image loading")
+    # The website renderer evolves independently from the Android packaging
+    # branch. Match the renderOne function structurally instead of requiring one
+    # exact minified declaration (which caused Android builds to fail after
+    # harmless website-side changes).
+    renderer_pattern = re.compile(
+        r"(const\s+renderOne\s*=\s*async\s*\(\s*m\s*,\s*reply\s*=\s*false\s*\)\s*=>\s*\{)"
+        r"(.*?)"
+        r"(let\s+content\s*=\s*(?:''|\"\")\s*;)",
+        re.S,
+    )
+    renderer_matches = list(renderer_pattern.finditer(text))
+    if len(renderer_matches) != 1:
+        raise SystemExit(
+            f"private chat video renderer: expected one renderOne function, found {len(renderer_matches)}. "
+            "The Android patch was not applied; update the compatibility adapter for this renderer."
+        )
+    renderer_match = renderer_matches[0]
+    renderer_prefix = renderer_match.group(2)
+    if "mediaUrl(m)" not in renderer_prefix or not re.search(r"\burl\s*=\s*await\s+mediaUrl\(m\)", renderer_prefix):
+        raise SystemExit(
+            "private chat video renderer: recognised renderOne, but its media URL setup has changed. "
+            "Refusing to guess how to adapt it."
+        )
+    if "mediaKind=" not in renderer_prefix and "mediaKind =" not in renderer_prefix:
+        renderer_prefix += (
+            "const mediaHint=String(m.media_path||m.media_url||'').split('?')[0].toLowerCase();"
+            "const mediaKind=m.message_type==='audio'?'audio':"
+            "m.message_type==='video'||/\\.(mp4|mov|m4v|ogv)(?:$)/i.test(mediaHint)?'video':"
+            "m.message_type==='image'||/\\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)(?:$)/i.test(mediaHint)?'image':"
+            "m.message_type;"
+            "const posterUrl=mediaKind==='video'?await privateChatThumbnailUrl(m):'';"
+        )
+    text = (
+        text[:renderer_match.start(2)]
+        + renderer_prefix
+        + text[renderer_match.end(2):]
+    )
+    if "if((m.message_type||'text')==='image')" in text:
+        text = require_replace(text, "if((m.message_type||'text')==='image')", "if(mediaKind==='image')", "media type detection for images")
+    elif "if(mediaKind==='image')" not in text:
+        raise SystemExit("media type detection for images: no supported image branch was found.")
+    if "else if(m.message_type==='video')" in text:
+        text = require_replace(text, "else if(m.message_type==='video')", "else if(mediaKind==='video')", "media type detection for videos")
+    elif "else if(mediaKind==='video')" not in text:
+        raise SystemExit("media type detection for videos: no supported video branch was found.")
+    # Enhance the actual media elements without depending on attribute order
+    # or a particular set of classes used by the website renderer.
+    def enhance_media_tag(source, tag_name, required_class, extra_attributes, label):
+        candidates = list(re.finditer(r"<" + tag_name + r"\b[^>]*>", source, re.I))
+        candidates = [match for match in candidates if re.search(
+            r"\bclass\s*=\s*(['\"])[^'\"]*\b" + re.escape(required_class) + r"\b[^'\"]*\1",
+            match.group(0), re.I
+        )]
+        if len(candidates) != 1:
+            if f'data-joint-media-fallback="1"' in source and (
+                tag_name == "img" or 'poster="${esc(posterUrl)}"' in source
+            ):
+                return source
+            raise SystemExit(f"{label}: expected one {required_class} media element, found {len(candidates)}.")
+        match = candidates[0]
+        tag = match.group(0)
+        class_match = re.search(r"\bclass\s*=\s*(['\"])(.*?)\1", tag, re.I)
+        if class_match and tag_name == "video":
+            classes = class_match.group(2).split()
+            if "joint-video-preview" not in classes:
+                classes.append("joint-video-preview")
+                tag = tag[:class_match.start(2)] + " ".join(classes) + tag[class_match.end(2):]
+        for attribute, value in extra_attributes:
+            if attribute == "__raw__":
+                if not re.search(r"\bposter\s*=", tag, re.I):
+                    tag = tag[:-1] + value + ">"
+            elif not re.search(r"\b" + re.escape(attribute) + r"\s*=", tag, re.I):
+                tag = tag[:-1] + f' {attribute}="{value}">'
+        return source[:match.start()] + tag + source[match.end():]
+
+    text = enhance_media_tag(
+        text, "video", "jconv-media-video",
+        [("data-joint-media-fallback", "1"),
+         ("__raw__", ' ${posterUrl?`poster="${esc(posterUrl)}"`:""}')],
+        "private chat poster attribute"
+    )
+    text = enhance_media_tag(
+        text, "img", "jconv-media-image",
+        [("data-joint-media-fallback", "1")],
+        "private chat image loading"
+    )
     sticker_pattern = r"else if\(String\(m\.body\|\|''\)\.startsWith\('JOINT_CHAT_STICKER::'\)\)\{try\{.*?\}\}else content="
     sticker_replacement = 'else if(String(m.body||\'\').startsWith(\'JOINT_CHAT_STICKER::\')){try{const sticker=JSON.parse(String(m.body).slice(\'JOINT_CHAT_STICKER::\'.length));const stickerUrl=await androidStickerMediaUrl(sticker),stickerPoster=await androidStickerPosterUrl(sticker);const isVideo=String(sticker.media_type||\'\').startsWith(\'video/\')||/\\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(stickerUrl);content=stickerUrl?(isVideo?`<video class="jconv-sticker-message jconv-media-expandable" data-joint-media-fallback="1" data-chat-media-open="1" data-chat-media-kind="video" src="${esc(stickerUrl)}" ${stickerPoster?`poster="${esc(stickerPoster)}"`:\'\'} autoplay muted loop playsinline webkit-playsinline preload="metadata" role="button" tabindex="0" aria-label="Open animated sticker larger"></video>`:`<img class="jconv-sticker-message jconv-media-expandable" data-joint-media-fallback="1" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(stickerUrl)}" alt="Sticker" loading="eager" decoding="async" role="button" tabindex="0" aria-label="Open sticker larger">`):\'<p>Sticker unavailable. Its saved media URL could not be resolved.</p>\';}catch(error){console.warn(\'JOINT Android saved sticker could not be rendered.\',error);content=\'<p>Sticker unavailable.</p>\';}}else content='
     text, sticker_count = re.subn(sticker_pattern, sticker_replacement, text, count=1, flags=re.S)
-    if sticker_count != 1:
-        raise SystemExit(f"private chat sticker renderer: expected exactly one source match, found {sticker_count}")
+    if sticker_count != 1 and "androidStickerMediaUrl(sticker)" not in text:
+        raise SystemExit(f"private chat sticker renderer: expected one supported source match, found {sticker_count}.")
     old_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';lastRenderedSignature=signature;"
     new_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';bindAndroidPrivateMediaFallbacks(target);lastRenderedSignature=signature;"
-    text = require_replace(text, old_insert, new_insert, "private chat media error fallback")
-    text = require_replace(text, "let nested='';for(const child of children)nested+=await renderOne(child,true);", "const nested=await renderMessagesInChunks(children,child=>renderOne(child,true),6);", "parallel private chat reply rendering")
-    text = require_replace(text, "let html='';for(const m of roots)html+=await renderOne(m);", "const html=await renderMessagesInChunks(roots,m=>renderOne(m),8);", "bounded parallel private chat message rendering")
+    if old_insert in text:
+        text = require_replace(text, old_insert, new_insert, "private chat media error fallback")
+    elif "bindAndroidPrivateMediaFallbacks(target)" not in text:
+        raise SystemExit("private chat media error fallback: no supported message insertion point was found.")
+    old_nested = "let nested='';for(const child of children)nested+=await renderOne(child,true);"
+    new_nested = "const nested=await renderMessagesInChunks(children,child=>renderOne(child,true),6);"
+    if old_nested in text:
+        text = require_replace(text, old_nested, new_nested, "parallel private chat reply rendering")
+    elif new_nested not in text:
+        raise SystemExit("parallel private chat reply rendering: no supported reply loop was found.")
+    old_roots = "let html='';for(const m of roots)html+=await renderOne(m);"
+    new_roots = "const html=await renderMessagesInChunks(roots,m=>renderOne(m),8);"
+    if old_roots in text:
+        text = require_replace(text, old_roots, new_roots, "bounded parallel private chat message rendering")
+    elif new_roots not in text:
+        raise SystemExit("bounded parallel private chat message rendering: no supported root-message loop was found.")
 
     # Fetch the newest 500 records, then reverse them for chronological display.
     # Ascending + limit(500) incorrectly selects the oldest 500 in long conversations.
