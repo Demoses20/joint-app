@@ -48,19 +48,25 @@
   const jointProfileUiStyle = document.createElement('style');
   jointProfileUiStyle.id = 'joint-profile-compact-styles';
   jointProfileUiStyle.textContent = `
-    #joint-profile-summary{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:start;gap:12px;padding:14px!important;border:1px solid #e9e1f4;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#faf7ff 100%);box-shadow:0 8px 24px rgba(57,31,94,.06);box-sizing:border-box}
-    #joint-profile-summary .joint-profile-photo{appearance:none;-webkit-appearance:none;display:grid;place-items:center;width:76px;height:76px;min-width:76px;padding:0;border:3px solid #eee5ff;border-radius:50%;overflow:hidden;background:#6938d1;color:#fff;font-family:inherit;font-size:23px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 3px 12px rgba(75,40,145,.13);touch-action:manipulation}
-    #joint-profile-summary .joint-profile-photo img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
-    #joint-profile-summary .joint-profile-details{min-width:0;display:flex;flex-direction:column;gap:5px}
-    #joint-profile-summary .joint-profile-details h2{margin:0;color:#211a2b;font-size:1.15rem;line-height:1.2;overflow-wrap:anywhere}
+    /* Profile summary layout: identity beside avatar, full-width stats and interests below. */
+    #joint-profile-summary{display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:center;column-gap:15px;row-gap:15px;padding:16px!important;border:1px solid #e7def4;border-radius:20px;background:linear-gradient(145deg,#fff 0%,#fcfaff 58%,#f8f3ff 100%);box-shadow:0 10px 28px rgba(57,31,94,.075),inset 0 1px 0 rgba(255,255,255,.95);box-sizing:border-box;width:100%;min-width:0}
+    #joint-profile-summary .joint-profile-photo{appearance:none;-webkit-appearance:none;grid-column:1;grid-row:1;display:grid;place-items:center;width:92px;height:92px;min-width:92px;padding:4px;border:0;border-radius:50%;overflow:hidden;background:conic-gradient(from 210deg,#5422b8,#a879ff 24%,#e5d5ff 43%,#7541db 64%,#49209e 82%,#5422b8);color:#fff;font-family:inherit;font-size:25px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 0 0 3px #fff,0 0 0 5px rgba(128,83,218,.22),0 8px 20px rgba(75,40,145,.2);touch-action:manipulation;transition:box-shadow .2s ease,transform .2s ease}
+    #joint-profile-summary .joint-profile-photo:focus-visible{outline:3px solid #9b75ed;outline-offset:5px}
+    #joint-profile-summary .joint-profile-photo:active{transform:scale(.98)}
+    #joint-profile-summary .joint-profile-photo img{display:block;width:100%;height:100%;object-fit:cover;border:2px solid #fff;border-radius:50%;box-sizing:border-box}
+    #joint-profile-summary .joint-profile-details{grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+    #joint-profile-summary .joint-profile-details h2{margin:0;color:#211a2b;font-size:1.18rem;line-height:1.2;overflow-wrap:anywhere}
     #joint-profile-summary .joint-profile-details>p{margin:0;line-height:1.4;overflow-wrap:anywhere}
-    #joint-profile-summary .joint-profile-details>p.muted{color:#777486;font-size:.82rem}
-    #joint-profile-summary .joint-follow-stats{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 2px}
-    #joint-profile-summary .joint-follow-pill{padding:5px 9px;font-size:11px;white-space:nowrap}
-    #joint-profile-summary .joint-profile-interests{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-    #joint-profile-summary .joint-profile-interest{padding:5px 9px;border-radius:999px;background:#f0e9ff;color:#5424b5;font-size:11px;font-weight:700}
+    #joint-profile-summary .joint-profile-details>p.muted{color:#777486;font-size:.84rem}
+    #joint-profile-summary .joint-follow-stats{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:8px;width:100%;min-width:0;margin:0}
+    #joint-profile-summary .joint-follow-pill{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;width:100%;box-sizing:border-box;padding:9px 5px;border:1px solid #e6dcf7;border-radius:12px;background:linear-gradient(180deg,#fff 0%,#faf7ff 100%);color:#5424a9;font-size:clamp(10px,2.7vw,12px);font-weight:700;line-height:1.25;white-space:nowrap;box-shadow:0 2px 7px rgba(74,39,130,.045)}
+    #joint-profile-summary .joint-follow-pill strong{color:#292238;font-size:inherit}
+    #joint-profile-summary .joint-profile-interest-section{grid-column:1/-1;grid-row:3;min-width:0;width:100%;margin:0}
+    #joint-profile-summary .joint-profile-interest-heading{margin:0 0 9px;color:#777486;font-size:.9rem;font-weight:600}
+    #joint-profile-summary .joint-profile-interests{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;width:100%;min-width:0;margin:0}
+    #joint-profile-summary .joint-profile-interest{display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-width:0;box-sizing:border-box;padding:7px 12px;border:1px solid #e5d9fb;border-radius:999px;background:linear-gradient(135deg,#f4efff 0%,#ebe2ff 100%);color:#5424b5;font-size:11px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 5px rgba(83,43,150,.045)}
     #profile-edit-panel[hidden],#create-post-panel[hidden]{display:none!important}
-    @media(max-width:380px){#joint-profile-summary{grid-template-columns:62px minmax(0,1fr);gap:9px;padding:11px!important}#joint-profile-summary .joint-profile-photo{width:62px;height:62px;min-width:62px}}
+    @media(max-width:380px){#joint-profile-summary{grid-template-columns:80px minmax(0,1fr);column-gap:12px;row-gap:13px;padding:13px!important}#joint-profile-summary .joint-profile-photo{width:80px;height:80px;min-width:80px}#joint-profile-summary .joint-follow-stats{gap:5px}#joint-profile-summary .joint-follow-pill{gap:3px;padding:8px 3px;font-size:10px}#joint-profile-summary .joint-profile-interest{padding:7px 10px}}
   `;
   document.head.appendChild(jointProfileUiStyle);
 
@@ -329,16 +335,21 @@
     details.className = 'joint-profile-details';
     const title = document.createElement('h2');
     title.textContent = profile.display_name || 'JOINT Learner';
-    const bio = document.createElement('p');
-    bio.textContent = profile.bio || 'Add a short introduction to your profile.';
     const username = document.createElement('p');
     username.className = 'muted';
     username.textContent = profile.username ? '@' + profile.username : '';
+    const bio = document.createElement('p');
+    bio.textContent = profile.bio || 'Add a short introduction to your profile.';
+    details.append(title, username, bio);
+    root.appendChild(details);
+
+    // Keep the three account metrics together on one full-width row.
     const stats = document.createElement('div');
     stats.className = 'joint-follow-stats';
     stats.id = 'joint-follow-stats';
     stats.innerHTML = '<button type="button" class="joint-follow-pill" data-follow-list="followers" disabled>Followers <strong>…</strong></button><button type="button" class="joint-follow-pill" data-follow-list="following" disabled>Following <strong>…</strong></button><button type="button" class="joint-follow-pill joint-post-count-pill" data-open-create-post aria-label="Create a post" aria-expanded="false">Posts <strong>…</strong></button>';
-    details.append(title, username, bio, stats);
+    root.appendChild(stats);
+
     if (profile.interests) {
       let interestValues = profile.interests;
       if (typeof interestValues === 'string') {
@@ -353,22 +364,23 @@
       if (!Array.isArray(interestValues)) interestValues = [interestValues];
       const cleanInterests = [...new Set(interestValues.map(value => String(value || '').trim()).filter(Boolean))];
       if (cleanInterests.length) {
+        const interestSection = document.createElement('section');
+        interestSection.className = 'joint-profile-interest-section';
         const interestHeading = document.createElement('p');
-        interestHeading.className = 'muted';
+        interestHeading.className = 'joint-profile-interest-heading';
         interestHeading.textContent = 'Interests';
-        interestHeading.style.marginBottom = '8px';
         const interests = document.createElement('div');
         interests.className = 'joint-profile-interests';
         cleanInterests.forEach(value => {
           const chip = document.createElement('span');
           chip.className = 'joint-profile-interest';
-          chip.textContent = value.replace(/[-_]+/g, ' ').replace(/\b\w/g, character => character.toUpperCase());
+          chip.textContent = value.replace(/[-_]+/g, ' ').replace(/\\b\\w/g, character => character.toUpperCase());
           interests.appendChild(chip);
         });
-        details.append(interestHeading, interests);
+        interestSection.append(interestHeading, interests);
+        root.appendChild(interestSection);
       }
     }
-    root.appendChild(details);
     refreshFollowStats();
   }
 
