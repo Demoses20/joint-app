@@ -323,7 +323,66 @@ async function toggleLike(p,button){
   if(button)delete button.dataset.pending;
  }
 }
-async function toggleSave(p){const key=String(p.id);window.__jointSavePending=window.__jointSavePending||new Set();if(window.__jointSavePending.has(key))return;window.__jointSavePending.add(key);try{await requireAuth();if(!p.remote)throw new Error("Saving is available for real JOINT posts, not sample/demo cards.");const lookup=await client.from("joint_saves").select("post_id").eq("post_id",p.id).eq("user_id",currentUser.id).maybeSingle();if(lookup.error)throw lookup.error;const exists=!!lookup.data;if(exists){const removed=await client.from("joint_saves").delete().eq("post_id",p.id).eq("user_id",currentUser.id);if(removed.error)throw removed.error;savedIds.delete(key)}else{const added=await client.from("joint_saves").insert({post_id:p.id,user_id:currentUser.id});if(added.error&&added.error.code!=="23505")throw added.error;savedIds.add(key)}const total=await client.from("joint_saves").select("post_id",{count:"exact",head:true}).eq("post_id",p.id);saveCounts[p.id]=total.error?Math.max(0,(saveCounts[p.id]||0)+(exists?-1:1)):Number(total.count||0);render()}catch(e){showError(e)}finally{window.__jointSavePending.delete(key)}}
+async function toggleSave(p,button){
+ const key=String(p.id);
+ window.__jointSavePending=window.__jointSavePending||new Set();
+ if(window.__jointSavePending.has(key))return;
+ window.__jointSavePending.add(key);
+ let previousSaved=false,previousCount=0,nextSaved=false,optimisticApplied=false;
+ try{
+  await requireAuth();
+  if(!p.remote)throw new Error("Saving is available for real JOINT posts, not sample/demo cards.");
+  previousSaved=savedIds.has(key);
+  previousCount=Math.max(0,Number(saveCounts[p.id]||0));
+  nextSaved=!previousSaved;
+  // Reflect the one-tap save/unsave immediately.
+  if(nextSaved)savedIds.add(key);else savedIds.delete(key);
+  saveCounts[p.id]=Math.max(0,previousCount+(nextSaved?1:-1));
+  optimisticApplied=true;
+  const syncButton=()=>{
+   if(!button?.isConnected)return;
+   button.classList.toggle("selected",nextSaved);
+   button.title=nextSaved?"Remove saved post":"Save post";
+   button.setAttribute("aria-label",button.title);
+   const count=button.querySelector(".action-count");
+   if(count)count.textContent=compactCount(saveCounts[p.id]||0);
+  };
+  syncButton();
+  if(nextSaved){
+   const added=await client.from("joint_saves").insert({post_id:p.id,user_id:currentUser.id});
+   if(added.error&&added.error.code!=="23505")throw added.error;
+  }else{
+   const removed=await client.from("joint_saves").delete().eq("post_id",p.id).eq("user_id",currentUser.id);
+   if(removed.error)throw removed.error;
+  }
+  const version=(window.__jointSaveVersions?.[key]||0)+1;
+  window.__jointSaveVersions=window.__jointSaveVersions||{};
+  window.__jointSaveVersions[key]=version;
+  void client.from("joint_saves").select("post_id",{count:"exact",head:true}).eq("post_id",p.id).then(total=>{
+   if(total.error||window.__jointSaveVersions[key]!==version)return;
+   saveCounts[p.id]=Number(total.count||0);
+   if(button?.isConnected){
+    const count=button.querySelector(".action-count");
+    if(count)count.textContent=compactCount(saveCounts[p.id]);
+   }
+  }).catch(error=>console.warn("JOINT save count refresh failed:",error));
+ }catch(e){
+  if(optimisticApplied){
+   if(previousSaved)savedIds.add(key);else savedIds.delete(key);
+   saveCounts[p.id]=previousCount;
+   if(button?.isConnected){
+    button.classList.toggle("selected",previousSaved);
+    button.title=previousSaved?"Remove saved post":"Save post";
+    button.setAttribute("aria-label",button.title);
+    const count=button.querySelector(".action-count");
+    if(count)count.textContent=compactCount(previousCount);
+   }
+  }
+  showError(e);
+ }finally{
+  window.__jointSavePending.delete(key);
+ }
+}
 async function toggleFollow(p){try{await requireAuth();if(!p.authorId||p.authorId===currentUser.id)throw new Error("You cannot follow your own account.");if(!p.remote)throw new Error("Following is available for real JOINT member posts, not sample/demo cards.");const exists=isFollowing(p.authorId);const q=exists?client.from("joint_follows").delete().eq("follower_id",currentUser.id).eq("followed_user_id",p.authorId):client.from("joint_follows").insert({follower_id:currentUser.id,followed_user_id:p.authorId});const {error}=await q;if(error)throw error;if(exists)followedIds.delete(String(p.authorId));else followedIds.add(String(p.authorId));followerCounts[p.authorId]=Math.max(0,(followerCounts[p.authorId]||0)+(exists?-1:1));render()}catch(e){showError(e)}}
 function url(value){if(typeof value!=="string"||!value.trim())return "";try{const u=new URL(value,location.href);return ["http:","https:"].includes(u.protocol)?u.href:""}catch(e){return ""}}
 function youtube(value){try{const u=new URL(value);let id="";if(u.hostname==="youtu.be")id=u.pathname.slice(1);else if(["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname)){if(u.pathname==="/watch")id=u.searchParams.get("v")||"";else if(u.pathname.startsWith("/embed/")||u.pathname.startsWith("/shorts/"))id=u.pathname.split("/")[2]||""}return /^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube-nocookie.com/embed/"+id:""}catch(e){return ""}}
@@ -371,7 +430,7 @@ sb.appendChild(el("span",compactCount(shareCount),"action-count"));
 sb.onclick=()=>openShare(p);
 actionCounts.appendChild(sb);
 
-const saveBtn=el("button",undefined,"action"+(isSaved(p.id)?" selected":""));saveBtn.type="button";saveBtn.title=isSaved(p.id)?"Remove saved post":"Save post";saveBtn.setAttribute("aria-label",saveBtn.title);addActionIcon(saveBtn,"save");saveBtn.appendChild(el("span",compactCount(saveCounts[p.id]||0),"action-count"));saveBtn.onclick=()=>toggleSave(p);actionCounts.appendChild(saveBtn);
+const saveBtn=el("button",undefined,"action"+(isSaved(p.id)?" selected":""));saveBtn.type="button";saveBtn.title=isSaved(p.id)?"Remove saved post":"Save post";saveBtn.setAttribute("aria-label",saveBtn.title);addActionIcon(saveBtn,"save");saveBtn.appendChild(el("span",compactCount(saveCounts[p.id]||0),"action-count"));saveBtn.onclick=()=>toggleSave(p,saveBtn);actionCounts.appendChild(saveBtn);
 const viewsBtn=el("button",undefined,"action");viewsBtn.type="button";viewsBtn.disabled=true;viewsBtn.title="Unique signed-in viewers";viewsBtn.setAttribute("aria-label","Unique views");addActionIcon(viewsBtn,"view");viewsBtn.appendChild(el("span",compactCount(p.remote?(viewCounts[p.id]||0):0),"action-count"));actionCounts.appendChild(viewsBtn);
 const fb=el("button",undefined,"action"+(isFollowing(p.authorId)?" selected":""));
 fb.type="button";
@@ -383,8 +442,40 @@ fb.onclick=()=>toggleFollow(p);
 actionCounts.appendChild(fb);
 card.appendChild(actionCounts);
 const section=el("section",undefined,"comments"),cl=el("div",undefined,"comment-list");
-async function loadCommentReactions(contextType,contextId,commentId,wrap,picker){const version=Number(wrap.dataset.reactionVersion||0);try{const db=await window.jointSupabaseConnection;const {data,error}=await db.from("joint_comment_reactions").select("emoji,user_id").eq("context_type",contextType).eq("context_id",String(contextId)).eq("comment_id",String(commentId));if(error)throw error;if(Number(wrap.dataset.reactionVersion||0)===version)drawCommentReactionCounts(data||[],wrap,picker)}catch(e){console.warn("Comment reactions unavailable; apply JOINT-comment-reactions.sql:",e.message)}}
-function updateCommentReactionCount(wrap,emoji,delta){wrap.dataset.reactionVersion=String(Number(wrap.dataset.reactionVersion||0)+1);let node=[...wrap.querySelectorAll(".joint-comment-reaction")].find(n=>n.firstElementChild?.textContent===emoji);if(!node&&delta>0){node=el("span",undefined,"joint-comment-reaction");node.append(el("span",emoji),el("span","0","joint-comment-reaction-count"));wrap.insertBefore(node,wrap.querySelector(".joint-comment-emoji-picker"))}if(!node)return;const countNode=node.querySelector(".joint-comment-reaction-count");const next=Math.max(0,(Number(countNode?.textContent)||0)+delta);if(countNode)countNode.textContent=String(next);if(next===0)node.remove()}
+async function loadCommentReactions(contextType,contextId,commentId,wrap,picker){
+ const cache=window.__jointCommentReactionCache||(window.__jointCommentReactionCache=new Map());
+ const cacheKey=String(contextType)+"|"+String(contextId)+"|"+String(commentId);
+ wrap.dataset.reactionCacheKey=cacheKey;
+ const cached=cache.get(cacheKey);
+ if(cached)drawCommentReactionCounts(cached,wrap,picker);
+ const version=Number(wrap.dataset.reactionVersion||0);
+ try{
+  const db=await window.jointSupabaseConnection;
+  const {data,error}=await db.from("joint_comment_reactions").select("emoji,user_id").eq("context_type",contextType).eq("context_id",String(contextId)).eq("comment_id",String(commentId));
+  if(error)throw error;
+  const rows=data||[];
+  cache.set(cacheKey,rows);
+  if(Number(wrap.dataset.reactionVersion||0)===version&&wrap.isConnected)drawCommentReactionCounts(rows,wrap,picker);
+ }catch(e){console.warn("Comment reactions unavailable; apply JOINT-comment-reactions.sql:",e.message)}
+}
+function updateCommentReactionCount(wrap,emoji,delta){
+ wrap.dataset.reactionVersion=String(Number(wrap.dataset.reactionVersion||0)+1);
+ const cache=window.__jointCommentReactionCache||(window.__jointCommentReactionCache=new Map());
+ const cacheKey=wrap.dataset.reactionCacheKey;
+ if(cacheKey){
+  const rows=[...(cache.get(cacheKey)||[])];
+  if(delta>0)rows.push({emoji,user_id:"__local_reaction_"+Date.now()+"_"+Math.random().toString(36).slice(2)});
+  else{const index=rows.findIndex(row=>row.emoji===emoji);if(index>=0)rows.splice(index,1)}
+  cache.set(cacheKey,rows);
+ }
+ let node=[...wrap.querySelectorAll(".joint-comment-reaction")].find(n=>n.firstElementChild?.textContent===emoji);
+ if(!node&&delta>0){node=el("span",undefined,"joint-comment-reaction");node.append(el("span",emoji),el("span","0","joint-comment-reaction-count"));wrap.insertBefore(node,wrap.querySelector(".joint-comment-emoji-picker"))}
+ if(!node)return;
+ const countNode=node.querySelector(".joint-comment-reaction-count");
+ const next=Math.max(0,(Number(countNode?.textContent)||0)+delta);
+ if(countNode)countNode.textContent=String(next);
+ if(next===0)node.remove();
+}
 function drawCommentReactionCounts(rows,wrap,picker){wrap.querySelectorAll(".joint-comment-reaction").forEach(n=>n.remove());const counts=new Map();(rows||[]).forEach(r=>counts.set(r.emoji,(counts.get(r.emoji)||0)+1));for(const [emoji,count] of counts){const span=el("span",undefined,"joint-comment-reaction");span.append(el("span",emoji),el("span",String(count),"joint-comment-reaction-count"));wrap.appendChild(span)} }
 async function saveCommentReaction(contextType,contextId,commentId,emoji,wrap,picker){if(wrap.dataset.pending==="1")return;wrap.dataset.pending="1";try{const db=await window.jointSupabaseConnection;const {data:{user},error:authError}=await db.auth.getUser();if(authError)throw authError;if(!user){picker.hidden=true;return}const lookup=await db.from("joint_comment_reactions").select("emoji").eq("context_type",contextType).eq("context_id",String(contextId)).eq("comment_id",String(commentId)).eq("user_id",user.id).eq("emoji",emoji).maybeSingle();if(lookup.error)throw lookup.error;if(lookup.data){const removed=await db.from("joint_comment_reactions").delete().eq("context_type",contextType).eq("context_id",String(contextId)).eq("comment_id",String(commentId)).eq("user_id",user.id).eq("emoji",emoji);if(removed.error)throw removed.error;updateCommentReactionCount(wrap,emoji,-1)}else{const added=await db.from("joint_comment_reactions").insert({context_type:contextType,context_id:String(contextId),comment_id:String(commentId),user_id:user.id,emoji});if(added.error&&added.error.code!=="23505")throw added.error;if(!added.error)updateCommentReactionCount(wrap,emoji,1)}picker.hidden=true}catch(e){console.error("Comment reaction save failed:",e);let msg=wrap.querySelector(".joint-comment-reaction-error");if(!msg){msg=el("small","Could not save reaction. Please try again.","joint-comment-reaction-error");msg.style.color="#a12a2a";wrap.appendChild(msg)}}finally{delete wrap.dataset.pending}}
 function makeCommentNode(c,depth=0,threadRootId=null){const item=el("div",undefined,"comment");if(c.id)item.dataset.commentId=String(c.id);item.style.cssText=`box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:10px;background:${depth===0?'#f7f4fc':'#fff'};border:${depth===0?'1px solid #eee7f5':'0'};border-radius:${depth===0?'12px':'8px'};overflow-wrap:anywhere;word-break:break-word`; const row=el("div",undefined,"comment-person");row.style.cssText="display:flex;align-items:center;gap:9px";const avatar=el("span",(c.author||"J").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J");avatar.style.cssText="width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#eee5ff;color:#5424b5;font-size:.78rem;font-weight:800;overflow:hidden";if(c.avatarUrl){const img=el("img");img.src=c.avatarUrl;img.alt="";img.loading="lazy";img.style.cssText="width:100%;height:100%;object-fit:cover";img.onerror=()=>{img.remove();avatar.textContent=(c.author||"J").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J"};avatar.textContent="";avatar.appendChild(img)}const who=c.userId?el("a",c.author||"JOINT member"):el("strong",c.author||"JOINT member");if(c.userId){who.href="member-profile.html?id="+encodeURIComponent(c.userId);who.style.cssText="font-weight:800;color:inherit;text-decoration:none"}const avatarLink=c.userId?el("a"):null;if(avatarLink){avatarLink.href="member-profile.html?id="+encodeURIComponent(c.userId);avatarLink.style.cssText="display:block;width:34px;height:34px;flex:0 0 34px;border-radius:50%;overflow:hidden;text-decoration:none";avatarLink.appendChild(avatar);row.append(avatarLink,who)}else row.append(avatar,who);item.appendChild(row);const giftPrefix="JOINT_GIFT_CARD::";if(String(c.text||"").startsWith(giftPrefix)){let giftData=null;try{giftData=JSON.parse(String(c.text).slice(giftPrefix.length))}catch(e){}const giftCard=document.createElement("div");
