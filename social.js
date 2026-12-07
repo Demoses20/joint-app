@@ -600,8 +600,28 @@
         };
         const saveAction=makeAction('save',metrics.saves[post.id]||0,async ev=>{
           const b=ev.currentTarget;if(b.dataset.busy==='1')return;b.dataset.busy='1';
-          try {const c=await getClient();const {data:existing,error:findErr}=await c.from('joint_saves').select('id').eq('post_id',post.id).eq('user_id',currentUser.id).maybeSingle();if(findErr)throw findErr;const result=existing?await c.from('joint_saves').delete().eq('id',existing.id):await c.from('joint_saves').insert({post_id:post.id,user_id:currentUser.id});if(result.error)throw result.error;metrics.saves[post.id]=Math.max(0,(Number(metrics.saves[post.id])||0)+(existing?-1:1));const count=b.querySelector('.jp-count');if(count)count.textContent=compact(metrics.saves[post.id]);b.classList.toggle('selected',!existing);b.title=existing?'Save post':'Remove saved post';b.setAttribute('aria-label',b.title);}
-          catch(err){window.jointAlert('Could not update saved post: '+err.message);}
+          try {
+            const c=await getClient();
+            // Delete by the unique owner/post pair first. This also handles a
+            // saved row that a SELECT policy may not expose to the client.
+            const {count:deletedCount,error:deleteErr}=await c.from('joint_saves').delete({count:'exact'})
+              .eq('post_id',post.id).eq('user_id',currentUser.id);
+            if(deleteErr)throw deleteErr;
+            let isSaved=false,delta=0;
+            if(Number(deletedCount)>0){isSaved=false;delta=-1;}
+            else {
+              const {error:insertErr}=await c.from('joint_saves').insert({post_id:post.id,user_id:currentUser.id});
+              if(insertErr?.code==='23505'){
+                // The row already exists (e.g. concurrent click or hidden by
+                // SELECT policy). Treat it as saved, not as a user-facing error.
+                isSaved=true;
+              } else if(insertErr) throw insertErr;
+              else {isSaved=true;delta=1;}
+            }
+            metrics.saves[post.id]=Math.max(0,(Number(metrics.saves[post.id])||0)+delta);
+            const count=b.querySelector('.jp-count');if(count)count.textContent=compact(metrics.saves[post.id]);
+            b.classList.toggle('selected',isSaved);b.title=isSaved?'Remove saved post':'Save post';b.setAttribute('aria-label',b.title);
+          } catch(err){console.error('JOINT post save update failed:',err);window.jointAlert('Could not update saved post: '+(err?.message||'Please try again.'));}
           finally{delete b.dataset.busy;}
         });
         const viewsButton = makeAction('view', viewCount, () => {},false,'Views');
@@ -720,8 +740,14 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           commentList.replaceChildren();
           try {
             const c=await getClient();
-            const {data:rows,error}=await c.from('joint_comments').select('id,user_id,content,created_at,parent_comment_id').eq('post_id',post.id).order('created_at',{ascending:false});
+            const {data:fetchedRows,error}=await c.from('joint_comments').select('id,user_id,content,created_at,parent_comment_id').eq('post_id',post.id).order('created_at',{ascending:false});
             if(error)throw error;
+            // Keep the inserted row visible even if the read replica/cache has not
+            // returned it yet. The row comes from Supabase's successful INSERT response.
+            const rows=[...(fetchedRows||[])];
+            const postedRow=renderOptions.postedRow;
+            if(postedRow?.id&&!rows.some(row=>String(row.id)===String(postedRow.id))){rows.push(postedRow);rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));} 
+
             const ids=[...new Set((rows||[]).map(x=>x.user_id).filter(Boolean))];let profiles=[];
             if(ids.length){const pr=await c.from('joint_profiles').select('id,display_name,username,avatar_url').in('id',ids);if(!pr.error)profiles=pr.data||[];}
             const profileMap=new Map(profiles.map(x=>[x.id,x]));
@@ -807,7 +833,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
 }item.append(giftWrap)}else{const text=document.createElement('p');text.style.cssText='margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#17111f;font-size:1.08rem;font-weight:900;line-height:1.6;text-shadow:0 0 .01px currentColor';text.textContent=rawComment;item.append(text)}
               const reply=document.createElement('button');reply.type='button';reply.textContent='reply';reply.style.cssText='border:0;background:transparent;color:#5424b5;font-weight:700;font-size:.78rem;padding:2px 0;cursor:pointer';
               const replyForm=document.createElement('form');replyForm.hidden=true;replyForm.className='joint-reply-form';replyForm.style.cssText='display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box';const replyInput=document.createElement('input');replyInput.type='text';replyInput.maxLength=500;replyInput.required=true;replyInput.placeholder='Reply to '+nameText+'…';if(depth>0)replyInput.value='@'+String(prof.username||nameText).trim().replace(/\s+/g,'')+' ';replyInput.style.cssText='flex:1 1 150px;min-width:0;max-width:100%;box-sizing:border-box;padding:9px;border:1px solid #e7e0f1;border-radius:9px';const replySend=document.createElement('button');replySend.type='submit';replySend.textContent='Send';replySend.style.cssText='border:0;border-radius:9px;padding:8px 12px;background:#6938d1;color:white;font-weight:700';replyForm.append(replyInput,replySend);
-              reply.onclick=()=>{replyTargetCommentId=threadRootId||row.id;replyMentionToken='@'+String(prof.username||nameText).trim().replace(/\\s+/g,'');commentInput.value=replyMentionToken+' ';commentInput.placeholder='Reply to '+nameText+'…';commentInput?.focus?.();commentInput.scrollIntoView({behavior:'smooth',block:'nearest'});};replyForm.hidden=true;replyForm.onsubmit=async ev=>{ev.preventDefault();const content=replyInput.value.trim();if(!content)return;const oldAnchor=commentList.style.overflowAnchor;commentList.style.overflowAnchor='none';replySend.disabled=true;try{const {data:postedReply,error}=await c.from('joint_comments').insert({post_id:post.id,user_id:currentUser.id,content,parent_comment_id:threadRootId||row.id}).select('id').single();if(error)throw error;replyInput.value='';replyInput.blur();(window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set())).add('social:'+String(post.id)+':'+String(threadRootId||row.id));await refreshPostedComment(postedReply?.id);requestAnimationFrame(()=>{commentList.style.overflowAnchor=oldAnchor;});}catch(err){commentList.style.overflowAnchor=oldAnchor;window.jointAlert('Could not post reply: '+err.message)}finally{replySend.disabled=false}};
+              reply.onclick=()=>{replyTargetCommentId=threadRootId||row.id;replyMentionToken='@'+String(prof.username||nameText).trim().replace(/\\s+/g,'');commentInput.value=replyMentionToken+' ';commentInput.placeholder='Reply to '+nameText+'…';commentInput?.focus?.();commentInput.scrollIntoView({behavior:'smooth',block:'nearest'});};replyForm.hidden=true;replyForm.onsubmit=async ev=>{ev.preventDefault();const content=replyInput.value.trim();if(!content)return;const oldAnchor=commentList.style.overflowAnchor;commentList.style.overflowAnchor='none';replySend.disabled=true;try{const {data:postedReply,error}=await c.from('joint_comments').insert({post_id:post.id,user_id:currentUser.id,content,parent_comment_id:threadRootId||row.id}).select('id,user_id,content,created_at,parent_comment_id').single();if(error)throw error;replyInput.value='';replyInput.blur();(window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set())).add('social:'+String(post.id)+':'+String(threadRootId||row.id));await refreshPostedComment(postedReply?.id,postedReply);requestAnimationFrame(()=>{commentList.style.overflowAnchor=oldAnchor;});}catch(err){commentList.style.overflowAnchor=oldAnchor;window.jointAlert('Could not post reply: '+err.message)}finally{replySend.disabled=false}};
               const reactionWrap=document.createElement('div');reactionWrap.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0';
               const addReact=document.createElement('button');addReact.type='button';addReact.textContent='+';addReact.setAttribute('aria-label','React to comment');addReact.style.cssText='border:0;background:#f0e8ff;color:#5424b5;border-radius:50%;width:38px;height:38px;font-weight:900;font-size:1.25rem;cursor:pointer';
               const picker=document.createElement('div');picker.hidden=true;picker.style.cssText='display:none;flex-wrap:wrap;gap:8px;padding:7px 0';
@@ -826,18 +852,21 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         // Re-fetch the comment thread after a successful insert. If the backend's
         // read view is briefly behind the insert, retry without replaying the
         // one-time highlight animation, then keep the newly posted row in view.
-        const refreshPostedComment=async(commentId)=>{
-          if(!commentId){await loadComments();return;}
-          await loadComments({focusId:commentId,animateId:commentId});
+        const refreshPostedComment=async(commentId,insertedRow=null)=>{
+          if(!commentId){await loadComments({postedRow:insertedRow});return;}
+          await loadComments({focusId:commentId,animateId:commentId,postedRow:insertedRow});
           const isVisible=()=>Array.from(commentList.querySelectorAll('[data-joint-comment-id]')).some(node=>String(node.dataset.jointCommentId)===String(commentId));
-          for(let attempt=0;attempt<3&&!isVisible();attempt++){
-            await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
-            await loadComments({focusId:commentId});
+          // Re-fetch the server list after the optimistic display. Keep the exact
+          // inserted row merged during retries so delayed reads cannot hide it.
+          for(let attempt=0;attempt<3;attempt++){
+            await new Promise(resolve=>setTimeout(resolve,200*(attempt+1)));
+            await loadComments({focusId:commentId,postedRow:insertedRow});
+            if(isVisible())break;
           }
-          const postedRow=Array.from(commentList.querySelectorAll('[data-joint-comment-id]')).find(node=>String(node.dataset.jointCommentId)===String(commentId));
-          if(postedRow?.isConnected)postedRow.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});
+          const visibleRow=Array.from(commentList.querySelectorAll('[data-joint-comment-id]')).find(node=>String(node.dataset.jointCommentId)===String(commentId));
+          if(visibleRow?.isConnected)visibleRow.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});
         };
-        commentForm.onsubmit=async ev=>{ev.preventDefault();const text=commentInput.value.trim();if(!text&&!selectedSavedStickerForComment)return;sendComment.disabled=true;try{const c=await getClient();const content=selectedSavedStickerForComment?'JOINT_GIFT_CARD::'+JSON.stringify({...selectedSavedStickerForComment,caption:text}):text;const parentId=replyTargetCommentId;const {data:postedComment,error}=await c.from('joint_comments').insert({post_id:post.id,user_id:currentUser.id,content,parent_comment_id:parentId}).select('id').single();if(error)throw error;if(parentId){(window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set())).add('social:'+String(post.id)+':'+String(parentId));}replyTargetCommentId=null;replyMentionToken=null;commentInput.value='';commentInput.placeholder='Write a comment…';selectedSavedStickerForComment=null;commentStickerInline.replaceChildren();commentStickerInline.style.display='none';mediaSavedUrl='';await refreshPostedComment(postedComment?.id);}catch(err){window.jointAlert('Could not post comment: '+err.message);}finally{sendComment.disabled=false;}};
+        commentForm.onsubmit=async ev=>{ev.preventDefault();const text=commentInput.value.trim();if(!text&&!selectedSavedStickerForComment)return;sendComment.disabled=true;try{const c=await getClient();const content=selectedSavedStickerForComment?'JOINT_GIFT_CARD::'+JSON.stringify({...selectedSavedStickerForComment,caption:text}):text;const parentId=replyTargetCommentId;const {data:postedComment,error}=await c.from('joint_comments').insert({post_id:post.id,user_id:currentUser.id,content,parent_comment_id:parentId}).select('id,user_id,content,created_at,parent_comment_id').single();if(error)throw error;if(parentId){(window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set())).add('social:'+String(post.id)+':'+String(parentId));}replyTargetCommentId=null;replyMentionToken=null;commentInput.value='';commentInput.placeholder='Write a comment…';selectedSavedStickerForComment=null;commentStickerInline.replaceChildren();commentStickerInline.style.display='none';mediaSavedUrl='';await refreshPostedComment(postedComment?.id,postedComment);}catch(err){window.jointAlert('Could not post comment: '+err.message);}finally{sendComment.disabled=false;}};
         // Load comment threads on demand; replies are stored against their parent comment.
         const originalCommentClick=actionRow.children[1].onclick;
         actionRow.children[1].onclick=async()=>{commentPanel.hidden=!commentPanel.hidden;commentPanel.style.display=commentPanel.hidden?'none':'flex';if(!commentPanel.hidden){await loadComments();commentInput?.focus?.();}};
