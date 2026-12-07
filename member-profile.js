@@ -270,7 +270,9 @@
       const shareBtn = makeAction('share', 'Share post', '0');
       const saveBtn = makeAction('bookmark', 'Save post', '0');
       const viewsBtn = makeAction('views', 'Unique views', '0'); viewsBtn.disabled = true;
-      const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow'); if (profile.id === me.id) followBtn.disabled = true;
+      const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow');
+      followBtn.dataset.jointFollowControl='true';
+      if (profile.id === me.id) followBtn.disabled = true;
       actions.append(); card.append(actions);
       const commentPanel = document.createElement('section'); commentPanel.className = 'mp-comment-panel'; commentPanel.hidden = true; commentPanel.style.cssText='display:none;flex-direction:column;max-height:none;min-height:0;overflow:visible;width:100%;box-sizing:border-box';
       const commentList = document.createElement('div'); commentList.style.cssText='flex:0 0 auto;min-height:0;max-height:none;overflow:visible;padding:14px 2px 8px;scroll-padding-top:14px;width:100%;box-sizing:border-box'; commentList.className = 'mp-comment-list';
@@ -361,10 +363,23 @@
             const result=await client.from('joint_follows').insert({follower_id:me.id,followed_user_id:profile.id});
             if(result.error&&result.error.code!=='23505')throw result.error;
           }
-          const mine=await client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',profile.id).maybeSingle();
+          const [mine, followerTotal] = await Promise.all([
+            client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',profile.id).maybeSingle(),
+            client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',profile.id)
+          ]);
           if(mine.error)throw mine.error;
-          followBtn.querySelector('.action-count').textContent=mine.data?'On':'Follow';
-          followBtn.classList.toggle('selected',!!mine.data);followBtn.title=mine.data?'Unfollow creator':'Follow creator';followBtn.setAttribute('aria-label',followBtn.title);
+          if(followerTotal.error)throw followerTotal.error;
+          const isFollowing=!!mine.data;
+          // Keep every follow control on this member page in sync immediately.
+          document.querySelectorAll('.mp-post-actions [data-joint-follow-control="true"]').forEach(button=>{
+            const count=button.querySelector('.action-count');
+            if(count)count.textContent=isFollowing?'On':'Follow';
+            button.classList.toggle('selected',isFollowing);
+            button.title=isFollowing?'Unfollow creator':'Follow creator';
+            button.setAttribute('aria-label',button.title);
+          });
+          const followerStat=document.querySelector('#mp-stats [data-follow-list="followers"] strong, #mp-stats .mp-followers-count');
+          if(followerStat)followerStat.textContent=Number(followerTotal.count||0).toLocaleString();
         } catch (e) { window.jointAlert('Could not update follow: ' + e.message); } finally { delete followBtn.dataset.pending; }
       });
       let mpCommentLoadSequence=0;
