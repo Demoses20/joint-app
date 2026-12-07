@@ -44,6 +44,26 @@
   `;
   document.head.appendChild(jointCommentUiStyle);
 
+  // Compact profile presentation and accessible, card-based editor toggles.
+  const jointProfileUiStyle = document.createElement('style');
+  jointProfileUiStyle.id = 'joint-profile-compact-styles';
+  jointProfileUiStyle.textContent = `
+    #joint-profile-summary{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:start;gap:12px;padding:14px!important;border:1px solid #e9e1f4;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#faf7ff 100%);box-shadow:0 8px 24px rgba(57,31,94,.06);box-sizing:border-box}
+    #joint-profile-summary .joint-profile-photo{appearance:none;-webkit-appearance:none;display:grid;place-items:center;width:76px;height:76px;min-width:76px;padding:0;border:3px solid #eee5ff;border-radius:50%;overflow:hidden;background:#6938d1;color:#fff;font-family:inherit;font-size:23px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 3px 12px rgba(75,40,145,.13);touch-action:manipulation}
+    #joint-profile-summary .joint-profile-photo img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+    #joint-profile-summary .joint-profile-details{min-width:0;display:flex;flex-direction:column;gap:5px}
+    #joint-profile-summary .joint-profile-details h2{margin:0;color:#211a2b;font-size:1.15rem;line-height:1.2;overflow-wrap:anywhere}
+    #joint-profile-summary .joint-profile-details>p{margin:0;line-height:1.4;overflow-wrap:anywhere}
+    #joint-profile-summary .joint-profile-details>p.muted{color:#777486;font-size:.82rem}
+    #joint-profile-summary .joint-follow-stats{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 2px}
+    #joint-profile-summary .joint-follow-pill{padding:5px 9px;font-size:11px;white-space:nowrap}
+    #joint-profile-summary .joint-profile-interests{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+    #joint-profile-summary .joint-profile-interest{padding:5px 9px;border-radius:999px;background:#f0e9ff;color:#5424b5;font-size:11px;font-weight:700}
+    #profile-edit-panel[hidden],#create-post-panel[hidden]{display:none!important}
+    @media(max-width:380px){#joint-profile-summary{grid-template-columns:62px minmax(0,1fr);gap:9px;padding:11px!important}#joint-profile-summary .joint-profile-photo{width:62px;height:62px;min-width:62px}}
+  `;
+  document.head.appendChild(jointProfileUiStyle);
+
   // Full-screen preview for animated stickers already posted in comments.
   // This is delegated so it also works for comments rendered after refreshes.
   function openJointStickerPreview(sticker) {
@@ -290,8 +310,11 @@
     const root = document.getElementById('joint-profile-summary');
     if (!root) return;
     root.innerHTML = '';
-    const photo = document.createElement('div');
+    const photo = document.createElement('button');
+    photo.type = 'button';
     photo.className = 'joint-profile-photo';
+    photo.setAttribute('aria-label', 'Open profile editor');
+    photo.setAttribute('aria-expanded', 'false');
     if (profile.avatar_url) {
       const image = document.createElement('img');
       image.src = profile.avatar_url;
@@ -314,8 +337,8 @@
     const stats = document.createElement('div');
     stats.className = 'joint-follow-stats';
     stats.id = 'joint-follow-stats';
-    stats.innerHTML = '<button type="button" class="joint-follow-pill" data-follow-list="followers" disabled>Followers <strong>…</strong></button><button type="button" class="joint-follow-pill" data-follow-list="following" disabled>Following <strong>…</strong></button>';
-    details.append(title, bio, username, stats);
+    stats.innerHTML = '<button type="button" class="joint-follow-pill" data-follow-list="followers" disabled>Followers <strong>…</strong></button><button type="button" class="joint-follow-pill" data-follow-list="following" disabled>Following <strong>…</strong></button><button type="button" class="joint-follow-pill joint-post-count-pill" data-open-create-post aria-label="Create a post" aria-expanded="false">Posts <strong>…</strong></button>';
+    details.append(title, username, bio, stats);
     if (profile.interests) {
       let interestValues = profile.interests;
       if (typeof interestValues === 'string') {
@@ -441,6 +464,11 @@
     container.appendChild(box);
   }
 
+  function updateProfilePostCount(count) {
+    const value = document.querySelector('#joint-profile-summary [data-open-create-post] strong');
+    if (value) value.textContent = Number(count || 0).toLocaleString();
+  }
+
   async function renderOwnPosts(target, profile) {
     if (!target) return;
     const previousY = window.scrollY;
@@ -453,6 +481,7 @@
         .eq('author_id', currentUser.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
+      updateProfilePostCount((items || []).length);
       const postIds = (items || []).map(item => item.id).filter(Boolean);
       const metrics = { likes: {}, comments: {}, saves: {}, views: {} };
       if (postIds.length) {
@@ -990,30 +1019,59 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       return;
     }
 
-    const editPanel=document.getElementById('profile-edit-panel');
-    const editToggle=document.getElementById('toggle-profile-edit');
-    const createPanel=document.getElementById('create-post-panel');
-    const createToggle=document.getElementById('toggle-create-post');
-    if(editPanel && editToggle){
-      editPanel.hidden=true;
-      editToggle.setAttribute('aria-expanded','false');
-      editToggle.addEventListener('click',()=>{
-        const opening=editPanel.hidden;
-        editPanel.hidden=!opening;
-        editToggle.setAttribute('aria-expanded',String(opening));
-        editToggle.textContent=opening?'✕ Close profile editor':'✎ Edit profile';
-        if(opening){if(createPanel)createPanel.hidden=true;if(createToggle){createToggle.setAttribute('aria-expanded','false');createToggle.textContent='＋ Create a post';}editPanel.scrollIntoView({behavior:'smooth',block:'start'});}
-      });
-    }
-    if(createPanel && createToggle){
-      createPanel.hidden=true;
-      createToggle.setAttribute('aria-expanded','false');
-      createToggle.addEventListener('click',()=>{
-        const opening=createPanel.hidden;
-        createPanel.hidden=!opening;
-        createToggle.setAttribute('aria-expanded',String(opening));
-        createToggle.textContent=opening?'✕ Close post editor':'＋ Create a post';
-        if(opening){if(editPanel)editPanel.hidden=true;if(editToggle){editToggle.setAttribute('aria-expanded','false');editToggle.textContent='✎ Edit profile';}createPanel.scrollIntoView({behavior:'smooth',block:'start'});}
+    const editPanel = document.getElementById('profile-edit-panel');
+    const createPanel = document.getElementById('create-post-panel');
+    const editToggle = document.getElementById('toggle-profile-edit');
+    const createToggle = document.getElementById('toggle-create-post');
+
+    // Remove the previous large action buttons; compact profile controls replace them.
+    editToggle?.remove();
+    createToggle?.remove();
+
+    const setPanelState = (panel, open) => {
+      if (!panel) return;
+      panel.hidden = !open;
+      panel.setAttribute('aria-hidden', String(!open));
+    };
+    const openProfileEditor = () => {
+      if (!editPanel) return;
+      const opening = editPanel.hidden;
+      setPanelState(editPanel, opening);
+      if (opening) setPanelState(createPanel, false);
+      document.querySelector('#joint-profile-summary .joint-profile-photo')?.setAttribute('aria-expanded', String(opening));
+      if (opening) editPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    const openCreatePost = () => {
+      if (!createPanel) return;
+      const opening = createPanel.hidden;
+      setPanelState(createPanel, opening);
+      document.querySelector('#joint-profile-summary [data-open-create-post]')?.setAttribute('aria-expanded', String(opening));
+      if (opening) setPanelState(editPanel, false);
+      document.querySelector('#joint-profile-summary .joint-profile-photo')?.setAttribute('aria-expanded', 'false');
+      if (opening) createPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    if (editPanel) setPanelState(editPanel, false);
+    if (createPanel) setPanelState(createPanel, false);
+    const summaryRoot = document.getElementById('joint-profile-summary');
+    summaryRoot?.addEventListener('click', event => {
+      if (event.target.closest('.joint-profile-photo')) openProfileEditor();
+      else if (event.target.closest('[data-open-create-post]')) openCreatePost();
+    });
+
+    // Remove only the visible + Add file control in the profile-picture area.
+    // Preserve the file input and existing avatar upload/save behavior.
+    const pictureInput = document.getElementById('profile-picture');
+    if (form) {
+      form.querySelectorAll('label,button').forEach(control => {
+        const label = (control.textContent || '').replace(/\s+/g, ' ').trim();
+        if (/^[+＋]?\s*add\s*file$/i.test(label)) {
+          if (pictureInput && control.contains(pictureInput)) {
+            form.appendChild(pictureInput);
+            pictureInput.style.display = 'none';
+          }
+          control.remove();
+        }
       });
     }
     if (form) {
@@ -1165,7 +1223,8 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             status.style.display = 'block';
           }
           document.dispatchEvent(new CustomEvent('joint-profile-updated', { detail: profile }));
-          if(editPanel && editToggle){editPanel.hidden=true;editToggle.setAttribute('aria-expanded','false');editToggle.textContent='✎ Edit profile';}
+          if (editPanel) setPanelState(editPanel, false);
+          document.querySelector('#joint-profile-summary .joint-profile-photo')?.setAttribute('aria-expanded', 'false');
         } catch (error) {
           console.error('JOINT profile save failed:', error);
           if (status) {
@@ -1261,6 +1320,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           postForm.reset();
           clearPostPreview(false);
           await renderOwnPosts(postsTarget, profile);
+          if (createPanel) setPanelState(createPanel, false);
           if (message) {
             message.className = 'success';
             message.textContent = 'Your post was published to JOINT and can be seen by other users allowed by the feed policies.';
