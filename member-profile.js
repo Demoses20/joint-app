@@ -36,39 +36,40 @@
   const mpProfilePolish = document.createElement('style');
   mpProfilePolish.textContent = `
     .mp-wrap>.card{
-      padding:clamp(14px,2.8vw,22px)!important;
+      padding:14px!important;
+      min-height:0!important;
       border:1px solid #e9e1f4!important;border-radius:22px!important;
       background:linear-gradient(155deg,#fff 0%,#fdfbff 100%)!important;
-      box-shadow:0 10px 30px rgba(49,25,88,.07)!important;
+      box-shadow:0 8px 24px rgba(49,25,88,.065)!important;
     }
-    .mp-hero{gap:10px!important;align-items:center!important}
-    .mp-identity{gap:14px!important;align-items:center!important;flex-wrap:nowrap!important}
+    .mp-hero{gap:8px!important;align-items:center!important}
+    .mp-identity{gap:15px!important;align-items:center!important;flex-wrap:nowrap!important}
     .mp-identity>.mp-avatar{
-      width:70px!important;height:70px!important;min-width:70px!important;
-      min-height:70px!important;max-width:70px!important;max-height:70px!important;
-      flex:0 0 70px!important;border:3px solid #fff!important;
-      outline:2px solid #6938d1!important;outline-offset:2px!important;
-      box-shadow:0 0 0 5px #eee6ff,0 7px 18px rgba(75,39,137,.16)!important;
-      background:#eee5ff!important;object-fit:cover!important;
+      width:90px!important;height:90px!important;min-width:90px!important;
+      min-height:90px!important;max-width:90px!important;max-height:90px!important;
+      flex:0 0 90px!important;border:3px solid #fff!important;
+      outline:0!important;outline-offset:0!important;
+      box-shadow:0 3px 12px rgba(39,25,58,.18)!important;
+      background:#f2edfa!important;object-fit:cover!important;
     }
     .mp-details{min-width:0!important}
-    .mp-details h1{font-size:clamp(1.25rem,4vw,1.8rem)!important;line-height:1.16!important;letter-spacing:-.035em!important;margin:0 0 3px!important}
-    .mp-meta{font-size:.88rem!important;margin:0!important}
-    .mp-bio{margin:13px 0 8px!important;font-size:.94rem!important;line-height:1.55!important;color:#514b60!important}
-    .mp-stats{margin:14px 0!important;gap:7px!important}
+    .mp-details h1{font-size:clamp(1.35rem,4.2vw,1.9rem)!important;line-height:1.14!important;letter-spacing:-.035em!important;margin:0 0 3px!important}
+    .mp-meta{font-size:.9rem!important;margin:0!important}
+    .mp-bio{margin:9px 0 5px!important;font-size:.94rem!important;line-height:1.45!important;color:#514b60!important}
+    .mp-stats{margin:9px 0!important;gap:7px!important}
     .mp-stats .mp-stat-follow,.mp-stats>.mp-stat-post-compact{
       padding:7px 10px!important;border-radius:12px!important;
       background:#faf7ff!important;border-color:#e8def7!important;
-      box-shadow:0 2px 7px rgba(55,31,91,.035)!important;
+      box-shadow:0 2px 6px rgba(55,31,91,.03)!important;
     }
-    .mp-interests{margin:12px 0 10px!important;gap:7px!important}
+    .mp-interests{margin:8px 0 7px!important;gap:7px!important}
     .mp-interest-chip{padding:6px 10px!important;font-size:.82rem!important}
-    .mp-actions{margin-top:12px!important;gap:8px!important}
-    .mp-actions .mp-button{min-height:42px!important;padding:10px 14px!important;border-radius:11px!important;font-size:.9rem!important}
+    .mp-actions{margin-top:8px!important;gap:8px!important}
+    .mp-actions .mp-button{min-height:40px!important;padding:9px 13px!important;border-radius:11px!important;font-size:.9rem!important}
     @media(max-width:520px){
-      .mp-wrap>.card{padding:15px!important}
-      .mp-identity{gap:12px!important}
-      .mp-identity>.mp-avatar{width:64px!important;height:64px!important;min-width:64px!important;min-height:64px!important;max-width:64px!important;max-height:64px!important;flex-basis:64px!important}
+      .mp-wrap>.card{padding:13px!important}
+      .mp-identity{gap:13px!important}
+      .mp-identity>.mp-avatar{width:86px!important;height:86px!important;min-width:86px!important;min-height:86px!important;max-width:86px!important;max-height:86px!important;flex-basis:86px!important}
       .mp-stats{gap:6px!important}
       .mp-stats .mp-stat-follow,.mp-stats>.mp-stat-post-compact{padding:7px 8px!important;font-size:.78rem!important}
     }
