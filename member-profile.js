@@ -30,6 +30,50 @@
     .joint-profile-image-preview button{position:absolute;top:max(16px,env(safe-area-inset-top));right:18px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#211b2b;font-size:30px;font-weight:800;line-height:1;cursor:pointer}
 `;
   document.head.appendChild(mpCommentMediaStyle);
+
+  // Profile-card polish is injected here so the replacement remains limited
+  // to member-profile.js and does not alter shared site styles.
+  const mpProfilePolish = document.createElement('style');
+  mpProfilePolish.textContent = `
+    .mp-wrap>.card{
+      padding:clamp(14px,2.8vw,22px)!important;
+      border:1px solid #e9e1f4!important;border-radius:22px!important;
+      background:linear-gradient(155deg,#fff 0%,#fdfbff 100%)!important;
+      box-shadow:0 10px 30px rgba(49,25,88,.07)!important;
+    }
+    .mp-hero{gap:10px!important;align-items:center!important}
+    .mp-identity{gap:14px!important;align-items:center!important;flex-wrap:nowrap!important}
+    .mp-identity>.mp-avatar{
+      width:70px!important;height:70px!important;min-width:70px!important;
+      min-height:70px!important;max-width:70px!important;max-height:70px!important;
+      flex:0 0 70px!important;border:3px solid #fff!important;
+      outline:2px solid #6938d1!important;outline-offset:2px!important;
+      box-shadow:0 0 0 5px #eee6ff,0 7px 18px rgba(75,39,137,.16)!important;
+      background:#eee5ff!important;object-fit:cover!important;
+    }
+    .mp-details{min-width:0!important}
+    .mp-details h1{font-size:clamp(1.25rem,4vw,1.8rem)!important;line-height:1.16!important;letter-spacing:-.035em!important;margin:0 0 3px!important}
+    .mp-meta{font-size:.88rem!important;margin:0!important}
+    .mp-bio{margin:13px 0 8px!important;font-size:.94rem!important;line-height:1.55!important;color:#514b60!important}
+    .mp-stats{margin:14px 0!important;gap:7px!important}
+    .mp-stats .mp-stat-follow,.mp-stats>.mp-stat-post-compact{
+      padding:7px 10px!important;border-radius:12px!important;
+      background:#faf7ff!important;border-color:#e8def7!important;
+      box-shadow:0 2px 7px rgba(55,31,91,.035)!important;
+    }
+    .mp-interests{margin:12px 0 10px!important;gap:7px!important}
+    .mp-interest-chip{padding:6px 10px!important;font-size:.82rem!important}
+    .mp-actions{margin-top:12px!important;gap:8px!important}
+    .mp-actions .mp-button{min-height:42px!important;padding:10px 14px!important;border-radius:11px!important;font-size:.9rem!important}
+    @media(max-width:520px){
+      .mp-wrap>.card{padding:15px!important}
+      .mp-identity{gap:12px!important}
+      .mp-identity>.mp-avatar{width:64px!important;height:64px!important;min-width:64px!important;min-height:64px!important;max-width:64px!important;max-height:64px!important;flex-basis:64px!important}
+      .mp-stats{gap:6px!important}
+      .mp-stats .mp-stat-follow,.mp-stats>.mp-stat-post-compact{padding:7px 8px!important;font-size:.78rem!important}
+    }
+  `;
+  document.head.appendChild(mpProfilePolish);
   document.addEventListener('click', event => {
     const trigger = event.target.closest('.mp-avatar, .mp-post-avatar');
     if (!trigger) return;
@@ -270,7 +314,7 @@
       const shareBtn = makeAction('share', 'Share post', '0');
       const saveBtn = makeAction('bookmark', 'Save post', '0');
       const viewsBtn = makeAction('views', 'Unique views', '0'); viewsBtn.disabled = true;
-      const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow'); if (profile.id === me.id) followBtn.disabled = true;
+      const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow'); followBtn.dataset.action = 'follow'; if (profile.id === me.id) followBtn.disabled = true;
       actions.append(); card.append(actions);
       const commentPanel = document.createElement('section'); commentPanel.className = 'mp-comment-panel'; commentPanel.hidden = true; commentPanel.style.cssText='display:none;flex-direction:column;max-height:none;min-height:0;overflow:visible;width:100%;box-sizing:border-box';
       const commentList = document.createElement('div'); commentList.style.cssText='flex:0 0 auto;min-height:0;max-height:none;overflow:visible;padding:14px 2px 8px;scroll-padding-top:14px;width:100%;box-sizing:border-box'; commentList.className = 'mp-comment-list';
@@ -350,22 +394,45 @@
       });
       followBtn.addEventListener('click', async () => {
         if (profile.id === me.id) return;
-        if(followBtn.dataset.pending==='1')return;followBtn.dataset.pending='1';
-        try {
-          const { data: existing, error } = await client.from('joint_follows').select('follower_id').eq('follower_id', me.id).eq('followed_user_id', profile.id).maybeSingle();
-          if(error)throw error;
-          if(existing){
-            const result=await client.from('joint_follows').delete().eq('follower_id',me.id).eq('followed_user_id',profile.id);
-            if(result.error)throw result.error;
-          }else{
-            const result=await client.from('joint_follows').insert({follower_id:me.id,followed_user_id:profile.id});
-            if(result.error&&result.error.code!=='23505')throw result.error;
+        if (followBtn.dataset.pending === '1') return;
+
+        // Reflect the intended state immediately, then persist it. If the
+        // database rejects the change, restore the previous UI state.
+        const wasFollowing = followBtn.classList.contains('selected');
+        const setFollowUI = (isFollowing, adjustCount) => {
+          document.querySelectorAll('.mp-post-actions .action[data-action="follow"]').forEach(button => {
+            button.classList.toggle('selected', isFollowing);
+            button.querySelector('.action-count').textContent = isFollowing ? 'On' : 'Follow';
+            button.title = isFollowing ? 'Unfollow creator' : 'Follow creator';
+            button.setAttribute('aria-label', button.title);
+          });
+          const followerCount = document.querySelector('#mp-stats [data-follow-list="followers"] strong');
+          if (followerCount && adjustCount) {
+            const current = Number(String(followerCount.textContent).replace(/[^0-9]/g, '')) || 0;
+            followerCount.textContent = Math.max(0, current + (isFollowing ? 1 : -1)).toLocaleString();
           }
-          const mine=await client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',profile.id).maybeSingle();
-          if(mine.error)throw mine.error;
-          followBtn.querySelector('.action-count').textContent=mine.data?'On':'Follow';
-          followBtn.classList.toggle('selected',!!mine.data);followBtn.title=mine.data?'Unfollow creator':'Follow creator';followBtn.setAttribute('aria-label',followBtn.title);
-        } catch (e) { window.jointAlert('Could not update follow: ' + e.message); } finally { delete followBtn.dataset.pending; }
+        };
+
+        const followButtons = [...document.querySelectorAll('.mp-post-actions .action[data-action="follow"]')];
+        followButtons.forEach(button => { button.dataset.pending = '1'; });
+        setFollowUI(!wasFollowing, true);
+        try {
+          if (wasFollowing) {
+            const result = await client.from('joint_follows').delete()
+              .eq('follower_id', me.id).eq('followed_user_id', profile.id);
+            if (result.error) throw result.error;
+          } else {
+            const result = await client.from('joint_follows').insert({
+              follower_id: me.id, followed_user_id: profile.id
+            });
+            if (result.error && result.error.code !== '23505') throw result.error;
+          }
+        } catch (e) {
+          setFollowUI(wasFollowing, true);
+          window.jointAlert('Could not update follow: ' + e.message);
+        } finally {
+          followButtons.forEach(button => { delete button.dataset.pending; });
+        }
       });
       let mpCommentLoadSequence=0;
       async function loadComments(focusCommentId=null) {
