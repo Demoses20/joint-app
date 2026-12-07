@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V7 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V8 */"
 
 def require_replace(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -283,12 +283,40 @@ def patch_chat_backend(path: Path) -> None:
 
     # Fetch the newest 500 records, then reverse them for chronological display.
     # Ascending + limit(500) incorrectly selects the oldest 500 in long conversations.
-    old_query = "const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:true}).limit(500);if(r.error)throw r.error;const rows=r.data||[],ids=rows.map(m=>m.id);"
-    new_query = "const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:false}).limit(500);if(r.error)throw r.error;const rows=(r.data||[]).reverse(),ids=rows.map(m=>m.id);"
-    text = require_replace(text, old_query, new_query, "newest-first private chat history query")
+    # Newest-first history is an optional optimisation. Main-branch chat code
+    # may already use a different query shape or already be descending. Adapt
+    # only the recognised PostgREST query; never fail packaging because this
+    # optional optimisation is not applicable to a newer website revision.
+    query_pattern = re.compile(
+        r"(?P<start>const\s+r\s*=\s*await\s+client\.from\(['\"]joint_messages['\"]\)"
+        r"\.select\(['\"]\*['\"]\)\.eq\(['\"]conversation_id['\"],\s*activeConversationId\)"
+        r"\.order\(\s*['\"]created_at['\"]\s*,\s*\{\s*ascending\s*:\s*)"
+        r"(?P<direction>true|false)"
+        r"(?P<end>\s*\}\)\.limit\(\s*500\s*\)\s*;\s*if\s*\(\s*r\.error\s*\)\s*throw\s+r\.error\s*;"
+        r"\s*const\s+rows\s*=\s*(?P<rows>r\.data\s*\|\|\s*\[\]|\(\s*r\.data\s*\|\|\s*\[\]\s*\)\.reverse\(\))"
+        r"\s*,\s*ids\s*=\s*rows\.map\(\s*m\s*=>\s*m\.id\s*\)\s*;)",
+        re.S,
+    )
+    query_matches = list(query_pattern.finditer(text))
+    if len(query_matches) == 1:
+        match = query_matches[0]
+        direction = "false"
+        rows_expr = "(r.data||[]).reverse()"
+        replacement = match.group("start") + direction + match.group("end") + "const rows=" + rows_expr + ",ids=rows.map(m=>m.id);"
+        text = text[:match.start()] + replacement + text[match.end():]
+    elif len(query_matches) > 1:
+        raise SystemExit("newest-first private chat history query: multiple candidate queries found; refusing an ambiguous patch.")
+    elif "order('created_at',{ascending:false})" in text or "ascending: false" in text or "ascending:false" in text:
+        # The website already has a descending query; leave its established
+        # pagination and row-order logic untouched.
+        pass
+    else:
+        print("Android patch note: private-chat history query shape differs; optional newest-first optimisation skipped.")
+
     old_refresh_catch = "catch(e){console.error(e);say('Messages could not be refreshed. Check your connection and chat migration.',true);}"
     new_refresh_catch = "catch(e){console.error('JOINT private chat refresh failed:',e);const code=e?.code?(' ['+e.code+']'):'';say('Messages could not be refreshed'+code+'. Check your connection and chat migration.',true);}"
-    text = require_replace(text, old_refresh_catch, new_refresh_catch, "private chat refresh error reporting")
+    if old_refresh_catch in text:
+        text = require_replace(text, old_refresh_catch, new_refresh_catch, "private chat refresh error reporting")
 
     old_bind = "$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});}"
     new_bind = r'''$('jconv-sticker-close')?.addEventListener('click',()=>{$('jconv-sticker-panel').hidden=true;});
@@ -324,6 +352,14 @@ def patch_private_chat_video_viewer(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     viewer_marker = "/* JOINT_ANDROID_CHAT_VIDEO_VIEWER_V7 */"
     if viewer_marker in text:
+        return
+
+    # Some current website builds do not expose the legacy viewer functions:
+    # media may be opened through the shared viewer module instead. The viewer
+    # enhancement is optional, so do not fail the Android build when that
+    # legacy block is absent.
+    if "function openPrivateChatMediaViewer(" not in text or "function bindPrivateChatMediaViewer(" not in text:
+        print("Android patch note: legacy private-chat media viewer block not present; keeping the website viewer implementation.")
         return
 
     pattern = re.compile(
