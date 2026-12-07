@@ -214,6 +214,21 @@ body.jconv-media-viewer-open{overflow:hidden}
 }
 </style>
 
+
+<style id="jconv-long-press-joint-actions">
+/* JOINT long-press message actions: scoped to private conversation cards only. */
+.jconv-hold-menu{position:fixed;z-index:1000002;display:flex;flex-direction:column;gap:9px;width:max-content;max-width:calc(100vw - 24px);padding:11px 12px;background:#fff;border:1px solid #e9def7;border-radius:22px;box-shadow:0 12px 34px rgba(35,18,58,.22);box-sizing:border-box;color:#24163a;visibility:visible;animation:jconv-hold-in .14s ease-out}
+.jconv-hold-reactions{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.jconv-hold-emoji{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:#f4edff;color:#35204e;font-size:25px;font-weight:900;line-height:1;cursor:pointer;transition:transform .12s ease,background .12s ease}
+.jconv-hold-emoji:active{transform:scale(1.16);background:#e6d5ff}
+.jconv-hold-divider{height:1px;background:#eee7f6;margin:0 2px}
+.jconv-hold-delete{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:#fff4f5;color:#b42336;text-align:left;font-family:inherit;font-size:15px;font-weight:800;line-height:1.2;cursor:pointer}
+.jconv-hold-delete span{font-size:23px;font-weight:900}
+.jconv-hold-delete:disabled,.jconv-hold-emoji:disabled{opacity:.55;cursor:wait}
+@keyframes jconv-hold-in{from{opacity:0;transform:translateY(5px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.jconv-hold-menu{padding:9px 10px;border-radius:20px}.jconv-hold-emoji{width:39px;height:39px;flex-basis:39px;font-size:24px;gap:3px}}
+@media(prefers-reduced-motion:reduce){.jconv-hold-menu,.jconv-hold-emoji{animation:none;transition:none}}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
