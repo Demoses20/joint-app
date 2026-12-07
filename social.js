@@ -286,45 +286,12 @@
     return fallbackProfile();
   }
 
-  function ensureProfileCardStyles() {
-    if (document.getElementById('joint-profile-card-polish')) return;
-    const style=document.createElement('style');
-    style.id='joint-profile-card-polish';
-    style.textContent=`
-      #joint-profile-summary{display:grid!important;grid-template-columns:112px minmax(0,1fr);align-items:start;gap:16px!important;padding:16px!important;border-radius:18px}
-      #joint-profile-summary .joint-profile-photo-column{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
-      #joint-profile-summary .joint-profile-photo{width:104px;height:104px;flex:0 0 104px;border-radius:50%;overflow:hidden;cursor:pointer;box-shadow:0 4px 14px rgba(75,38,130,.14);outline-offset:3px}
-      #joint-profile-summary .joint-profile-photo img{width:100%;height:100%;object-fit:cover}
-      #joint-profile-summary .joint-profile-details{min-width:0;display:flex;flex-direction:column;gap:5px}
-      #joint-profile-summary .joint-profile-details h2{margin:0;font-size:1.35rem;line-height:1.2}
-      #joint-profile-summary .joint-profile-details>p{margin:3px 0;line-height:1.4;overflow-wrap:anywhere}
-      #joint-profile-summary .joint-follow-stats{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
-      #joint-profile-summary .joint-profile-interests{gap:6px!important;margin-top:5px!important}
-      #joint-profile-summary .joint-profile-interest{padding:6px 9px!important;font-size:.82rem!important}
-      #joint-profile-summary .joint-profile-quick-actions{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
-      #joint-profile-summary .joint-profile-quick-actions button{width:38px;height:38px;border:0;border-radius:12px;display:grid;place-items:center;font-size:25px;line-height:1;color:#fff;box-shadow:0 3px 9px rgba(60,30,100,.16);cursor:pointer}
-      #joint-profile-summary .joint-profile-quick-actions .joint-profile-edit-action{background:#b99bea}
-      #joint-profile-summary .joint-profile-quick-actions .joint-profile-post-action{background:#6734c8}
-      .profile-action-buttons{display:none!important}
-      #profile-form .profile-avatar-field>input[type=file],#profile-form .profile-avatar-field>.profile-avatar-hint{display:none!important}
-      @media(max-width:420px){#joint-profile-summary{grid-template-columns:88px minmax(0,1fr);gap:12px!important;padding:12px!important}#joint-profile-summary .joint-profile-photo{width:82px;height:82px;flex-basis:82px}#joint-profile-summary .joint-profile-details h2{font-size:1.15rem}#joint-profile-summary .joint-profile-quick-actions button{width:34px;height:34px}}
-    `;
-    document.head.appendChild(style);
-  }
-
   function profileCard(profile) {
-    ensureProfileCardStyles();
     const root = document.getElementById('joint-profile-summary');
     if (!root) return;
     root.innerHTML = '';
-    const photoColumn = document.createElement('div');
-    photoColumn.className = 'joint-profile-photo-column';
     const photo = document.createElement('div');
     photo.className = 'joint-profile-photo';
-    photo.setAttribute('role','button');
-    photo.setAttribute('tabindex','0');
-    photo.setAttribute('aria-label','Change profile picture');
-    photo.title='Tap to change profile picture';
     if (profile.avatar_url) {
       const image = document.createElement('img');
       image.src = profile.avatar_url;
@@ -334,7 +301,7 @@
       photo.textContent = (profile.display_name || 'J').trim()
         .split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase();
     }
-    photoColumn.appendChild(photo);
+    root.appendChild(photo);
     const details = document.createElement('div');
     details.className = 'joint-profile-details';
     const title = document.createElement('h2');
@@ -378,7 +345,6 @@
         details.append(interestHeading, interests);
       }
     }
-    root.appendChild(photoColumn);
     root.appendChild(details);
     refreshFollowStats();
   }
@@ -1050,35 +1016,6 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         if(opening){if(editPanel)editPanel.hidden=true;if(editToggle){editToggle.setAttribute('aria-expanded','false');editToggle.textContent='✎ Edit profile';}createPanel.scrollIntoView({behavior:'smooth',block:'start'});}
       });
     }
-    const profilePhoto=document.querySelector('#joint-profile-summary .joint-profile-photo');
-    const pictureInput=document.getElementById('profile-picture');
-    if(pictureInput){pictureInput.style.display='none';pictureInput.setAttribute('aria-hidden','true');}
-    const openPhotoPicker=()=>{
-      if(editPanel && editPanel.hidden && editToggle) editToggle.click();
-      if(pictureInput) pictureInput.click();
-    };
-    if(profilePhoto && pictureInput){
-      profilePhoto.addEventListener('click',openPhotoPicker);
-      profilePhoto.addEventListener('keydown',event=>{
-        if(event.key==='Enter'||event.key===' '){event.preventDefault();openPhotoPicker();}
-      });
-    }
-    const photoColumn=document.querySelector('#joint-profile-summary .joint-profile-photo-column');
-    if(photoColumn && !photoColumn.querySelector('.joint-profile-quick-actions')){
-      const quickActions=document.createElement('div');
-      quickActions.className='joint-profile-quick-actions';
-      const editAction=document.createElement('button');
-      editAction.type='button';editAction.className='joint-profile-edit-action';
-      editAction.textContent='+';editAction.title='Edit profile';editAction.setAttribute('aria-label','Edit profile');
-      editAction.addEventListener('click',()=>{if(editToggle)editToggle.click();});
-      const postAction=document.createElement('button');
-      postAction.type='button';postAction.className='joint-profile-post-action';
-      postAction.textContent='+';postAction.title='Create a post';postAction.setAttribute('aria-label','Create a post');
-      postAction.addEventListener('click',()=>{if(createToggle)createToggle.click();});
-      quickActions.append(editAction,postAction);
-      photoColumn.appendChild(quickActions);
-    }
-
     if (form) {
       ['profile-name', 'profile-bio'].forEach((id, index) => {
         const input = document.getElementById(id);
