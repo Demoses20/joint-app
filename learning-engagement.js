@@ -119,7 +119,90 @@ function style(){if(document.getElementById('joint-learning-engagement-css'))ret
 }
 
 }
-`;s.textContent += "\n/* Match the existing social.js comment palette; scope only school/institute/course learning comments. */\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-comment:not(.joint-engage-reply),\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-comment:not(.joint-engage-reply),\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-comment:not(.joint-engage-reply),\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-comment:not(.joint-engage-reply) {\n  background:#d9c8f5!important;\n  border:1px solid #b99be8!important;\n  border-radius:10px!important;\n  color:#241b32!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-comment:not(.joint-engage-reply) *,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-comment:not(.joint-engage-reply) *,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-comment:not(.joint-engage-reply) *,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-comment:not(.joint-engage-reply) * {\n  color:#241b32!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-reply,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-reply,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-reply,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-reply {\n  background:#f3edff!important;\n  border:1px solid #e2d5f7!important;\n  border-radius:8px!important;\n  color:#241b32!important;\n  margin:5px 0!important;\n  padding:10px!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-replies,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-replies,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-replies,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-replies {\n  background:#fff!important;\n  border:1px solid #d8cde8!important;\n  border-radius:12px!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-reply-list .joint-engage-comment,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-reply-list .joint-engage-comment,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-reply-list .joint-engage-comment,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-reply-list .joint-engage-comment {\n  background:#f3edff!important;\n  border:1px solid #e2d5f7!important;\n  border-radius:8px!important;\n  color:#241b32!important;\n}\n";;document.head.appendChild(s)}
+`;s.textContent += "\n/* Match the existing social.js comment palette; scope only school/institute/course learning comments. */\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-comment:not(.joint-engage-reply),\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-comment:not(.joint-engage-reply),\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-comment:not(.joint-engage-reply),\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-comment:not(.joint-engage-reply) {\n  background:#d9c8f5!important;\n  border:1px solid #b99be8!important;\n  border-radius:10px!important;\n  color:#241b32!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-comment:not(.joint-engage-reply) *,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-comment:not(.joint-engage-reply) *,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-comment:not(.joint-engage-reply) *,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-comment:not(.joint-engage-reply) * {\n  color:#241b32!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-reply,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-reply,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-reply,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-reply {\n  background:#f3edff!important;\n  border:1px solid #e2d5f7!important;\n  border-radius:8px!important;\n  color:#241b32!important;\n  margin:5px 0!important;\n  padding:10px!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-replies,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-replies,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-replies,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-replies {\n  background:#fff!important;\n  border:1px solid #d8cde8!important;\n  border-radius:12px!important;\n}\n.joint-learning-engagement[data-engagement-type=\"school\"] .joint-engage-reply-list .joint-engage-comment,\n.joint-learning-engagement[data-engagement-type=\"institute\"] .joint-engage-reply-list .joint-engage-comment,\n.joint-learning-engagement[data-engagement-type=\"course\"] .joint-engage-reply-list .joint-engage-comment,\n.joint-learning-engagement[data-engagement-type=\"class\"] .joint-engage-reply-list .joint-engage-comment {\n  background:#f3edff!important;\n  border:1px solid #e2d5f7!important;\n  border-radius:8px!important;\n  color:#241b32!important;\n}\n";s.textContent += `
+/* Compact school / institute / course post comment and reply cards only. */
+const compactLearningCommentCss = \`
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comments,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comments,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comments {
+  padding:8px!important;
+  max-height:44vh!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment-list,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment-list,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment-list {
+  gap:6px!important;
+  min-height:0!important;
+  max-height:34vh!important;
+  padding:2px 3px 4px 0!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment {
+  padding:7px 8px!important;
+  line-height:1.3!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment-head,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment-head,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment-head {
+  gap:6px!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-avatar,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-avatar,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-avatar {
+  width:28px!important;height:28px!important;flex:0 0 28px!important;font-size:.7rem!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment-meta,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment-meta,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment-meta {
+  margin-left:0!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment p,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment p,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment p {
+  margin:4px 0!important;
+  font-size:.9rem!important;
+  line-height:1.35!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-replies,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-replies,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-replies {
+  gap:4px!important;
+  max-height:25vh!important;
+  margin:5px 0 0!important;
+  padding:5px 7px!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-thread-reply,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-thread-reply,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-thread-reply {
+  padding:6px 7px!important;
+  margin:2px 0!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-thread-reply>p,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-thread-reply>p,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-thread-reply>p {
+  margin:4px 0!important;
+  font-size:.88rem!important;
+  line-height:1.32!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment .joint-comment-reaction-row,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment .joint-comment-reaction-row,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment .joint-comment-reaction-row {
+  gap:5px!important;margin:4px 0!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment .joint-comment-react-add,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment .joint-comment-react-add,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment .joint-comment-react-add {
+  width:29px!important;height:29px!important;font-size:1rem!important;
+}
+.joint-learning-engagement[data-engagement-type="school"] .joint-engage-comment-form,
+.joint-learning-engagement[data-engagement-type="institute"] .joint-engage-comment-form,
+.joint-learning-engagement[data-engagement-type="course"] .joint-engage-comment-form {
+  margin-top:6px!important;padding-top:6px!important;
+}
+\`;
+s.textContent += compactLearningCommentCss;
+`;;document.head.appendChild(s)}
 async function fetchRows(type,id){const r=await db.from(TABLE).select('*').eq('target_type',type).eq('target_id',String(id)).order('created_at',{ascending:true}).limit(300);if(r.error)throw r.error;return (r.data||[]).filter(row=>!row.is_hidden||String(row.target_owner_id||'')===String(user?.id||''))}
 async function loadProfiles(ids){const unique=[...new Set((ids||[]).filter(Boolean).map(String))].filter(id=>!profileCache.has(id));if(!unique.length)return;try{const r=await db.from('joint_profiles').select('id,display_name,username,avatar_url').in('id',unique);if(r.error)throw r.error;(r.data||[]).forEach(p=>profileCache.set(String(p.id),p));unique.forEach(id=>{if(!profileCache.has(id))profileCache.set(id,null)})}catch(e){console.warn('JOINT commenter profiles unavailable:',e.message);unique.forEach(id=>{if(!profileCache.has(id))profileCache.set(id,null)})}}
 function profileIdentity(actorId,fallback='JOINT learner',compact=false){const id=String(actorId||''),p=profileCache.get(id)||{},name=p.display_name||p.username||fallback,link=document.createElement('a');link.className='joint-engage-profile';link.href=id?'member-profile.html?id='+encodeURIComponent(id):'#';link.setAttribute('aria-label','Open '+name+' profile');if(!id)link.addEventListener('click',e=>e.preventDefault());const avatar=document.createElement('span');avatar.className='joint-engage-avatar';if(p.avatar_url){const img=document.createElement('img');img.src=p.avatar_url;img.alt=name+' profile picture';img.loading='lazy';img.onerror=()=>{img.remove();avatar.textContent=initials(name)};avatar.append(img)}else avatar.textContent=initials(name);link.append(avatar);const label=document.createElement('span');label.className='joint-engage-profile-name';label.textContent=name;link.append(label);return link}
