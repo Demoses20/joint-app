@@ -269,18 +269,17 @@ def patch_chat_backend(path: Path) -> None:
         text = require_replace(text, old_insert, new_insert, "private chat media error fallback")
     elif "bindAndroidPrivateMediaFallbacks(target)" not in text:
         raise SystemExit("private chat media error fallback: no supported message insertion point was found.")
+    # Rendering-loop parallelisation is an optional performance enhancement.
+    # Different website revisions use different loop shapes; never fail the
+    # Android build just because the optional loop optimisation is inapplicable.
     old_nested = "let nested='';for(const child of children)nested+=await renderOne(child,true);"
     new_nested = "const nested=await renderMessagesInChunks(children,child=>renderOne(child,true),6);"
     if old_nested in text:
         text = require_replace(text, old_nested, new_nested, "parallel private chat reply rendering")
-    elif new_nested not in text:
-        raise SystemExit("parallel private chat reply rendering: no supported reply loop was found.")
     old_roots = "let html='';for(const m of roots)html+=await renderOne(m);"
     new_roots = "const html=await renderMessagesInChunks(roots,m=>renderOne(m),8);"
     if old_roots in text:
         text = require_replace(text, old_roots, new_roots, "bounded parallel private chat message rendering")
-    elif new_roots not in text:
-        raise SystemExit("bounded parallel private chat message rendering: no supported root-message loop was found.")
 
     # Fetch the newest 500 records, then reverse them for chronological display.
     # Ascending + limit(500) incorrectly selects the oldest 500 in long conversations.
