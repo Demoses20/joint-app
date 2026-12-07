@@ -86,9 +86,66 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
     });
     target.querySelectorAll('.jconv-video-expand').forEach(button=>button.addEventListener('click',()=>openPrivateChatMediaViewer(button.dataset.chatMediaSrc,'video')));
   }
+  function syncReactionCounts(messageId,reactionsData,target){
+    const article=target.querySelector(`[data-message-id="${CSS.escape(String(messageId))}"]`);
+    const wrap=article?.querySelector('.jconv-reactions');
+    const picker=wrap?.querySelector('.jconv-reaction-picker');
+    if(!wrap||!picker)return;
+    wrap.querySelectorAll('.jconv-reaction-count').forEach(button=>button.remove());
+    const list=reactionsData.filter(item=>String(item.message_id)===String(messageId));
+    reactions.forEach(([emoji,label])=>{
+      const matches=list.filter(item=>item.reaction===emoji);
+      if(!matches.length)return;
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='jconv-reaction-count'+(matches.some(item=>item.user_id===user.id)?' mine':'');
+      button.dataset.react=String(messageId);
+      button.dataset.emoji=emoji;
+      button.title=label;
+      button.textContent=emoji+' '+matches.length;
+      button.onclick=()=>handleReactionClick(button,target,reactionsData);
+      picker.after(button);
+    });
+  }
+  async function handleReactionClick(button,target,reactionsData){
+    if(button.disabled)return;
+    button.disabled=true;
+    const id=button.dataset.react,emoji=button.dataset.emoji;
+    const picker=target.querySelector(`[data-picker="${CSS.escape(String(id))}"]`);
+    if(picker)picker.hidden=true;
+    const index=reactionsData.findIndex(item=>String(item.message_id)===String(id)&&item.user_id===user.id&&item.reaction===emoji);
+    const existing=index>=0;
+    const localReaction={message_id:id,user_id:user.id,reaction:emoji};
+    // Update the visible count immediately, then persist the change in the background.
+    if(existing)reactionsData.splice(index,1);
+    else reactionsData.push(localReaction);
+    syncReactionCounts(id,reactionsData,target);
+    try{
+      const result=existing
+        ?await client.from('joint_message_reactions').delete().eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji)
+        :await client.from('joint_message_reactions').insert({conversation_id:activeConversationId,message_id:id,user_id:user.id,reaction:emoji});
+      if(result.error)throw result.error;
+      // Reconcile with the server without making the user wait for a full chat reload.
+      loadMessages(true).catch(error=>console.warn('JOINT reaction refresh failed:',error));
+    }catch(error){
+      console.warn('JOINT reaction was not saved. It may already exist or the connection may have failed.',error);
+      if(existing)reactionsData.push(localReaction);
+      else{
+        const rollbackIndex=reactionsData.findIndex(item=>String(item.message_id)===String(id)&&item.user_id===user.id&&item.reaction===emoji);
+        if(rollbackIndex>=0)reactionsData.splice(rollbackIndex,1);
+      }
+      syncReactionCounts(id,reactionsData,target);
+      say('Reaction could not be saved. Please try again.',true);
+    }
+  }
   function bindRenderedMessages(target,reactionsData){
     bindPrivateChatMediaViewer(target);
-target.querySelectorAll('[data-reaction-open]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-picker="${CSS.escape(b.dataset.reactionOpen)}"]`);if(box)box.hidden=!box.hidden;});target.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const id=b.dataset.react,emoji=b.dataset.emoji,existing=reactionsData.find(x=>String(x.message_id)===String(id)&&x.user_id===user.id&&x.reaction===emoji);const r=existing?await client.from('joint_message_reactions').delete().eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji):await client.from('joint_message_reactions').insert({conversation_id:activeConversationId,message_id:id,user_id:user.id,reaction:emoji});if(r.error)throw r.error;await loadMessages();}catch(e){console.warn('JOINT reaction was not saved. It may already exist or the connection may have failed.',e);b.disabled=false;}});target.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-box="${CSS.escape(b.dataset.reply)}"]`);if(box){box.hidden=!box.hidden;box.querySelector('textarea')?.focus();}});target.querySelectorAll('[data-reply-cancel]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-box="${CSS.escape(b.dataset.replyCancel)}"]`);if(box)box.hidden=true;});target.querySelectorAll('[data-reply-form]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();const body=f.querySelector('textarea').value.trim();if(!body){say('Write a reply or attach media first.');return;}const ok=await insertMessage({body,message_type:'text',reply_to_message_id:f.dataset.replyForm});if(ok){const box=target.querySelector(`[data-reply-box="${CSS.escape(f.dataset.replyForm)}"]`);if(box)box.hidden=true;}});target.querySelectorAll('[data-reply-file]').forEach(input=>input.addEventListener('change',async e=>{const file=e.target.files?.[0];if(file)await uploadMedia(file,input.dataset.replyFile);e.target.value='';}));target.querySelectorAll('[data-reply-voice]').forEach(b=>b.onclick=()=>startVoice(b.dataset.replyVoice));target.querySelectorAll('[data-reply-voice-stop]').forEach(b=>b.onclick=()=>stopReplyVoice(b.dataset.replyVoiceStop));}
+    target.querySelectorAll('[data-reaction-open]').forEach(button=>button.onclick=()=>{
+      const box=target.querySelector(`[data-picker="${CSS.escape(button.dataset.reactionOpen)}"]`);
+      if(box)box.hidden=!box.hidden;
+    });
+    target.querySelectorAll('[data-react]').forEach(button=>button.onclick=()=>handleReactionClick(button,target,reactionsData));
+    target.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-box="${CSS.escape(b.dataset.reply)}"]`);if(box){box.hidden=!box.hidden;box.querySelector('textarea')?.focus();}});target.querySelectorAll('[data-reply-cancel]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-box="${CSS.escape(b.dataset.replyCancel)}"]`);if(box)box.hidden=true;});target.querySelectorAll('[data-reply-form]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();const body=f.querySelector('textarea').value.trim();if(!body){say('Write a reply or attach media first.');return;}const ok=await insertMessage({body,message_type:'text',reply_to_message_id:f.dataset.replyForm});if(ok){const box=target.querySelector(`[data-reply-box="${CSS.escape(f.dataset.replyForm)}"]`);if(box)box.hidden=true;}});target.querySelectorAll('[data-reply-file]').forEach(input=>input.addEventListener('change',async e=>{const file=e.target.files?.[0];if(file)await uploadMedia(file,input.dataset.replyFile);e.target.value='';}));target.querySelectorAll('[data-reply-voice]').forEach(b=>b.onclick=()=>startVoice(b.dataset.replyVoice));target.querySelectorAll('[data-reply-voice-stop]').forEach(b=>b.onclick=()=>stopReplyVoice(b.dataset.replyVoiceStop));}
   function formatAudioTime(value){const n=Math.max(0,Math.floor(Number(value)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
   function bindAudioMenus(target){
     target.querySelectorAll('[data-audio-play]').forEach(button=>{const audio=button.closest('.jconv-audio-wrap')?.querySelector('audio');if(!audio)return;const sync=()=>{button.textContent=audio.paused?'▶':'Ⅱ';button.setAttribute('aria-label',audio.paused?'Play voice note':'Pause voice note');const clock=button.closest('.jconv-audio-wrap')?.querySelector('[data-audio-clock]');if(clock)clock.textContent=formatAudioTime(audio.currentTime)+' / '+(Number.isFinite(audio.duration)?formatAudioTime(audio.duration):'0:00');const progress=button.closest('.jconv-audio-wrap')?.querySelector('[data-audio-progress]');if(progress&&Number.isFinite(audio.duration)&&audio.duration>0)progress.value=String(audio.currentTime/audio.duration*100);};button.onclick=()=>{if(audio.paused)audio.play().catch(()=>say('Could not play this voice note.',true));else audio.pause();};audio.addEventListener('play',sync);audio.addEventListener('pause',sync);audio.addEventListener('ended',sync);audio.addEventListener('timeupdate',sync);audio.addEventListener('loadedmetadata',sync);sync();});
