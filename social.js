@@ -581,11 +581,24 @@
           try { const c=await getClient();
             const {data:existing,error:findErr}=await c.from('joint_likes').select('id').eq('post_id',post.id).eq('user_id',currentUser.id).maybeSingle();
             if(findErr) throw findErr;
-            const result=existing?await c.from('joint_likes').delete().eq('id',existing.id):await c.from('joint_likes').insert({post_id:post.id,user_id:currentUser.id});
-            if(result.error) throw result.error;
-            metrics.likes[post.id]=Math.max(0,(Number(metrics.likes[post.id])||0)+(existing?-1:1));
+            let duplicateInsert=false;
+            if(existing){
+              const result=await c.from('joint_likes').delete().eq('id',existing.id);
+              if(result.error)throw result.error;
+            }else{
+              const result=await c.from('joint_likes').insert({post_id:post.id,user_id:currentUser.id});
+              if(result.error?.code==='23505')duplicateInsert=true;
+              else if(result.error)throw result.error;
+            }
+            const desiredLiked=!existing;
+            if(existing)metrics.likes[post.id]=Math.max(0,(Number(metrics.likes[post.id])||0)-1);
+            else if(!duplicateInsert)metrics.likes[post.id]=Math.max(0,(Number(metrics.likes[post.id])||0)+1);
+            if(duplicateInsert){
+              const fresh=await c.from('joint_likes').select('id',{count:'exact',head:true}).eq('post_id',post.id);
+              if(!fresh.error)metrics.likes[post.id]=fresh.count??metrics.likes[post.id];
+            }
             const count=b.querySelector('.jp-count');if(count)count.textContent=compact(metrics.likes[post.id]);
-            b.classList.toggle('selected',!existing);b.title=existing?'Like post':'Unlike post';b.setAttribute('aria-label',b.title);
+            b.classList.toggle('selected',desiredLiked);b.title=desiredLiked?'Unlike post':'Like post';b.setAttribute('aria-label',b.title);
           } catch(err){console.error('JOINT post like failed:',err);const note=document.createElement('span');note.className='joint-like-error';note.textContent='Like could not be saved. Please try again.';note.style.cssText='display:block;color:#a21d3b;font-size:.78rem;margin-top:4px';b.parentNode?.appendChild(note);setTimeout(()=>note.remove(),3500);
           } finally {b.dataset.busy='0';}
         };
@@ -740,18 +753,18 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           commentList.replaceChildren();
           try {
             const c=await getClient();
-            const {data:fetchedRows,error}=await c.from('joint_comments').select('id,user_id,content,created_at,parent_comment_id').eq('post_id',post.id).order('created_at',{ascending:false});
+            const {data:fetchedRows,error}=await c.from('joint_comments').select('id,user_id,content,created_at,parent_comment_id').eq('post_id',post.id).order('created_at',{ascending:true}).order('id',{ascending:true});
             if(error)throw error;
             // Keep the inserted row visible even if the read replica/cache has not
             // returned it yet. The row comes from Supabase's successful INSERT response.
             const rows=[...(fetchedRows||[])];
             const postedRow=renderOptions.postedRow;
-            if(postedRow?.id&&!rows.some(row=>String(row.id)===String(postedRow.id))){rows.push(postedRow);rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));} 
+            if(postedRow?.id&&!rows.some(row=>String(row.id)===String(postedRow.id))){rows.push(postedRow);rows.sort((a,b)=>(new Date(a.created_at||0)-new Date(b.created_at||0))||String(a.id).localeCompare(String(b.id)));  } 
 
             const ids=[...new Set((rows||[]).map(x=>x.user_id).filter(Boolean))];let profiles=[];
             if(ids.length){const pr=await c.from('joint_profiles').select('id,display_name,username,avatar_url').in('id',ids);if(!pr.error)profiles=pr.data||[];}
             const profileMap=new Map(profiles.map(x=>[x.id,x]));
-            const byParent=new Map();(rows||[]).forEach(row=>{const key=row.parent_comment_id||null;if(!byParent.has(key))byParent.set(key,[]);byParent.get(key).push(row)});
+            const byParent=new Map();(rows||[]).forEach(row=>{const key=row.parent_comment_id||null;if(!byParent.has(key))byParent.set(key,[]);byParent.get(key).push(row)});for(const group of byParent.values())group.sort((a,b)=>(new Date(a.created_at||0)-new Date(b.created_at||0))||String(a.id).localeCompare(String(b.id))); 
             const renderRow=(row,depth=0,container=commentList,threadRootId=null)=>{
               const prof=profileMap.get(row.user_id)||{},nameText=prof.display_name||'JOINT member';
               const item=document.createElement('div');item.dataset.jointCommentId=String(row.id);if(String(renderOptions.animateId||'')===String(row.id))item.classList.add('joint-comment-posted-once');item.style.cssText=`box-sizing:border-box;width:100%;max-width:100%;min-width:0;background:${depth===0?'#d9c8f5':'#f3edff'};border:${depth===0?'1px solid #b99be8':'1px solid #e2d5f7'};border-radius:${depth===0?'10px':'8px'};padding:10px;overflow-wrap:anywhere;word-break:normal;overflow:visible;flex:0 0 auto;align-self:stretch;height:auto;min-height:fit-content`;
