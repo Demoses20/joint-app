@@ -56,6 +56,11 @@
 .jconv-audio-play{flex:0 0 34px;width:34px;height:34px;border:0;border-radius:50%;background:#f0edf5;color:#24163a;font-size:16px;cursor:pointer}
 .jconv-audio-progress{min-width:40px;flex:1;accent-color:#6335c7;touch-action:pan-x}
 .jconv-audio-clock{font-size:12px;white-space:nowrap;color:#51465e;font-variant-numeric:tabular-nums}
+
+.jconv-message-footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:3px}
+.jconv-receipt{font-size:.78rem;font-weight:850;letter-spacing:-.12em;color:#82788f}
+.jconv-receipt.is-read{color:#2879d5}
+.jconv-media-video{background:#171321}
 </style>
 <style>
 /* WhatsApp-like compact horizontal message bubbles */
@@ -92,7 +97,153 @@
   opacity: 1 !important;
 }
 </style>
+
+<style id="jconv-private-media-viewer-style">
+/* Private-chat media sizing and tap-to-expand viewer. */
+.jconv-media-image{cursor:zoom-in}
+.jconv-sticker-message{width:clamp(88px,24vw,112px)!important;height:clamp(88px,24vw,112px)!important;min-width:0!important;min-height:0!important;max-width:112px!important;max-height:112px!important;object-fit:contain!important;cursor:zoom-in;border-radius:10px}
+.jconv-video-wrap{position:relative;width:fit-content;max-width:min(100%,420px);margin:5px 0}
+.jconv-media-video{display:block;width:auto!important;height:auto!important;max-width:min(100%,420px)!important;max-height:320px!important;aspect-ratio:auto!important;object-fit:contain!important;background:transparent!important;border-radius:12px}
+.jconv-video-expand{position:absolute;right:8px;top:8px;width:34px;height:34px;border:1px solid #ffffff70;border-radius:50%;background:rgba(30,22,42,.28);backdrop-filter:blur(2px);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.jconv-media-viewer[hidden]{display:none!important}
+.jconv-media-viewer{position:fixed;inset:0;z-index:1000000;background:rgba(10,8,16,.94);display:flex;align-items:center;justify-content:center;padding:58px 12px 18px;box-sizing:border-box}
+.jconv-media-viewer-stage{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0}
+.jconv-media-viewer-image,.jconv-media-viewer-video{display:block;max-width:min(94vw,900px);max-height:82vh;width:auto;height:auto;object-fit:contain;border-radius:12px;background:transparent}
+.jconv-media-viewer-close{position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border:1px solid #ffffff66;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:32px;line-height:1;cursor:pointer;z-index:1}
+body.jconv-media-viewer-open{overflow:hidden}
+
+/* JOINT_PRIVATE_CHAT_COMPACT_MESSAGES_V1: private conversation page only */
+.jconv-messages{
+  gap:7px;
+  padding:12px 2px;
+}
+.jconv-bubble{
+  box-sizing:border-box;
+  width:auto;
+  min-width:min(54%,280px);
+  max-width:94%;
+  padding:8px 11px;
+  border-radius:14px;
+}
+.jconv-bubble .jconv-body{margin:3px 0}
+.jconv-message-author{margin-bottom:4px}
+.jconv-meta{margin-top:3px}
+.jconv-message-footer{margin-top:2px}
+.jconv-reactions{margin-top:5px}
+.jconv-bubble.mine{
+  background:#dfccff;
+  color:#2b1748;
+  border:1px solid #c4a6ff;
+  border-bottom-right-radius:5px;
+}
+.jconv-bubble.theirs{
+  background:#f8f5ff;
+  color:#30213f;
+  border:1px solid #e7def4;
+  border-bottom-left-radius:5px;
+}
+.jconv-message-actions,
+.jconv-reply-composer{
+  display:none!important;
+}
+@media(max-width:520px){
+  .jconv-bubble{
+    min-width:min(54%,250px);
+    max-width:94%;
+    padding:8px 10px;
+  }
+}
+
+</style>
 <script defer src="./joint-error-handler.js"></script>
+
+<style id="jconv-private-message-card-refresh">
+/* Private conversation cards: compact, purple, media-consistent. */
+.jconv-messages{gap:6px!important;padding:9px 2px!important}
+.jconv-bubble{
+  display:block!important;box-sizing:border-box!important;width:fit-content!important;
+  min-width:0!important;max-width:min(88%,520px)!important;
+  padding:7px 11px!important;margin:1px 0!important;border-radius:13px!important;
+  line-height:1.35!important;overflow-wrap:anywhere!important;
+  box-shadow:0 1px 2px rgba(45,25,75,.07)!important;
+}
+.jconv-bubble.mine{
+  background:#dfccff!important;color:#2b1748!important;
+  border:1px solid #c4a6ff!important;
+}
+.jconv-bubble.theirs{
+  background:#f5efff!important;color:#30213f!important;
+  border:1px solid #e4d7f7!important;
+}
+.jconv-bubble.mine{border-bottom-right-radius:5px!important;align-self:flex-end!important}
+.jconv-bubble.theirs{border-bottom-left-radius:5px!important;align-self:flex-start!important}
+.jconv-message-author{display:none!important}
+.jconv-bubble .jconv-body,.jconv-bubble .jconv-body p{
+  margin:0!important;color:#2b1748!important;font-size:1rem!important;
+  font-weight:700!important;line-height:1.4!important;white-space:pre-wrap!important;
+}
+.jconv-message-footer{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:5px!important;margin-top:3px!important;min-height:14px}
+.jconv-meta{font-size:.69rem!important;font-weight:650!important;color:#594477!important;opacity:1!important;margin:0!important;line-height:1.2!important}
+.jconv-receipt{font-size:.72rem!important;color:#8066a7!important}
+.jconv-receipt.is-read{color:#2879d5!important}
+.jconv-reactions{display:flex!important;gap:4px!important;margin-top:4px!important;justify-content:flex-end!important}
+.jconv-reaction-plus,.jconv-reaction-picker{display:none!important}
+.jconv-reaction-count{padding:2px 7px!important;font-size:13px!important;background:#f0e5ff!important;border:1px solid #d0b7f7!important}
+.jconv-media-image{display:block!important;max-width:min(100%,300px)!important;max-height:240px!important;border-radius:9px!important}
+.jconv-video-wrap{max-width:min(100%,340px)!important;margin:1px 0!important}
+.jconv-media-video{max-width:min(100%,340px)!important;max-height:240px!important;border-radius:9px!important}
+.jconv-sticker-message{width:clamp(76px,20vw,100px)!important;height:clamp(76px,20vw,100px)!important;max-width:100px!important;max-height:100px!important}
+.jconv-audio-wrap{
+  width:min(100%,300px)!important;max-width:100%!important;min-height:42px!important;
+  padding:3px 5px!important;gap:6px!important;background:transparent!important;
+  border-radius:12px!important;box-shadow:none!important;
+}
+.jconv-audio-play{flex-basis:30px!important;width:30px!important;height:30px!important;background:#c9a9ff!important;color:#32175c!important}
+.jconv-audio-progress{accent-color:#6335c7!important;min-width:35px!important}
+.jconv-audio-clock{font-size:11px!important;color:#493365!important}
+.jconv-audio-menu-button{width:30px!important;height:30px!important;background:#c9a9ff!important;color:#32175c!important}
+.jconv-bubble .jconv-video-wrap,.jconv-bubble .jconv-audio-wrap{max-width:100%!important}
+.jconv-bubble .jconv-message-actions,.jconv-bubble .jconv-reply-composer{display:none!important}
+.jconv-thread{margin:5px 0 0 7px!important;padding-left:7px!important}
+.jconv-bubble.jconv-reply{min-width:0!important;max-width:100%!important;padding:6px 9px!important;margin:4px 0!important;background:#dfccff!important}
+@media(max-width:520px){
+ .jconv-bubble{max-width:91%!important;padding:6px 9px!important}
+ .jconv-audio-wrap{width:min(100%,270px)!important}
+ .jconv-media-image{max-width:min(100%,260px)!important;max-height:210px!important}
+ .jconv-media-video{max-width:min(100%,290px)!important;max-height:210px!important}
+}
+</style>
+
+
+<style id="jconv-long-press-joint-actions">
+/* JOINT long-press message actions: scoped to private conversation cards only. */
+.jconv-hold-menu{position:fixed;z-index:1000002;display:flex;flex-direction:column;gap:9px;width:max-content;max-width:calc(100vw - 24px);padding:11px 12px;background:#fff;border:1px solid #e9def7;border-radius:22px;box-shadow:0 12px 34px rgba(35,18,58,.22);box-sizing:border-box;color:#24163a;visibility:visible;animation:jconv-hold-in .14s ease-out}
+.jconv-hold-reactions{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.jconv-hold-emoji{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:#f4edff;color:#35204e;font-size:25px;font-weight:900;line-height:1;cursor:pointer;transition:transform .12s ease,background .12s ease}
+.jconv-hold-emoji:active{transform:scale(1.16);background:#e6d5ff}
+.jconv-hold-divider{height:1px;background:#eee7f6;margin:0 2px}
+.jconv-hold-delete{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:#fff4f5;color:#b42336;text-align:left;font-family:inherit;font-size:15px;font-weight:800;line-height:1.2;cursor:pointer}
+.jconv-hold-delete span{font-size:23px;font-weight:900}
+.jconv-hold-delete:disabled,.jconv-hold-emoji:disabled{opacity:.55;cursor:wait}
+@keyframes jconv-hold-in{from{opacity:0;transform:translateY(5px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.jconv-hold-menu{padding:9px 10px;border-radius:20px}.jconv-hold-emoji{width:39px;height:39px;flex-basis:39px;font-size:24px;gap:3px}}
+@media(prefers-reduced-motion:reduce){.jconv-hold-menu,.jconv-hold-emoji{animation:none;transition:none}}
+</style>
+
+<style id="jconv-performance-and-reply-fixes">
+.jconv-body{-webkit-user-select:none;user-select:none}
+.jconv-reply-quote{display:flex;flex-direction:column;gap:2px;margin:2px 0 7px;padding:6px 9px;border-left:3px solid #8c5bd4;border-radius:5px;background:#ffffff75;font-size:.86em;max-width:100%}
+.jconv-reply-quote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jconv-messages{overflow-anchor:auto;overscroll-behavior:contain}
+.jconv-media-video,.jconv-media-audio{max-width:100%}
+.jconv-load-older{display:block;margin:8px auto 14px;padding:9px 14px;border:0;border-radius:12px;background:#eee5ff;color:#5630a8;font-weight:700}
+.jconv-reply-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;margin:8px 0;border-left:4px solid #7041c7;border-radius:9px;background:#f2eaff;color:#33204e}
+.jconv-reply-preview>div{display:flex;flex-direction:column;min-width:0;gap:3px}
+.jconv-reply-preview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70vw}
+.jconv-reply-preview button{border:0;border-radius:50%;width:34px;height:34px;background:#e3d2ff;color:#4d278f;font-size:24px}
+.jconv-hold-copy{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:13px;border:0;background:#f2eaff;color:#5630a8;font:inherit}
+.jconv-hold-copy strong{font-weight:800}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -106,14 +257,15 @@
 <section class="card jconv-card">
 <div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div></div>
 <div id="jconv-messages" class="jconv-messages" aria-live="polite"><p class="jconv-status">Loading messages…</p></div>
-<form id="jconv-form" class="jconv-form"><textarea id="jconv-input" class="jconv-input" maxlength="5000" rows="1" placeholder="Write a message…" required></textarea><button id="jconv-send" class="jconv-send" type="submit">Send</button></form>
+<div id="jconv-reply-preview" class="jconv-reply-preview" hidden><div><strong>Replying to</strong><span id="jconv-reply-preview-text"></span></div><button type="button" id="jconv-reply-cancel" aria-label="Cancel reply">×</button></div><form id="jconv-form" class="jconv-form"><textarea id="jconv-input" class="jconv-input" maxlength="5000" rows="1" placeholder="Write a message…" required></textarea><button id="jconv-send" class="jconv-send" type="submit">Send</button></form>
 <div class="jconv-attach-row"><label for="jconv-file">＋ Insert image / video</label><input id="jconv-file" type="file" accept="image/*,video/*" hidden><button id="jconv-sticker-open" type="button" aria-label="Choose a saved sticker">＋</button><button id="jconv-record-voice" type="button">🎙️ Voice note</button><button id="jconv-send-voice" type="button" hidden>Send</button><button id="jconv-cancel-voice" type="button" hidden>Cancel</button></div><audio id="jconv-voice-preview" hidden></audio><section id="jconv-sticker-panel" class="jconv-sticker-panel" hidden aria-label="Saved stickers"><div class="jconv-sticker-panel-head"><strong>Saved stickers &amp; GIFs</strong><button type="button" id="jconv-sticker-close" aria-label="Close stickers">×</button></div><div id="jconv-sticker-gallery" class="jconv-sticker-gallery"><span>Loading saved stickers…</span></div></section><p id="jconv-status" class="jconv-status jconv-attach-status" role="status" aria-live="polite"></p>
 </section>
 </main>
 <footer class="footer">JOINT · Learn, connect, and grow together</footer>
 <script src="navigation.js"></script>
 <script src="supabase.js"></script>
-<script src="chat-backend.js"></script><script>document.querySelectorAll("[data-jconv-insert]").forEach(b=>b.addEventListener("click",()=>{const input=document.getElementById("jconv-input");if(!input)return;const value=b.dataset.jconvInsert||b.getAttribute("data-jconv-insert")||"";const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;input.value=input.value.slice(0,start)+value+input.value.slice(end);input.focus();input.setSelectionRange(start+value.length,start+value.length);input.dispatchEvent(new Event("input",{bubbles:true}));}));</script>
+<script src="chat-backend.js"></script>
+<script src="joint-video-thumbnails.js"></script><script>document.querySelectorAll("[data-jconv-insert]").forEach(b=>b.addEventListener("click",()=>{const input=document.getElementById("jconv-input");if(!input)return;const value=b.dataset.jconvInsert||b.getAttribute("data-jconv-insert")||"";const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;input.value=input.value.slice(0,start)+value+input.value.slice(end);input.focus();input.setSelectionRange(start+value.length,start+value.length);input.dispatchEvent(new Event("input",{bubbles:true}));}));</script>
 <script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
 </body></html>
