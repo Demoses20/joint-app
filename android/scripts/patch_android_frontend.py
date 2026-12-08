@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V11 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V12 */"
 PREVIOUS_MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V10 */"
 
 ANDROID_LONGPRESS_CODE = r'''  let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false;
@@ -320,6 +320,62 @@ def patch_chat_backend(path: Path) -> None:
   }
 """
         text = require_replace(text, old_lazy, new_lazy, "reliable Android lazy media activation")
+
+        # Smaller history pages prevent long threads from monopolising Android WebView.
+        old_page_query = ".order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;const latestRows="
+        new_page_query = ".order('created_at',{ascending:false}).limit(35);if(r.error)throw r.error;const latestRows="
+        if old_page_query in text:
+            text = require_replace(text, old_page_query, new_page_query, "smaller initial private-chat page")
+        elif new_page_query not in text:
+            raise SystemExit("private chat page size: could not identify the newest-message query safely.")
+        text = text.replace("hasOlderMessages=latestRows.length===100;", "hasOlderMessages=latestRows.length===35;", 1)
+        old_older_query = ".lt('created_at',oldest.created_at).order('created_at',{ascending:false}).limit(100);"
+        new_older_query = ".lt('created_at',oldest.created_at).order('created_at',{ascending:false}).limit(35);"
+        if old_older_query in text:
+            text = require_replace(text, old_older_query, new_older_query, "smaller older-message page")
+        elif new_older_query not in text:
+            raise SystemExit("private chat pagination: could not identify the older-message query safely.")
+        text = text.replace("hasOlderMessages=page.length===100;", "hasOlderMessages=page.length===35;", 1)
+
+        # Retry failed public/private Supabase URLs as signed URLs before showing an error.
+        # Replace the complete audio/video wrapper to prevent a narrow flex-child fallback.
+        fallback_pattern = re.compile(r"function\s+bindAndroidPrivateMediaFallbacks\(root\)\s*\{.*?\n  \}\n  async function retryPrivateChatMedia\(\)", re.S)
+        fallback_replacement = r'''function bindAndroidPrivateMediaFallbacks(root){
+    if(!root)return;
+    root.querySelectorAll('[data-joint-media-fallback="1"]').forEach(media=>{
+      if(media.dataset.jointFallbackBound==='1')return;
+      media.dataset.jointFallbackBound='1';
+      const showFallback=()=>{
+        if(!media.isConnected||media.dataset.jointRetryShown==='1')return;
+        media.dataset.jointRetryShown='1';
+        const fallback=document.createElement('div');fallback.className='jconv-media-load-failed';fallback.setAttribute('role','status');
+        const label=document.createElement('span');label.textContent=media.tagName==='VIDEO'?'Video could not be loaded.':media.tagName==='AUDIO'?'Voice note could not be loaded.':'Media could not be loaded.';
+        const retry=document.createElement('button');retry.type='button';retry.className='jconv-media-retry';retry.textContent='Retry';retry.addEventListener('click',()=>retryPrivateChatMedia());
+        fallback.append(label,retry);
+        const host=media.closest('.jconv-audio-wrap,.jconv-video-wrap')||media;host.replaceWith(fallback);
+      };
+      let signedRetryUsed=false;
+      const recover=async()=>{
+        if(!media.isConnected||signedRetryUsed)return false;
+        signedRetryUsed=true;
+        const raw=String(media.currentSrc||media.src||media.dataset.src||'').trim(),parsed=parseJointStorageUrl(raw);
+        if(parsed){
+          try{
+            const signed=await signedStorageUrl(parsed.bucket,parsed.path,'joint-chat-media-error-retry');
+            if(signed&&signed!==raw&&media.isConnected){media.dataset.jointRetryShown='0';media.dataset.jointMediaAttached='1';media.src=signed;if(media.tagName==='VIDEO'||media.tagName==='AUDIO')media.load();return true;}
+          }catch(error){console.warn('JOINT private media signed-URL recovery failed:',error);}
+        }
+        showFallback();return false;
+      };
+      const onFailure=()=>{if(signedRetryUsed)showFallback();else recover();};
+      media.addEventListener('error',onFailure);
+      if(media.tagName==='VIDEO'||media.tagName==='AUDIO')media.addEventListener('stalled',onFailure);
+    });
+  }
+  async function retryPrivateChatMedia()'''
+        text, fallback_count = fallback_pattern.subn(fallback_replacement, text, count=1)
+        if fallback_count != 1:
+            raise SystemExit("private chat media recovery: expected exactly one media fallback helper.")
         text = text.replace(PREVIOUS_MARKER, MARKER, 1)
         path.write_text(text, encoding="utf-8")
         return
@@ -657,7 +713,7 @@ def patch_chat_backend(path: Path) -> None:
         lambda m: "let rr={data:[],error:null};try{rr.data=await fetchJointRowsByIds('joint_message_reactions','message_id,user_id,reaction','message_id'," + m.group(1) + ");}catch(reactionError){rr.error=reactionError;console.warn('JOINT message reactions could not be loaded:',reactionError);}",
         text
     )
-    if reaction_count == 0 and "joint_message_reactions" in text:
+    if reaction_count == 0 and "joint_message_reactions" in text and "fetchJointRowsByIds('joint_message_reactions'" not in text:
         if ".in('message_id',ids)" in text or '.in("message_id",ids)' in text:
             raise SystemExit("private chat reaction lookup: found an unrecognised ID query; refusing an unsafe partial patch.")
 
@@ -842,7 +898,14 @@ def patch_conversation_html(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     previous_html_marker = "<!-- " + PREVIOUS_MARKER + " -->"
     if previous_html_marker in text:
-        path.write_text(text.replace(previous_html_marker, "<!-- " + MARKER + " -->", 1), encoding="utf-8")
+        text = text.replace(previous_html_marker, "<!-- " + MARKER + " -->", 1)
+        old_css = ".jconv-media-load-failed{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:min(100%,320px);min-height:88px;padding:14px;border:1px dashed #c9bfd9;border-radius:12px;background:#f5f0fb;color:#665b75;text-align:center;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}"
+        new_css = ".jconv-media-load-failed{display:flex;align-items:center;justify-content:center;gap:12px;flex:1 1 100%;box-sizing:border-box;width:100%;min-width:0;min-height:76px;padding:14px;border:1px dashed #c9bfd9;border-radius:12px;background:#f5f0fb;color:#665b75;text-align:center;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere;word-break:normal}.jconv-media-retry{flex:0 0 auto;border:0;border-radius:10px;padding:10px 16px;background:#6336c7;color:#fff;font:700 14px system-ui,sans-serif}.jconv-audio-wrap,.jconv-video-wrap{box-sizing:border-box;min-width:0;max-width:100%;width:100%}.jconv-load-older{position:sticky;top:6px;z-index:30;display:block;width:max-content;max-width:calc(100% - 20px);margin:6px auto 12px;padding:7px 13px;border:1px solid #d9c8f4;border-radius:999px;background:#f1e8ff;color:#5930ad;font:700 12px system-ui,sans-serif;box-shadow:0 2px 8px rgba(35,18,58,.10)}"
+        if old_css in text:
+            text = require_replace(text, old_css, new_css, "private chat media fallback and load-more layout")
+        elif ".jconv-load-older{position:sticky" not in text:
+            raise SystemExit("conversation CSS: expected the V10 media fallback style.")
+        path.write_text(text, encoding="utf-8")
         return
     # Repair assets produced by the earlier faulty patch, which wrote a JS-style
     # comment at byte zero of an HTML document where it was rendered as text.
