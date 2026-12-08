@@ -1132,8 +1132,30 @@ def patch_android_private_chat_v11(path: Path) -> None:
     elif "window.__jointAndroidChatMediaOnlineRetry" not in text:
         raise SystemExit("Android chat media retry: could not locate safe online-listener insertion point.")
 
+    # The final V11 renderer rewrite can replace the earlier helper block.
+    # Reinstall the chunk renderer AFTER all rewrites so every call resolves
+    # in the same IIFE scope as loadMessages/renderOne.
+    if "async function renderMessagesInChunks(" not in text:
+        load_anchor = "async function loadMessages(force=false)"
+        if text.count(load_anchor) != 1:
+            raise SystemExit("Android chat chunk renderer: expected one loadMessages anchor after final rewrite.")
+        chunk_helper = r"""async function renderMessagesInChunks(items,renderer,chunkSize=6){
+    const rendered=[];
+    for(let index=0;index<items.length;index+=chunkSize){
+      const chunk=items.slice(index,index+chunkSize);
+      rendered.push(...await Promise.all(chunk.map(renderer)));
+      if(index+chunkSize<items.length){
+        await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+      }
+    }
+    return rendered.join('');
+  }
+  """
+        text = text.replace(load_anchor, chunk_helper + load_anchor, 1)
+
     text = text.replace("})();", marker + "\n})();", 1)
-    required = ["data-joint-media-retry", "forceRefresh=false", "window.__jointAndroidChatMediaOnlineRetry", ".limit(30)"]
+    required = ["data-joint-media-retry", "forceRefresh=false", "window.__jointAndroidChatMediaOnlineRetry", ".limit(30)", "async function renderMessagesInChunks("]
+
     missing = [item for item in required if item not in text]
     if missing:
         raise SystemExit("Android private chat V11 patch incomplete: " + ", ".join(missing))
