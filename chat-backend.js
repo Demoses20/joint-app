@@ -125,18 +125,56 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
   }
   function setActiveReplyTarget(bubble){
     const id=bubble?.dataset.messageId;if(!id)return;activeReplyToId=id;
-    const preview=$('jconv-reply-preview'),label=$('jconv-reply-preview-text');if(preview&&label){const body=bubble.querySelector('.jconv-body')?.innerText||bubble.querySelector('img,video,audio')?.alt||'Media message';label.textContent=body.slice(0,140);preview.hidden=false;}
+    const preview=$('jconv-reply-preview'),label=$('jconv-reply-preview-text');
+    if(preview&&label){
+      const body=bubble.querySelector('.jconv-body')?.innerText||bubble.querySelector('img')?.alt||(bubble.querySelector('audio')?'Voice note':bubble.querySelector('video')?'Video':'Media message');
+      label.textContent=String(body||'Message').slice(0,140);preview.hidden=false;
+    }
     $('jconv-input')?.focus();
   }
   function clearActiveReplyTarget(){activeReplyToId=null;const preview=$('jconv-reply-preview');if(preview)preview.hidden=true;}
   function bindMessageLongPress(target){
     if(target.dataset.jointHoldBound==='1')return;target.dataset.jointHoldBound='1';
-    let swipeStart=null;target.addEventListener('pointerdown',event=>{const bubble=event.target.closest('.jconv-bubble[data-message-id]');if(!bubble||event.target.closest('button,a,input,textarea,video,audio'))return;swipeStart={x:event.clientX,y:event.clientY,bubble};},{passive:true});
-    target.addEventListener('pointerup',event=>{if(!swipeStart)return;const dx=event.clientX-swipeStart.x,dy=event.clientY-swipeStart.y,bubble=swipeStart.bubble;swipeStart=null;if(dx>65&&Math.abs(dy)<55&&bubble?.isConnected){setActiveReplyTarget(bubble);event.preventDefault();}},{passive:false});
+    let swipeStart=null;
+    const resetSwipe=()=>{
+      if(!swipeStart)return;
+      const bubble=swipeStart.bubble;
+      if(bubble?.isConnected){bubble.style.transition='transform 180ms cubic-bezier(.2,.75,.25,1)';bubble.style.transform='translateX(0)';}
+      swipeStart=null;
+    };
+    target.addEventListener('pointerdown',event=>{
+      const bubble=event.target.closest('.jconv-bubble[data-message-id]');
+      if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;
+      if(event.pointerType==='mouse'&&event.button!==0)return;
+      swipeStart={x:event.clientX,y:event.clientY,lastX:event.clientX,pointerId:event.pointerId,bubble,moved:false};
+    },{passive:true});
+    target.addEventListener('pointermove',event=>{
+      if(!swipeStart||event.pointerId!==swipeStart.pointerId)return;
+      const dx=event.clientX-swipeStart.x,dy=event.clientY-swipeStart.y;
+      if(Math.abs(dx)<7||Math.abs(dx)<Math.abs(dy)*1.15)return;
+      const mine=swipeStart.bubble.classList.contains('mine');
+      const allowed=mine?dx<0:dx>0;
+      if(!allowed)return;
+      swipeStart.moved=true;swipeStart.lastX=event.clientX;
+      const distance=Math.max(-92,Math.min(92,dx*.72));
+      swipeStart.bubble.style.transition='none';swipeStart.bubble.style.transform=`translateX(${distance}px)`;
+      if(event.cancelable)event.preventDefault();
+    },{passive:false});
+    target.addEventListener('pointerup',event=>{
+      if(!swipeStart||event.pointerId!==swipeStart.pointerId)return;
+      const state=swipeStart,dx=event.clientX-state.x,dy=event.clientY-state.y,bubble=state.bubble;
+      const mine=bubble?.classList.contains('mine');
+      const correctDirection=mine?dx<=-58:dx>=58;
+      const successful=state.moved&&correctDirection&&Math.abs(dy)<65&&bubble?.isConnected;
+      resetSwipe();
+      if(successful){if(event.cancelable)event.preventDefault();setActiveReplyTarget(bubble);}
+    },{passive:false});
+    ['pointercancel','pointerleave'].forEach(type=>target.addEventListener(type,resetSwipe,{passive:true}));
     const clear=()=>{if(messageHoldTimer)clearTimeout(messageHoldTimer);messageHoldTimer=null;messageHoldTarget=null;};
     target.addEventListener('pointerdown',event=>{const bubble=event.target.closest('.jconv-bubble[data-message-id]');if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;if(event.pointerType==='mouse'&&event.button!==0)return;clear();messageHoldTarget=bubble;messageHoldTriggered=false;messageHoldTimer=setTimeout(()=>{if(!messageHoldTarget?.isConnected)return;messageHoldTriggered=true;showMessageActionMenu(messageHoldTarget);},480);},{passive:true});
     ['pointerup','pointercancel','pointerleave'].forEach(type=>target.addEventListener(type,clear,{passive:true}));
-    target.addEventListener('contextmenu',event=>{const bubble=event.target.closest('.jconv-bubble[data-message-id]');if(!bubble||event.target.closest('button,a,input,textarea,video,audio'))return;event.preventDefault();clear();showMessageActionMenu(bubble);});
+    target.addEventListener('contextmenu',event=>{const bubble=event.target.closest('.jconv-bubble[data-message-id]');if(!bubble||event.target.closest('button,a,input,textarea,video,audio'))return;event.preventDefault();event.stopPropagation();clear();showMessageActionMenu(bubble);});
+    target.addEventListener('selectstart',event=>{if(event.target.closest('.jconv-bubble'))event.preventDefault();});
     target.addEventListener('click',event=>{if(messageHoldTriggered){event.preventDefault();event.stopPropagation();messageHoldTriggered=false;}},{capture:true});
   }
   function bindRenderedMessages(target,reactionsData){
