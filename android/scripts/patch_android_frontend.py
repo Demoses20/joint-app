@@ -953,6 +953,223 @@ def patch_video_thumbnails(path: Path) -> None:
     text = require_replace(text, old, new, "video poster fallback")
     path.write_text(MARKER + "\n" + text, encoding="utf-8")
 
+
+def patch_android_private_chat_v11(path: Path) -> None:
+    """Apply Android-WebView-only private-chat pagination and media retry fixes."""
+    text = path.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_PRIVATE_CHAT_MEDIA_V11 */"
+    if marker in text:
+        return
+
+    load_anchor = ".order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;const latestRows="
+    if text.count(load_anchor) == 1:
+        text = text.replace(load_anchor,
+            ".order('created_at',{ascending:false}).limit(30);if(r.error)throw r.error;const latestRows=", 1)
+        text = text.replace("hasOlderMessages=latestRows.length===100;", "hasOlderMessages=latestRows.length===30;", 1)
+    elif "const latestRows=(r.data||[]).reverse()" not in text:
+        raise SystemExit("Android chat pagination: expected latestRows query was not found.")
+
+    older_start = text.find("async function loadOlderMessages(){")
+    if older_start >= 0:
+        older_end = text.find("function bindAndroidPrivateMediaFallbacks(root){", older_start)
+        if older_end < 0:
+            older_end = len(text)
+        older_block = text[older_start:older_end]
+        older_block_new, count = re.subn(
+            r"\.order\('created_at',\{ascending:false\}\)\.limit\(100\)",
+            ".order('created_at',{ascending:false}).limit(30)",
+            older_block, count=1
+        )
+        if count == 1:
+            text = text[:older_start] + older_block_new + text[older_end:]
+            text = text.replace("hasOlderMessages=page.length===100;", "hasOlderMessages=page.length===30;", 1)
+
+    text = text.replace("async function renderMessagesInChunks(items,renderer,chunkSize=6)",
+                        "async function renderMessagesInChunks(items,renderer,chunkSize=3)", 1)
+    text = text.replace("renderMessagesInChunks(roots,m=>renderOne(m),6)",
+                        "renderMessagesInChunks(roots,m=>renderOne(m),3)", 1)
+
+    text = text.replace(
+        "async function signedStorageUrl(bucketName,path,cachePrefix){",
+        "async function signedStorageUrl(bucketName,path,cachePrefix,forceRefresh=false){", 1
+    )
+    text = text.replace(
+        "const cached=androidMediaUrlCache.get(key);\\n    if(cached&&cached.expires>Date.now())return cached.url;",
+        "const cached=androidMediaUrlCache.get(key);\\n    if(!forceRefresh&&cached&&cached.expires>Date.now())return cached.url;\\n    if(forceRefresh)androidMediaUrlCache.delete(key);", 1
+    )
+    text = text.replace("async function mediaUrl(m){", "async function mediaUrl(m,forceRefresh=false){", 1)
+    text = text.replace(
+        "const batch=signedMediaUrlCache.get('joint-chat-media:'+parsed.path);\\n        if(batch&&batch.expires>Date.now())return batch.url;",
+        "const batch=signedMediaUrlCache.get('joint-chat-media:'+parsed.path);\\n        if(!forceRefresh&&batch&&batch.expires>Date.now())return batch.url;\\n        if(forceRefresh)signedMediaUrlCache.delete('joint-chat-media:'+parsed.path);", 1
+    )
+    text = text.replace(
+        "return await signedStorageUrl(parsed.bucket,parsed.path,'joint-chat-media-url')||existing;",
+        "return await signedStorageUrl(parsed.bucket,parsed.path,'joint-chat-media-url',forceRefresh)||existing;", 1
+    )
+    text = text.replace(
+        "if(existing&&/^https?:\\\\/\\\\//i.test(existing))return existing;",
+        "if(existing&&/^https?:\\\\/\\\\//i.test(existing)&&!forceRefresh)return existing;", 1
+    )
+    text = text.replace(
+        "const batch=signedMediaUrlCache.get('joint-chat-media:'+path);\\n    if(batch&&batch.expires>Date.now())return batch.url;",
+        "const batch=signedMediaUrlCache.get('joint-chat-media:'+path);\\n    if(!forceRefresh&&batch&&batch.expires>Date.now())return batch.url;\\n    if(forceRefresh)signedMediaUrlCache.delete('joint-chat-media:'+path);", 1
+    )
+    text = text.replace(
+        "return await signedStorageUrl(pathParsed.bucket,pathParsed.path,'joint-chat-media-url')||path;",
+        "return await signedStorageUrl(pathParsed.bucket,pathParsed.path,'joint-chat-media-url',forceRefresh)||path;", 1
+    )
+    text = text.replace(
+        "return await signedStorageUrl('joint-chat-media',path,'joint-chat-media-url')||existing;",
+        "return await signedStorageUrl('joint-chat-media',path,'joint-chat-media-url',forceRefresh)||existing;", 1
+    )
+    text = text.replace("async function androidStickerMediaUrl(sticker){",
+                        "async function androidStickerMediaUrl(sticker,forceRefresh=false){", 1)
+    text = text.replace(
+        "return await signedStorageUrl(bucketName,path,'joint-sticker-media')||raw;",
+        "return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;", 1
+    )
+
+    fallback_start = text.find("function bindAndroidPrivateMediaFallbacks(root){")
+    load_anchor = "async function loadMessages(force=false)"
+    fallback_end = text.find(load_anchor, fallback_start) if fallback_start >= 0 else -1
+    if fallback_start < 0 or fallback_end < 0:
+        raise SystemExit("Android chat media retry: expected compatibility fallback and loadMessages anchors.")
+    replacement = r'''function bindAndroidPrivateMediaFallbacks(root){
+    if(!root)return;
+    const showFailure=media=>{
+      const card=media.closest('[data-message-id]');
+      if(!card||card.querySelector('.jconv-media-load-failed'))return;
+      const fallback=document.createElement('div');
+      fallback.className='jconv-media-load-failed';
+      fallback.setAttribute('role','status');
+      const label=document.createElement('span');
+      label.textContent=media.tagName==='AUDIO'?'Voice note could not be loaded.':
+        media.tagName==='VIDEO'?'Video could not be loaded.':'Image could not be loaded.';
+      const button=document.createElement('button');
+      button.type='button';button.dataset.jointMediaRetry='1';button.textContent='Retry';
+      fallback.append(label,button);
+      const host=media.closest('.jconv-audio-wrap,.jconv-video-wrap')||media.parentElement||card;
+      host.appendChild(fallback);
+      media.dataset.jointRetryHidden='1';
+      if(media.tagName!=='AUDIO')media.style.display='none';
+    };
+    root.querySelectorAll('img[data-joint-media-fallback],video[data-joint-media-fallback],audio[data-joint-media-fallback]').forEach(media=>{
+      if(media.dataset.jointRetryBound==='1')return;
+      media.dataset.jointRetryBound='1';
+      media.addEventListener('error',()=>showFailure(media),{once:true});
+    });
+    if(root.dataset.jointRetryClickBound!=='1'){
+      root.dataset.jointRetryClickBound='1';
+      root.addEventListener('click',async event=>{
+        const button=event.target.closest('[data-joint-media-retry],[data-joint-media-retry="1"],[data-joint-media-retry=""]');
+        if(!button)return;
+        event.preventDefault();event.stopPropagation();
+        const card=button.closest('[data-message-id]');
+        const messageId=card?.dataset.messageId;
+        if(!messageId||button.disabled)return;
+        button.disabled=true;button.textContent='Retrying…';
+        try{
+          const message=[...(window.jointLatestChatRows||[]),...(olderMessages||[])].find(item=>String(item.id)===String(messageId));
+          if(!message)throw new Error('This attachment is not available in the loaded message history.');
+          let fresh='';
+          if(String(message.body||'').startsWith('JOINT_CHAT_STICKER::')){
+            try{const sticker=JSON.parse(String(message.body).slice('JOINT_CHAT_STICKER::'.length));fresh=await androidStickerMediaUrl(sticker,true);}catch(_){}
+          }else{
+            const path=String(message.media_path||'').trim();
+            if(path){signedMediaUrlCache.delete('joint-chat-media:'+path);androidMediaUrlCache.delete('joint-chat-media-url:joint-chat-media:'+path);}
+            fresh=await mediaUrl(message,true);
+          }
+          if(!fresh){
+            const target=$('jconv-messages'),oldScroll=target?.scrollTop||0;
+            lastRenderedSignature='';
+            await loadMessages(true);
+            if(target)target.scrollTop=oldScroll;
+            return;
+          }
+          const media=card.querySelector('img.jconv-media-image,video.jconv-media-video,audio.jconv-media-audio,video.jconv-sticker-message');
+          if(!media){
+            const target=$('jconv-messages'),oldScroll=target?.scrollTop||0;
+            lastRenderedSignature='';
+            await loadMessages(true);
+            if(target)target.scrollTop=oldScroll;
+            return;
+          }
+          card.querySelector('.jconv-media-load-failed')?.remove();
+          media.style.display='';media.dataset.jointRetryHidden='';
+          media.removeAttribute('data-src');media.src=fresh;
+          if(media.tagName==='VIDEO'||media.tagName==='AUDIO')media.load();
+          if(media.matches('[data-joint-sticker-animation="1"]'))media.play().catch(()=>{});
+        }catch(error){
+          console.warn('JOINT Android private-chat media retry failed:',error);
+          const label=card?.querySelector('.jconv-media-load-failed span');
+          if(label)label.textContent='Still unable to load. Check your connection and retry.';
+          button.disabled=false;button.textContent='Retry';
+        }
+      });
+    }
+  }
+  '''
+    text = text[:fallback_start] + replacement + text[fallback_end:]
+
+    text = text.replace(":'<p>Image unavailable.</p>';", ":'<div class=jconv-media-load-failed role=status><span>Image unavailable.</span><button type=button data-joint-media-retry=1>Retry</button></div>';", 1)
+    text = text.replace(":'<p>Video unavailable. Check Storage permissions.</p>';", ":'<div class=jconv-media-load-failed role=status><span>Video unavailable.</span><button type=button data-joint-media-retry=1>Retry</button></div>';", 1)
+    text = text.replace(":'<p>Voice note unavailable. Check Storage permissions.</p>';", ":'<div class=jconv-media-load-failed role=status><span>Voice note unavailable.</span><button type=button data-joint-media-retry=1>Retry</button></div>';", 1)
+    text = text.replace(":'<p>Sticker unavailable. Its saved media URL could not be resolved.</p>'", ":'<div class=jconv-media-load-failed role=status><span>Sticker unavailable.</span><button type=button data-joint-media-retry=1>Retry</button></div>'", 1)
+
+    online_anchor = "document.addEventListener('click',e=>{if(!e.target.closest('.jconv-audio-menu-wrap'))"
+    online_code = r'''if(!window.__jointAndroidChatMediaOnlineRetry){
+    window.__jointAndroidChatMediaOnlineRetry=true;
+    window.addEventListener('online',()=>{
+      const target=$('jconv-messages');
+      if(!activeConversationId||!target||!target.querySelector('.jconv-media-load-failed'))return;
+      androidMediaUrlCache.clear();signedMediaUrlCache.clear();lastRenderedSignature='';
+      loadMessages(true).catch(error=>console.warn('JOINT Android media recovery refresh failed:',error));
+    });
+  }
+  '''
+    if online_anchor in text:
+        text = text.replace(online_anchor, online_code + online_anchor, 1)
+    elif "window.__jointAndroidChatMediaOnlineRetry" not in text:
+        raise SystemExit("Android chat media retry: could not locate safe online-listener insertion point.")
+
+    text = text.replace("})();", marker + "\n})();", 1)
+    required = ["data-joint-media-retry", "forceRefresh=false", "window.__jointAndroidChatMediaOnlineRetry", ".limit(30)"]
+    missing = [item for item in required if item not in text]
+    if missing:
+        raise SystemExit("Android private chat V11 patch incomplete: " + ", ".join(missing))
+    path.write_text(text, encoding="utf-8")
+
+
+def patch_android_private_chat_css_v11(path: Path) -> None:
+    """Keep retry UI readable and media controls within the message bubble."""
+    text = path.read_text(encoding="utf-8")
+    marker = "joint-android-chat-media-v11"
+    if marker in text:
+        return
+    style = r'''
+<style id="joint-android-chat-media-v11">
+.jconv-bubble{min-width:0!important;box-sizing:border-box!important}
+.jconv-bubble .jconv-media-load-failed{
+  display:flex!important;flex-flow:row wrap!important;align-items:center!important;
+  justify-content:space-between!important;gap:10px!important;
+  width:min(100%,320px)!important;min-width:0!important;max-width:100%!important;
+  min-height:72px!important;padding:12px!important;box-sizing:border-box!important;
+  overflow-wrap:normal!important;word-break:normal!important;white-space:normal!important;
+  text-align:left!important
+}
+.jconv-media-load-failed span{display:block!important;flex:1 1 150px!important;min-width:0!important;overflow-wrap:break-word!important;word-break:normal!important}
+.jconv-media-load-failed button{display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;min-width:68px!important;max-width:100%!important;white-space:nowrap!important;padding:9px 13px!important;border:0!important;border-radius:10px!important;background:#6335c7!important;color:#fff!important;font-weight:700!important}
+.jconv-audio-wrap .jconv-media-load-failed{flex:1 1 100%!important;width:100%!important}
+.jconv-video-wrap .jconv-media-load-failed{position:relative!important}
+.jconv-bubble img,.jconv-bubble video,.jconv-bubble audio{min-width:0!important;max-width:100%!important}
+</style>
+'''
+    if "</head>" not in text.lower():
+        raise SystemExit("Android chat media CSS: missing closing head tag.")
+    index = text.lower().rfind("</head>")
+    text = text[:index] + style + "\\n" + text[index:]
+    path.write_text(text, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -966,6 +1183,8 @@ def main():
     patch_conversation_html(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
+    patch_android_private_chat_v11(assets / "chat-backend.js")
+    patch_android_private_chat_css_v11(assets / "conversation.html")
     print("Applied Android-only JOINT compatibility patches to packaged assets.")
 
 if __name__ == "__main__":
