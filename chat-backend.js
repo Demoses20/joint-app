@@ -74,7 +74,7 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
     }catch(e){console.warn('Could not load older private-chat messages',e);say('Older messages could not be loaded. Please try again.',true);}
     finally{loadingOlderMessages=false;}
   }
-  async function loadMessages(force=false){if(!activeConversationId)return;if(loadingMessages){if(force)refreshMessagesAfterLoad=true;return;}loadingMessages=true;try{const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;const latestRows=(r.data||[]).reverse();window.jointLatestChatRows=latestRows;hasOlderMessages=latestRows.length===100;const allRows=[...olderMessages,...latestRows].filter((m,i,a)=>a.findIndex(x=>String(x.id)===String(m.id))===i).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)),ids=allRows.map(m=>m.id);let deletedForMe=new Set();if(ids.length){const dr=await client.from('joint_message_user_deletions').select('message_id').eq('user_id',user.id).in('message_id',ids);if(!dr.error)deletedForMe=new Set((dr.data||[]).map(x=>String(x.message_id)));else if(!/joint_message_user_deletions|does not exist|schema cache/i.test(String(dr.error.message||'')))console.warn('JOINT per-user message visibility lookup failed:',dr.error);}const rows=allRows.filter(m=>!deletedForMe.has(String(m.id))&&!deletedForMe.has(String(m.reply_to_message_id||'')));const visibleIds=rows.map(m=>m.id);
+  async function loadMessages(force=false){if(!activeConversationId)return;if(loadingMessages){if(force)refreshMessagesAfterLoad=true;return;}loadingMessages=true;try{const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;const latestRows=(r.data||[]).reverse();window.jointLatestChatRows=latestRows;hasOlderMessages=latestRows.length===100;const allRows=[...olderMessages,...latestRows].filter((m,i,a)=>a.findIndex(x=>String(x.id)===String(m.id))===i).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)),ids=allRows.map(m=>m.id);let deletedForMe=new Set();if(ids.length){const dr=await client.from('joint_message_user_deletions').select('message_id').eq('user_id',user.id).in('message_id',ids);if(dr.error)throw dr.error;deletedForMe=new Set((dr.data||[]).map(x=>String(x.message_id)));}const rows=allRows.filter(m=>!deletedForMe.has(String(m.id))&&!deletedForMe.has(String(m.reply_to_message_id||'')));const visibleIds=rows.map(m=>m.id);
       const missingPaths=[...new Set(rows.map(m=>m.media_path).filter(path=>path&&!signedMediaUrlCache.has(path)))];
       if(missingPaths.length){try{const signed=await client.storage.from('joint-chat-media').createSignedUrls(missingPaths,3600);if(!signed.error)for(const item of (signed.data||[]))if(item.path&&item.signedUrl)signedMediaUrlCache.set(item.path,item.signedUrl);}catch(e){console.warn('Batch media URL preparation failed; individual fallback will be used.',e);}}
       let reactionsData=[];if(visibleIds.length){const rr=await client.from('joint_message_reactions').select('message_id,user_id,reaction').in('message_id',visibleIds);if(!rr.error)reactionsData=rr.data||[];}let readReceiptAt=null;if(otherUserId){const readResult=await client.from('joint_message_reads').select('last_read_at').eq('conversation_id',activeConversationId).eq('user_id',otherUserId).maybeSingle();if(!readResult.error)readReceiptAt=readResult.data?.last_read_at||null;}const target=$('jconv-messages'),near=target.scrollHeight-target.scrollTop-target.clientHeight<100,oldCount=target.querySelectorAll('[data-message-id]').length;const signature=JSON.stringify({rows:rows.map(m=>[m.id,m.body,m.message_type,m.media_path,m.media_url,m.reply_to_message_id,m.created_at,m.updated_at]),reactions:reactionsData.map(x=>[x.message_id,x.user_id,x.reaction]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))||String(a[1]).localeCompare(String(b[1]))||String(a[2]).localeCompare(String(b[2]))),readReceiptAt,deletedForMe:[...deletedForMe].sort()});if(signature===lastRenderedSignature&&target.querySelector('[data-message-id]')){say('');await markConversationRead();if(window.jointRefreshMessageBadge)window.jointRefreshMessageBadge();return;}if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}const replyDrafts=new Map([...target.querySelectorAll('[data-reply-box]')].filter(box=>!box.hidden).map(box=>[box.dataset.replyBox,box.querySelector('textarea')?.value||'']));const roots=rows,replyById=new Map(rows.map(m=>[String(m.id),m]));const reactionMarkup=m=>{const list=reactionsData.filter(x=>String(x.message_id)===String(m.id));const counts=reactions.map(([emoji,label])=>{const matches=list.filter(x=>x.reaction===emoji);return matches.length?`<button type="button" class="jconv-reaction-count ${matches.some(x=>x.user_id===user.id)?'mine':''}" data-react="${esc(m.id)}" data-emoji="${emoji}" title="${label}">${emoji} ${matches.length}</button>`:''}).join('');return counts?`<div class="jconv-reactions">${counts}</div>`:'';};
@@ -107,7 +107,7 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
     });
     target.querySelectorAll('.jconv-video-expand').forEach(button=>button.addEventListener('click',()=>openPrivateChatMediaViewer(button.dataset.chatMediaSrc,'video')));
   }
-  let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false;
+  let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false,messageHoldTriggeredBubble=null,messageActionBusy=false;
   const jointQuickReactions=[['❤️','Love'],['😂','Laugh'],['😭','Cry'],['👍','Like'],['😡','Angry'],['🤔','Thinking']];
   function closeMessageActionMenu(){if(messageActionMenu){messageActionMenu.remove();messageActionMenu=null;}document.removeEventListener('pointerdown',outsideMessageActionMenu,true);}
   function outsideMessageActionMenu(event){if(messageActionMenu&&!messageActionMenu.contains(event.target))closeMessageActionMenu();}
@@ -120,7 +120,90 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
     const copy=document.createElement('button');copy.type='button';copy.className='jconv-hold-copy';copy.innerHTML='<span aria-hidden="true">▢</span><strong>Copy</strong>';copy.dataset.holdCopy='1';
     menu.append(reactionRow,divider,copy,del);document.body.append(menu);messageActionMenu=menu;menu.dataset.messageId=String(message.dataset.messageId||'');
     const rect=message.getBoundingClientRect(),pad=12;menu.style.visibility='hidden';menu.style.left='12px';menu.style.top='12px';requestAnimationFrame(()=>{if(!menu.isConnected)return;const w=menu.offsetWidth,h=menu.offsetHeight;let left=Math.max(pad,Math.min(window.innerWidth-w-pad,rect.right-w));let top=rect.top-h-10;if(top<pad)top=Math.min(window.innerHeight-h-pad,rect.bottom+10);menu.style.left=Math.round(left)+'px';menu.style.top=Math.round(top)+'px';menu.style.visibility='visible';});
-    menu.addEventListener('click',async event=>{const reaction=event.target.closest('[data-hold-react]'),copyButton=event.target.closest('[data-hold-copy]'),deleteButton=event.target.closest('[data-hold-delete]'),id=menu.dataset.messageId;if(reaction){const emoji=reaction.dataset.holdReact;reaction.disabled=true;try{const current=await client.from('joint_message_reactions').select('message_id').eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji).maybeSingle();if(current.error)throw current.error;const result=current.data?await client.from('joint_message_reactions').delete().eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji):await client.from('joint_message_reactions').insert({conversation_id:activeConversationId,message_id:id,user_id:user.id,reaction:emoji});if(result.error)throw result.error;closeMessageActionMenu();await loadMessages(true);}catch(error){console.error('JOINT quick reaction failed:',error);say('Reaction could not be saved. Please try again.',true);reaction.disabled=false;}return;}if(copyButton){const bubble=document.querySelector('.jconv-bubble[data-message-id="'+CSS.escape(String(id))+'"]');const textNode=bubble?.querySelector('.jconv-body');let text=textNode?.innerText||bubble?.innerText||'';text=text.replace(/\n(?:\w{3} \d{1,2},.*)$/,'').trim();try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);else{const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const copied=document.execCommand('copy');area.remove();if(!copied)throw new Error('Copy is unavailable in this browser.');}closeMessageActionMenu();}catch(e){say('Could not copy this message. Allow clipboard access and try again.',true);}return;}if(deleteButton){deleteButton.disabled=true;try{const confirmed=await window.jointConfirm('Delete this message from your chat only? The other person will still see it.');if(!confirmed){deleteButton.disabled=false;return;}const result=await client.from('joint_message_user_deletions').insert({message_id:id,user_id:user.id});if(result.error)throw result.error;closeMessageActionMenu();lastRenderedSignature='';await loadMessages(true);}catch(error){console.error('JOINT delete-for-me failed:',error);const message=String(error?.message||error);say(/joint_message_user_deletions|does not exist|schema cache/i.test(message)?'Message delete needs the JOINT private-chat message visibility migration. Run the included SQL migration in Supabase first.':'Could not delete this message: '+message,true);deleteButton.disabled=false;}}});
+    menu.addEventListener('click',async event=>{
+      const reaction=event.target.closest('[data-hold-react]');
+      const copyButton=event.target.closest('[data-hold-copy]');
+      const deleteButton=event.target.closest('[data-hold-delete]');
+      const id=String(menu.dataset.messageId||'');
+      if(messageActionBusy)return;
+      if(reaction){
+        const emoji=reaction.dataset.holdReact;
+        reaction.disabled=true;
+        try{
+          const current=await client.from('joint_message_reactions').select('message_id').eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji).maybeSingle();
+          if(current.error)throw current.error;
+          const result=current.data
+            ?await client.from('joint_message_reactions').delete().eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji)
+            :await client.from('joint_message_reactions').insert({conversation_id:activeConversationId,message_id:id,user_id:user.id,reaction:emoji});
+          if(result.error)throw result.error;
+          closeMessageActionMenu();
+          await loadMessages(true);
+        }catch(error){
+          console.error('JOINT quick reaction failed:',error);
+          say('Reaction could not be saved. Please try again.',true);
+          reaction.disabled=false;
+        }
+        return;
+      }
+      if(copyButton){
+        const bubble=document.querySelector('.jconv-bubble[data-message-id="'+CSS.escape(id)+'"]');
+        const textNode=bubble?.querySelector('.jconv-body');
+        let text=textNode?.innerText||bubble?.innerText||'';
+        text=text.replace(/\n(?:\w{3} \d{1,2},.*)$/,'').trim();
+        try{
+          if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);
+          else{
+            const area=document.createElement('textarea');
+            area.value=text;area.style.position='fixed';area.style.opacity='0';
+            document.body.append(area);area.select();
+            const copied=document.execCommand('copy');area.remove();
+            if(!copied)throw new Error('Copy is unavailable in this browser.');
+          }
+          closeMessageActionMenu();
+        }catch(error){say('Could not copy this message. Allow clipboard access and try again.',true);}
+        return;
+      }
+      if(deleteButton){
+        messageActionBusy=true;
+        deleteButton.disabled=true;
+        const conversationAtDelete=activeConversationId;
+        try{
+          const confirmed=await window.jointConfirm('Delete this message from your chat only? The other person will still see it.');
+          if(!confirmed){deleteButton.disabled=false;return;}
+          if(!id||!conversationAtDelete||!user?.id)throw new Error('The selected message is no longer available.');
+          // Verify the message still belongs to the open conversation before changing visibility.
+          const messageCheck=await client.from('joint_messages').select('id').eq('id',id).eq('conversation_id',conversationAtDelete).maybeSingle();
+          if(messageCheck.error)throw messageCheck.error;
+          if(!messageCheck.data)throw new Error('This message could not be found in the current conversation. Refresh and try again.');
+          // Make the action idempotent: a repeated tap or retry must not fail on an existing row.
+          const existing=await client.from('joint_message_user_deletions').select('message_id').eq('message_id',id).eq('user_id',user.id).maybeSingle();
+          if(existing.error)throw existing.error;
+          if(!existing.data){
+            const inserted=await client.from('joint_message_user_deletions').insert({message_id:id,user_id:user.id});
+            if(inserted.error){
+              // A concurrent/retried request may have inserted the same visibility row.
+              const verify=await client.from('joint_message_user_deletions').select('message_id').eq('message_id',id).eq('user_id',user.id).maybeSingle();
+              if(verify.error||!verify.data)throw inserted.error;
+            }
+          }
+          const bubble=document.querySelector('.jconv-bubble[data-message-id="'+CSS.escape(id)+'"]');
+          if(bubble)bubble.remove();
+          closeMessageActionMenu();
+          lastRenderedSignature='';
+          saveConversationSnapshot();
+          if(activeConversationId===conversationAtDelete)await loadMessages(true);
+        }catch(error){
+          console.error('JOINT delete-for-me failed:',error);
+          const message=String(error?.message||error);
+          say(/joint_message_user_deletions|does not exist|schema cache/i.test(message)
+            ?'Message delete needs the JOINT private-chat message visibility table and permissions. Please check the private-chat migration.'
+            :'Could not delete this message: '+message,true);
+          if(deleteButton.isConnected)deleteButton.disabled=false;
+        }finally{
+          messageActionBusy=false;
+        }
+      }
+    });
     document.addEventListener('pointerdown',outsideMessageActionMenu,true);
   }
   function setActiveReplyTarget(bubble){
@@ -170,12 +253,43 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
       if(successful){if(event.cancelable)event.preventDefault();setActiveReplyTarget(bubble);}
     },{passive:false});
     ['pointercancel','pointerleave'].forEach(type=>target.addEventListener(type,resetSwipe,{passive:true}));
-    const clear=()=>{if(messageHoldTimer)clearTimeout(messageHoldTimer);messageHoldTimer=null;messageHoldTarget=null;};
-    target.addEventListener('pointerdown',event=>{const bubble=event.target.closest('.jconv-bubble[data-message-id]');if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;if(event.pointerType==='mouse'&&event.button!==0)return;clear();messageHoldTarget=bubble;messageHoldTriggered=false;messageHoldTimer=setTimeout(()=>{if(!messageHoldTarget?.isConnected)return;messageHoldTriggered=true;showMessageActionMenu(messageHoldTarget);},480);},{passive:true});
-    ['pointerup','pointercancel','pointerleave'].forEach(type=>target.addEventListener(type,clear,{passive:true}));
-    target.addEventListener('contextmenu',event=>{const bubble=event.target.closest('.jconv-bubble[data-message-id]');if(!bubble||event.target.closest('button,a,input,textarea,video,audio'))return;event.preventDefault();event.stopPropagation();clear();showMessageActionMenu(bubble);});
+    const clearHold=()=>{if(messageHoldTimer)clearTimeout(messageHoldTimer);messageHoldTimer=null;messageHoldTarget=null;};
+    target.addEventListener('pointerdown',event=>{
+      const bubble=event.target.closest('.jconv-bubble[data-message-id]');
+      if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;
+      if(event.pointerType==='mouse'&&event.button!==0)return;
+      clearHold();messageHoldTriggered=false;messageHoldTriggeredBubble=null;
+      messageHoldTarget=bubble;
+      const startX=event.clientX,startY=event.clientY;
+      messageHoldTimer=setTimeout(()=>{
+        if(!messageHoldTarget?.isConnected)return;
+        messageHoldTriggered=true;messageHoldTriggeredBubble=messageHoldTarget;
+        showMessageActionMenu(messageHoldTarget);
+      },520);
+      messageHoldTarget.dataset.jointHoldStartX=String(startX);
+      messageHoldTarget.dataset.jointHoldStartY=String(startY);
+    },{passive:true});
+    target.addEventListener('pointermove',event=>{
+      if(!messageHoldTimer||!messageHoldTarget)return;
+      const sx=Number(messageHoldTarget.dataset.jointHoldStartX),sy=Number(messageHoldTarget.dataset.jointHoldStartY);
+      if(Math.hypot(event.clientX-sx,event.clientY-sy)>12)clearHold();
+    },{passive:true});
+    ['pointerup','pointercancel','pointerleave'].forEach(type=>target.addEventListener(type,clearHold,{passive:true}));
+    target.addEventListener('contextmenu',event=>{
+      const bubble=event.target.closest('.jconv-bubble[data-message-id]');
+      if(!bubble||event.target.closest('button,a,input,textarea,video,audio'))return;
+      event.preventDefault();event.stopPropagation();clearHold();
+      messageHoldTriggered=true;messageHoldTriggeredBubble=bubble;
+      showMessageActionMenu(bubble);
+    });
     target.addEventListener('selectstart',event=>{if(event.target.closest('.jconv-bubble'))event.preventDefault();});
-    target.addEventListener('click',event=>{if(messageHoldTriggered){event.preventDefault();event.stopPropagation();messageHoldTriggered=false;}},{capture:true});
+    target.addEventListener('click',event=>{
+      const clickedBubble=event.target.closest('.jconv-bubble[data-message-id]');
+      if(messageHoldTriggered&&clickedBubble&&clickedBubble===messageHoldTriggeredBubble){
+        event.preventDefault();event.stopPropagation();
+        messageHoldTriggered=false;messageHoldTriggeredBubble=null;
+      }
+    },{capture:true});
   }
   function bindRenderedMessages(target,reactionsData){
     bindMessageLongPress(target);
