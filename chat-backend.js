@@ -60,7 +60,39 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
       .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('JOINT private chat Realtime unavailable; polling remains active.');});
   }
   async function markConversationRead(){if(!activeConversationId||!user)return;const now=new Date().toISOString();const r=await client.from('joint_message_reads').upsert({conversation_id:activeConversationId,user_id:user.id,last_read_at:now},{onConflict:'conversation_id,user_id'});if(r.error)console.warn(r.error);const state=await client.from('joint_conversation_user_state').upsert({conversation_id:activeConversationId,user_id:user.id,is_hidden:false,is_unread:false,last_read_at:now,updated_at:now},{onConflict:'conversation_id,user_id'});if(state.error)console.warn(state.error);}
-  async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){if(signedMediaUrlCache.has(m.media_path))return signedMediaUrlCache.get(m.media_path);const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);const url=r.data?.signedUrl||'';signedMediaUrlCache.set(m.media_path,url);return url;}return '';}
+  async function mediaUrl(m){
+    const existing=String(m.media_url||'').trim(),path=String(m.media_path||'').trim();
+    if(existing&&/^(data:|blob:)/i.test(existing))return existing;
+    let storageBucket='',storagePath='',storageMode='';
+    if(existing){
+      try{
+        const parsed=new URL(existing,location.href);
+        const match=parsed.pathname.match(/\/storage\/v1\/object\/(public|sign|authenticated)\/([^/]+)\/(.+)$/i);
+        if(match){
+          storageMode=match[1].toLowerCase();
+          storageBucket=decodeURIComponent(match[2]);
+          storagePath=decodeURIComponent(match[3]);
+        }else if(/^https?:\/\//i.test(existing))return existing;
+      }catch(_){}
+    }
+    if(storageMode==='public')return existing;
+    const objectPath=path||storagePath;
+    if(!objectPath)return existing;
+    const bucket=storageBucket||'joint-chat-media';
+    const cacheKey=bucket+':'+objectPath;
+    const cached=signedMediaUrlCache.get(cacheKey)||signedMediaUrlCache.get(objectPath);
+    if(cached&&typeof cached==='object'&&cached.expires>Date.now()+30000)return cached.url;
+    try{
+      const result=await client.storage.from(bucket).createSignedUrl(objectPath,3600);
+      if(result.error)throw result.error;
+      const url=result.data?.signedUrl||'';
+      if(url)signedMediaUrlCache.set(cacheKey,{url,expires:Date.now()+50*60*1000});
+      return url||existing;
+    }catch(error){
+      console.warn('JOINT private-chat media URL refresh failed:',error);
+      return existing;
+    }
+  }
   async function loadOlderMessages(){
     const target=$('jconv-messages');if(loadingOlderMessages||!hasOlderMessages||!target)return;
     const oldest=[...olderMessages,...(window.jointLatestChatRows||[])].filter(Boolean).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];
@@ -75,8 +107,8 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
     finally{loadingOlderMessages=false;}
   }
   async function loadMessages(force=false){if(!activeConversationId)return;if(loadingMessages){if(force)refreshMessagesAfterLoad=true;return;}loadingMessages=true;try{const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;const latestRows=(r.data||[]).reverse();window.jointLatestChatRows=latestRows;hasOlderMessages=latestRows.length===100;const allRows=[...olderMessages,...latestRows].filter((m,i,a)=>a.findIndex(x=>String(x.id)===String(m.id))===i).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)),ids=allRows.map(m=>m.id);let deletedForMe=new Set();if(ids.length){const dr=await client.from('joint_message_user_deletions').select('message_id').eq('user_id',user.id).in('message_id',ids);if(dr.error)throw dr.error;deletedForMe=new Set((dr.data||[]).map(x=>String(x.message_id)));}const rows=allRows.filter(m=>!deletedForMe.has(String(m.id))&&!deletedForMe.has(String(m.reply_to_message_id||'')));const visibleIds=rows.map(m=>m.id);
-      const missingPaths=[...new Set(rows.map(m=>m.media_path).filter(path=>path&&!signedMediaUrlCache.has(path)))];
-      if(missingPaths.length){try{const signed=await client.storage.from('joint-chat-media').createSignedUrls(missingPaths,3600);if(!signed.error)for(const item of (signed.data||[]))if(item.path&&item.signedUrl)signedMediaUrlCache.set(item.path,item.signedUrl);}catch(e){console.warn('Batch media URL preparation failed; individual fallback will be used.',e);}}
+      const missingPaths=[...new Set(rows.map(m=>m.media_path).filter(path=>path&&!signedMediaUrlCache.has('joint-chat-media:'+path)))];
+      if(missingPaths.length){try{const signed=await client.storage.from('joint-chat-media').createSignedUrls(missingPaths,3600);if(!signed.error)for(const item of (signed.data||[]))if(item.path&&item.signedUrl)signedMediaUrlCache.set('joint-chat-media:'+item.path,{url:item.signedUrl,expires:Date.now()+50*60*1000});}catch(e){console.warn('Batch media URL preparation failed; individual fallback will be used.',e);}}
       let reactionsData=[];if(visibleIds.length){const rr=await client.from('joint_message_reactions').select('message_id,user_id,reaction').in('message_id',visibleIds);if(!rr.error)reactionsData=rr.data||[];}let readReceiptAt=null;if(otherUserId){const readResult=await client.from('joint_message_reads').select('last_read_at').eq('conversation_id',activeConversationId).eq('user_id',otherUserId).maybeSingle();if(!readResult.error)readReceiptAt=readResult.data?.last_read_at||null;}const target=$('jconv-messages'),near=target.scrollHeight-target.scrollTop-target.clientHeight<100,oldCount=target.querySelectorAll('[data-message-id]').length;const signature=JSON.stringify({rows:rows.map(m=>[m.id,m.body,m.message_type,m.media_path,m.media_url,m.reply_to_message_id,m.created_at,m.updated_at]),reactions:reactionsData.map(x=>[x.message_id,x.user_id,x.reaction]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))||String(a[1]).localeCompare(String(b[1]))||String(a[2]).localeCompare(String(b[2]))),readReceiptAt,deletedForMe:[...deletedForMe].sort()});if(signature===lastRenderedSignature&&target.querySelector('[data-message-id]')){say('');await markConversationRead();if(window.jointRefreshMessageBadge)window.jointRefreshMessageBadge();return;}if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}const replyDrafts=new Map([...target.querySelectorAll('[data-reply-box]')].filter(box=>!box.hidden).map(box=>[box.dataset.replyBox,box.querySelector('textarea')?.value||'']));const roots=rows,replyById=new Map(rows.map(m=>[String(m.id),m]));const reactionMarkup=m=>{const list=reactionsData.filter(x=>String(x.message_id)===String(m.id));const counts=reactions.map(([emoji,label])=>{const matches=list.filter(x=>x.reaction===emoji);return matches.length?`<button type="button" class="jconv-reaction-count ${matches.some(x=>x.user_id===user.id)?'mine':''}" data-react="${esc(m.id)}" data-emoji="${emoji}" title="${label}">${emoji} ${matches.length}</button>`:''}).join('');return counts?`<div class="jconv-reactions">${counts}</div>`:'';};
       const renderOne=async(m,reply=false)=>{const url=await mediaUrl(m);let content='';if((m.message_type||'text')==='image')content=url?`<img class="jconv-media-image jconv-media-expandable" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(url)}" alt="Image attachment" loading="lazy" role="button" tabindex="0" aria-label="Open image larger">`:'<p>Image unavailable.</p>';else if(m.message_type==='video')content=url?`<div class="jconv-video-wrap"><video class="jconv-media-video joint-video-preview" data-src="${esc(url)}" playsinline crossorigin="anonymous" preload="none"></video><button type="button" class="jconv-video-expand" data-chat-media-kind="video" data-chat-media-src="${esc(url)}" aria-label="Open video larger">⛶</button></div>`:'<p>Video unavailable. Check Storage permissions.</p>';else if(m.message_type==='audio')content=url?`<div class="jconv-audio-wrap"><button type="button" class="jconv-audio-play" data-audio-play="${esc(m.id)}" aria-label="Play voice note">▶</button><input class="jconv-audio-progress" type="range" min="0" max="100" value="0" step="0.1" data-audio-progress="${esc(m.id)}" aria-label="Voice note progress"><span class="jconv-audio-clock" data-audio-clock="${esc(m.id)}">0:00</span><audio class="jconv-media-audio" data-src="${esc(url)}" preload="none"></audio><div class="jconv-audio-menu-wrap"><button type="button" class="jconv-audio-menu-button" data-audio-menu-toggle="${esc(m.id)}" aria-label="Voice note options">⋮</button><div class="jconv-audio-menu" data-audio-menu="${esc(m.id)}" hidden><button type="button" data-audio-download="${esc(m.id)}">Download voice note</button><label>Playback speed</label><div class="jconv-speed-options"><button type="button" data-audio-speed="1" data-audio-id="${esc(m.id)}">1×</button><button type="button" data-audio-speed="1.25" data-audio-id="${esc(m.id)}">1.25×</button><button type="button" data-audio-speed="1.5" data-audio-id="${esc(m.id)}">1.5×</button><button type="button" data-audio-speed="2" data-audio-id="${esc(m.id)}">2×</button></div><label>Start playback position</label><input class="jconv-audio-seek" type="range" min="0" max="100" value="0" step="0.1" data-audio-seek="${esc(m.id)}"><small data-audio-time="${esc(m.id)}">0:00</small></div></div></div>`:'<p>Voice note unavailable. Check Storage permissions.</p>';else if(String(m.body||'').startsWith('JOINT_CHAT_STICKER::')){try{const sticker=JSON.parse(String(m.body).slice('JOINT_CHAT_STICKER::'.length));const stickerUrl=String(sticker.media_url||'');const isVideo=String(sticker.media_type||'').startsWith('video/')||/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(stickerUrl);content=stickerUrl?(isVideo?`<video class="jconv-sticker-message jconv-media-expandable" data-chat-media-open="1" data-chat-media-kind="video" src="${esc(stickerUrl)}" autoplay muted loop playsinline role="button" tabindex="0" aria-label="Open animated sticker larger"></video>`:`<img class="jconv-sticker-message jconv-media-expandable" data-chat-media-open="1" data-chat-media-kind="image" src="${esc(stickerUrl)}" alt="Sticker" loading="lazy" role="button" tabindex="0" aria-label="Open sticker larger">`):'<p>Sticker unavailable.</p>';}catch(_){content='<p>Sticker unavailable.</p>';}}else content=`<p class="jconv-body">${esc(m.body||'')}</p>`;const replyParent=m.reply_to_message_id?replyById.get(String(m.reply_to_message_id)):null;const quoted=replyParent?`<div class="jconv-reply-quote"><strong>Replying to</strong><span>${esc(String(replyParent.body|| (replyParent.message_type==='audio'?'Voice note':replyParent.message_type==='video'?'Video':replyParent.message_type==='image'?'Image':'Message')).slice(0,140))}</span></div>`:'';return `<article class="jconv-bubble ${m.sender_id===user.id?'mine':'theirs'} ${reply?'jconv-reply':''}" data-message-id="${esc(m.id)}">${quoted}${content}<div class="jconv-message-footer"><small class="jconv-meta">${esc(when(m.created_at))}</small>${m.sender_id===user.id?`<small class="jconv-receipt ${readReceiptAt&&new Date(readReceiptAt)>=new Date(m.created_at)?'is-read':''}" title="${readReceiptAt&&new Date(readReceiptAt)>=new Date(m.created_at)?'Read':'Sent'}">${readReceiptAt&&new Date(readReceiptAt)>=new Date(m.created_at)?'✓✓':'✓'}</small>`:''}</div>${reactionMarkup(m)}<div class="jconv-message-actions"><button type="button" data-reply="${esc(m.id)}">Reply</button></div>${''}</article>`;};
       const renderedRoots=await Promise.all(roots.map(m=>renderOne(m)));const html=renderedRoots.join('');target.innerHTML=(hasOlderMessages?'<button type="button" class="jconv-load-older" data-load-older>Load older messages</button>':'')+(html||'<p class="jconv-status">No messages yet. Say hello to start the conversation.</p>');lastRenderedSignature=signature;
@@ -109,8 +141,42 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
   }
   let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false,messageHoldTriggeredBubble=null,messageActionBusy=false;
   const jointQuickReactions=[['❤️','Love'],['😂','Laugh'],['😭','Cry'],['👍','Like'],['😡','Angry'],['🤔','Thinking']];
-  function closeMessageActionMenu(){if(messageActionMenu){messageActionMenu.remove();messageActionMenu=null;}document.removeEventListener('pointerdown',outsideMessageActionMenu,true);}
+  function closeMessageActionMenu(){
+    if(messageHoldTimer)clearTimeout(messageHoldTimer);
+    messageHoldTimer=null;messageHoldTarget=null;messageHoldTriggered=false;messageHoldTriggeredBubble=null;
+    if(messageActionMenu){messageActionMenu.remove();messageActionMenu=null;}
+    document.removeEventListener('pointerdown',outsideMessageActionMenu,true);
+  }
   function outsideMessageActionMenu(event){if(messageActionMenu&&!messageActionMenu.contains(event.target))closeMessageActionMenu();}
+  async function togglePrivateMessageReaction(messageId,emoji){
+    const conversationId=activeConversationId,userId=user?.id;
+    if(!messageId||!conversationId||!userId)throw new Error('The selected message or signed-in account is no longer available.');
+    const findCurrent=()=>client.from('joint_message_reactions').select('message_id')
+      .eq('conversation_id',conversationId).eq('message_id',messageId)
+      .eq('user_id',userId).eq('reaction',emoji).limit(1);
+    const current=await findCurrent();
+    if(current.error)throw current.error;
+    if((current.data||[]).length){
+      const removed=await client.from('joint_message_reactions').delete()
+        .eq('conversation_id',conversationId).eq('message_id',messageId)
+        .eq('user_id',userId).eq('reaction',emoji);
+      if(removed.error){
+        const verify=await findCurrent();
+        if(verify.error||(verify.data||[]).length)throw removed.error;
+      }
+      return 'removed';
+    }
+    const inserted=await client.from('joint_message_reactions').insert({
+      conversation_id:conversationId,message_id:messageId,user_id:userId,reaction:emoji
+    });
+    if(inserted.error){
+      // If a double tap or another client inserted the same reaction first,
+      // treat the already-present row as success instead of showing a false failure.
+      const verify=await findCurrent();
+      if(verify.error||(verify.data||[]).length===0)throw inserted.error;
+    }
+    return 'added';
+  }
   function showMessageActionMenu(message){
     closeMessageActionMenu();const menu=document.createElement('div');menu.className='jconv-hold-menu';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Message actions');
     const reactionRow=document.createElement('div');reactionRow.className='jconv-hold-reactions';
@@ -127,22 +193,19 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
       const id=String(menu.dataset.messageId||'');
       if(messageActionBusy)return;
       if(reaction){
+        if(messageActionBusy)return;
+        messageActionBusy=true;
         const emoji=reaction.dataset.holdReact;
         reaction.disabled=true;
         try{
-          const current=await client.from('joint_message_reactions').select('message_id').eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji).maybeSingle();
-          if(current.error)throw current.error;
-          const result=current.data
-            ?await client.from('joint_message_reactions').delete().eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji)
-            :await client.from('joint_message_reactions').insert({conversation_id:activeConversationId,message_id:id,user_id:user.id,reaction:emoji});
-          if(result.error)throw result.error;
+          await togglePrivateMessageReaction(id,emoji);
           closeMessageActionMenu();
-          await loadMessages(true);
+          loadMessages(true).catch(error=>console.warn('JOINT chat refreshed after reaction, but the display refresh failed:',error));
         }catch(error){
           console.error('JOINT quick reaction failed:',error);
-          say('Reaction could not be saved. Please try again.',true);
-          reaction.disabled=false;
-        }
+          closeMessageActionMenu();
+          say('Reaction could not be saved: '+String(error?.message||error),true);
+        }finally{messageActionBusy=false;}
         return;
       }
       if(copyButton){
@@ -279,6 +342,7 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
       const bubble=event.target.closest('.jconv-bubble[data-message-id]');
       if(!bubble||event.target.closest('button,a,input,textarea,video,audio'))return;
       event.preventDefault();event.stopPropagation();clearHold();
+      if(messageActionMenu&&messageActionMenu.dataset.messageId===String(bubble.dataset.messageId||''))return;
       messageHoldTriggered=true;messageHoldTriggeredBubble=bubble;
       showMessageActionMenu(bubble);
     });
@@ -294,7 +358,7 @@ target.innerHTML=list.length?list.map(p=>`<div class="jchat-person"><a href="mem
   function bindRenderedMessages(target,reactionsData){
     bindMessageLongPress(target);
     bindPrivateChatMediaViewer(target);
-target.querySelectorAll('[data-reaction-open]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-picker="${CSS.escape(b.dataset.reactionOpen)}"]`);if(box)box.hidden=!box.hidden;});target.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const id=b.dataset.react,emoji=b.dataset.emoji,existing=reactionsData.find(x=>String(x.message_id)===String(id)&&x.user_id===user.id&&x.reaction===emoji);const r=existing?await client.from('joint_message_reactions').delete().eq('message_id',id).eq('user_id',user.id).eq('reaction',emoji):await client.from('joint_message_reactions').insert({conversation_id:activeConversationId,message_id:id,user_id:user.id,reaction:emoji});if(r.error)throw r.error;await loadMessages();}catch(e){console.warn('JOINT reaction was not saved. It may already exist or the connection may have failed.',e);b.disabled=false;}});target.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const bubble=target.querySelector(`[data-message-id="${CSS.escape(b.dataset.reply)}"]`);if(bubble)setActiveReplyTarget(bubble);});target.querySelectorAll('[data-reply-cancel]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-box="${CSS.escape(b.dataset.replyCancel)}"]`);if(box)box.hidden=true;});target.querySelectorAll('[data-reply-form]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();const body=f.querySelector('textarea').value.trim();if(!body){say('Write a reply or attach media first.');return;}const ok=await insertMessage({body,message_type:'text',reply_to_message_id:f.dataset.replyForm});if(ok){const box=target.querySelector(`[data-reply-box="${CSS.escape(f.dataset.replyForm)}"]`);if(box)box.hidden=true;}});target.querySelectorAll('[data-reply-file]').forEach(input=>input.addEventListener('change',async e=>{const file=e.target.files?.[0];if(file)await uploadMedia(file,input.dataset.replyFile);e.target.value='';}));target.querySelectorAll('[data-reply-voice]').forEach(b=>b.onclick=()=>startVoice(b.dataset.replyVoice));target.querySelectorAll('[data-reply-voice-stop]').forEach(b=>b.onclick=()=>stopReplyVoice(b.dataset.replyVoiceStop));}
+target.querySelectorAll('[data-reaction-open]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-picker="${CSS.escape(b.dataset.reactionOpen)}"]`);if(box)box.hidden=!box.hidden;});target.querySelectorAll('[data-react]').forEach(b=>b.onclick=async()=>{if(b.disabled||messageActionBusy)return;b.disabled=true;messageActionBusy=true;try{await togglePrivateMessageReaction(b.dataset.react,b.dataset.emoji);loadMessages(true).catch(e=>console.warn('JOINT reaction saved but message refresh failed:',e));}catch(e){console.error('JOINT inline reaction failed:',e);say('Reaction could not be saved: '+String(e?.message||e),true);}finally{messageActionBusy=false;b.disabled=false;}});target.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const bubble=target.querySelector(`[data-message-id="${CSS.escape(b.dataset.reply)}"]`);if(bubble)setActiveReplyTarget(bubble);});target.querySelectorAll('[data-reply-cancel]').forEach(b=>b.onclick=()=>{const box=target.querySelector(`[data-reply-box="${CSS.escape(b.dataset.replyCancel)}"]`);if(box)box.hidden=true;});target.querySelectorAll('[data-reply-form]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();const body=f.querySelector('textarea').value.trim();if(!body){say('Write a reply or attach media first.');return;}const ok=await insertMessage({body,message_type:'text',reply_to_message_id:f.dataset.replyForm});if(ok){const box=target.querySelector(`[data-reply-box="${CSS.escape(f.dataset.replyForm)}"]`);if(box)box.hidden=true;}});target.querySelectorAll('[data-reply-file]').forEach(input=>input.addEventListener('change',async e=>{const file=e.target.files?.[0];if(file)await uploadMedia(file,input.dataset.replyFile);e.target.value='';}));target.querySelectorAll('[data-reply-voice]').forEach(b=>b.onclick=()=>startVoice(b.dataset.replyVoice));target.querySelectorAll('[data-reply-voice-stop]').forEach(b=>b.onclick=()=>stopReplyVoice(b.dataset.replyVoiceStop));}
   function formatAudioTime(value){const n=Math.max(0,Math.floor(Number(value)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
   function bindLazyChatMedia(target){
     const attach=el=>{if(!el||el.src||!el.dataset.src)return;el.src=el.dataset.src;el.removeAttribute('data-src');if(el.tagName==='VIDEO'||el.tagName==='AUDIO')el.load();};
