@@ -231,7 +231,10 @@ body.jconv-media-viewer-open{overflow:hidden}
 </style>
 
 <style id="jconv-performance-and-reply-fixes">
-.jconv-body{-webkit-user-select:none;user-select:none}
+.jconv-body,.jconv-bubble,.jconv-bubble *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
+.jconv-bubble{will-change:transform;transition:transform 180ms cubic-bezier(.2,.75,.25,1);touch-action:pan-y}
+.jconv-bubble img,.jconv-bubble video,.jconv-bubble audio,.jconv-bubble button,.jconv-bubble input{ -webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+.jconv-reply-preview[hidden]{display:none!important}
 .jconv-reply-quote{display:flex;flex-direction:column;gap:2px;margin:2px 0 7px;padding:6px 9px;border-left:3px solid #8c5bd4;border-radius:5px;background:#ffffff75;font-size:.86em;max-width:100%}
 .jconv-reply-quote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jconv-messages{overflow-anchor:auto;overscroll-behavior:contain}
