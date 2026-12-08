@@ -143,6 +143,130 @@ def replace_function_before_anchor(text: str, function_anchor: str, next_anchor:
         raise SystemExit(f"{label}: function boundary is invalid.")
     return text[:start] + replacement.rstrip() + "\n" + text[end:]
 
+def patch_current_main_chat_backend(path: Path) -> None:
+    """Apply narrowly-scoped Android WebView sticker/reaction fixes to current main."""
+    text = path.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_CHAT_STICKER_REACTION_V12 */"
+    if marker in text:
+        return
+
+    signed_url_function = r"""async function signedStorageUrl(bucketName,path,cachePrefix,forceRefresh=false){
+    if(!bucketName||!path)return '';
+    const key=cachePrefix+':'+bucketName+':'+path;
+    if(forceRefresh)androidMediaUrlCache.delete(key);
+    const cached=androidMediaUrlCache.get(key);
+    if(!forceRefresh&&cached&&cached.expires>Date.now())return cached.url;
+    const result=await client.storage.from(bucketName).createSignedUrl(path,3600);
+    if(result.error)throw result.error;
+    const signed=result.data?.signedUrl||'';
+    if(signed)androidMediaUrlCache.set(key,{url:signed,expires:Date.now()+50*60*1000});
+    return signed;
+  }
+  """
+    text = replace_function_before_anchor(
+        text, "async function signedStorageUrl(bucketName,path,cachePrefix){",
+        "  async function mediaUrl(m){", signed_url_function,
+        "Android signed Storage URL refresh"
+    )
+
+    sticker_function = r"""async function androidStickerMediaUrl(sticker,forceRefresh=false){
+    const raw=String(sticker?.media_url||sticker?.url||sticker?.src||'').trim();
+    if(/^(data:|blob:)/i.test(raw))return raw;
+    const parsed=raw?parseJointStorageUrl(raw):null;
+    if(/^https?:\/\//i.test(raw)&&!parsed&&!sticker?.media_is_private)return raw;
+    const bucketName=String(sticker?.media_bucket||sticker?.bucket||parsed?.bucket||'joint-saved-stickers');
+    const path=String(sticker?.media_path||sticker?.storage_path||sticker?.path||parsed?.path||raw).replace(/^\/+/, '');
+    if(!path)return '';
+    // Public Storage objects must stay on their public URL. Signing every
+    // public sticker caused otherwise-valid stickers to disappear in WebView.
+    if(parsed?.mode==='public'&&!sticker?.media_is_private)return raw;
+    try{
+      if(parsed||sticker?.media_is_private===true){
+        return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;
+      }
+      if(/^https?:\/\//i.test(raw))return raw;
+      const publicUrl=client.storage.from(bucketName).getPublicUrl(path).data?.publicUrl||'';
+      if(publicUrl)return publicUrl;
+      return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;
+    }catch(error){
+      console.warn('JOINT Android sticker media URL could not be resolved:',error);
+      return parsed?.mode==='public'||(/^https?:\/\//i.test(raw)&&!sticker?.media_is_private)?raw:'';
+    }
+  }
+  """
+    text = replace_function_before_anchor(
+        text, "async function androidStickerMediaUrl(sticker){",
+        "  async function androidStickerPosterUrl(sticker){", sticker_function,
+        "Android public sticker URL resolver"
+    )
+
+    reaction_function = r"""async function togglePrivateMessageReaction(messageId,emoji){
+    const conversationId=activeConversationId,userId=user?.id;
+    if(!messageId||!conversationId||!userId)throw new Error('The selected message or signed-in account is no longer available.');
+    const findMine=()=>client.from('joint_message_reactions').select('message_id,reaction')
+      .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId).limit(1);
+    const current=await findMine();
+    if(current.error)throw current.error;
+    const mine=(current.data||[])[0];
+    if(mine&&mine.reaction===emoji){
+      const removed=await client.from('joint_message_reactions').delete()
+        .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId);
+      if(removed.error)throw removed.error;
+      return 'removed';
+    }
+    if(mine){
+      const removed=await client.from('joint_message_reactions').delete()
+        .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId);
+      if(removed.error)throw removed.error;
+    }
+    const inserted=await client.from('joint_message_reactions').insert({conversation_id:conversationId,message_id:messageId,user_id:userId,reaction:emoji});
+    if(inserted.error){
+      const verify=await findMine();
+      if(verify.error)throw verify.error;
+      const raced=(verify.data||[])[0];
+      if(raced){
+        if(raced.reaction!==emoji){
+          const removed=await client.from('joint_message_reactions').delete()
+            .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId);
+          if(removed.error)throw removed.error;
+          const retried=await client.from('joint_message_reactions').insert({conversation_id:conversationId,message_id:messageId,user_id:userId,reaction:emoji});
+          if(retried.error){const finalCheck=await findMine();if(finalCheck.error||(finalCheck.data||[]).every(row=>row.reaction!==emoji))throw retried.error;}
+        }
+        return 'updated';
+      }
+      if(inserted.error.code==='23505')throw new Error('You have already reacted to this message. Refresh the chat and try again.');
+      throw inserted.error;
+    }
+    return 'added';
+  }
+  """
+    text = replace_function_before_anchor(
+        text, "async function togglePrivateMessageReaction(messageId,emoji){",
+        "  function showMessageActionMenu(message){", reaction_function,
+        "Android message reaction toggle"
+    )
+
+    old_guard = "if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}"
+    new_guard = "if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended&&!media.matches('video.jconv-sticker-message[autoplay][loop]'))){refreshMessagesAfterLoad=true;return;}"
+    if old_guard in text:
+        text = text.replace(old_guard, new_guard, 1)
+    elif new_guard not in text:
+        raise SystemExit("Android sticker/reaction refresh guard was not found in current main chat source.")
+
+    old_fetch = "fetchJointRowsByIds('joint_message_reactions','message_id,user_id,reaction','message_id',visibleIds)"
+    new_fetch = "fetchJointRowsByIds('joint_message_reactions','message_id,user_id,reaction','message_id',visibleIds,[['conversation_id',activeConversationId]])"
+    if old_fetch in text:
+        text = text.replace(old_fetch, new_fetch, 1)
+    elif new_fetch not in text:
+        raise SystemExit("Android reaction lookup was not found in current main chat source.")
+
+    # Include OGV in the animated video sticker extension detection.
+    text = text.replace("/\\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(stickerUrl)",
+                        "/\\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(stickerUrl)", 1)
+    text = text.replace("})();", marker + "\n})();", 1)
+    path.write_text(text, encoding="utf-8")
+
+
 def patch_chat_backend(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     if MARKER in text:
@@ -223,24 +347,28 @@ def patch_chat_backend(path: Path) -> None:
     });
   }
   """
-    text = text.replace(load_anchor, fallback_helper + r"""async function androidStickerMediaUrl(sticker){
-    const raw=String(sticker?.media_url||'').trim();
+    text = text.replace(load_anchor, fallback_helper + r"""async function androidStickerMediaUrl(sticker,forceRefresh=false){
+    // Stickers selected from the website are stored as public Storage URLs.
+    // Keep public URLs public instead of needlessly signing them in WebView.
+    const raw=String(sticker?.media_url||sticker?.url||sticker?.src||'').trim();
     if(/^(data:|blob:)/i.test(raw))return raw;
     const parsed=raw?parseJointStorageUrl(raw):null;
-    const bucketName=String(sticker?.media_bucket||parsed?.bucket||'joint-saved-stickers');
-    const path=String(sticker?.media_path||parsed?.path||raw).replace(/^\/+/, '');
+    if(/^https?:\/\//i.test(raw)&&!parsed&&!sticker?.media_is_private)return raw;
+    const bucketName=String(sticker?.media_bucket||sticker?.bucket||parsed?.bucket||'joint-saved-stickers');
+    const path=String(sticker?.media_path||sticker?.storage_path||sticker?.path||parsed?.path||raw).replace(/^\/+/, '');
     if(!path)return '';
+    if(parsed?.mode==='public'&&!sticker?.media_is_private)return raw;
     try{
       if(parsed||sticker?.media_is_private===true){
-        return await signedStorageUrl(bucketName,path,'joint-sticker-media')||raw;
+        return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;
       }
       if(/^https?:\/\//i.test(raw))return raw;
       const publicUrl=client.storage.from(bucketName).getPublicUrl(path).data?.publicUrl||'';
       if(publicUrl)return publicUrl;
-      return await signedStorageUrl(bucketName,path,'joint-sticker-media');
+      return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;
     }catch(error){
       console.warn('JOINT Android sticker media URL could not be resolved:',error);
-      if(parsed?.mode==='public')return raw;
+      if(parsed?.mode==='public'||(/^https?:\/\//i.test(raw)&&!sticker?.media_is_private))return raw;
       return '';
     }
   }
@@ -482,7 +610,10 @@ def patch_chat_backend(path: Path) -> None:
         text
     )
     if reaction_count == 0 and "joint_message_reactions" in text:
-        if ".in('message_id',ids)" in text or '.in("message_id",ids)' in text:
+        # Current website source already uses the bounded helper. Do not mistake
+        # that supported query for an unrecognised direct PostgREST request.
+        supported_helper = "fetchJointRowsByIds('joint_message_reactions','message_id,user_id,reaction','message_id'"
+        if supported_helper not in text and (".in('message_id',ids)" in text or '.in("message_id",ids)' in text):
             raise SystemExit("private chat reaction lookup: found an unrecognised ID query; refusing an unsafe partial patch.")
 
     old_refresh_catch = "catch(e){console.error(e);say('Messages could not be refreshed. Check your connection and chat migration.',true);}"
@@ -513,7 +644,14 @@ def patch_chat_backend(path: Path) -> None:
       }
     });
   }'''
-    text = require_replace(text, old_bind, new_bind, "private chat options menu binding")
+    if old_bind in text:
+        text = require_replace(text, old_bind, new_bind, "private chat options menu binding")
+    elif "const optionsButton=$('jconv-options-toggle')" in text and "joint_conversation_user_state" in text:
+        # The current main-branch chat already includes the options and
+        # per-user conversation removal handlers. Do not duplicate them.
+        pass
+    else:
+        raise SystemExit("private chat options menu binding: current source has no recognised options handler.")
     # Sticker records have changed shape across website revisions. The Android
     # resolver can derive the bucket and object path from a Supabase Storage URL,
     # so adding duplicate path fields is an optional compatibility enhancement,
@@ -531,6 +669,57 @@ def patch_chat_backend(path: Path) -> None:
         print("Android patch note: sticker payload shape differs; optional bucket/path enrichment skipped.")
     else:
         print("Android patch note: no saved-sticker payload found; sticker payload enrichment skipped.")
+    # Keep reaction toggles consistent with the website: one reaction per
+    # member/message, replacing a previous emoji rather than violating the
+    # unique (message_id,user_id) constraint.
+    reaction_function = r"""async function togglePrivateMessageReaction(messageId,emoji){
+    const conversationId=activeConversationId,userId=user?.id;
+    if(!messageId||!conversationId||!userId)throw new Error('The selected message or signed-in account is no longer available.');
+    const findMine=()=>client.from('joint_message_reactions').select('message_id,reaction')
+      .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId).limit(1);
+    const current=await findMine();
+    if(current.error)throw current.error;
+    const mine=(current.data||[])[0];
+    if(mine&&mine.reaction===emoji){
+      const removed=await client.from('joint_message_reactions').delete()
+        .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId);
+      if(removed.error)throw removed.error;
+      return 'removed';
+    }
+    if(mine){
+      const removed=await client.from('joint_message_reactions').delete()
+        .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId);
+      if(removed.error)throw removed.error;
+    }
+    const inserted=await client.from('joint_message_reactions').insert({
+      conversation_id:conversationId,message_id:messageId,user_id:userId,reaction:emoji
+    });
+    if(inserted.error){
+      const verify=await findMine();
+      if(verify.error)throw verify.error;
+      const raced=(verify.data||[])[0];
+      if(raced){
+        if(raced.reaction!==emoji){
+          const removed=await client.from('joint_message_reactions').delete()
+            .eq('conversation_id',conversationId).eq('message_id',messageId).eq('user_id',userId);
+          if(removed.error)throw removed.error;
+          const retried=await client.from('joint_message_reactions').insert({conversation_id:conversationId,message_id:messageId,user_id:userId,reaction:emoji});
+          if(retried.error){const finalCheck=await findMine();if(finalCheck.error||(finalCheck.data||[]).every(row=>row.reaction!==emoji))throw retried.error;}
+        }
+        return 'updated';
+      }
+      if(inserted.error.code==='23505')throw new Error('You have already reacted to this message. Refresh the chat and try again.');
+      throw inserted.error;
+    }
+    return 'added';
+  }
+  """
+    text = replace_function_before_anchor(
+        text, "async function togglePrivateMessageReaction(messageId,emoji){",
+        "  function showMessageActionMenu(message){", reaction_function,
+        "Android private-chat reaction toggle"
+    )
+
     # Add Android touch-compatible JOINT long-press actions to the packaged app.
     bind_anchor = "function bindRenderedMessages(target,reactionsData){"
     if text.count(bind_anchor) != 1:
@@ -957,7 +1146,7 @@ def patch_video_thumbnails(path: Path) -> None:
 def patch_android_private_chat_v11(path: Path) -> None:
     """Apply Android-WebView-only private-chat pagination and media retry fixes."""
     text = path.read_text(encoding="utf-8")
-    marker = "/* JOINT_ANDROID_PRIVATE_CHAT_MEDIA_V11 */"
+    marker = "/* JOINT_ANDROID_PRIVATE_CHAT_MEDIA_V12 */"
     if marker in text:
         return
 
@@ -993,6 +1182,11 @@ def patch_android_private_chat_v11(path: Path) -> None:
         "async function signedStorageUrl(bucketName,path,cachePrefix){",
         "async function signedStorageUrl(bucketName,path,cachePrefix,forceRefresh=false){", 1
     )
+    # Cache bypass must be applied to the actual source newline sequence.
+    text = text.replace(
+        "const cached=androidMediaUrlCache.get(key);\n    if(cached&&cached.expires>Date.now())return cached.url;",
+        "const cached=androidMediaUrlCache.get(key);\n    if(!forceRefresh&&cached&&cached.expires>Date.now())return cached.url;\n    if(forceRefresh)androidMediaUrlCache.delete(key);", 1
+    )
     text = text.replace(
         "const cached=androidMediaUrlCache.get(key);\\n    if(cached&&cached.expires>Date.now())return cached.url;",
         "const cached=androidMediaUrlCache.get(key);\\n    if(!forceRefresh&&cached&&cached.expires>Date.now())return cached.url;\\n    if(forceRefresh)androidMediaUrlCache.delete(key);", 1
@@ -1022,12 +1216,24 @@ def patch_android_private_chat_v11(path: Path) -> None:
         "return await signedStorageUrl('joint-chat-media',path,'joint-chat-media-url')||existing;",
         "return await signedStorageUrl('joint-chat-media',path,'joint-chat-media-url',forceRefresh)||existing;", 1
     )
-    text = text.replace("async function androidStickerMediaUrl(sticker){",
-                        "async function androidStickerMediaUrl(sticker,forceRefresh=false){", 1)
-    text = text.replace(
-        "return await signedStorageUrl(bucketName,path,'joint-sticker-media')||raw;",
-        "return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;", 1
-    )
+    # Animated stickers are intentionally autoplaying. Do not let their looped
+    # video elements block message refreshes (including reaction count updates).
+    active_media_guard = "if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}"
+    sticker_safe_guard = "if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended&&!media.matches('video.jconv-sticker-message[autoplay][loop]'))){refreshMessagesAfterLoad=true;return;}"
+    if active_media_guard in text:
+        text = text.replace(active_media_guard, sticker_safe_guard, 1)
+    elif sticker_safe_guard not in text:
+        raise SystemExit("Android chat refresh: could not locate active-media guard to exempt looping stickers.")
+
+    # Restrict reaction reads to this conversation while still fetching IDs in
+    # bounded batches. This preserves RLS scope and prevents cross-chat lookups.
+    old_reaction_fetch = "fetchJointRowsByIds('joint_message_reactions','message_id,user_id,reaction','message_id',visibleIds)"
+    new_reaction_fetch = "fetchJointRowsByIds('joint_message_reactions','message_id,user_id,reaction','message_id',visibleIds,[['conversation_id',activeConversationId]])"
+    if old_reaction_fetch in text:
+        text = text.replace(old_reaction_fetch, new_reaction_fetch, 1)
+    elif new_reaction_fetch not in text:
+        raise SystemExit("Android chat reactions: could not locate the bounded reaction lookup.")
+    # The public-URL-aware sticker resolver is installed by patch_chat_backend.
 
     fallback_start = text.find("function bindAndroidPrivateMediaFallbacks(root){")
     load_anchor = "async function loadMessages(force=false)"
@@ -1108,6 +1314,36 @@ def patch_android_private_chat_v11(path: Path) -> None:
       });
     }
   }
+  async function androidStickerMediaUrl(sticker,forceRefresh=false){
+    const raw=String(sticker?.media_url||sticker?.url||sticker?.src||'').trim();
+    if(/^(data:|blob:)/i.test(raw))return raw;
+    const parsed=raw?parseJointStorageUrl(raw):null;
+    if(/^https?:\/\//i.test(raw)&&!parsed&&!sticker?.media_is_private)return raw;
+    const bucketName=String(sticker?.media_bucket||sticker?.bucket||parsed?.bucket||'joint-saved-stickers');
+    const path=String(sticker?.media_path||sticker?.storage_path||sticker?.path||parsed?.path||raw).replace(/^\/+/, '');
+    if(!path)return '';
+    if(parsed?.mode==='public'&&!sticker?.media_is_private)return raw;
+    try{
+      if(parsed||sticker?.media_is_private===true){
+        return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;
+      }
+      if(/^https?:\/\//i.test(raw))return raw;
+      const publicUrl=client.storage.from(bucketName).getPublicUrl(path).data?.publicUrl||'';
+      if(publicUrl)return publicUrl;
+      return await signedStorageUrl(bucketName,path,'joint-sticker-media',forceRefresh)||raw;
+    }catch(error){
+      console.warn('JOINT Android sticker media URL could not be resolved:',error);
+      if(parsed?.mode==='public'||(/^https?:\/\//i.test(raw)&&!sticker?.media_is_private))return raw;
+      return '';
+    }
+  }
+  async function androidStickerPosterUrl(sticker){
+    const path=String(sticker?.thumbnail_path||'').trim();
+    if(!path)return '';
+    const bucketName=String(sticker?.thumbnail_bucket||'joint-chat-media');
+    try{return await signedStorageUrl(bucketName,path,'joint-sticker-thumbnail');}
+    catch(error){console.warn('JOINT Android sticker thumbnail could not be resolved:',error);return '';}
+  }
   '''
     text = text[:fallback_start] + replacement + text[fallback_end:]
 
@@ -1132,33 +1368,11 @@ def patch_android_private_chat_v11(path: Path) -> None:
     elif "window.__jointAndroidChatMediaOnlineRetry" not in text:
         raise SystemExit("Android chat media retry: could not locate safe online-listener insertion point.")
 
-    # The final V11 renderer rewrite can replace the earlier helper block.
-    # Reinstall the chunk renderer AFTER all rewrites so every call resolves
-    # in the same IIFE scope as loadMessages/renderOne.
-    if "async function renderMessagesInChunks(" not in text:
-        load_anchor = "async function loadMessages(force=false)"
-        if text.count(load_anchor) != 1:
-            raise SystemExit("Android chat chunk renderer: expected one loadMessages anchor after final rewrite.")
-        chunk_helper = r"""async function renderMessagesInChunks(items,renderer,chunkSize=6){
-    const rendered=[];
-    for(let index=0;index<items.length;index+=chunkSize){
-      const chunk=items.slice(index,index+chunkSize);
-      rendered.push(...await Promise.all(chunk.map(renderer)));
-      if(index+chunkSize<items.length){
-        await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
-      }
-    }
-    return rendered.join('');
-  }
-  """
-        text = text.replace(load_anchor, chunk_helper + load_anchor, 1)
-
     text = text.replace("})();", marker + "\n})();", 1)
-    required = ["data-joint-media-retry", "forceRefresh=false", "window.__jointAndroidChatMediaOnlineRetry", ".limit(30)", "async function renderMessagesInChunks("]
-
+    required = ["data-joint-media-retry", "forceRefresh=false", "window.__jointAndroidChatMediaOnlineRetry", ".limit(30)"]
     missing = [item for item in required if item not in text]
     if missing:
-        raise SystemExit("Android private chat V11 patch incomplete: " + ", ".join(missing))
+        raise SystemExit("Android private chat V12 patch incomplete: " + ", ".join(missing))
     path.write_text(text, encoding="utf-8")
 
 
@@ -1189,7 +1403,7 @@ def patch_android_private_chat_css_v11(path: Path) -> None:
     if "</head>" not in text.lower():
         raise SystemExit("Android chat media CSS: missing closing head tag.")
     index = text.lower().rfind("</head>")
-    text = text[:index] + style + "\\n" + text[index:]
+    text = text[:index] + style + "\n" + text[index:]
     path.write_text(text, encoding="utf-8")
 
 def main():
@@ -1200,12 +1414,24 @@ def main():
     missing = [name for name in required if not (assets / name).is_file()]
     if missing:
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
-    patch_chat_backend(assets / "chat-backend.js")
-    patch_private_chat_video_viewer(assets / "chat-backend.js")
+    chat_backend = assets / "chat-backend.js"
+    chat_text = chat_backend.read_text(encoding="utf-8")
+    current_main_chat = all(token in chat_text for token in (
+        "async function androidStickerMediaUrl(sticker){",
+        "async function renderMessagesInChunks(items,renderer,chunkSize=6){",
+        "async function fetchJointRowsByIds(table,columns,idColumn,ids,filters=[]){",
+        "async function togglePrivateMessageReaction(messageId,emoji){",
+        "function bindAndroidPrivateMediaFallbacks(root){"
+    ))
+    if current_main_chat:
+        patch_current_main_chat_backend(chat_backend)
+    else:
+        patch_chat_backend(chat_backend)
+        patch_android_private_chat_v11(chat_backend)
+    patch_private_chat_video_viewer(chat_backend)
     patch_conversation_html(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    patch_android_private_chat_v11(assets / "chat-backend.js")
     patch_android_private_chat_css_v11(assets / "conversation.html")
     print("Applied Android-only JOINT compatibility patches to packaged assets.")
 
