@@ -62,7 +62,10 @@
 .jconv-receipt{font-size:.78rem;font-weight:850;letter-spacing:-.12em;color:#82788f}
 .jconv-receipt.is-read{color:#2879d5}
 .jconv-media-video{background:#171321}
-</style>
+
+.jconv-audio-menu[data-portal-open="1"]{position:fixed!important;z-index:2147483000!important;display:block;max-height:min(70vh,520px)!important;overflow:auto!important;overscroll-behavior:contain;box-shadow:0 14px 36px rgba(25,15,40,.32)!important}
+.jconv-audio-menu[data-portal-open="1"][hidden]{display:none!important}
+
 <style>
 /* WhatsApp-like compact horizontal message bubbles */
 .jconv-messages{gap:5px!important;padding:6px 2px!important}.jconv-bubble{width:fit-content;max-width:86%!important;padding:7px 10px!important;margin:2px 0!important;line-height:1.35!important;border-radius:13px!important}.jconv-message-author{display:flex;align-items:center;gap:6px;margin:0 0 3px!important}.jconv-bubble .jconv-body{margin:2px 0!important}.jconv-message-actions{margin-top:3px!important;gap:4px!important}.jconv-thread{margin:5px 0 0 7px!important;padding-left:7px!important}.jconv-bubble.jconv-reply{padding:6px 9px!important;margin:4px 0!important}

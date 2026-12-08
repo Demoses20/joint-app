@@ -28,6 +28,14 @@
 .jchat-search{padding:9px 12px!important;min-height:40px!important;font-weight:700!important}
 .jchat-person{padding:9px 0!important}
 .jchat-person strong,.jchat-person b{font-weight:800!important}
+
+.jchat-active-caption{margin:-5px 0 8px;color:var(--muted,#777);font-size:.86rem}
+.jchat-active-rail{display:flex;flex-direction:row;align-items:flex-start;gap:14px;max-height:none!important;min-height:82px;overflow-x:auto!important;overflow-y:hidden!important;padding:5px 2px 12px;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.jchat-active-person{position:relative;flex:0 0 68px;width:68px;display:flex;flex-direction:column;align-items:center;gap:5px;text-decoration:none;color:inherit;scroll-snap-align:start}
+.jchat-active-person .jchat-avatar{width:52px;height:52px;flex:0 0 52px;border:2px solid #36b879;padding:2px;box-sizing:border-box}
+.jchat-active-person span{display:block;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}
+.jchat-active-person i{position:absolute;right:8px;top:39px;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#22b66e}
+.jchat-active-rail .jchat-empty{min-width:100%;padding:18px 4px;text-align:left}
 </style><script defer src="./joint-error-handler.js"></script>
 </head>
 <body>
@@ -40,8 +48,8 @@
 <main class="page jchat-wrap">
 <div class="page-heading"><div><h1>Messages</h1><p class="subtitle">Your conversations</p></div></div>
 <section class="card">
-<h2 style="margin-top:0">Start a conversation</h2>
-<input id="jchat-member-search" class="jchat-search" type="search" placeholder="Search people by name, username or keywords" autocomplete="off">
+<h2 style="margin-top:0">Active now</h2><p class="jchat-active-caption">Members currently active in JOINT chat</p>
+<input id="jchat-member-search" class="jchat-search" type="search" placeholder="Search active members by name or username" autocomplete="off">
 <div id="jchat-members" class="jchat-list-scroll"><p class="jchat-status">Loading members…</p></div>
 </section>
 <section class="card" style="margin-top:18px">
