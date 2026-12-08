@@ -229,6 +229,21 @@ body.jconv-media-viewer-open{overflow:hidden}
 @media(max-width:520px){.jconv-hold-menu{padding:9px 10px;border-radius:20px}.jconv-hold-emoji{width:39px;height:39px;flex-basis:39px;font-size:24px;gap:3px}}
 @media(prefers-reduced-motion:reduce){.jconv-hold-menu,.jconv-hold-emoji{animation:none;transition:none}}
 </style>
+
+<style id="jconv-performance-and-reply-fixes">
+.jconv-body{-webkit-user-select:none;user-select:none}
+.jconv-reply-quote{display:flex;flex-direction:column;gap:2px;margin:2px 0 7px;padding:6px 9px;border-left:3px solid #8c5bd4;border-radius:5px;background:#ffffff75;font-size:.86em;max-width:100%}
+.jconv-reply-quote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jconv-messages{overflow-anchor:auto;overscroll-behavior:contain}
+.jconv-media-video,.jconv-media-audio{max-width:100%}
+.jconv-load-older{display:block;margin:8px auto 14px;padding:9px 14px;border:0;border-radius:12px;background:#eee5ff;color:#5630a8;font-weight:700}
+.jconv-reply-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;margin:8px 0;border-left:4px solid #7041c7;border-radius:9px;background:#f2eaff;color:#33204e}
+.jconv-reply-preview>div{display:flex;flex-direction:column;min-width:0;gap:3px}
+.jconv-reply-preview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70vw}
+.jconv-reply-preview button{border:0;border-radius:50%;width:34px;height:34px;background:#e3d2ff;color:#4d278f;font-size:24px}
+.jconv-hold-copy{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:13px;border:0;background:#f2eaff;color:#5630a8;font:inherit}
+.jconv-hold-copy strong{font-weight:800}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -242,7 +257,7 @@ body.jconv-media-viewer-open{overflow:hidden}
 <section class="card jconv-card">
 <div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div></div>
 <div id="jconv-messages" class="jconv-messages" aria-live="polite"><p class="jconv-status">Loading messages…</p></div>
-<form id="jconv-form" class="jconv-form"><textarea id="jconv-input" class="jconv-input" maxlength="5000" rows="1" placeholder="Write a message…" required></textarea><button id="jconv-send" class="jconv-send" type="submit">Send</button></form>
+<div id="jconv-reply-preview" class="jconv-reply-preview" hidden><div><strong>Replying to</strong><span id="jconv-reply-preview-text"></span></div><button type="button" id="jconv-reply-cancel" aria-label="Cancel reply">×</button></div><form id="jconv-form" class="jconv-form"><textarea id="jconv-input" class="jconv-input" maxlength="5000" rows="1" placeholder="Write a message…" required></textarea><button id="jconv-send" class="jconv-send" type="submit">Send</button></form>
 <div class="jconv-attach-row"><label for="jconv-file">＋ Insert image / video</label><input id="jconv-file" type="file" accept="image/*,video/*" hidden><button id="jconv-sticker-open" type="button" aria-label="Choose a saved sticker">＋</button><button id="jconv-record-voice" type="button">🎙️ Voice note</button><button id="jconv-send-voice" type="button" hidden>Send</button><button id="jconv-cancel-voice" type="button" hidden>Cancel</button></div><audio id="jconv-voice-preview" hidden></audio><section id="jconv-sticker-panel" class="jconv-sticker-panel" hidden aria-label="Saved stickers"><div class="jconv-sticker-panel-head"><strong>Saved stickers &amp; GIFs</strong><button type="button" id="jconv-sticker-close" aria-label="Close stickers">×</button></div><div id="jconv-sticker-gallery" class="jconv-sticker-gallery"><span>Loading saved stickers…</span></div></section><p id="jconv-status" class="jconv-status jconv-attach-status" role="status" aria-live="polite"></p>
 </section>
 </main>
