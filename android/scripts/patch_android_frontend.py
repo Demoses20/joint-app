@@ -91,15 +91,33 @@ ANDROID_LONGPRESS_CODE = r'''  let messageActionMenu=null,messageHoldTimer=null,
 ANDROID_TOUCH_FALLBACK_CODE = r'''  function bindAndroidMessageTouchFallback(target){
     if(!target||target.dataset.jointAndroidHoldTouchBound==='1')return;
     target.dataset.jointAndroidHoldTouchBound='1';
-    const clear=()=>{if(messageHoldTimer)clearTimeout(messageHoldTimer);messageHoldTimer=null;messageHoldTarget=null;};
+    const clear=()=>{
+      if(messageHoldTimer)clearTimeout(messageHoldTimer);
+      messageHoldTimer=null;messageHoldTarget=null;
+    };
     target.addEventListener('touchstart',event=>{
       const bubble=event.target.closest?.('.jconv-bubble[data-message-id]');
       if(!bubble||event.target.closest('button,a,input,textarea,video,audio,[data-chat-media-open]'))return;
-      // Pointer Events normally cover touch; this is a fallback for older
-      // Android System WebView versions that omit pointerdown in nested panes.
+      // Pointer Events normally handle this; use touch only when the WebView
+      // did not start a pointer hold, avoiding duplicate timers.
       if(messageHoldTimer)return;
-      messageHoldTarget=bubble;messageHoldTriggered=false;
-      messageHoldTimer=setTimeout(()=>{if(!messageHoldTarget?.isConnected)return;messageHoldTriggered=true;showMessageActionMenu(messageHoldTarget);},520);
+      const touch=event.touches?.[0];if(!touch)return;
+      const startX=touch.clientX,startY=touch.clientY;
+      messageHoldTarget=bubble;messageHoldTriggered=false;messageHoldTriggeredBubble=null;
+      bubble.dataset.jointTouchHoldX=String(startX);
+      bubble.dataset.jointTouchHoldY=String(startY);
+      messageHoldTimer=setTimeout(()=>{
+        if(!messageHoldTarget?.isConnected)return;
+        messageHoldTriggered=true;messageHoldTriggeredBubble=messageHoldTarget;
+        showMessageActionMenu(messageHoldTarget);
+      },520);
+    },{passive:true});
+    target.addEventListener('touchmove',event=>{
+      if(!messageHoldTimer||!messageHoldTarget)return;
+      const touch=event.touches?.[0];if(!touch)return;
+      const sx=Number(messageHoldTarget.dataset.jointTouchHoldX);
+      const sy=Number(messageHoldTarget.dataset.jointTouchHoldY);
+      if(Math.hypot(touch.clientX-sx,touch.clientY-sy)>12)clear();
     },{passive:true});
     ['touchend','touchcancel'].forEach(type=>target.addEventListener(type,clear,{passive:true}));
   }
@@ -111,12 +129,32 @@ def require_replace(text: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"{label}: expected exactly one source match, found {count}. Refusing to build a partial patch.")
     return text.replace(old, new, 1)
 
+def replace_function_before_anchor(text: str, function_anchor: str, next_anchor: str, replacement: str, label: str) -> str:
+    start_count = text.count(function_anchor)
+    end_count = text.count(next_anchor)
+    if start_count != 1 or end_count != 1:
+        raise SystemExit(
+            f"{label}: expected one function and one following anchor, "
+            f"found {start_count} and {end_count}. Refusing to build a partial patch."
+        )
+    start = text.index(function_anchor)
+    end = text.index(next_anchor, start)
+    if end <= start:
+        raise SystemExit(f"{label}: function boundary is invalid.")
+    return text[:start] + replacement.rstrip() + "\n" + text[end:]
+
 def patch_chat_backend(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     if MARKER in text:
         return
-    old_helper = "async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);return r.data?.signedUrl||'';}return '';}"
-    new_helper = old_helper + r'''
+    media_anchor = "async function mediaUrl(m){"
+    media_next_anchor = "  async function loadOlderMessages(){"
+    if text.count(media_anchor) != 1 or text.count(media_next_anchor) != 1:
+        raise SystemExit("private chat thumbnail helper: expected one mediaUrl function and its next anchor.")
+    media_start = text.index(media_anchor)
+    media_end = text.index(media_next_anchor, media_start)
+    media_function = text[media_start:media_end].rstrip()
+    new_helper = media_function + r'''
   async function privateChatThumbnailUrl(message){
     const marker='JOINT_CHAT_THUMBNAIL::';
     const line=String(message.body||'').split(String.fromCharCode(10)).find(value=>value.startsWith(marker));
@@ -163,7 +201,7 @@ def patch_chat_backend(path: Path) -> None:
     });
   }
 '''
-    text = require_replace(text, old_helper, new_helper, "private chat thumbnail helper")
+    text = text[:media_start] + new_helper + "\\n" + text[media_end:]
     load_anchor = "async function loadMessages(force=false)"
     if text.count(load_anchor) != 1:
         raise SystemExit("private chat media helpers: expected one loadMessages function")
@@ -235,7 +273,6 @@ def patch_chat_backend(path: Path) -> None:
     return rows;
   }
 """ + load_anchor, 1)
-    old_media_url = "async function mediaUrl(m){if(m.media_url)return m.media_url;if(m.media_path){const r=await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);return r.data?.signedUrl||'';}return '';}"
     new_media_url = r"""const androidMediaUrlCache=new Map();
   function parseJointStorageUrl(value){
     try{
@@ -277,7 +314,10 @@ def patch_chat_backend(path: Path) -> None:
     try{return await signedStorageUrl('joint-chat-media',path,'joint-chat-media-url')||existing;}
     catch(error){console.warn('JOINT Android chat media URL resolution failed:',error);return existing;}
   }"""
-    text = require_replace(text, old_media_url, new_media_url, "private chat signed media URL refresh")
+    text = replace_function_before_anchor(
+        text, "async function mediaUrl(m){", "  async function loadOlderMessages(){",
+        new_media_url, "private chat signed media URL refresh"
+    )
     # The website renderer evolves independently from the Android packaging
     # branch. Match the renderOne function structurally instead of requiring one
     # exact minified declaration (which caused Android builds to fail after
@@ -369,12 +409,16 @@ def patch_chat_backend(path: Path) -> None:
     text, sticker_count = re.subn(sticker_pattern, sticker_replacement, text, count=1, flags=re.S)
     if sticker_count != 1 and "androidStickerMediaUrl(sticker)" not in text:
         raise SystemExit(f"private chat sticker renderer: expected one supported source match, found {sticker_count}.")
-    old_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';lastRenderedSignature=signature;"
-    new_insert = "target.innerHTML=html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>';bindAndroidPrivateMediaFallbacks(target);lastRenderedSignature=signature;"
-    if old_insert in text:
-        text = require_replace(text, old_insert, new_insert, "private chat media error fallback")
-    elif "bindAndroidPrivateMediaFallbacks(target)" not in text:
-        raise SystemExit("private chat media error fallback: no supported message insertion point was found.")
+    render_complete_anchor = "lastRenderedSignature=signature;"
+    if text.count(render_complete_anchor) == 1:
+        if "bindAndroidPrivateMediaFallbacks(target);" not in text:
+            text = text.replace(
+                render_complete_anchor,
+                "bindAndroidPrivateMediaFallbacks(target);" + render_complete_anchor,
+                1
+            )
+    elif "bindAndroidPrivateMediaFallbacks(target);" not in text:
+        raise SystemExit("private chat media error fallback: expected one render-completion anchor.")
     # Rendering-loop parallelisation is an optional performance enhancement.
     # Different website revisions use different loop shapes; never fail the
     # Android build just because the optional loop optimisation is inapplicable.
