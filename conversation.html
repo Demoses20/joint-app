@@ -1,3 +1,4 @@
+<!-- /* JOINT_ANDROID_COMPAT_PATCH_V10 */ -->
 <!doctype html>
 <html lang="en">
 <head><script src="joint-dialogs.js"></script>
@@ -61,7 +62,10 @@
 .jconv-receipt{font-size:.78rem;font-weight:850;letter-spacing:-.12em;color:#82788f}
 .jconv-receipt.is-read{color:#2879d5}
 .jconv-media-video{background:#171321}
-</style>
+
+.jconv-audio-menu[data-portal-open="1"]{position:fixed!important;z-index:2147483000!important;display:block;max-height:min(70vh,520px)!important;overflow:auto!important;overscroll-behavior:contain;box-shadow:0 14px 36px rgba(25,15,40,.32)!important}
+.jconv-audio-menu[data-portal-open="1"][hidden]{display:none!important}
+
 <style>
 /* WhatsApp-like compact horizontal message bubbles */
 .jconv-messages{gap:5px!important;padding:6px 2px!important}.jconv-bubble{width:fit-content;max-width:86%!important;padding:7px 10px!important;margin:2px 0!important;line-height:1.35!important;border-radius:13px!important}.jconv-message-author{display:flex;align-items:center;gap:6px;margin:0 0 3px!important}.jconv-bubble .jconv-body{margin:2px 0!important}.jconv-message-actions{margin-top:3px!important;gap:4px!important}.jconv-thread{margin:5px 0 0 7px!important;padding-left:7px!important}.jconv-bubble.jconv-reply{padding:6px 9px!important;margin:4px 0!important}
@@ -247,6 +251,54 @@ body.jconv-media-viewer-open{overflow:hidden}
 .jconv-hold-copy{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:13px;border:0;background:#f2eaff;color:#5630a8;font:inherit}
 .jconv-hold-copy strong{font-weight:800}
 </style>
+
+<style id="joint-android-message-hold-menu">
+.jconv-hold-menu{position:fixed;z-index:1000002;display:flex;flex-direction:column;gap:9px;width:max-content;max-width:calc(100vw - 24px);padding:11px 12px;background:#fff;border:1px solid #e9def7;border-radius:22px;box-shadow:0 12px 34px rgba(35,18,58,.22);box-sizing:border-box;color:#24163a;visibility:visible;animation:jconv-hold-in .14s ease-out}
+.jconv-hold-reactions{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.jconv-hold-emoji{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:#f4edff;color:#35204e;font-size:25px;font-weight:900;line-height:1;cursor:pointer;transition:transform .12s ease,background .12s ease}
+.jconv-hold-emoji:active{transform:scale(1.16);background:#e6d5ff}
+.jconv-hold-divider{height:1px;background:#eee7f6;margin:0 2px}
+.jconv-hold-delete{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:#fff4f5;color:#b42336;text-align:left;font-family:inherit;font-size:15px;font-weight:800;line-height:1.2;cursor:pointer}
+.jconv-hold-delete span{font-size:23px;font-weight:900}
+.jconv-hold-delete:disabled,.jconv-hold-emoji:disabled{opacity:.55;cursor:wait}
+@keyframes jconv-hold-in{from{opacity:0;transform:translateY(5px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.jconv-hold-menu{padding:9px 10px;border-radius:20px}.jconv-hold-emoji{width:39px;height:39px;flex-basis:39px;font-size:24px;gap:3px}}
+@media(prefers-reduced-motion:reduce){.jconv-hold-menu,.jconv-hold-emoji{animation:none;transition:none}}
+</style>
+
+<style id="joint-android-conversation-menu">
+.jconv-native-menu{position:relative;margin-left:auto;flex:0 0 auto}
+#jconv-options-toggle{min-width:42px;min-height:42px;border:0;border-radius:12px;background:transparent;color:var(--text,#24202b);font-size:27px;line-height:1;cursor:pointer}
+#jconv-options-menu{position:absolute;right:0;top:calc(100% + 5px);z-index:1000;min-width:190px;padding:7px;border:1px solid var(--line,#e5e0ed);border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(30,20,50,.16)}
+#jconv-options-menu[hidden]{display:none!important}
+#jconv-options-menu button{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:#9d263b;text-align:left;font:600 14px system-ui;cursor:pointer}
+#jconv-options-menu button:active{background:#f4effb}
+.jconv-media-load-failed{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:min(100%,320px);min-height:88px;padding:14px;border:1px dashed #c9bfd9;border-radius:12px;background:#f5f0fb;color:#665b75;text-align:center;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+.jconv-media-retry{margin-left:10px;border:0;border-radius:8px;padding:7px 12px;background:#6335c7;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;flex:0 0 auto}
+.jconv-sticker-message{width:clamp(88px,24vw,112px)!important;height:clamp(88px,24vw,112px)!important;min-width:0!important;min-height:0!important;max-width:112px!important;max-height:112px!important;object-fit:contain!important;object-position:center!important}
+#jconv-android-confirm[hidden]{display:none!important}
+#jconv-android-confirm{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(20,14,30,.58)}
+#jconv-android-confirm .jconv-android-confirm-card{width:min(100%,390px);padding:22px;border-radius:18px;background:#fff;box-shadow:0 18px 55px rgba(0,0,0,.25);color:#211b2b}
+#jconv-android-confirm h3{margin:0 0 12px;font-size:19px}
+#jconv-android-confirm p{margin:0;line-height:1.5;color:#514b5a}
+#jconv-android-confirm .jconv-android-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+#jconv-android-confirm button{min-height:42px;padding:9px 17px;border:0;border-radius:10px;font:600 14px system-ui;cursor:pointer}
+#jconv-android-confirm-no{background:#f0eafb;color:#5930ad}
+#jconv-android-confirm-yes{background:#6336c7;color:#fff}
+</style>
+
+
+<style id="joint-conversation-active-users">
+.jconv-active-section{padding:10px 0 12px;border-bottom:1px solid var(--line,#e8e2ef)}
+.jconv-active-title{margin:0 0 3px;font-size:14px;font-weight:800}
+.jconv-active-caption{margin:0 0 7px;color:var(--muted,#777);font-size:12px}
+#jconv-active-users{min-height:58px;display:flex;align-items:flex-start;gap:12px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
+#jconv-active-users .jchat-active-person{position:relative;flex:0 0 58px;width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:inherit}
+#jconv-active-users .jchat-avatar{width:44px;height:44px;border:2px solid #36b879;padding:2px;box-sizing:border-box;border-radius:50%;object-fit:cover}
+#jconv-active-users .jchat-active-person span{display:block;max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700}
+#jconv-active-users .jchat-active-person i{position:absolute;right:4px;top:32px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#22b66e}
+#jconv-active-users .jchat-empty{font-size:12px;color:var(--muted,#777);padding:10px 2px}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -258,7 +310,8 @@ body.jconv-media-viewer-open{overflow:hidden}
 <main class="page jconv-wrap">
 <div class="page-heading"><div><a href="chat.html" class="jconv-back" aria-label="Back to Chat">← <span>Back to Chat</span></a><h1 id="jconv-title" style="margin-top:4px">Conversation</h1></div></div>
 <section class="card jconv-card">
-<div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div></div>
+<div class="jconv-head"><div id="jconv-avatar" class="jconv-avatar">J</div><div><strong id="jconv-name">Loading…</strong><div id="jconv-subtitle" class="muted">Private conversation</div></div><div class="jconv-native-menu"><button type="button" id="jconv-options-toggle" aria-label="Conversation options" aria-expanded="false">···</button><div id="jconv-options-menu" hidden><button type="button" id="jconv-delete-conversation">Remove conversation</button></div></div></div>
+<div class="jconv-active-section"><h2 class="jconv-active-title">Active now</h2><p class="jconv-active-caption">Members currently active in JOINT chat</p><div id="jconv-active-users" class="jchat-active-rail"><p class="jchat-empty">Checking who is active…</p></div></div>
 <div id="jconv-messages" class="jconv-messages" aria-live="polite"><p class="jconv-status">Loading messages…</p></div>
 <div id="jconv-reply-preview" class="jconv-reply-preview" hidden><div><strong>Replying to</strong><span id="jconv-reply-preview-text"></span></div><button type="button" id="jconv-reply-cancel" aria-label="Cancel reply">×</button></div><form id="jconv-form" class="jconv-form"><textarea id="jconv-input" class="jconv-input" maxlength="5000" rows="1" placeholder="Write a message…" required></textarea><button id="jconv-send" class="jconv-send" type="submit">Send</button></form>
 <div class="jconv-attach-row"><label for="jconv-file">＋ Insert image / video</label><input id="jconv-file" type="file" accept="image/*,video/*" hidden><button id="jconv-sticker-open" type="button" aria-label="Choose a saved sticker">＋</button><button id="jconv-record-voice" type="button">🎙️ Voice note</button><button id="jconv-send-voice" type="button" hidden>Send</button><button id="jconv-cancel-voice" type="button" hidden>Cancel</button></div><audio id="jconv-voice-preview" hidden></audio><section id="jconv-sticker-panel" class="jconv-sticker-panel" hidden aria-label="Saved stickers"><div class="jconv-sticker-panel-head"><strong>Saved stickers &amp; GIFs</strong><button type="button" id="jconv-sticker-close" aria-label="Close stickers">×</button></div><div id="jconv-sticker-gallery" class="jconv-sticker-gallery"><span>Loading saved stickers…</span></div></section><p id="jconv-status" class="jconv-status jconv-attach-status" role="status" aria-live="polite"></p>
@@ -271,4 +324,5 @@ body.jconv-media-viewer-open{overflow:hidden}
 <script src="joint-video-thumbnails.js"></script><script>document.querySelectorAll("[data-jconv-insert]").forEach(b=>b.addEventListener("click",()=>{const input=document.getElementById("jconv-input");if(!input)return;const value=b.dataset.jconvInsert||b.getAttribute("data-jconv-insert")||"";const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;input.value=input.value.slice(0,start)+value+input.value.slice(end);input.focus();input.setSelectionRange(start+value.length,start+value.length);input.dispatchEvent(new Event("input",{bubbles:true}));}));</script>
 <script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
+<div id="jconv-android-confirm" hidden role="presentation"><div class="jconv-android-confirm-card" role="dialog" aria-modal="true" aria-labelledby="jconv-android-confirm-title"><h3 id="jconv-android-confirm-title">JOINT confirmation</h3><p id="jconv-android-confirm-message"></p><div class="jconv-android-confirm-actions"><button type="button" id="jconv-android-confirm-no">Cancel</button><button type="button" id="jconv-android-confirm-yes">Remove</button></div></div></div>
 </body></html>
