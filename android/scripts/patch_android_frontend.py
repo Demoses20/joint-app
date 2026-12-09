@@ -378,12 +378,28 @@ def patch_chat_backend(path: Path) -> None:
         text = text.replace("hasOlderMessages=latestRows.length===100;", "hasOlderMessages=latestRows.length===35;", 1)
         # Use a deterministic (created_at, id) cursor. Timestamp-only cursors
         # skip messages that share the oldest row's created_at value.
-        text = require_replace(
-            text,
+        # The website chat backend may already contain the live-message
+        # latestMessageId assignment. Accept both the original and updated
+        # source forms, while still requiring exactly one known safe anchor.
+        initial_page_anchors = [
             "const latestRows=(r.data||[]).reverse();window.jointLatestChatRows=latestRows;hasOlderMessages=latestRows.length===35;",
-            "const latestData=r.data||[];const latestRows=latestData.slice(0,12).reverse();window.jointLatestChatRows=latestRows;if(!initialChatPageLoaded){olderHistoryExhausted=latestData.length<=12;initialChatPageLoaded=true;}hasOlderMessages=!olderHistoryExhausted;",
-            "Android bounded initial chat page"
+            "const latestRows=(r.data||[]).reverse();window.jointLatestChatRows=latestRows;if(latestRows.length)latestMessageId=String(latestRows[latestRows.length-1].id);hasOlderMessages=latestRows.length===35;",
+        ]
+        initial_page_matches = [anchor for anchor in initial_page_anchors if text.count(anchor) == 1]
+        if len(initial_page_matches) != 1:
+            found = sum(text.count(anchor) for anchor in initial_page_anchors)
+            raise SystemExit(
+                "Android bounded initial chat page: expected exactly one supported source "
+                f"match, found {found}. Refusing to build a partial patch."
+            )
+        initial_page_replacement = (
+            "const latestData=r.data||[];const latestRows=latestData.slice(0,12).reverse();"
+            "window.jointLatestChatRows=latestRows;"
+            "if(latestRows.length)latestMessageId=String(latestRows[latestRows.length-1].id);"
+            "if(!initialChatPageLoaded){olderHistoryExhausted=latestData.length<=12;initialChatPageLoaded=true;}"
+            "hasOlderMessages=!olderHistoryExhausted;"
         )
+        text = text.replace(initial_page_matches[0], initial_page_replacement, 1)
         text = require_replace(
             text,
             "olderMessages=[],hasOlderMessages=false,loadingOlderMessages=false,activeReplyToId=null",
@@ -510,12 +526,15 @@ def patch_chat_backend(path: Path) -> None:
         if old_render_assignment not in text:
             raise SystemExit("incremental older-page rendering: could not identify the chat DOM replacement safely.")
         text = require_replace(text, old_render_assignment, new_render_assignment, "incremental older-page DOM insertion")
-        text = require_replace(
-            text,
-            "if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}",
-            "if(!pendingOlderMessageIds.length&&[...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}",
-            "keep older-page loading independent of active media playback"
-        )
+        # The updated website frontend already removed the active-media render
+        # lock. Only apply the legacy Android adjustment when its exact anchor
+        # is still present; absence means the behavior is already fixed.
+        active_media_lock = "if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}"
+        active_media_page_lock = "if(!pendingOlderMessageIds.length&&[...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}"
+        if text.count(active_media_lock) == 1:
+            text = text.replace(active_media_lock, active_media_page_lock, 1)
+        elif text.count(active_media_lock) > 1:
+            raise SystemExit("Android active-media guard: ambiguous legacy source; refusing a partial patch.")
         text = require_replace(
             text,
             "const olderButton=target.querySelector('[data-load-older]');if(olderButton)olderButton.onclick=loadOlderMessages;",
@@ -559,18 +578,18 @@ def patch_chat_backend(path: Path) -> None:
             "target.querySelectorAll('[data-audio-play]').forEach(button=>{if(button.dataset.jointAudioBound==='1')return;button.dataset.jointAudioBound='1';const audio=",
             "idempotent voice-note controls"
         )
-        text = require_replace(
-            text,
-            "target.querySelectorAll('[data-audio-progress]').forEach(range=>{const audio=",
-            "target.querySelectorAll('[data-audio-progress]').forEach(range=>{if(range.dataset.jointAudioBound==='1')return;range.dataset.jointAudioBound='1';const audio=",
-            "idempotent voice-note progress controls"
-        )
-        text = require_replace(
-            text,
-            "target.querySelectorAll('[data-audio-seek]').forEach(range=>{const id=",
-            "target.querySelectorAll('[data-audio-seek]').forEach(range=>{if(range.dataset.jointAudioBound==='1')return;range.dataset.jointAudioBound='1';const id=",
-            "idempotent voice-note seek controls"
-        )
+        progress_anchor = "target.querySelectorAll('[data-audio-progress]').forEach(range=>{const audio="
+        if text.count(progress_anchor) == 1:
+            text = text.replace(progress_anchor,
+                "target.querySelectorAll('[data-audio-progress]').forEach(range=>{if(range.dataset.jointAudioBound==='1')return;range.dataset.jointAudioBound='1';const audio=", 1)
+        elif text.count("target.querySelectorAll('[data-audio-progress]').forEach(range=>{if(range.dataset.joint") != 1:
+            raise SystemExit("Android voice-note progress controls: unsupported source; refusing a partial patch.")
+        seek_anchor = "target.querySelectorAll('[data-audio-seek]').forEach(range=>{const id="
+        if text.count(seek_anchor) == 1:
+            text = text.replace(seek_anchor,
+                "target.querySelectorAll('[data-audio-seek]').forEach(range=>{if(range.dataset.jointAudioBound==='1')return;range.dataset.jointAudioBound='1';const id=", 1)
+        elif text.count("target.querySelectorAll('[data-audio-seek]').forEach(range=>{if(range.dataset.joint") != 1:
+            raise SystemExit("Android voice-note seek controls: unsupported source; refusing a partial patch.")
         text = text.replace(PREVIOUS_MARKER, MARKER, 1)
         path.write_text(text, encoding="utf-8")
         return
