@@ -628,7 +628,7 @@ def patch_chat_backend(path: Path) -> None:
     });
   }
 '''
-    text = text[:media_start] + new_helper + "\n" + text[media_end:]
+    text = text[:media_start] + new_helper + "\\n" + text[media_end:]
     load_anchor = "async function loadMessages(force=false)"
     if text.count(load_anchor) != 1:
         raise SystemExit("private chat media helpers: expected one loadMessages function")
@@ -1451,14 +1451,12 @@ def main():
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
     patch_v18_private_chat_recovery(assets / "chat-backend.js")
-    patch_v19_private_chat_media_loading(assets / "chat-backend.js")
     patch_private_chat_video_viewer(assets / "chat-backend.js")
     patch_conversation_html(assets / "conversation.html")
     patch_v16_conversation_css(assets / "conversation.html")
-    patch_v19_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only JOINT V19 per-message media loading indicators and V18 chat recovery; retained V17 voice verification and V16 compatibility patches.")
+    print("Applied Android-only JOINT V18 chat recovery and immediate media-state patch; retained V17 voice verification and V16 compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -1947,104 +1945,6 @@ def patch_v18_private_chat_recovery(path: Path) -> None:
 
     text = CHAT_V18_MARKER + "\n" + text
     path.write_text(text,encoding="utf-8")
-
-
-
-CHAT_MEDIA_LOADING_V19_MARKER = "/* JOINT_ANDROID_CHAT_MEDIA_LOADING_V19 */"
-
-def patch_v19_private_chat_media_loading(path: Path) -> None:
-    text = path.read_text(encoding="utf-8")
-    if CHAT_MEDIA_LOADING_V19_MARKER in text:
-        return
-
-    helper = r'''function bindJointMediaLoadingIndicators(target){
-    if(!target)return;
-    const scan=()=>{
-      target.querySelectorAll('.jconv-bubble img,.jconv-bubble video,.jconv-bubble audio').forEach(media=>{
-        if(media.dataset.jointLoadIndicatorBound==='1')return;
-        const host=media.closest('.jconv-audio-wrap')||media.parentElement;
-        if(!host)return;
-        media.dataset.jointLoadIndicatorBound='1';
-        host.classList.add('jconv-media-load-host');
-        const indicator=document.createElement('span');
-        indicator.className='jconv-media-loading';
-        indicator.setAttribute('role','status');
-        indicator.setAttribute('aria-label','Media is loading');
-        indicator.innerHTML='<i></i><i></i><i></i>';
-        host.appendChild(indicator);
-        const ready=()=>{
-          if(media.tagName==='IMG')return media.complete&&media.naturalWidth>0;
-          return media.readyState>=2;
-        };
-        const finish=()=>{
-          indicator.remove();
-          host.classList.remove('jconv-media-load-host');
-          media.removeEventListener('load',finish);
-          media.removeEventListener('loadeddata',finish);
-          media.removeEventListener('canplay',finish);
-          media.removeEventListener('error',failed);
-          media.removeEventListener('abort',failed);
-        };
-        const failed=()=>{
-          indicator.classList.add('is-error');
-          indicator.innerHTML='!';
-          indicator.setAttribute('aria-label','Media failed to load');
-        };
-        media.addEventListener('load',finish);
-        media.addEventListener('loadeddata',finish);
-        media.addEventListener('canplay',finish);
-        media.addEventListener('error',failed);
-        media.addEventListener('abort',failed);
-        if(ready())finish();
-      });
-    };
-    scan();
-    if(!target._jointMediaLoadingObserver&&'MutationObserver' in window){
-      const observer=new MutationObserver(scan);
-      observer.observe(target,{childList:true,subtree:true});
-      target._jointMediaLoadingObserver=observer;
-    }
-  }
-  '''
-    init_anchor = "  async function init(){"
-    if text.count(init_anchor) != 1:
-        raise SystemExit("V19 media loading: expected one private-chat init anchor.")
-    text = text.replace(init_anchor, helper + init_anchor, 1)
-
-    lazy_anchor = "  function bindLazyChatMedia(target){"
-    audio_anchor = "  function bindAudioMenus(target){"
-    if text.count(lazy_anchor) != 1:
-        raise SystemExit("V19 media loading: expected one lazy-media binder.")
-    if text.count(audio_anchor) != 1:
-        raise SystemExit("V19 media loading: expected one audio-menu binder.")
-    text = text.replace(lazy_anchor, lazy_anchor + "\n    bindJointMediaLoadingIndicators(target);", 1)
-    text = text.replace(audio_anchor, audio_anchor + "\n    bindJointMediaLoadingIndicators(target);", 1)
-
-    text = CHAT_MEDIA_LOADING_V19_MARKER + "\n" + text
-    path.write_text(text, encoding="utf-8")
-
-
-def patch_v19_conversation_css(path: Path) -> None:
-    text = path.read_text(encoding="utf-8")
-    marker = "<!-- /* JOINT_ANDROID_CHAT_MEDIA_LOADING_CSS_V19 */ -->"
-    if marker in text:
-        return
-    css = r'''<style id="joint-chat-media-loading-v19">
-.jconv-media-load-host{position:relative!important}
-.jconv-media-loading{position:absolute;right:7px;top:7px;z-index:8;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:25px;height:15px;padding:0 5px;border-radius:10px;background:rgba(38,20,70,.72);pointer-events:none}
-.jconv-media-loading i{display:block;width:4px;height:4px;border-radius:50%;background:#fff;opacity:.45;animation:jointMediaDotPulse .9s ease-in-out infinite}
-.jconv-media-loading i:nth-child(2){animation-delay:.15s}
-.jconv-media-loading i:nth-child(3){animation-delay:.3s}
-.jconv-media-loading.is-error{width:15px;min-width:15px;height:15px;padding:0;background:rgba(150,35,45,.9);color:#fff;font-size:11px;font-weight:900;line-height:15px;text-align:center}
-@keyframes jointMediaDotPulse{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
-@media(prefers-reduced-motion:reduce){.jconv-media-loading i{animation:none;opacity:.9}}
-</style>
-'''
-    if "</head>" not in text:
-        raise SystemExit("V19 CSS: conversation.html has no </head> anchor.")
-    text = text.replace("</head>", css + marker + "\n</head>", 1)
-    path.write_text(text, encoding="utf-8")
-
 
 def patch_v16_conversation_css(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
