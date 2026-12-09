@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V14 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V15 */"
 PREVIOUS_MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V10 */"
 
 ANDROID_LONGPRESS_CODE = r'''  let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false;
@@ -255,6 +255,53 @@ def patch_chat_backend(path: Path) -> None:
   }
 """
         text = require_replace(text, old_sticker, new_sticker, "public/private saved-sticker URL resolution")
+        older_preflight = r"""  async function preloadOlderMediaResource(url,kind,timeoutMs=18000){
+    if(!url)return;
+    await new Promise((resolve,reject)=>{
+      let settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);if(error)reject(error);else resolve();};
+      const timer=setTimeout(()=>finish(new Error('Older chat media did not become ready in time.')),timeoutMs);
+      if(kind==='image'){
+        const image=new Image();image.decoding='async';
+        image.onload=async()=>{try{if(image.decode)await image.decode();finish();}catch(error){finish(error);}};
+        image.onerror=()=>finish(new Error('An older chat image could not be decoded.'));
+        image.src=url;if(image.complete&&image.naturalWidth>0){if(image.decode)image.decode().then(()=>finish(),finish);else finish();}
+        return;
+      }
+      const media=document.createElement(kind==='audio'?'audio':'video');media.preload='auto';media.muted=true;media.playsInline=true;
+      media.addEventListener('canplay',()=>finish(),{once:true});
+      media.addEventListener('error',()=>finish(new Error(kind==='audio'?'An older voice note could not be loaded.':'An older video could not be loaded.')),{once:true});
+      media.src=url;try{media.load();}catch(error){finish(error);}
+    });
+  }
+  async function verifyOlderPageMedia(rows,conversationId){
+    const tasks=[];
+    for(const row of rows||[]){
+      if(String(row.conversation_id||conversationId)!==String(conversationId))throw new Error('The conversation changed while preparing older messages.');
+      const body=String(row.body||'');
+      if(body.startsWith('JOINT_CHAT_STICKER::')){
+        let sticker;try{sticker=JSON.parse(body.slice('JOINT_CHAT_STICKER::'.length));}catch(_){throw new Error('An older animated sticker has invalid data.');}
+        const url=await androidStickerMediaUrl(sticker);if(!url)throw new Error('An older sticker media link could not be resolved.');
+        const type=String(sticker.media_type||'').toLowerCase(),isVideo=type.startsWith('video/')||/\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(url);
+        tasks.push({url,kind:isVideo?'video':'image'});const poster=await androidStickerPosterUrl(sticker);if(poster)tasks.push({url:poster,kind:'image'});continue;
+      }
+      const hint=String(row.media_path||row.media_url||'').split('?')[0].toLowerCase();
+      const kind=row.message_type==='audio'?'audio':row.message_type==='video'||/\.(mp4|mov|m4v|ogv|webm)(?:$)/i.test(hint)?'video':row.message_type==='image'||/\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)(?:$)/i.test(hint)?'image':'';
+      if(!kind)continue;const url=await mediaUrl(row);if(!url)throw new Error('An older message media link could not be resolved.');tasks.push({url,kind});
+      if(kind==='video'){const poster=await privateChatThumbnailUrl(row);if(poster)tasks.push({url:poster,kind:'image'});}
+    }
+    for(let offset=0;offset<tasks.length;offset+=4){
+      if(String(activeConversationId)!==String(conversationId))throw new Error('The conversation changed while preparing older messages.');
+      await Promise.all(tasks.slice(offset,offset+4).map(item=>preloadOlderMediaResource(item.url,item.kind)));
+    }
+  }
+"""
+        text = require_replace(text, "  async function loadOlderMessages(){", older_preflight + "  async function loadOlderMessages(){", "atomic older-page media readiness preflight")
+        text = require_replace(
+            text,
+            "await loadMessages();subscribeToConversationMessages();",
+            "await loadMessages();if(hasOlderMessages)loadOlderMessages();subscribeToConversationMessages();",
+            "start one bounded older-page preload when a conversation opens"
+        )
 
         old_lazy = r"""  function bindLazyChatMedia(target){
     const attach=el=>{if(!el||el.src||!el.dataset.src)return;el.src=el.dataset.src;el.removeAttribute('data-src');if(el.tagName==='VIDEO'||el.tagName==='AUDIO')el.load();};
@@ -323,7 +370,7 @@ def patch_chat_backend(path: Path) -> None:
 
         # Smaller history pages prevent long threads from monopolising Android WebView.
         old_page_query = ".order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;const latestRows="
-        new_page_query = ".order('created_at',{ascending:false}).order('id',{ascending:false}).limit(36);if(r.error)throw r.error;const latestRows="
+        new_page_query = ".order('created_at',{ascending:false}).order('id',{ascending:false}).limit(13);if(r.error)throw r.error;const latestRows="
         if old_page_query in text:
             text = require_replace(text, old_page_query, new_page_query, "smaller initial private-chat page")
         elif new_page_query not in text:
@@ -334,7 +381,7 @@ def patch_chat_backend(path: Path) -> None:
         text = require_replace(
             text,
             "const latestRows=(r.data||[]).reverse();window.jointLatestChatRows=latestRows;hasOlderMessages=latestRows.length===35;",
-            "const latestData=r.data||[];const latestRows=latestData.slice(0,35).reverse();window.jointLatestChatRows=latestRows;if(!initialChatPageLoaded){olderHistoryExhausted=latestData.length<=35;initialChatPageLoaded=true;}hasOlderMessages=!olderHistoryExhausted;",
+            "const latestData=r.data||[];const latestRows=latestData.slice(0,12).reverse();window.jointLatestChatRows=latestRows;if(!initialChatPageLoaded){olderHistoryExhausted=latestData.length<=12;initialChatPageLoaded=true;}hasOlderMessages=!olderHistoryExhausted;",
             "Android bounded initial chat page"
         )
         text = require_replace(
@@ -370,38 +417,41 @@ def patch_chat_backend(path: Path) -> None:
     const visibleAnchor=[...target.querySelectorAll('[data-message-id]')].find(node=>{const rect=node.getBoundingClientRect();return rect.bottom>viewport.top+1&&rect.top<viewport.bottom;});
     pendingOlderAnchor=visibleAnchor?{id:String(visibleAnchor.dataset.messageId),top:visibleAnchor.getBoundingClientRect().top-viewport.top}:null;
     loadingOlderMessages=true;
-    const button=target.querySelector('[data-load-older]');
-    if(button){button.disabled=true;button.textContent='Loading older messages…';}
+    const loader=target.querySelector('[data-load-older]');
+    if(loader){loader.hidden=false;loader.classList.add('is-loading');loader.classList.remove('is-error');const label=loader.querySelector('.jconv-older-label');if(label)label.textContent='Preparing older messages';loader.onclick=null;}
     try{
       const r=await client.from('joint_messages').select('*')
         .eq('conversation_id',conversationId)
         .or('created_at.lt.'+cursorTime+',and(created_at.eq.'+cursorTime+',id.lt.'+cursorId+')')
-        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(36);
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(13);
       if(r.error)throw r.error;
       if(activeConversationId!==conversationId)return;
-      const data=r.data||[],page=data.slice(0,35).reverse();
+      const data=r.data||[],page=data.slice(0,12).reverse();
       const known=new Set([...olderMessages,...(window.jointLatestChatRows||[])].filter(Boolean).map(row=>String(row.id)));
       const fresh=page.filter(row=>!known.has(String(row.id)));
-      const hasMore=data.length>35&&fresh.length>0;
+      const hasMore=data.length>12&&fresh.length>0;
       if(!fresh.length){
         olderHistoryExhausted=true;hasOlderMessages=false;pendingOlderMessageIds=[];pendingOlderAnchor=null;lastRenderedSignature='';
         await loadMessages(true);
         return;
       }
-      // Render only this newly fetched page. Existing message cards and their
-      // playing/loaded media remain mounted, so navigation and scroll state
-      // are not disrupted by rebuilding the entire conversation.
+      // Resolve and verify every media item before exposing this batch. A failed
+      // item keeps the whole page off-screen and leaves the cursor unchanged.
+      await verifyOlderPageMedia(fresh,conversationId);
+      if(activeConversationId!==conversationId)return;
+      // Render only this newly fetched page; existing cards remain mounted.
       pendingOlderMessageIds=fresh.map(row=>String(row.id));
       olderMessages=[...fresh,...olderMessages];
       olderHistoryExhausted=!hasMore;hasOlderMessages=hasMore;lastRenderedSignature='';
       await loadMessages(true);
     }catch(e){
       console.warn('Could not load older private-chat messages',e);
-      say('Older messages could not be loaded. Please try again.',true);
+      say('Older messages are not ready yet. The batch was kept hidden; tap the loader to retry.',true);
+      const failedLoader=target.querySelector('[data-load-older]');if(failedLoader){failedLoader.hidden=false;failedLoader.classList.remove('is-loading');failedLoader.classList.add('is-error');const label=failedLoader.querySelector('.jconv-older-label');if(label)label.textContent='Could not prepare messages — tap to retry';failedLoader.onclick=()=>loadOlderMessages();}
     }finally{
       loadingOlderMessages=false;
-      const currentButton=target.querySelector('[data-load-older]');
-      if(currentButton&&currentButton.disabled){currentButton.disabled=false;currentButton.textContent='Load older messages';}
+      const currentLoader=target.querySelector('[data-load-older]');
+      if(currentLoader&&!currentLoader.classList.contains('is-error')){currentLoader.classList.remove('is-loading');currentLoader.hidden=true;}
     }
   }
   function bindAndroidPrivateMediaFallbacks'''
@@ -452,11 +502,11 @@ def patch_chat_backend(path: Path) -> None:
         text = require_replace(
             text,
             "const html=await renderMessagesInChunks(roots,m=>renderOne(m),6);",
-            "const prependOnly=pendingOlderMessageIds.length>0&&!!target.querySelector('[data-message-id]');const renderRows=prependOnly?rows.filter(message=>pendingOlderMessageIds.includes(String(message.id))):roots;const html=await renderMessagesInChunks(renderRows,m=>renderOne(m),6);",
+            "const prependOnly=pendingOlderMessageIds.length>0&&!!target.querySelector('[data-message-id]');const renderRows=prependOnly?rows.filter(message=>pendingOlderMessageIds.includes(String(message.id))):roots;let html=await renderMessagesInChunks(renderRows,m=>renderOne(m),6);if(prependOnly)html=html.replace(/data-src=/g,'src=').replace(/preload=\"none\"/g,'preload=\"auto\"');",
             "incremental older-page message rendering"
         )
         old_render_assignment = "target.innerHTML=(hasOlderMessages?'<button type=\"button\" class=\"jconv-load-older\" data-load-older>Load older messages</button>':'')+(html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>');"
-        new_render_assignment = "if(prependOnly){const holder=document.createElement('div');holder.innerHTML=html;const fragment=document.createDocumentFragment();while(holder.firstChild)fragment.appendChild(holder.firstChild);const firstMessage=target.querySelector('[data-message-id]');if(firstMessage)target.insertBefore(fragment,firstMessage);else target.appendChild(fragment);if(pendingOlderAnchor){const anchor=[...target.querySelectorAll('[data-message-id]')].find(node=>String(node.dataset.messageId)===pendingOlderAnchor.id);if(anchor){const currentTop=anchor.getBoundingClientRect().top-target.getBoundingClientRect().top;target.scrollTop+=currentTop-pendingOlderAnchor.top;}}pendingOlderAnchor=null;}else{target.innerHTML=(hasOlderMessages?'<button type=\"button\" class=\"jconv-load-older\" data-load-older>Load older messages</button>':'')+(html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>');}pendingOlderMessageIds=[];"
+        new_render_assignment = "if(prependOnly){const holder=document.createElement('div');holder.innerHTML=html;const fragment=document.createDocumentFragment();while(holder.firstChild)fragment.appendChild(holder.firstChild);const firstMessage=target.querySelector('[data-message-id]');if(firstMessage)target.insertBefore(fragment,firstMessage);else target.appendChild(fragment);if(pendingOlderAnchor){const anchor=[...target.querySelectorAll('[data-message-id]')].find(node=>String(node.dataset.messageId)===pendingOlderAnchor.id);if(anchor){const currentTop=anchor.getBoundingClientRect().top-target.getBoundingClientRect().top;target.scrollTop+=currentTop-pendingOlderAnchor.top;}}pendingOlderAnchor=null;}else{target.innerHTML=(hasOlderMessages?'<div class=\"jconv-older-loader\" data-load-older role=\"status\" aria-live=\"polite\" hidden><span class=\"jconv-older-dots\"><i></i><i></i><i></i></span><span class=\"jconv-older-label\">Preparing older messages</span></div>':'')+(html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>');}pendingOlderMessageIds=[];"
         if old_render_assignment not in text:
             raise SystemExit("incremental older-page rendering: could not identify the chat DOM replacement safely.")
         text = require_replace(text, old_render_assignment, new_render_assignment, "incremental older-page DOM insertion")
@@ -469,13 +519,13 @@ def patch_chat_backend(path: Path) -> None:
         text = require_replace(
             text,
             "const olderButton=target.querySelector('[data-load-older]');if(olderButton)olderButton.onclick=loadOlderMessages;",
-            "const olderButton=target.querySelector('[data-load-older]');if(olderButton){if(hasOlderMessages)olderButton.onclick=loadOlderMessages;else olderButton.remove();}",
+            "const olderButton=target.querySelector('[data-load-older]');if(olderButton){if(!hasOlderMessages)olderButton.remove();else{olderButton.hidden=!loadingOlderMessages&&!olderButton.classList.contains('is-error');if(target.dataset.jointOlderScrollBound!=='1'){target.dataset.jointOlderScrollBound='1';let armed=false;target.addEventListener('scroll',()=>{if(target.scrollTop>220)armed=true;else if(armed&&target.scrollTop<90){armed=false;loadOlderMessages();}},{passive:true});}}}",
             "remove the older button after the final page"
         )
         text = require_replace(
             text,
             "catch(e){console.error(e);say('Messages could not be refreshed: '+String(e?.message||e)+' (check private-chat tables and permissions).',true);}",
-            "catch(e){pendingOlderMessageIds=[];pendingOlderAnchor=null;console.error(e);say('Messages could not be refreshed: '+String(e?.message||e)+' (check private-chat tables and permissions).',true);}",
+            "catch(e){if(pendingOlderMessageIds.length){const failedIds=new Set(pendingOlderMessageIds);olderMessages=olderMessages.filter(row=>!failedIds.has(String(row.id)));hasOlderMessages=true;olderHistoryExhausted=false;}pendingOlderMessageIds=[];pendingOlderAnchor=null;console.error(e);say('Messages could not be refreshed: '+String(e?.message||e)+' (check private-chat tables and permissions).',true);}",
             "clear pending older-page state after render errors"
         )
         text = require_replace(
@@ -628,6 +678,54 @@ def patch_chat_backend(path: Path) -> None:
     const bucketName=String(sticker?.thumbnail_bucket||'joint-chat-media');
     try{return await signedStorageUrl(bucketName,path,'joint-sticker-thumbnail');}
     catch(error){console.warn('JOINT Android sticker thumbnail could not be resolved.',error);return '';}
+  }
+  async function preloadOlderMediaResource(url,kind,timeoutMs=18000){
+    if(!url)return;
+    await new Promise((resolve,reject)=>{
+      let settled=false;const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);if(error)reject(error);else resolve();};
+      const timer=setTimeout(()=>finish(new Error('Older chat media did not become ready in time.')),timeoutMs);
+      if(kind==='image'){
+        const image=new Image();image.decoding='async';
+        image.onload=async()=>{try{if(image.decode)await image.decode();finish();}catch(error){finish(error);}};
+        image.onerror=()=>finish(new Error('An older chat image could not be decoded.'));
+        image.src=url;if(image.complete&&image.naturalWidth>0){if(image.decode)image.decode().then(()=>finish(),finish);else finish();}
+        return;
+      }
+      const media=document.createElement(kind==='audio'?'audio':'video');
+      media.preload='auto';media.muted=true;media.playsInline=true;
+      media.addEventListener('canplay',()=>finish(),{once:true});
+      media.addEventListener('error',()=>finish(new Error(kind==='audio'?'An older voice note could not be loaded.':'An older video could not be loaded.')),{once:true});
+      media.src=url;try{media.load();}catch(error){finish(error);}
+    });
+  }
+  async function verifyOlderPageMedia(rows,conversationId){
+    const tasks=[];
+    for(const row of rows||[]){
+      if(String(row.conversation_id||conversationId)!==String(conversationId))throw new Error('The conversation changed while preparing older messages.');
+      const body=String(row.body||'');
+      if(body.startsWith('JOINT_CHAT_STICKER::')){
+        let sticker;try{sticker=JSON.parse(body.slice('JOINT_CHAT_STICKER::'.length));}catch(_){throw new Error('An older animated sticker has invalid data.');}
+        const url=await androidStickerMediaUrl(sticker);
+        if(!url)throw new Error('An older sticker media link could not be resolved.');
+        const type=String(sticker.media_type||'').toLowerCase();
+        const isVideo=type.startsWith('video/')||/\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(url);
+        tasks.push({url,kind:isVideo?'video':'image'});
+        const poster=await androidStickerPosterUrl(sticker);if(poster)tasks.push({url:poster,kind:'image'});
+        continue;
+      }
+      const hint=String(row.media_path||row.media_url||'').split('?')[0].toLowerCase();
+      const kind=row.message_type==='audio'?'audio':row.message_type==='video'||/\.(mp4|mov|m4v|ogv|webm)(?:$)/i.test(hint)?'video':row.message_type==='image'||/\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)(?:$)/i.test(hint)?'image':'';
+      if(!kind)continue;
+      const url=await mediaUrl(row);if(!url)throw new Error('An older message media link could not be resolved.');
+      tasks.push({url,kind});
+      if(kind==='video'){const poster=await privateChatThumbnailUrl(row);if(poster)tasks.push({url:poster,kind:'image'});}
+    }
+    // Keep Android WebView network/decode pressure bounded. A page is published
+    // only after every image is decoded and every audio/video can begin playback.
+    for(let offset=0;offset<tasks.length;offset+=4){
+      if(String(activeConversationId)!==String(conversationId))throw new Error('The conversation changed while preparing older messages.');
+      await Promise.all(tasks.slice(offset,offset+4).map(item=>preloadOlderMediaResource(item.url,item.kind)));
+    }
   }
   async function renderMessagesInChunks(items,renderer,chunkSize=8){
     const rendered=[];
@@ -1045,7 +1143,7 @@ def patch_conversation_html(path: Path) -> None:
     if previous_html_marker in text:
         text = text.replace(previous_html_marker, "<!-- " + MARKER + " -->", 1)
         old_css = ".jconv-media-load-failed{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:min(100%,320px);min-height:88px;padding:14px;border:1px dashed #c9bfd9;border-radius:12px;background:#f5f0fb;color:#665b75;text-align:center;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}"
-        new_css = ".jconv-media-load-failed{display:flex;align-items:center;justify-content:center;gap:12px;flex:1 1 100%;box-sizing:border-box;width:100%;min-width:0;min-height:76px;padding:14px;border:1px dashed #c9bfd9;border-radius:12px;background:#f5f0fb;color:#665b75;text-align:center;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere;word-break:normal}.jconv-media-retry{flex:0 0 auto;border:0;border-radius:10px;padding:10px 16px;background:#6336c7;color:#fff;font:700 14px system-ui,sans-serif}.jconv-audio-wrap,.jconv-video-wrap{box-sizing:border-box;min-width:0;max-width:100%;width:100%}.jconv-load-older{position:sticky;top:6px;z-index:30;display:block;width:max-content;max-width:calc(100% - 20px);margin:6px auto 12px;padding:7px 13px;border:1px solid #d9c8f4;border-radius:999px;background:#f1e8ff;color:#5930ad;font:700 12px system-ui,sans-serif;box-shadow:0 2px 8px rgba(35,18,58,.10)}"
+        new_css = ".jconv-media-load-failed{display:flex;align-items:center;justify-content:center;gap:12px;flex:1 1 100%;box-sizing:border-box;width:100%;min-width:0;min-height:76px;padding:14px;border:1px dashed #c9bfd9;border-radius:12px;background:#f5f0fb;color:#665b75;text-align:center;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere;word-break:normal}.jconv-media-retry{flex:0 0 auto;border:0;border-radius:10px;padding:10px 16px;background:#6336c7;color:#fff;font:700 14px system-ui,sans-serif}.jconv-audio-wrap,.jconv-video-wrap{box-sizing:border-box;min-width:0;max-width:100%;width:100%}.jconv-load-older{position:sticky;top:6px;z-index:30;display:block;width:max-content;max-width:calc(100% - 20px);margin:6px auto 12px;padding:7px 13px;border:1px solid #d9c8f4;border-radius:999px;background:#f1e8ff;color:#5930ad;font:700 12px system-ui,sans-serif;box-shadow:0 2px 8px rgba(35,18,58,.10)}.jconv-older-loader{position:sticky;top:5px;z-index:35;width:max-content;max-width:calc(100% - 24px);margin:7px auto;padding:8px 14px;border:1px solid #ddcef5;border-radius:999px;background:rgba(244,235,255,.97);color:#5630ad;box-shadow:0 3px 12px rgba(45,24,75,.13);display:flex;align-items:center;justify-content:center;gap:9px;font:700 12px/1.2 system-ui,sans-serif}.jconv-older-loader[hidden]{display:none!important}.jconv-older-dots{display:inline-flex;align-items:center;gap:4px;height:12px}.jconv-older-dots i{display:block;width:6px;height:6px;border-radius:50%;background:#6336c7;animation:jconv-older-dot-bounce .85s infinite ease-in-out}.jconv-older-dots i:nth-child(2){animation-delay:.14s}.jconv-older-dots i:nth-child(3){animation-delay:.28s}.jconv-older-loader:not(.is-loading) .jconv-older-dots i{animation:none;opacity:.45}.jconv-older-loader.is-error{border-color:#e5b9c0;color:#9b2638}.jconv-older-loader.is-error .jconv-older-dots i{background:#9b2638;animation:none}@keyframes jconv-older-dot-bounce{0%,60%,100%{transform:translateY(0);opacity:.55}30%{transform:translateY(-4px);opacity:1}}"
         if old_css in text:
             text = require_replace(text, old_css, new_css, "private chat media fallback and load-more layout")
         elif ".jconv-load-older{position:sticky" not in text:
