@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V13 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V14 */"
 PREVIOUS_MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V10 */"
 
 ANDROID_LONGPRESS_CODE = r'''  let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false;
@@ -340,13 +340,13 @@ def patch_chat_backend(path: Path) -> None:
         text = require_replace(
             text,
             "olderMessages=[],hasOlderMessages=false,loadingOlderMessages=false,activeReplyToId=null",
-            "olderMessages=[],hasOlderMessages=false,olderHistoryExhausted=false,initialChatPageLoaded=false,loadingOlderMessages=false,activeReplyToId=null",
+            "olderMessages=[],hasOlderMessages=false,olderHistoryExhausted=false,initialChatPageLoaded=false,pendingOlderMessageIds=[],pendingOlderAnchor=null,loadingOlderMessages=false,activeReplyToId=null",
             "Android older-history exhaustion state"
         )
         text = require_replace(
             text,
             "olderMessages=[];hasOlderMessages=false;signedMediaUrlCache.clear()",
-            "olderMessages=[];hasOlderMessages=false;olderHistoryExhausted=false;initialChatPageLoaded=false;signedMediaUrlCache.clear()",
+            "olderMessages=[];hasOlderMessages=false;olderHistoryExhausted=false;initialChatPageLoaded=false;pendingOlderMessageIds=[];pendingOlderAnchor=null;signedMediaUrlCache.clear()",
             "Android conversation pagination reset"
         )
         text = require_replace(
@@ -366,10 +366,12 @@ def patch_chat_backend(path: Path) -> None:
     if(!oldest)return;
     const cursorTime=String(oldest.created_at||''),cursorId=String(oldest.id||'');
     if(!cursorTime||!cursorId)return;
+    const viewport=target.getBoundingClientRect();
+    const visibleAnchor=[...target.querySelectorAll('[data-message-id]')].find(node=>{const rect=node.getBoundingClientRect();return rect.bottom>viewport.top+1&&rect.top<viewport.bottom;});
+    pendingOlderAnchor=visibleAnchor?{id:String(visibleAnchor.dataset.messageId),top:visibleAnchor.getBoundingClientRect().top-viewport.top}:null;
     loadingOlderMessages=true;
     const button=target.querySelector('[data-load-older]');
     if(button){button.disabled=true;button.textContent='Loading older messages…';}
-    const priorHeight=target.scrollHeight,priorTop=target.scrollTop;
     try{
       const r=await client.from('joint_messages').select('*')
         .eq('conversation_id',conversationId)
@@ -382,14 +384,17 @@ def patch_chat_backend(path: Path) -> None:
       const fresh=page.filter(row=>!known.has(String(row.id)));
       const hasMore=data.length>35&&fresh.length>0;
       if(!fresh.length){
-        olderHistoryExhausted=true;hasOlderMessages=false;lastRenderedSignature='';
+        olderHistoryExhausted=true;hasOlderMessages=false;pendingOlderMessageIds=[];pendingOlderAnchor=null;lastRenderedSignature='';
         await loadMessages(true);
         return;
       }
+      // Render only this newly fetched page. Existing message cards and their
+      // playing/loaded media remain mounted, so navigation and scroll state
+      // are not disrupted by rebuilding the entire conversation.
+      pendingOlderMessageIds=fresh.map(row=>String(row.id));
       olderMessages=[...fresh,...olderMessages];
       olderHistoryExhausted=!hasMore;hasOlderMessages=hasMore;lastRenderedSignature='';
       await loadMessages(true);
-      requestAnimationFrame(()=>{if(target.isConnected)target.scrollTop=Math.max(0,priorTop+(target.scrollHeight-priorHeight));});
     }catch(e){
       console.warn('Could not load older private-chat messages',e);
       say('Older messages could not be loaded. Please try again.',true);
@@ -442,6 +447,80 @@ def patch_chat_backend(path: Path) -> None:
         text, fallback_count = fallback_pattern.subn(fallback_replacement, text, count=1)
         if fallback_count != 1:
             raise SystemExit("private chat media recovery: expected exactly one media fallback helper.")
+        # Older-page loading must prepend only the newly fetched cards. Rebuilding
+        # every card re-requests images/videos/stickers and can freeze Android WebView.
+        text = require_replace(
+            text,
+            "const html=await renderMessagesInChunks(roots,m=>renderOne(m),6);",
+            "const prependOnly=pendingOlderMessageIds.length>0&&!!target.querySelector('[data-message-id]');const renderRows=prependOnly?rows.filter(message=>pendingOlderMessageIds.includes(String(message.id))):roots;const html=await renderMessagesInChunks(renderRows,m=>renderOne(m),6);",
+            "incremental older-page message rendering"
+        )
+        old_render_assignment = "target.innerHTML=(hasOlderMessages?'<button type=\"button\" class=\"jconv-load-older\" data-load-older>Load older messages</button>':'')+(html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>');"
+        new_render_assignment = "if(prependOnly){const holder=document.createElement('div');holder.innerHTML=html;const fragment=document.createDocumentFragment();while(holder.firstChild)fragment.appendChild(holder.firstChild);const firstMessage=target.querySelector('[data-message-id]');if(firstMessage)target.insertBefore(fragment,firstMessage);else target.appendChild(fragment);if(pendingOlderAnchor){const anchor=[...target.querySelectorAll('[data-message-id]')].find(node=>String(node.dataset.messageId)===pendingOlderAnchor.id);if(anchor){const currentTop=anchor.getBoundingClientRect().top-target.getBoundingClientRect().top;target.scrollTop+=currentTop-pendingOlderAnchor.top;}}pendingOlderAnchor=null;}else{target.innerHTML=(hasOlderMessages?'<button type=\"button\" class=\"jconv-load-older\" data-load-older>Load older messages</button>':'')+(html||'<p class=\"jconv-status\">No messages yet. Say hello to start the conversation.</p>');}pendingOlderMessageIds=[];"
+        if old_render_assignment not in text:
+            raise SystemExit("incremental older-page rendering: could not identify the chat DOM replacement safely.")
+        text = require_replace(text, old_render_assignment, new_render_assignment, "incremental older-page DOM insertion")
+        text = require_replace(
+            text,
+            "if([...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}",
+            "if(!pendingOlderMessageIds.length&&[...target.querySelectorAll('video,audio')].some(media=>!media.paused&&!media.ended)){refreshMessagesAfterLoad=true;return;}",
+            "keep older-page loading independent of active media playback"
+        )
+        text = require_replace(
+            text,
+            "const olderButton=target.querySelector('[data-load-older]');if(olderButton)olderButton.onclick=loadOlderMessages;",
+            "const olderButton=target.querySelector('[data-load-older]');if(olderButton){if(hasOlderMessages)olderButton.onclick=loadOlderMessages;else olderButton.remove();}",
+            "remove the older button after the final page"
+        )
+        text = require_replace(
+            text,
+            "catch(e){console.error(e);say('Messages could not be refreshed: '+String(e?.message||e)+' (check private-chat tables and permissions).',true);}",
+            "catch(e){pendingOlderMessageIds=[];pendingOlderAnchor=null;console.error(e);say('Messages could not be refreshed: '+String(e?.message||e)+' (check private-chat tables and permissions).',true);}",
+            "clear pending older-page state after render errors"
+        )
+        text = require_replace(
+            text,
+            "if(scrollMessagesToBottom||(near&&rows.length>oldCount))target.scrollTop=target.scrollHeight;",
+            "if(!prependOnly&&(scrollMessagesToBottom||(near&&rows.length>oldCount)))target.scrollTop=target.scrollHeight;",
+            "prevent older-page loads from jumping to conversation end"
+        )
+        # Bind each newly inserted media/control once; older cards stay intact.
+        text = require_replace(
+            text,
+            "target.querySelectorAll('[data-chat-media-open]').forEach(el=>{\n      const open=",
+            "target.querySelectorAll('[data-chat-media-open]').forEach(el=>{\n      if(el.dataset.jointViewerBound==='1')return;el.dataset.jointViewerBound='1';\n      const open=",
+            "idempotent chat media viewer bindings"
+        )
+        text = require_replace(
+            text,
+            "target.querySelectorAll('.jconv-video-expand').forEach(button=>button.addEventListener('click',()=>openPrivateChatMediaViewer(button.dataset.chatMediaSrc,'video')));",
+            "target.querySelectorAll('.jconv-video-expand').forEach(button=>{if(button.dataset.jointViewerBound==='1')return;button.dataset.jointViewerBound='1';button.addEventListener('click',()=>openPrivateChatMediaViewer(button.dataset.chatMediaSrc,'video'));});",
+            "idempotent video expand bindings"
+        )
+        text = require_replace(
+            text,
+            "const media=[...target.querySelectorAll('video[data-src],audio[data-src]')];",
+            "const media=[...target.querySelectorAll('video[data-src],audio[data-src]')].filter(el=>el.dataset.jointMediaObserved!=='1');media.forEach(el=>el.dataset.jointMediaObserved='1');",
+            "avoid duplicate observers for existing chat media"
+        )
+        text = require_replace(
+            text,
+            "target.querySelectorAll('[data-audio-play]').forEach(button=>{const audio=",
+            "target.querySelectorAll('[data-audio-play]').forEach(button=>{if(button.dataset.jointAudioBound==='1')return;button.dataset.jointAudioBound='1';const audio=",
+            "idempotent voice-note controls"
+        )
+        text = require_replace(
+            text,
+            "target.querySelectorAll('[data-audio-progress]').forEach(range=>{const audio=",
+            "target.querySelectorAll('[data-audio-progress]').forEach(range=>{if(range.dataset.jointAudioBound==='1')return;range.dataset.jointAudioBound='1';const audio=",
+            "idempotent voice-note progress controls"
+        )
+        text = require_replace(
+            text,
+            "target.querySelectorAll('[data-audio-seek]').forEach(range=>{const id=",
+            "target.querySelectorAll('[data-audio-seek]').forEach(range=>{if(range.dataset.jointAudioBound==='1')return;range.dataset.jointAudioBound='1';const id=",
+            "idempotent voice-note seek controls"
+        )
         text = text.replace(PREVIOUS_MARKER, MARKER, 1)
         path.write_text(text, encoding="utf-8")
         return
