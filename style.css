@@ -116,3 +116,8 @@ html {
 .comment p,.mp-comment p{line-height:1.4!important}
 .comment-replies,.room-inline-replies{gap:4px!important}
 .comment-form[hidden],.mp-comment-form[hidden]{display:none!important}
+
+
+/* JOINT profile-photo rings and compact social comments */
+.joint-own-post-avatar img,.joint-post-head img,.mp-post img,.mp-hero img,
+.comment-person img,.mp-comment img {border:3px solid #fff!important;outline:2px solid #a98ae8!important;box-shadow:0 1px 5px #6938d133!important;border-radius:50%!important;box-sizing:border-box!important}
