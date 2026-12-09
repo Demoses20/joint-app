@@ -340,6 +340,7 @@
       card.append(head);
       if (post.content) { const body = document.createElement('p'); body.className = 'mp-post-text'; body.textContent = post.content; card.append(body); }
       appendPostLinkButtons(card, post.content || '', post.id);
+      const postMediaNodes = [];
       parseMedia(post.media_urls).forEach(item => {
         const url = mediaUrl(item); if (!url) return;
         let media;
@@ -347,6 +348,7 @@
         else { media = document.createElement('img'); media.loading = 'lazy'; media.alt = 'Photo shared in this post'; }
         media.className = 'mp-media'; media.src = url;
         media.onerror = () => { const err = document.createElement('p'); err.className = 'mp-media-error'; err.textContent = 'This media could not be displayed. It may be private or unavailable.'; media.replaceWith(err); };
+        postMediaNodes.push(media);
         card.append(media);
       });
       const actions = document.createElement('div'); actions.className = 'actions mp-post-actions';
@@ -357,7 +359,53 @@
       const saveBtn = makeAction('bookmark', 'Save post', '0');
       const viewsBtn = makeAction('views', 'Unique views', '0'); viewsBtn.disabled = true;
       const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow'); followBtn.dataset.action = 'follow'; if (profile.id === me.id) followBtn.disabled = true;
-      actions.append(); card.append(actions);
+      actions.append();
+      const hasVideoMedia = postMediaNodes.some(node => node.tagName === 'VIDEO');
+      if (hasVideoMedia) {
+        // Match the personal-profile media stage: full-bleed video with identity,
+        // caption toggle and transparent engagement controls layered over the media.
+        const mediaStage = document.createElement('div');
+        mediaStage.className = 'mp-own-media-stage';
+        mediaStage.setAttribute('data-post-media-stage', post.id);
+
+        const topOverlay = document.createElement('div');
+        topOverlay.className = 'mp-own-media-top';
+        const captionToggle = document.createElement('button');
+        captionToggle.type = 'button';
+        captionToggle.className = 'mp-own-media-caption-toggle';
+        captionToggle.textContent = '<>';
+        captionToggle.setAttribute('aria-label', 'Show post caption');
+        captionToggle.setAttribute('aria-expanded', 'false');
+
+        const caption = document.createElement('div');
+        caption.className = 'mp-own-media-caption';
+        caption.hidden = true;
+        caption.textContent = post.content || 'No caption';
+        const postLinks = card.querySelector('.post-link-buttons');
+        if (postLinks) caption.appendChild(postLinks);
+        captionToggle.addEventListener('click', () => {
+          caption.hidden = !caption.hidden;
+          captionToggle.setAttribute('aria-expanded', String(!caption.hidden));
+        });
+
+        // Remove the normal card-flow copies before moving their nodes into the
+        // media stage. The existing handlers stay attached to the same nodes.
+        head.remove();
+        const postText = card.querySelector('.mp-post-text');
+        if (postText) postText.remove();
+        if (postLinks && postLinks.parentNode === card) postLinks.remove();
+        postMediaNodes.forEach(node => node.remove());
+
+        topOverlay.append(head, captionToggle);
+        mediaStage.append(...postMediaNodes, topOverlay, caption);
+        const bottomOverlay = document.createElement('div');
+        bottomOverlay.className = 'mp-own-media-bottom';
+        bottomOverlay.appendChild(actions);
+        mediaStage.appendChild(bottomOverlay);
+        card.appendChild(mediaStage);
+      } else {
+        card.append(actions);
+      }
       const commentPanel = document.createElement('section'); commentPanel.className = 'mp-comment-panel'; commentPanel.hidden = true; commentPanel.style.cssText='display:none;flex-direction:column;max-height:none;min-height:0;overflow:visible;width:100%;box-sizing:border-box';
       const commentList = document.createElement('div'); commentList.style.cssText='display:flex;flex:1 1 auto;flex-direction:column;align-items:stretch;gap:7px;min-height:50px;max-height:52vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 2px 8px;scroll-padding-top:10px;width:100%;box-sizing:border-box'; commentList.className = 'mp-comment-list';
       // The main comment list and composer remain in normal document flow,
