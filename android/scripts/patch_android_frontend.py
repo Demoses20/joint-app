@@ -1449,12 +1449,13 @@ def main():
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
+    patch_v17_private_chat_voice(assets / "chat-backend.js")
     patch_private_chat_video_viewer(assets / "chat-backend.js")
     patch_conversation_html(assets / "conversation.html")
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only JOINT compatibility patches to packaged assets.")
+    print("Applied Android-only JOINT V17 private voice-note verification patch and retained V16 compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -1723,6 +1724,129 @@ def patch_v16_chat_stability(path: Path) -> None:
     text = text.replace(MARKER, V16_CHAT_MARKER, 1)
     path.write_text(text, encoding="utf-8")
 
+
+
+VOICE_V17_MARKER = "/* JOINT_ANDROID_CHAT_VOICE_V17 */"
+
+def patch_v17_private_chat_voice(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    if VOICE_V17_MARKER in text:
+        return
+
+    # Select an audio container/codec explicitly instead of relying on the
+    # Android WebView's implicit MediaRecorder default. Keep a closure-bound
+    # recorder reference so stop/final-data events cannot read a stale global.
+    old_recorder = "recorder=new MediaRecorder(voiceRecordingStream);voiceChunks=[];recorder.ondataavailable=e=>{if(e.data.size)voiceChunks.push(e.data);};recorder.onstop=()=>{voiceRecordingStream?.getTracks().forEach(t=>t.stop());voiceRecordingStream=null;voicePreviewBlob=new Blob(voiceChunks,{type:recorder?.mimeType||'audio/webm'});"
+    new_recorder = r'''const preferredVoiceMimes=['audio/webm;codecs=opus','audio/webm','audio/mp4'];
+      let selectedVoiceMime='';
+      try{selectedVoiceMime=preferredVoiceMimes.find(type=>MediaRecorder.isTypeSupported?.(type))||'';}catch(_){selectedVoiceMime='';}
+      const activeVoiceRecorder=selectedVoiceMime?new MediaRecorder(voiceRecordingStream,{mimeType:selectedVoiceMime}):new MediaRecorder(voiceRecordingStream);
+      recorder=activeVoiceRecorder;voiceChunks=[];
+      activeVoiceRecorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data);};
+      activeVoiceRecorder.onerror=e=>{console.error('JOINT private voice recorder error:',e);say('Voice recording encountered an error. Try recording again.',true);};
+      activeVoiceRecorder.onstop=()=>{voiceRecordingStream?.getTracks().forEach(t=>t.stop());voiceRecordingStream=null;const actualVoiceMime=activeVoiceRecorder.mimeType||voiceChunks.find(chunk=>chunk.type)?.type||'audio/webm';voicePreviewBlob=new Blob(voiceChunks,{type:actualVoiceMime});'''
+    if text.count(old_recorder) != 1:
+        raise SystemExit(f"V17 voice recorder: expected one main recorder setup, found {text.count(old_recorder)}.")
+    text = text.replace(old_recorder, new_recorder, 1)
+    old_start = "recorder.start();$('jconv-record-voice').hidden=false;"
+    new_start = "activeVoiceRecorder.start(250);$('jconv-record-voice').hidden=false;"
+    if text.count(old_start) != 1:
+        raise SystemExit(f"V17 voice recorder start: expected one main recorder start, found {text.count(old_start)}.")
+    text = text.replace(old_start, new_start, 1)
+
+    # Validate both the captured Blob and its uploaded Storage object before
+    # inserting a database message. A broken/unsupported recording therefore
+    # cannot appear as a sent-but-unplayable chat bubble.
+    send_pattern = re.compile(r"  async function sendRecordedVoice\(\)\{.*?(?=\n  function stopVoice)", re.S)
+    matches = list(send_pattern.finditer(text))
+    if len(matches) != 1:
+        raise SystemExit(f"V17 voice send: expected one sendRecordedVoice function, found {len(matches)}.")
+    replacement = r'''  async function verifyPrivateVoiceSource(source,label='Voice note',timeoutMs=15000){
+    if(!source)throw new Error(label+' has no playable media URL.');
+    const audio=document.createElement('audio');
+    audio.preload='auto';audio.muted=true;audio.playsInline=true;
+    return await new Promise((resolve,reject)=>{
+      let settled=false,timer=null;
+      const cleanup=()=>{
+        clearTimeout(timer);
+        audio.removeEventListener('canplay',ready);
+        audio.removeEventListener('loadeddata',ready);
+        audio.removeEventListener('error',failed);
+        audio.removeEventListener('abort',failed);
+        audio.removeEventListener('stalled',stalled);
+        try{audio.pause();audio.removeAttribute('src');audio.load();}catch(_){}
+      };
+      const finish=(error)=>{if(settled)return;settled=true;cleanup();error?reject(error):resolve(true);};
+      const ready=()=>{if(audio.readyState>=2)finish();};
+      const failed=()=>{const code=audio.error?.code||0;finish(new Error(label+' could not be decoded by this device (audio error '+code+'). The recording was not sent.'));};
+      const stalled=()=>{if(audio.error)failed();};
+      audio.addEventListener('canplay',ready);
+      audio.addEventListener('loadeddata',ready);
+      audio.addEventListener('error',failed);
+      audio.addEventListener('abort',failed);
+      audio.addEventListener('stalled',stalled);
+      timer=setTimeout(()=>finish(new Error(label+' did not become playable before the check timed out. Check your connection and try again.')),timeoutMs);
+      audio.src=source;
+      try{audio.load();}catch(error){finish(error);}
+    });
+  }
+  async function sendRecordedVoice(){
+    if(!voicePreviewBlob)return;
+    const button=$('jconv-send-voice');if(button.disabled)return;button.disabled=true;
+    let uploadedPath=null,pendingId=null,pendingAudioUrl='',chatPreviewUrl='',inserted=false;
+    try{
+      if(!activeConversationId||!user?.id)throw new Error('Open a chat before sending.');
+      const blob=voicePreviewBlob;
+      if(!blob.size)throw new Error('The recording is empty. Please record again.');
+      const mime=String(blob.type||'audio/webm').toLowerCase();
+      const ext=mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm';
+      const file=new File([blob],`voice-note.${ext}`,{type:mime});
+      pendingAudioUrl=URL.createObjectURL(blob);
+      say('Checking voice note…');
+      await verifyPrivateVoiceSource(pendingAudioUrl,'Your recorded voice note');
+
+      uploadedPath=`private/${activeConversationId}/${user.id}/${crypto.randomUUID()}.${ext}`;
+      say('Uploading voice note…');
+      const upload=await withTimeout(client.storage.from('joint-chat-media').upload(uploadedPath,file,{contentType:mime,upsert:false}),45000);
+      if(upload.error)throw upload.error;
+
+      say('Verifying uploaded voice note…');
+      const signed=await withTimeout(client.storage.from('joint-chat-media').createSignedUrl(uploadedPath,900),12000);
+      if(signed.error)throw signed.error;
+      const remoteUrl=signed.data?.signedUrl||'';
+      if(!remoteUrl)throw new Error('The uploaded voice note did not receive a playable link. It was not sent.');
+      await verifyPrivateVoiceSource(remoteUrl,'The uploaded voice note');
+
+      pendingId='pending-'+crypto.randomUUID();
+      chatPreviewUrl=URL.createObjectURL(blob);
+      appendOptimisticMessage({body:'Voice note',message_type:'audio',media_preview_url:pendingAudioUrl},pendingId);
+      const ok=await insertMessage({body:'Voice note',message_type:'audio',media_path:uploadedPath,media_preview_url:chatPreviewUrl,pending_message_id:pendingId,reply_to_message_id:activeReplyToId});
+      if(!ok)throw new Error('The voice note could not be saved to this conversation. Your recording is still available.');
+      inserted=true;
+      if(pendingAudioUrl){URL.revokeObjectURL(pendingAudioUrl);pendingAudioUrl='';}
+      setTimeout(()=>{try{URL.revokeObjectURL(chatPreviewUrl);}catch(_){}},120000);
+      voicePreviewBlob=null;voiceChunks=[];
+      if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);voicePreviewUrl='';
+      const preview=$('jconv-voice-preview');if(preview){preview.pause();preview.removeAttribute('src');preview.hidden=true;}
+      $('jconv-send-voice').hidden=true;$('jconv-cancel-voice').hidden=true;
+      $('jconv-record-voice').hidden=false;$('jconv-record-voice').disabled=false;$('jconv-record-voice').textContent='🎙️ Voice note';
+      clearActiveReplyTarget();say('Voice note sent and verified.');
+    }catch(error){
+      console.error('JOINT private voice note send/verification failed:',error);
+      if(pendingId&&!inserted)$('jconv-messages')?.querySelector('[data-message-id="'+CSS.escape(pendingId)+'"]')?.remove();
+      if(pendingAudioUrl)try{URL.revokeObjectURL(pendingAudioUrl);}catch(_){}
+      if(chatPreviewUrl)try{URL.revokeObjectURL(chatPreviewUrl);}catch(_){}
+      if(uploadedPath&&!inserted){try{await withTimeout(client.storage.from('joint-chat-media').remove([uploadedPath]),10000);}catch(cleanupError){console.warn('JOINT failed to clean up an unverified voice upload:',cleanupError);}}
+      say((error?.message||'Voice note could not be verified.')+' Your recording is still available; you can retry without recording again.',true);
+    }finally{button.disabled=false;}
+  }
+'''
+    text = text[:matches[0].start()] + replacement + text[matches[0].end():]
+    if MARKER in text:
+        text = text.replace(MARKER, MARKER + "\n" + VOICE_V17_MARKER, 1)
+    else:
+        text = VOICE_V17_MARKER + "\n" + text
+    path.write_text(text, encoding="utf-8")
 
 def patch_v16_conversation_css(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
