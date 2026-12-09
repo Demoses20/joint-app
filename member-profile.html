@@ -302,6 +302,82 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 @media(min-width:701px){.mp-comment-panel.mp-comment-sheet-open{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(680px,94vw)!important;border-radius:22px 22px 0 0!important}}
 </style>
 
+
+<style id="joint-member-profile-engagement-fix">
+/* Keep member video identity on one horizontal line. */
+.mp-own-media-stage>.mp-own-media-top{
+  position:absolute!important;top:0!important;left:0!important;right:0!important;
+  z-index:40!important;display:flex!important;flex-direction:row!important;
+  flex-wrap:nowrap!important;align-items:center!important;gap:10px!important;
+  width:100%!important;min-width:0!important;box-sizing:border-box!important;
+  pointer-events:none!important;
+}
+.mp-own-media-stage .mp-post-head{display:contents!important}
+.mp-own-media-stage .mp-post-identity{display:contents!important}
+.mp-own-media-stage .mp-post-avatar{
+  order:1!important;display:inline-flex!important;flex:0 0 34px!important;
+  width:34px!important;height:34px!important;min-width:34px!important;
+}
+.mp-own-media-stage .mp-post-author{
+  order:2!important;display:inline-flex!important;flex:0 0 auto!important;
+  width:max-content!important;max-width:none!important;white-space:nowrap!important;
+  word-break:keep-all!important;overflow-wrap:normal!important;writing-mode:horizontal-tb!important;
+}
+.mp-own-media-stage .mp-post-report-wrap{order:4!important;margin-left:auto!important;flex:0 0 auto!important}
+.mp-own-media-stage .mp-own-media-caption-toggle{order:3!important;flex:0 0 auto!important}
+.mp-own-media-stage .mp-post-report-wrap,
+.mp-own-media-stage .mp-own-media-caption-toggle{pointer-events:auto!important}
+/* The six engagement actions must remain visible over the lower edge of the video. */
+.mp-own-media-stage>.mp-own-media-bottom{
+  position:absolute!important;left:0!important;right:0!important;bottom:0!important;
+  z-index:35!important;display:block!important;visibility:visible!important;
+  opacity:1!important;pointer-events:none!important;
+  padding:7px 8px max(10px,env(safe-area-inset-bottom))!important;
+  box-sizing:border-box!important;background:transparent!important;
+}
+.mp-own-media-bottom .mp-post-actions{
+  display:grid!important;visibility:visible!important;opacity:1!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:3px!important;
+  width:100%!important;margin:0!important;padding:0!important;border:0!important;
+  background:transparent!important;pointer-events:none!important;
+}
+.mp-own-media-bottom .mp-post-actions .action{
+  display:flex!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;gap:2px!important;
+  min-width:0!important;min-height:42px!important;height:auto!important;
+  padding:2px 2px!important;border:0!important;border-radius:0!important;
+  background:transparent!important;color:#fff!important;box-shadow:none!important;
+  text-shadow:0 2px 7px #000!important;
+}
+.mp-own-media-bottom .mp-post-actions .action .action-icon{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-height:0!important;font-size:clamp(27px,7vw,36px)!important;
+  line-height:1.05!important;filter:drop-shadow(0 2px 4px #000c)!important;
+}
+.mp-own-media-bottom .mp-post-actions .action .action-icon svg{
+  width:clamp(27px,7vw,36px)!important;height:clamp(27px,7vw,36px)!important;
+  stroke:#fff!important;stroke-width:2.5!important;
+}
+.mp-own-media-bottom .mp-post-actions .action .action-count{
+  position:static!important;display:inline-flex!important;transform:none!important;
+  min-width:0!important;max-width:100%!important;height:auto!important;
+  padding:0!important;border-radius:0!important;background:transparent!important;
+  color:#fff!important;font-size:clamp(12px,3.2vw,15px)!important;
+  font-weight:950!important;text-shadow:0 2px 7px #000!important;
+}
+.mp-own-media-bottom .mp-post-actions .action.selected,
+.mp-own-media-bottom .mp-post-actions .action.selected .action-icon{color:#ff416d!important}
+.mp-own-media-stage .mp-post-report-wrap .joint-operation-progress,
+.mp-own-media-stage .joint-operation-progress{display:none!important}
+.mp-own-media-stage .joint-video-controls input[type="range"],
+.mp-own-media-stage .joint-video-controls .joint-video-time{display:none!important}
+@media(max-width:700px){
+ .mp-own-media-stage>.mp-own-media-bottom{padding-left:7px!important;padding-right:7px!important}
+ .mp-own-media-bottom .mp-post-actions{gap:2px!important}
+}
+</style>
+
 </head><body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
