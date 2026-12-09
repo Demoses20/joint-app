@@ -264,7 +264,7 @@
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'Animated sticker preview');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:24px;background:rgba(10,8,16,.94);';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:24px;background:rgba(10,8,16,.94);';
 
     const close = document.createElement('button');
     close.type = 'button';
@@ -345,6 +345,19 @@
     close?.focus?.();
     if (preview.tagName === 'VIDEO') preview.play().catch(() => {});
   }
+
+  // Profile-only overlay stacking: keep dialogs and media previews above the
+  // comments sheet, sticker picker, and any transformed card stacking contexts.
+  const jointProfileOverlayGuard = document.createElement('style');
+  jointProfileOverlayGuard.textContent = `
+    body > .joint-sticker-preview-overlay {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 2147483647 !important;
+      isolation: isolate !important;
+    }
+  `;
+  document.head.appendChild(jointProfileOverlayGuard);
 
   // Use capture phase: other JOINT media handlers may stop bubbling clicks
   // before they reach document. Match both the explicit sticker classes and
@@ -597,7 +610,7 @@
   function ensureFollowListStyles() {
     if (document.getElementById('joint-follow-list-styles')) return;
     const style = document.createElement('style'); style.id = 'joint-follow-list-styles';
-    style.textContent = `.joint-follow-stats{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 16px}.joint-follow-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid #e6dcf7;border-radius:999px;background:#faf7ff;color:#5b2bb8;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer}.joint-follow-pill strong{font-size:12px;color:#292238}.joint-follow-pill:disabled{opacity:.7;cursor:wait}.joint-follow-pill:focus-visible{outline:2px solid #8c62e8;outline-offset:2px}.joint-follow-overlay{position:fixed;inset:0;z-index:10000;background:#17112680;display:flex;align-items:center;justify-content:center;padding:16px}.joint-follow-dialog{width:min(100%,430px);max-height:min(78vh,680px);display:flex;flex-direction:column;background:#fff;border:1px solid #e9e1f4;border-radius:20px;box-shadow:0 20px 70px #17112640;overflow:hidden}.joint-follow-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid #f0ebf6}.joint-follow-dialog-head h2{margin:0;font-size:1.1rem;color:#292238}.joint-follow-close{width:34px;height:34px;border:0;border-radius:50%;background:#f4effb;color:#51465f;font-size:22px;cursor:pointer}.joint-follow-list{overflow:auto;padding:8px 12px 14px}.joint-follow-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;color:inherit;text-decoration:none}.joint-follow-row:hover{background:#f8f4ff}.joint-follow-avatar{width:44px;height:44px;flex:0 0 44px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#eee5ff;color:#5424b5;font-weight:800}.joint-follow-person{min-width:0;display:flex;flex-direction:column;gap:3px}.joint-follow-person strong{overflow-wrap:anywhere;color:#292238}.joint-follow-person small{color:#777486;overflow-wrap:anywhere}.joint-follow-empty{padding:26px 16px;text-align:center;color:#777486}`;
+    style.textContent = `.joint-follow-stats{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 16px}.joint-follow-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid #e6dcf7;border-radius:999px;background:#faf7ff;color:#5b2bb8;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer}.joint-follow-pill strong{font-size:12px;color:#292238}.joint-follow-pill:disabled{opacity:.7;cursor:wait}.joint-follow-pill:focus-visible{outline:2px solid #8c62e8;outline-offset:2px}.joint-follow-overlay{position:fixed;inset:0;z-index:2147483600;background:#17112680;display:flex;align-items:center;justify-content:center;padding:16px}.joint-follow-dialog{width:min(100%,430px);max-height:min(78vh,680px);display:flex;flex-direction:column;background:#fff;border:1px solid #e9e1f4;border-radius:20px;box-shadow:0 20px 70px #17112640;overflow:hidden}.joint-follow-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid #f0ebf6}.joint-follow-dialog-head h2{margin:0;font-size:1.1rem;color:#292238}.joint-follow-close{width:34px;height:34px;border:0;border-radius:50%;background:#f4effb;color:#51465f;font-size:22px;cursor:pointer}.joint-follow-list{overflow:auto;padding:8px 12px 14px}.joint-follow-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;color:inherit;text-decoration:none}.joint-follow-row:hover{background:#f8f4ff}.joint-follow-avatar{width:44px;height:44px;flex:0 0 44px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#eee5ff;color:#5424b5;font-weight:800}.joint-follow-person{min-width:0;display:flex;flex-direction:column;gap:3px}.joint-follow-person strong{overflow-wrap:anywhere;color:#292238}.joint-follow-person small{color:#777486;overflow-wrap:anywhere}.joint-follow-empty{padding:26px 16px;text-align:center;color:#777486}`;
     document.head.appendChild(style);
   }
 
