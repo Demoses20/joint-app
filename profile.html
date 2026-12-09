@@ -53,30 +53,34 @@
 #joint-own-posts .joint-comment-composer.has-sticker-draft{
   display:grid!important;
   grid-template-columns:minmax(0,1fr) 30px 30px!important;
-  grid-template-rows:84px auto!important;
+  grid-template-rows:auto auto!important;
   align-items:center!important;
   gap:7px!important;
   width:100%!important;max-width:100%!important;min-width:0!important;
-  min-height:140px!important;height:auto!important;max-height:none!important;
+  min-height:0!important;height:auto!important;max-height:none!important;
   box-sizing:border-box!important;padding:8px 10px!important;
   border:1px solid #d8d1e3!important;border-radius:16px!important;
   overflow:visible!important;flex:1 1 100%!important;
 }
 #joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft{
-  display:flex!important;grid-column:1/-1!important;grid-row:1!important;
+  display:inline-flex!important;grid-column:1/-1!important;grid-row:1!important;
   align-items:center!important;justify-content:flex-start!important;
-  width:100%!important;min-width:0!important;max-width:none!important;
-  height:84px!important;min-height:84px!important;max-height:84px!important;
-  box-sizing:border-box!important;padding:7px!important;margin:0!important;
+  width:max-content!important;min-width:0!important;max-width:100%!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  box-sizing:border-box!important;padding:6px!important;margin:0!important;
   overflow:visible!important;position:relative!important;
   background:#f7f2ff!important;border:1px solid #e4d8f5!important;border-radius:12px!important;
 }
 #joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft img,
-#joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft video,
+#joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft video{
+  display:block!important;width:auto!important;height:auto!important;
+  min-width:0!important;min-height:0!important;max-width:88px!important;max-height:88px!important;
+  aspect-ratio:auto!important;object-fit:contain!important;flex:0 0 auto!important;
+}
 #joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft span{
-  display:flex!important;width:68px!important;height:68px!important;
-  min-width:68px!important;min-height:68px!important;max-width:68px!important;max-height:68px!important;
-  font-size:48px!important;line-height:1!important;object-fit:contain!important;
+  display:inline-flex!important;width:auto!important;height:auto!important;
+  min-width:0!important;min-height:0!important;max-width:88px!important;max-height:88px!important;
+  font-size:48px!important;line-height:1!important;flex:0 0 auto!important;
 }
 #joint-own-posts .joint-comment-composer.has-sticker-draft textarea{
   display:block!important;grid-column:1/-1!important;grid-row:2!important;
