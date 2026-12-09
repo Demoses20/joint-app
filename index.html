@@ -130,6 +130,15 @@ html.joint-native-android .top-actions{gap:7px}
  html.joint-native-android .joint-live-launch{min-height:31px;padding:0 8px}
 }
 </style><script defer src="./joint-error-handler.js"></script>
+
+<style id="joint-comment-layout-fix">
+/* Keep every home-feed comment and reply at its natural height. */
+.comments.open{max-height:66vh!important;min-height:0!important;overflow:hidden!important}
+.comments.open .comment-list,.comments.open .comment-replies{max-height:58vh!important;min-height:50px!important;overflow-y:auto!important;overflow-x:hidden!important}
+.comment-list,.comment-replies{width:100%;min-width:0;box-sizing:border-box}
+.comment-list>.comment,.comment-replies>.comment,.comment{flex:0 0 auto!important;align-self:stretch!important;min-width:0!important;width:auto;max-width:100%;height:auto!important;min-height:fit-content!important;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word}
+.comment-replies{flex:0 0 auto!important;min-width:0!important;width:100%;box-sizing:border-box}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">

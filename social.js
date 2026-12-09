@@ -43,6 +43,17 @@
     }
   `;
   document.head.appendChild(jointCommentUiStyle);
+  jointCommentUiStyle.textContent += `
+    /* Shared comment sizing across Home, member profiles and Social. */
+    #joint-own-posts .joint-comment-panel{max-height:66vh!important;min-height:0!important;overflow:hidden!important;width:100%!important}
+    #joint-own-posts .joint-own-comment-list{max-height:58vh!important;min-height:50px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
+    #joint-own-posts .joint-own-comment-list>div{flex:0 0 auto!important;align-self:stretch!important;min-width:0!important;width:auto!important;max-width:100%!important;height:auto!important;min-height:fit-content!important;box-sizing:border-box!important;overflow-wrap:anywhere;word-break:break-word}
+    #joint-own-posts .joint-reply-area,#joint-own-posts .joint-reply-list{flex:0 0 auto!important;min-width:0!important;width:100%!important;max-width:100%!important;max-height:none!important;overflow:visible!important;box-sizing:border-box!important}
+    
+    #joint-own-posts .joint-reply-list>div{flex:0 0 auto!important;align-self:stretch!important;min-width:0!important;width:auto!important;max-width:100%!important;height:auto!important;min-height:fit-content!important;box-sizing:border-box!important;overflow-wrap:anywhere;word-break:break-word}
+    #joint-own-posts .joint-comment-form{flex:0 0 auto!important;min-width:0!important;width:100%!important;box-sizing:border-box!important}
+  `;
+
 
   // Compact profile presentation and accessible, card-based editor toggles.
   const jointProfileUiStyle = document.createElement('style');

@@ -50,6 +50,17 @@
 .mp-comment-form input{padding:8px 10px!important;min-height:38px!important;font-weight:700!important}
 .mp-comment-form button{padding:8px 12px!important;min-height:38px!important;font-weight:800!important}
 </style><script defer src="./joint-error-handler.js"></script>
+
+<style id="joint-member-comment-layout-fix">
+/* Match the home and social comment viewport; comments/replies never compress. */
+.mp-comment-panel{max-height:66vh!important;min-height:0!important;overflow:hidden!important;width:100%!important;box-sizing:border-box}
+.mp-comment-list{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;width:100%!important;min-width:0!important;min-height:50px!important;max-height:58vh!important;overflow-y:auto!important;overflow-x:hidden!important;box-sizing:border-box}
+.mp-comment-list>.mp-comment{flex:0 0 auto!important;align-self:stretch!important;width:auto!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:fit-content!important;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word}
+.mp-comment-replies,.mp-comment-reply-list{flex:0 0 auto!important;min-width:0!important;width:100%!important;max-width:100%!important;max-height:none!important;overflow:visible!important;box-sizing:border-box}
+
+.mp-comment-replies>.mp-comment,.mp-comment-reply-list>.mp-comment{flex:0 0 auto!important;align-self:stretch!important;min-width:0!important;width:auto!important;max-width:100%!important;height:auto!important;min-height:fit-content!important;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word}
+.mp-comment-form{flex:0 0 auto!important;min-width:0!important;width:100%!important;box-sizing:border-box}
+</style>
 </head><body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
