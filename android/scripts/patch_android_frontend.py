@@ -1450,12 +1450,13 @@ def main():
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
+    patch_v18_private_chat_recovery(assets / "chat-backend.js")
     patch_private_chat_video_viewer(assets / "chat-backend.js")
     patch_conversation_html(assets / "conversation.html")
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only JOINT V17 private voice-note verification patch and retained V16 compatibility patches.")
+    print("Applied Android-only JOINT V18 chat recovery and immediate media-state patch; retained V17 voice verification and V16 compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -1847,6 +1848,103 @@ def patch_v17_private_chat_voice(path: Path) -> None:
     else:
         text = VOICE_V17_MARKER + "\n" + text
     path.write_text(text, encoding="utf-8")
+
+
+CHAT_V18_MARKER = "/* JOINT_ANDROID_CHAT_RECOVERY_V18 */"
+
+def patch_v18_private_chat_recovery(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    if CHAT_V18_MARKER in text:
+        return
+
+    # Recovery is scoped to the private-chat page. Normal request failures use
+    # bounded exponential retries; only a repeated, sustained failure can cause
+    # one guarded reload of the conversation page (never the whole JOINT app).
+    recovery = r'''let jointChatFailureStreak=0,jointChatRecoveryTimer=null,jointChatRecoveryBusy=false;
+  function scheduleJointChatRecovery(reason){
+    jointChatFailureStreak=Math.min(10,jointChatFailureStreak+1);
+    if(jointChatRecoveryTimer||!activeConversationId)return;
+    const delay=Math.min(30000,1000*Math.pow(2,Math.min(jointChatFailureStreak-1,5)));
+    jointChatRecoveryTimer=setTimeout(()=>{
+      jointChatRecoveryTimer=null;
+      if(!activeConversationId)return;
+      if(jointChatFailureStreak>=6){
+        const key='joint_chat_recovery_reload_'+activeConversationId;
+        let last=0;try{last=Number(sessionStorage.getItem(key)||0);}catch(_){}
+        if(Date.now()-last>180000){
+          try{sessionStorage.setItem(key,String(Date.now()));}catch(_){}
+          console.warn('JOINT private chat remains unresponsive; performing one guarded conversation-page recovery.',reason);
+          location.reload();return;
+        }
+      }
+      if(jointChatRecoveryBusy)return;
+      jointChatRecoveryBusy=true;
+      const root=$('jconv-messages');
+      try{root?._jointChatMediaObserver?.disconnect();}catch(_){}
+      if(root)root._jointChatMediaObserver=null;
+      loadingMessages=false;refreshMessagesAfterLoad=false;lastRenderedSignature='';
+      Promise.resolve().then(()=>loadMessages(true)).catch(error=>console.warn('JOINT private-chat recovery retry failed:',error)).finally(()=>{jointChatRecoveryBusy=false;});
+    },delay);
+  }
+  function clearJointChatRecovery(){
+    jointChatFailureStreak=0;
+    if(jointChatRecoveryTimer){clearTimeout(jointChatRecoveryTimer);jointChatRecoveryTimer=null;}
+  }
+  '''
+    # Insert helpers before init, after the existing say() helper.
+    say_anchor = "  async function init(){"
+    if text.count(say_anchor)!=1: raise SystemExit('V18: could not find chat init anchor.')
+    text=text.replace(say_anchor,recovery+say_anchor,1)
+
+    # A slow private visibility query must not abort chat UI or block the
+    # navigation. Do not render unfiltered rows on failure: keep the last known
+    # DOM (including optimistic sent media) and retry safely in the background.
+    old = "const dr=await jointChatWithTimeout(client.from('joint_message_user_deletions').select('message_id').eq('user_id',user.id).in('message_id',ids),10000,'Message visibility request timed out.');if(dr.error)throw dr.error;deletedForMe=new Set((dr.data||[]).map(x=>String(x.message_id)));"
+    new = r'''let dr;
+        try{
+          dr=await jointChatWithTimeout(client.from('joint_message_user_deletions').select('message_id').eq('user_id',user.id).in('message_id',ids),8000,'Message visibility request timed out.');
+          if(dr.error)throw dr.error;
+          deletedForMe=new Set((dr.data||[]).map(x=>String(x.message_id)));
+        }catch(visibilityError){
+          console.warn('JOINT private-chat visibility check delayed; keeping the last safe message view.',visibilityError);
+          refreshMessagesAfterLoad=false;
+          say('Chat is reconnecting. Your messages and navigation remain available.',true);
+          scheduleJointChatRecovery('message visibility');
+          return;
+        }'''
+    if text.count(old)!=1: raise SystemExit(f'V18: expected one V16 visibility query, found {text.count(old)}.')
+    text=text.replace(old,new,1)
+
+    # Count other hard refresh failures too; a successful render resets the
+    # watchdog. Never make read receipts or the conversation timestamp a gate.
+    old_catch = "}catch(e){console.error(e);say('Messages could not be refreshed. Check your connection and chat migration.',true);}finally{loadingMessages=false;"
+    new_catch = "}catch(e){console.error('JOINT private-chat refresh failed:',e);say('Chat is reconnecting. You can continue using JOINT navigation.',true);scheduleJointChatRecovery('message refresh');}finally{loadingMessages=false;"
+    if text.count(old_catch)!=1: raise SystemExit(f'V18: expected one loadMessages catch, found {text.count(old_catch)}.')
+    text=text.replace(old_catch,new_catch,1)
+
+    # Ensure recently sent voice notes fetch metadata immediately so the
+    # duration is shown without requiring app minimize/restore or first play.
+    audio_anchor = "  function bindAudioMenus(target){\n    target.querySelectorAll('[data-audio-play]')"
+    audio_new = r'''  function bindAudioMenus(target){
+    const recentAudio=[...target.querySelectorAll('.jconv-audio-wrap audio[data-src]')].slice(-3);
+    recentAudio.forEach(audio=>{try{audio.preload='metadata';audio.src=audio.dataset.src;audio.removeAttribute('data-src');audio.load();}catch(error){console.warn('JOINT recent voice-note metadata preload deferred.',error);}});
+    target.querySelectorAll('[data-audio-play]')'''
+    if text.count(audio_anchor)!=1: raise SystemExit(f'V18: expected one audio binder anchor, found {text.count(audio_anchor)}.')
+    text=text.replace(audio_anchor,audio_new,1)
+
+    # Reset the watchdog only after the full render/bind sequence succeeded.
+    success_anchor = "saveConversationSnapshot();say('');bindRenderedMessages(target,reactionsData);bindAudioMenus(target);"
+    success_new = "saveConversationSnapshot();clearJointChatRecovery();say('');bindRenderedMessages(target,reactionsData);bindAudioMenus(target);"
+    if text.count(success_anchor)!=1: raise SystemExit(f'V18: expected one successful render anchor, found {text.count(success_anchor)}.')
+    text=text.replace(success_anchor,success_new,1)
+
+    # Do not let a queued refresh immediately spin after a visibility timeout.
+    # The retry timer owns the next attempt.
+    text=text.replace("if(refreshMessagesAfterLoad){refreshMessagesAfterLoad=false;queueMicrotask(()=>loadMessages(true));}",
+                      "if(refreshMessagesAfterLoad){refreshMessagesAfterLoad=false;queueMicrotask(()=>loadMessages(true).catch(error=>scheduleJointChatRecovery(error)));}",1)
+
+    text = CHAT_V18_MARKER + "\n" + text
+    path.write_text(text,encoding="utf-8")
 
 def patch_v16_conversation_css(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
