@@ -360,9 +360,9 @@
       const viewsBtn = makeAction('views', 'Unique views', '0'); viewsBtn.disabled = true;
       const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow'); followBtn.dataset.action = 'follow'; if (profile.id === me.id) followBtn.disabled = true;
       actions.append();
-      const hasVideoMedia = postMediaNodes.some(node => node.tagName === 'VIDEO');
-      if (hasVideoMedia) {
-        // Match the personal-profile media stage: full-bleed video with identity,
+      const hasPostMedia = postMediaNodes.length > 0;
+      if (hasPostMedia) {
+        // Match the personal-profile media stage for both photos and videos, with identity,
         // caption toggle and transparent engagement controls layered over the media.
         const mediaStage = document.createElement('div');
         mediaStage.className = 'mp-own-media-stage';
