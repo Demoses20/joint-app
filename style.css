@@ -165,3 +165,8 @@ html {
 .comment-sticker,
 .jconv-sticker-message,
 .room-sticker-message { cursor: zoom-in; }
+
+
+/* JOINT profile-photo rings and compact social comments */
+.joint-own-post-avatar img,.joint-post-head img,.mp-post img,.mp-hero img,
+.comment-person img,.mp-comment img {border:3px solid #fff!important;outline:2px solid #a98ae8!important;box-shadow:0 1px 5px #6938d133!important;border-radius:50%!important;box-sizing:border-box!important}
