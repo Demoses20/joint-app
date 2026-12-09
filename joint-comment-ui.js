@@ -51,6 +51,62 @@
   }
   .comment > button:not(.joint-comment-react-add),.mp-comment > button,[data-jointCommentId] > button {display:none!important;}
   .joint-comment-panel:not([hidden]) {display:flex!important;flex-direction:column!important;}
+
+  /* Refined compact message composer and comment bubbles */
+  .joint-comment-form,.mp-comment-form,.comment-form {
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:0!important;
+    padding:8px 12px calc(9px + env(safe-area-inset-bottom))!important;
+    background:#fff!important;border-top:1px solid #eee8f4!important;
+  }
+  .joint-comment-composer,.mp-comment-form .joint-comment-composer {
+    display:flex!important;flex-direction:row!important;align-items:center!important;gap:5px!important;
+    width:100%!important;min-width:0!important;flex:1 1 100%!important;
+    padding:5px 9px!important;border:1px solid #ded9e7!important;border-radius:25px!important;
+    background:#fff!important;box-sizing:border-box!important;min-height:48px!important;
+  }
+  .joint-comment-composer textarea,.mp-comment-form textarea,.comment-form textarea {
+    display:block!important;flex:1 1 auto!important;width:0!important;min-width:0!important;
+    min-height:34px!important;height:34px!important;max-height:34px!important;resize:none!important;
+    overflow-y:auto!important;padding:5px 3px!important;margin:0!important;border:0!important;
+    outline:0!important;background:transparent!important;line-height:1.4!important;box-shadow:none!important;
+  }
+  .joint-comment-composer .joint-comment-sticker-draft {flex:0 0 auto!important;width:auto!important;max-width:48px!important;height:40px!important;margin:0!important;}
+  .joint-comment-composer button[aria-label="Add sticker, upload or gift"],
+  .joint-comment-composer button[aria-label="Post comment"] {
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    flex:0 0 30px!important;width:30px!important;height:36px!important;min-width:30px!important;
+    padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important;outline:0!important;
+  }
+  .joint-comment-composer button[aria-label="Add sticker, upload or gift"] {font-size:23px!important;color:#5424b5!important;}
+  .joint-comment-composer button[aria-label="Post comment"] {font-size:28px!important;color:#6938d1!important;}
+  .comment,.mp-comment,.mp-comment-reply,[data-jointCommentId] {
+    display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+    box-sizing:border-box!important;padding:7px 10px!important;margin:3px 0!important;
+    border-radius:14px!important;line-height:1.28!important;box-shadow:0 1px 2px #33204a0a!important;
+  }
+  .comment p,.mp-comment p {margin:2px 0 4px!important;line-height:1.32!important;font-size:.98rem!important;}
+  .comment-person,.mp-comment-head {margin:0 0 3px!important;gap:7px!important;}
+  .comment-person img,.mp-comment img {width:34px!important;height:34px!important;}
+  .comment > small,.mp-comment > small,.mp-comment-reply > small,.comment time,.mp-comment time,
+  .comment .comment-date,.mp-comment .comment-date {display:none!important;}
+  .comment .comment-replies,.mp-comment-replies,.joint-reply-area {
+    margin:3px 0 0 10px!important;padding:0!important;border:0!important;border-left:2px solid #e3d5f5!important;
+    border-radius:0!important;background:transparent!important;max-height:none!important;height:auto!important;
+  }
+  .mp-comment-reply-list,.joint-reply-list {padding:2px 0 2px 7px!important;gap:3px!important;}
+  .mp-comment-reply-footer,.joint-reply-footer {padding:0 0 0 7px!important;border:0!important;background:transparent!important;}
+  .mp-comment-reply-footer button,.joint-reply-footer button {
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    min-width:22px!important;width:22px!important;height:22px!important;padding:0!important;
+    border:0!important;border-radius:0!important;background:transparent!important;color:#5424b5!important;
+    font-size:19px!important;line-height:1!important;font-weight:900!important;box-shadow:none!important;
+  }
+  .mp-comment > button,.comment > button:not(.joint-comment-react-add),[data-jointCommentId] > button {display:none!important;}
+  .mp-comment-replies .mp-comment-reply {padding:6px 8px!important;margin:2px 0!important;}
+  .joint-own-comment-list,.mp-comment-list,.comments.open .comment-list {gap:5px!important;padding:7px 0 12px!important;}
+  .mp-comment-form input {min-width:0!important;}
+
   `;
   document.head.appendChild(style);
   const panels = () => [...document.querySelectorAll('.comments.open,.mp-comment-panel:not([hidden]),.joint-comment-panel:not([hidden])')];
@@ -68,6 +124,19 @@
   const sync=()=>panels().forEach(addClose);
   new MutationObserver(sync).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
   sync();
+
+  const compactReplyToggles = () => {
+    document.querySelectorAll('.mp-comment-reply-footer button,.joint-reply-footer button').forEach(button => {
+      const label=(button.textContent||'').trim();
+      if (/^(?:View replies|⌃|\^)/i.test(label) || /repl(?:y|ies)/i.test(label)) {
+        button.textContent='⌃';
+        button.setAttribute('aria-label','Show more replies');
+        button.title='Show more replies';
+      }
+    });
+  };
+  compactReplyToggles();
+  new MutationObserver(compactReplyToggles).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
   let holdTimer=null, heldNode=null, startPoint=null, swipeNode=null;
   document.addEventListener('pointerdown',e=>{
     const node=e.target.closest('.comment,.mp-comment,.mp-comment-reply,[data-jointCommentId]');
