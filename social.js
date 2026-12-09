@@ -81,6 +81,42 @@
   `;
   document.head.appendChild(jointProfileUiStyle);
 
+  const jointOwnMediaStyle=document.createElement('style');
+  jointOwnMediaStyle.id='joint-own-profile-media-experience';
+  jointOwnMediaStyle.textContent=`
+    #joint-own-posts .joint-own-media-stage{position:relative;isolation:isolate;width:100%;margin:12px 0 0;background:#09070d;overflow:hidden;border-radius:16px;min-height:180px;}
+    #joint-own-posts .joint-own-media-stage .joint-post-media{display:block;width:100%;height:auto;max-width:none;max-height:78vh;min-height:180px;object-fit:contain;margin:0;border-radius:0;background:#09070d;}
+    @media(max-width:700px){#joint-own-posts .joint-own-media-stage{width:100vw;max-width:100vw;position:relative;left:50%;transform:translateX(-50%);border-radius:0;margin:12px 0 0;}#joint-own-posts .joint-own-media-stage .joint-post-media{width:100%;max-height:78vh;min-height:220px;object-fit:contain}}
+    #joint-own-posts .joint-own-media-top{position:absolute;z-index:5;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:12px 10px;background:linear-gradient(180deg,rgba(0,0,0,.58),rgba(0,0,0,0));color:#fff;}
+    #joint-own-posts .joint-own-media-top .joint-post-head{display:flex;align-items:center;gap:8px;min-width:0;flex:1;margin:0;color:#fff}
+    #joint-own-posts .joint-own-media-top .joint-post-head a{color:#fff!important;text-shadow:0 1px 4px #0008}
+    #joint-own-posts .joint-own-media-top .joint-own-post-avatar{width:38px!important;height:38px!important;flex-basis:38px!important;border:1.5px solid rgba(255,255,255,.75);box-shadow:0 2px 8px #0005}
+    #joint-own-posts .joint-own-media-top .joint-post-head small{display:none}
+    #joint-own-posts .joint-own-media-top .joint-post-menu-wrap{margin-left:auto;flex:0 0 auto}
+    #joint-own-posts .joint-own-media-top .joint-post-menu{width:38px;height:38px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(12px);color:#fff;font-size:24px}
+    #joint-own-posts .joint-own-media-caption-toggle{flex:0 0 auto;width:36px;height:36px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(12px);color:#fff;font-weight:900}
+    #joint-own-posts .joint-own-media-caption{position:absolute;z-index:6;top:58px;left:10px;right:10px;max-height:34%;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(15,12,20,.48);backdrop-filter:blur(14px);color:#fff;white-space:pre-wrap;line-height:1.45;font-size:.93rem}
+    #joint-own-posts .joint-own-media-bottom{position:absolute;z-index:5;left:0;right:0;bottom:0;padding:28px 6px 8px;background:linear-gradient(0deg,rgba(0,0,0,.58),rgba(0,0,0,0));}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-interactions{margin:0!important;padding:0!important;border:0!important}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action-row{display:flex;align-items:center;justify-content:space-around;gap:4px;width:100%;}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:42px;padding:3px 8px;border:0;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(12px);color:#fff;box-shadow:0 1px 6px #0003}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action .jp-count{color:#fff;font-size:11px;font-weight:800;text-shadow:0 1px 4px #000}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action .jp-icon svg{width:23px;height:23px;stroke:#fff}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action.selected{color:#ff5c82;background:rgba(255,255,255,.22)}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action.selected .jp-icon svg{stroke:#ff5c82}
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action:disabled{opacity:1}
+    #joint-own-posts .joint-own-media-stage~.joint-profile-interactions{margin-top:12px}
+    #joint-own-posts .joint-own-media-stage~.joint-profile-interactions>.joint-profile-action-row{display:none}
+    .joint-own-comment-sheet{position:fixed!important;z-index:2147482000!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;max-width:100vw!important;height:min(68vh,650px)!important;max-height:68vh!important;min-height:220px!important;margin:0!important;padding:14px 14px calc(12px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important;border-radius:22px 22px 0 0!important;background:#fff!important;box-shadow:0 -12px 40px #0003!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;}
+    .joint-own-comment-sheet:before{content:'Comments';display:block;flex:0 0 auto;text-align:center;font-weight:850;font-size:1.05rem;padding:0 0 10px;border-bottom:1px solid #eee8f4;margin-bottom:8px;color:#211b2b}
+    .joint-own-comment-sheet .joint-own-comment-list{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important}
+    .joint-own-comment-sheet .joint-comment-form{flex:0 0 auto!important;background:#fff!important}
+    .joint-own-comment-backdrop{position:fixed;inset:0;z-index:2147481999;background:rgba(12,8,20,.35);}
+    @media(min-width:701px){.joint-own-comment-sheet{left:50%!important;right:auto!important;transform:translateX(-50%);width:min(680px,94vw)!important;border-radius:22px 22px 0 0!important}}
+  `;
+  document.head.appendChild(jointOwnMediaStyle);
+
+
   // Full-screen preview for animated stickers already posted in comments.
   // This is delegated so it also works for comments rendered after refreshes.
   function openJointStickerPreview(sticker) {
@@ -576,8 +612,9 @@
         date.style.cssText = 'color:#777486'; identity.append(author, date); head.append(avatarLink, identity);
         const body = document.createElement('p');
         body.textContent = post.content || '';
-        card.append(head, body);
+        card.append(body);
         appendPostLinkButtons(card, post.content || '');
+        const mediaStage=document.createElement('div');mediaStage.className='joint-own-media-stage';
         (Array.isArray(post.media_urls) ? post.media_urls : []).forEach(media => {
           if (!media || !media.url) return;
           const mediaUrl = String(media.url || '');
@@ -588,13 +625,22 @@
             video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = false; video.loop = true; video.playsInline = true;
             video.preload = 'metadata'; video.src = mediaUrl; video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
             video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
-            card.appendChild(video);
+            mediaStage.appendChild(video);
           } else {
             const image = document.createElement('img');
             image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
-            image.src = media.url; card.appendChild(image);
+            image.src = media.url; mediaStage.appendChild(image);
           }
         });
+        const hasOwnMedia=mediaStage.children.length>0;
+        if(hasOwnMedia){
+          body.hidden=true;
+          const top=document.createElement('div');top.className='joint-own-media-top';
+          const captionToggle=document.createElement('button');captionToggle.type='button';captionToggle.className='joint-own-media-caption-toggle';captionToggle.textContent='<> ';captionToggle.setAttribute('aria-label','Show post caption');
+          const caption=document.createElement('div');caption.className='joint-own-media-caption';caption.hidden=true;caption.textContent=post.content||'No caption';
+          captionToggle.onclick=()=>{caption.hidden=!caption.hidden;captionToggle.setAttribute('aria-expanded',String(!caption.hidden));};
+          top.append(head,captionToggle);mediaStage.append(top,caption);card.appendChild(mediaStage);
+        } else {card.insertBefore(head,body);}
         const viewCount = Number(metrics.views[post.id] || 0);
 
         // Interactive controls for the owner's profile posts. All likes, comments and saves
@@ -694,6 +740,7 @@
         viewsButton.style.opacity = '0.85';
         viewsButton.title = 'Total views recorded for this post across JOINT members.';
         interactionBox.appendChild(actionRow);
+        if(hasOwnMedia){const bottom=document.createElement('div');bottom.className='joint-own-media-bottom';bottom.appendChild(actionRow);mediaStage.appendChild(bottom);}
         // Boost this post. A campaign is only queued for payment; this browser never charges money.
         const boostButton=document.createElement('button');boostButton.type='button';boostButton.textContent='🚀 Boost post';boostButton.style.cssText='margin-top:10px;border:0;border-radius:11px;padding:10px 15px;background:#6938d1;color:#fff;font-weight:800;cursor:pointer';
         const boostPanel=document.createElement('section');boostPanel.hidden=true;boostPanel.style.cssText='margin-top:10px;padding:13px;border:1px solid #e5deef;border-radius:13px;background:#fbf9ff';
@@ -799,7 +846,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         giftPinPrompt.append(selectedGiftLabel,giftPin,giftSend,giftCancel);commentPlus.onclick=()=>{commentToolsPanel.hidden=!commentToolsPanel.hidden;commentToolsPanel.style.display=commentToolsPanel.hidden?'none':'grid';if(!commentToolsPanel.hidden){giftPinPrompt.hidden=true;pickerBody.scrollTop=0}};
         const sendComment=document.createElement('button');sendComment.type='submit';sendComment.textContent='↑';sendComment.setAttribute('aria-label','Post comment');sendComment.style.cssText='flex:0 0 30px;width:30px;height:34px;border:0;border-radius:0;padding:0;background:transparent;color:#5424b5;font-size:25px;font-weight:900;line-height:1;cursor:pointer';
         let selectedSavedStickerForComment=null;const addCommentStickerRemoveButton=()=>{commentStickerInline.style.position='relative';const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remove selected sticker');remove.style.cssText='position:absolute;top:1px;right:1px;z-index:5;width:20px;height:20px;min-width:20px;padding:0;border:0;border-radius:50%;background:rgba(35,24,48,.82);color:#fff;font-size:18px;font-weight:800;line-height:18px;text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)';remove.onclick=(event)=>{event.preventDefault();event.stopPropagation();const media=commentStickerInline.querySelector('video');if(media)media.pause();selectedSavedStickerForComment=null;commentStickerInline.replaceChildren();commentStickerInline.style.display='none';mediaSavedUrl='';mediaSavedType='video/webm';selectedMediaFile=null;};commentStickerInline.appendChild(remove);};const setCommentStickerDraft=(payload)=>{selectedSavedStickerForComment=payload;commentStickerInline.replaceChildren();if(payload?.emoji){const preview=document.createElement('span');preview.textContent=payload.emoji;preview.style.cssText='display:flex;align-items:center;justify-content:center;width:70px;height:70px;min-width:70px;max-width:70px;box-sizing:border-box;font-size:48px;line-height:1;overflow:hidden';commentStickerInline.appendChild(preview);if(Number(payload.diamonds)>0){const price=document.createElement('small');price.textContent=payload.diamonds+' 💎';price.style.cssText='font-size:11px;font-weight:800;color:#6938d1';commentStickerInline.appendChild(price)}}else if(payload?.media_url){const media=document.createElement(String(payload.media_type||'').startsWith('video/')?'video':'img');media.src=payload.media_url;if(media.tagName==='VIDEO'){media.muted=true;media.defaultMuted=true;media.loop=true;media.autoplay=true;media.playsInline=true;media.controls=false;media.setAttribute('playsinline','');media.addEventListener('loadedmetadata',()=>media.play().catch(()=>{}),{once:true})}else media.alt=payload.name||'Selected sticker';media.style.cssText='display:block;width:70px;height:70px;min-width:70px;max-width:70px;aspect-ratio:1/1;object-fit:contain;border-radius:0';commentStickerInline.appendChild(media)}commentStickerInline.style.display='flex';addCommentStickerRemoveButton();};const commentStickerInline=document.createElement('span');commentStickerInline.className='joint-comment-sticker-draft';commentStickerInline.style.cssText='display:none;width:70px;height:70px;min-width:70px;max-width:70px;flex:0 0 70px;align-items:center;justify-content:center;overflow:hidden;border-radius:0;margin:2px 0;clip-path:inset(0)';const commentComposer=document.createElement('div');commentComposer.className='joint-comment-composer';commentComposer.style.cssText='display:flex;flex:1 1 100%;flex-direction:row;align-items:center;gap:6px;min-width:0;width:100%;box-sizing:border-box;padding:7px 12px;border:1px solid #d8d1e3;border-radius:999px;background:#fff';commentComposer.append(commentInput,commentStickerInline);commentComposer.append(commentPlus,sendComment);commentForm.append(commentComposer);document.body.appendChild(commentToolsPanel);
-        commentPanel.append(commentList,commentForm);interactionBox.appendChild(commentPanel);card.appendChild(interactionBox);
+        commentPanel.append(commentList,commentForm);interactionBox.appendChild(commentPanel);if(hasOwnMedia){card.appendChild(interactionBox);}else{card.appendChild(interactionBox);}
         let replyTargetCommentId=null,replyMentionToken=null;commentInput.addEventListener("input",()=>{if(replyTargetCommentId&&replyMentionToken&&!commentInput.value.includes(replyMentionToken)){replyTargetCommentId=null;replyMentionToken=null;commentInput.placeholder="Write a comment…";}});
         const loadComments = async (renderOptions = {}) => {
           commentList.replaceChildren();
@@ -942,7 +989,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         commentForm.onsubmit=async ev=>{ev.preventDefault();const text=commentInput.value.trim();if(!text&&!selectedSavedStickerForComment)return;sendComment.disabled=true;try{const c=await getClient();const content=selectedSavedStickerForComment?'JOINT_GIFT_CARD::'+JSON.stringify({...selectedSavedStickerForComment,caption:text}):text;const parentId=replyTargetCommentId;const {data:postedComment,error}=await c.from('joint_comments').insert({post_id:post.id,user_id:currentUser.id,content,parent_comment_id:parentId}).select('id,user_id,content,created_at,parent_comment_id').single();if(error)throw error;if(parentId){(window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set())).add('social:'+String(post.id)+':'+String(parentId));}replyTargetCommentId=null;replyMentionToken=null;commentInput.value='';commentInput.placeholder='Write a comment…';selectedSavedStickerForComment=null;commentStickerInline.replaceChildren();commentStickerInline.style.display='none';mediaSavedUrl='';await refreshPostedComment(postedComment?.id,postedComment);}catch(err){window.jointAlert('Could not post comment: '+err.message);}finally{sendComment.disabled=false;}};
         // Load comment threads on demand; replies are stored against their parent comment.
         const originalCommentClick=actionRow.children[1].onclick;
-        actionRow.children[1].onclick=async()=>{commentPanel.hidden=!commentPanel.hidden;commentPanel.style.display=commentPanel.hidden?'none':'flex';if(!commentPanel.hidden){await loadComments();commentInput?.focus?.();}};
+        actionRow.children[1].onclick=async()=>{const opening=commentPanel.hidden;commentPanel.hidden=!opening;if(opening){commentPanel.classList.add('joint-own-comment-sheet');commentPanel.style.display='flex';const backdrop=document.createElement('div');backdrop.className='joint-own-comment-backdrop';backdrop.dataset.postId=String(post.id);backdrop.onclick=()=>{commentPanel.hidden=true;commentPanel.style.display='none';commentPanel.classList.remove('joint-own-comment-sheet');backdrop.remove();};document.body.appendChild(backdrop);commentPanel.dataset.backdrop='1';if(hasOwnMedia){mediaStage.classList.add('joint-own-comments-open');const firstMedia=mediaStage.querySelector('video,img');if(firstMedia){firstMedia.style.maxHeight='28vh';firstMedia.style.height='28vh';firstMedia.style.minHeight='0';}}}else{commentPanel.style.display='none';commentPanel.classList.remove('joint-own-comment-sheet');document.querySelectorAll('.joint-own-comment-backdrop').forEach(x=>x.remove());if(hasOwnMedia){const firstMedia=mediaStage.querySelector('video,img');if(firstMedia){firstMedia.style.maxHeight='78vh';firstMedia.style.height='';firstMedia.style.minHeight='';}}}if(opening){await loadComments();commentInput?.focus?.();}};
 
         const menuWrap=document.createElement('div');menuWrap.className='joint-post-menu-wrap';
         const menuButton=document.createElement('button');menuButton.type='button';menuButton.className='joint-post-menu';menuButton.textContent='⋯';menuButton.setAttribute('aria-label','Post options');menuButton.setAttribute('aria-expanded','false');
@@ -1283,7 +1330,8 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         if (previewPanel) previewPanel.hidden = true;
         if (clearInput && postFileInput) postFileInput.value = '';
       };
-      if (postFileInput) postFileInput.addEventListener('change', () => {
+      if(postFileInput){postFileInput.required=true;postFileInput.setAttribute('aria-required','true');}
+      if(postFileInput) postFileInput.addEventListener('change', () => {
         clearPostPreview(false);
         const file = postFileInput.files && postFileInput.files[0];
         const message = document.getElementById('joint-post-message');
@@ -1331,10 +1379,11 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         const file = document.getElementById('joint-post-file')?.files?.[0];
         const message = document.getElementById('joint-post-message');
         const button = postForm.querySelector('button[type="submit"]');
-        if (!text && !file) {
-          if (message) message.textContent = 'Write an update or choose a picture/video before publishing.';
-          return;
+        if (!file) {
+          if (message) {message.className='settings-status error';message.textContent='Add a photo or video before publishing. Text-only profile posts are not allowed.';}
+          postFileInput?.focus();return;
         }
+        if(!/^image\//i.test(file.type)&&!/^video\//i.test(file.type)){if(message){message.className='settings-status error';message.textContent='Only image and video posts are supported.';}return;}
         if (button) { button.disabled = true; button.textContent = 'Publishing…'; }
         if (message) { message.textContent = ''; message.className = 'muted'; }
         try {
