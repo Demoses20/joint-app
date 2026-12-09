@@ -1917,9 +1917,9 @@ def patch_v18_private_chat_recovery(path: Path) -> None:
 
     # Count other hard refresh failures too; a successful render resets the
     # watchdog. Never make read receipts or the conversation timestamp a gate.
-    old_catch = "}catch(e){console.error(e);say('Messages could not be refreshed. Check your connection and chat migration.',true);}finally{loadingMessages=false;"
-    new_catch = "}catch(e){console.error('JOINT private-chat refresh failed:',e);say('Chat is reconnecting. You can continue using JOINT navigation.',true);scheduleJointChatRecovery('message refresh');}finally{loadingMessages=false;"
-    if text.count(old_catch)!=1: raise SystemExit(f'V18: expected one loadMessages catch, found {text.count(old_catch)}.')
+    old_catch = "}catch(e){if(pendingOlderMessageIds.length){olderPageRenderFailed=true;const failedIds=new Set(pendingOlderMessageIds);olderMessages=olderMessages.filter(row=>!failedIds.has(String(row.id)));hasOlderMessages=true;olderHistoryExhausted=false;}pendingOlderMessageIds=[];pendingOlderAnchor=null;console.error(e);say('Messages could not be refreshed: '+String(e?.message||e)+' (check private-chat tables and permissions).',true);}"
+    new_catch = "}catch(e){pendingOlderMessageIds=[];pendingOlderAnchor=null;console.error('JOINT private-chat refresh failed:',e);say('Chat is reconnecting. You can continue using JOINT navigation.',true);scheduleJointChatRecovery('message refresh');}"
+    if text.count(old_catch)!=1: raise SystemExit(f'V18: expected one V16 private-chat refresh catch, found {text.count(old_catch)}.')
     text=text.replace(old_catch,new_catch,1)
 
     # Ensure recently sent voice notes fetch metadata immediately so the
