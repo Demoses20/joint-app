@@ -153,7 +153,7 @@ def replace_function_before_anchor(text: str, function_anchor: str, next_anchor:
 
 def patch_chat_backend(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
-    if MARKER in text:
+    if MARKER in text or "/* JOINT_ANDROID_CHAT_STABILITY_V16 */" in text:
         return
     if PREVIOUS_MARKER in text:
         # V10 is already present in the main-branch frontend. Upgrade only the
@@ -1448,11 +1448,296 @@ def main():
     if missing:
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
     patch_chat_backend(assets / "chat-backend.js")
+    patch_v16_chat_stability(assets / "chat-backend.js")
     patch_private_chat_video_viewer(assets / "chat-backend.js")
     patch_conversation_html(assets / "conversation.html")
+    patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
     print("Applied Android-only JOINT compatibility patches to packaged assets.")
+
+
+V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
+
+def patch_v16_chat_stability(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    if V16_CHAT_MARKER in text:
+        return
+    if MARKER not in text:
+        raise SystemExit("V16 chat stability: expected the V15 Android chat patch before applying V16.")
+
+    timeout_helper = r'''async function jointChatWithTimeout(request,timeoutMs=12000,label='Chat request timed out.'){
+    let timer;
+    try{
+      return await Promise.race([
+        Promise.resolve(request),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),timeoutMs);})
+      ]);
+    }finally{if(timer)clearTimeout(timer);}
+  }
+  '''
+    text = require_replace(text, "async function loadMessages(force=false)", timeout_helper + "async function loadMessages(force=false)", "V16 bounded chat requests")
+    text = require_replace(text,
+        "olderMessages=[],hasOlderMessages=false,olderHistoryExhausted=false,initialChatPageLoaded=false,pendingOlderMessageIds=[],pendingOlderAnchor=null,loadingOlderMessages=false",
+        "olderMessages=[],hasOlderMessages=false,olderHistoryExhausted=false,initialChatPageLoaded=false,olderCursor=null,olderPageRenderFailed=false,pendingOlderMessageIds=[],pendingOlderAnchor=null,loadingOlderMessages=false",
+        "V16 explicit older-page cursor state")
+    text = require_replace(text,
+        "olderMessages=[];hasOlderMessages=false;olderHistoryExhausted=false;initialChatPageLoaded=false;pendingOlderMessageIds=[];pendingOlderAnchor=null;signedMediaUrlCache.clear()",
+        "olderMessages=[];hasOlderMessages=false;olderHistoryExhausted=false;initialChatPageLoaded=false;olderCursor=null;olderPageRenderFailed=false;pendingOlderMessageIds=[];pendingOlderAnchor=null;signedMediaUrlCache.clear()",
+        "V16 reset pagination cursor on conversation change")
+    text = require_replace(text,
+        "if(!initialChatPageLoaded){olderHistoryExhausted=latestData.length<=12;initialChatPageLoaded=true;}",
+        "if(!initialChatPageLoaded){olderHistoryExhausted=latestData.length<=12;olderCursor=latestRows[0]||null;initialChatPageLoaded=true;}",
+        "V16 initialize cursor from oldest visible message")
+
+    text = require_replace(text,
+        "const r=await client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(13);",
+        "const r=await jointChatWithTimeout(client.from('joint_messages').select('*').eq('conversation_id',activeConversationId).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(13),12000,'Chat history request timed out.');",
+        "V16 timeout latest chat page query")
+    text = require_replace(text,
+        "const dr=await client.from('joint_message_user_deletions').select('message_id').eq('user_id',user.id).in('message_id',ids);",
+        "const dr=await jointChatWithTimeout(client.from('joint_message_user_deletions').select('message_id').eq('user_id',user.id).in('message_id',ids),10000,'Message visibility request timed out.');",
+        "V16 timeout private message visibility query")
+    text = require_replace(text,
+        "const readResult=await client.from('joint_message_reads').select('last_read_at').eq('conversation_id',activeConversationId).eq('user_id',otherUserId).maybeSingle();",
+        "const readResult=await jointChatWithTimeout(client.from('joint_message_reads').select('last_read_at').eq('conversation_id',activeConversationId).eq('user_id',otherUserId).maybeSingle(),8000,'Read receipt request timed out.');",
+        "V16 timeout read receipt query")
+    text = require_replace(text,
+        "const signed=await client.storage.from('joint-chat-media').createSignedUrls(pathBatch,3600);",
+        "const signed=await jointChatWithTimeout(client.storage.from('joint-chat-media').createSignedUrls(pathBatch,3600),10000,'Chat media URL request timed out.');",
+        "V16 timeout media URL batch request")
+    text = require_replace(text,
+        "const result=await query.in(idColumn,values.slice(offset,offset+60));",
+        "const result=await jointChatWithTimeout(query.in(idColumn,values.slice(offset,offset+60)),10000,'Chat reactions request timed out.');",
+        "V16 timeout reaction query")
+
+    old_finally = "finally{loadingMessages=false;if(refreshMessagesAfterLoad){refreshMessagesAfterLoad=false;queueMicrotask(()=>loadMessages(true));}}}"
+    new_finally = r'''finally{
+        loadingMessages=false;
+        if(refreshMessagesAfterLoad){
+          const root=$('jconv-messages');
+          const active=[...(root?.querySelectorAll('video,audio')||[])].filter(media=>!media.paused&&!media.ended);
+          if(active.length){
+            active.forEach(media=>{
+              if(media.dataset.jointDeferredRefreshBound==='1')return;
+              media.dataset.jointDeferredRefreshBound='1';
+              const resume=()=>{
+                media.dataset.jointDeferredRefreshBound='0';
+                if([...(root?.querySelectorAll('video,audio')||[])].some(item=>!item.paused&&!item.ended))return;
+                if(!refreshMessagesAfterLoad)return;
+                refreshMessagesAfterLoad=false;
+                queueMicrotask(()=>loadMessages(true).catch(error=>console.warn('JOINT deferred chat refresh failed:',error)));
+              };
+              media.addEventListener('pause',resume,{once:true});
+              media.addEventListener('ended',resume,{once:true});
+            });
+          }else{
+            refreshMessagesAfterLoad=false;
+            queueMicrotask(()=>loadMessages(true).catch(error=>console.warn('JOINT deferred chat refresh failed:',error)));
+          }
+        }
+      }}'''
+    text = require_replace(text, old_finally, new_finally, "V16 stop playback-triggered refresh loop")
+    text = text.replace("await markConversationRead();", "markConversationRead().catch(error=>console.warn('JOINT read-state update failed:',error));")
+    init_state_write = "await client.from('joint_conversation_user_state').upsert({conversation_id:activeConversationId,user_id:user.id,is_hidden:false,is_unread:false,updated_at:new Date().toISOString()},{onConflict:'conversation_id,user_id'});"
+    init_state_async = "client.from('joint_conversation_user_state').upsert({conversation_id:activeConversationId,user_id:user.id,is_hidden:false,is_unread:false,updated_at:new Date().toISOString()},{onConflict:'conversation_id,user_id'}).then(result=>{if(result.error)console.warn('JOINT conversation state could not be refreshed:',result.error);}).catch(error=>console.warn('JOINT conversation state update failed:',error));"
+    text = text.replace(init_state_write, init_state_async, 1)
+    text = text.replace("const url=await androidStickerMediaUrl(sticker);", "const url=await jointChatWithTimeout(androidStickerMediaUrl(sticker),10000,'Sticker link request timed out.');", 1)
+    text = text.replace("const poster=await androidStickerPosterUrl(sticker);", "const poster=await jointChatWithTimeout(androidStickerPosterUrl(sticker),10000,'Sticker thumbnail request timed out.');", 1)
+    text = text.replace("const url=await mediaUrl(row);", "const url=await jointChatWithTimeout(mediaUrl(row),10000,'Message media link request timed out.');", 1)
+    text = text.replace("const poster=await privateChatThumbnailUrl(row);", "const poster=await jointChatWithTimeout(privateChatThumbnailUrl(row),10000,'Video thumbnail request timed out.');", 1)
+    text = require_replace(text,
+        "}catch(e){if(pendingOlderMessageIds.length){const failedIds=new Set(pendingOlderMessageIds);",
+        "}catch(e){if(pendingOlderMessageIds.length){olderPageRenderFailed=true;const failedIds=new Set(pendingOlderMessageIds);",
+        "V16 signal failed older-page render")
+
+    pagination_pattern = re.compile(r"  async function loadOlderMessages\(\)\{.*?\n  \}\n  function bindAndroidPrivateMediaFallbacks", re.S)
+    pagination_replacement = r'''  async function loadOlderMessages(){
+    const target=$('jconv-messages');
+    if(loadingOlderMessages||!hasOlderMessages||!target||!activeConversationId)return;
+    if(loadingMessages){setTimeout(()=>{if(activeConversationId&&hasOlderMessages)loadOlderMessages();},300);return;}
+    const conversationId=activeConversationId;
+    const loaded=[...olderMessages,...(window.jointLatestChatRows||[])].filter(Boolean);
+    const compare=(a,b)=>new Date(a.created_at)-new Date(b.created_at)||String(a.id).localeCompare(String(b.id));
+    const cursor=olderCursor||loaded.reduce((found,row)=>!found||compare(row,found)<0?row:found,null);
+    if(!cursor)return;
+    const cursorTime=String(cursor.created_at||''),cursorId=String(cursor.id||'');
+    if(!cursorTime||!cursorId)return;
+    const viewport=target.getBoundingClientRect();
+    const visibleAnchor=[...target.querySelectorAll('[data-message-id]')].find(node=>{const rect=node.getBoundingClientRect();return rect.bottom>viewport.top+1&&rect.top<viewport.bottom;});
+    pendingOlderAnchor=visibleAnchor?{id:String(visibleAnchor.dataset.messageId),top:visibleAnchor.getBoundingClientRect().top-viewport.top}:null;
+    loadingOlderMessages=true;olderPageRenderFailed=false;
+    const loader=target.querySelector('[data-load-older]');
+    if(loader){loader.hidden=false;loader.classList.add('is-loading');loader.classList.remove('is-error');const label=loader.querySelector('.jconv-older-label');if(label)label.textContent='Preparing older messages';}
+    let freshIds=[];
+    try{
+      const request=client.from('joint_messages').select('*')
+        .eq('conversation_id',conversationId)
+        .or('created_at.lt.'+cursorTime+',and(created_at.eq.'+cursorTime+',id.lt.'+cursorId+')')
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(13);
+      const r=await jointChatWithTimeout(request,12000,'Older-message request timed out.');
+      if(r.error)throw r.error;
+      if(activeConversationId!==conversationId)return;
+      const data=r.data||[],page=data.slice(0,12).reverse();
+      const known=new Set([...olderMessages,...(window.jointLatestChatRows||[])].filter(Boolean).map(row=>String(row.id)));
+      const fresh=page.filter(row=>!known.has(String(row.id)));
+      const hasMore=data.length>12;
+      if(!fresh.length){
+        if(page.length)olderCursor=page[0];
+        olderHistoryExhausted=!hasMore;hasOlderMessages=hasMore;
+        if(hasMore)setTimeout(()=>{if(activeConversationId===conversationId&&hasOlderMessages)loadOlderMessages();},0);
+        return;
+      }
+      await verifyOlderPageMedia(fresh,conversationId);
+      if(activeConversationId!==conversationId)return;
+      freshIds=fresh.map(row=>String(row.id));
+      pendingOlderMessageIds=freshIds;
+      olderMessages=[...fresh,...olderMessages];
+      olderHistoryExhausted=!hasMore;hasOlderMessages=hasMore;
+      await loadMessages(true);
+      if(olderPageRenderFailed)throw new Error('The prepared older-message batch could not be displayed.');
+      olderCursor=page[0]||fresh[0];
+    }catch(error){
+      if(freshIds.length){const failed=new Set(freshIds);olderMessages=olderMessages.filter(row=>!failed.has(String(row.id)));}
+      pendingOlderMessageIds=[];pendingOlderAnchor=null;olderPageRenderFailed=false;hasOlderMessages=true;olderHistoryExhausted=false;
+      console.warn('Could not load older private-chat messages:',error);
+      say('Older messages are waiting for a stable connection. JOINT navigation remains available.',true);
+      const failedLoader=target.querySelector('[data-load-older]');
+      if(failedLoader){failedLoader.hidden=false;failedLoader.classList.remove('is-loading');failedLoader.classList.add('is-error');const label=failedLoader.querySelector('.jconv-older-label');if(label)label.textContent='Connection interrupted — retrying when available';}
+      window.addEventListener('online',()=>{if(activeConversationId===conversationId&&hasOlderMessages)loadOlderMessages();},{once:true});
+    }finally{
+      loadingOlderMessages=false;
+      const currentLoader=target.querySelector('[data-load-older]');
+      if(currentLoader&&!currentLoader.classList.contains('is-error')){currentLoader.classList.remove('is-loading');currentLoader.hidden=true;}
+    }
+  }
+  function bindAndroidPrivateMediaFallbacks'''
+    text, count = pagination_pattern.subn(pagination_replacement, text, count=1)
+    if count != 1:raise SystemExit("V16 pagination: expected exactly one loadOlderMessages function.")
+
+    # Keep existing media DOM mounted on routine polls and append only genuinely new messages.
+    old_article = 'data-message-id="${esc(m.id)}">'
+    new_article = 'data-message-id="${esc(m.id)}" data-message-updated="${esc(m.updated_at||\'\')}">'
+    text = require_replace(text, old_article, new_article, "V16 message update identity")
+    old_render_rows = "const prependOnly=pendingOlderMessageIds.length>0&&!!target.querySelector('[data-message-id]');const renderRows=prependOnly?rows.filter(message=>pendingOlderMessageIds.includes(String(message.id))):roots;let html=await renderMessagesInChunks(renderRows,m=>renderOne(m),6);"
+    new_render_rows = r'''const existingBubbles=[...target.querySelectorAll('[data-message-id]')];
+      const existingById=new Map(existingBubbles.map(node=>[String(node.dataset.messageId),node]));
+      const existingIds=new Set(existingById.keys());
+      const unchangedExisting=existingBubbles.length>0&&existingBubbles.every(node=>{const row=rows.find(item=>String(item.id)===String(node.dataset.messageId));return !!row&&String(node.dataset.messageUpdated||'')===String(row.updated_at||'');});
+      const allRowsAlreadyMounted=rows.length===existingBubbles.length&&unchangedExisting&&rows.every(row=>existingIds.has(String(row.id)));
+      if(allRowsAlreadyMounted&&!pendingOlderMessageIds.length){
+        for(const row of rows){
+          const bubble=existingById.get(String(row.id));if(!bubble)continue;
+          const oldReactions=bubble.querySelector('.jconv-reactions'),newReactions=reactionMarkup(row);
+          if(oldReactions){if(newReactions)oldReactions.outerHTML=newReactions;else oldReactions.remove();}
+          else if(newReactions){const actions=bubble.querySelector('.jconv-message-actions');if(actions)actions.insertAdjacentHTML('beforebegin',newReactions);else bubble.insertAdjacentHTML('beforeend',newReactions);}
+          if(row.sender_id===user.id){const receipt=bubble.querySelector('.jconv-receipt');if(receipt){const read=!!(readReceiptAt&&new Date(readReceiptAt)>=new Date(row.created_at));receipt.textContent=read?'✓✓':'✓';receipt.classList.toggle('is-read',read);receipt.title=read?'Read':'Sent';}}
+        }
+        lastRenderedSignature=signature;saveConversationSnapshot();say('');bindRenderedMessages(target,reactionsData);
+        markConversationRead().catch(error=>console.warn('JOINT read-state update failed:',error));
+        if(window.jointRefreshMessageBadge)window.jointRefreshMessageBadge();
+        return;
+      }
+      const appendRows=rows.filter(row=>!existingIds.has(String(row.id)));
+      const newestMounted=rows.filter(row=>existingIds.has(String(row.id))).reduce((latest,row)=>!latest||new Date(row.created_at)>new Date(latest.created_at)||(new Date(row.created_at).getTime()===new Date(latest.created_at).getTime()&&String(row.id)>String(latest.id))?row:latest,null);
+      const appendOnly=!pendingOlderMessageIds.length&&unchangedExisting&&appendRows.length>0&&!!newestMounted&&(new Date(appendRows[0].created_at)>new Date(newestMounted.created_at)||(new Date(appendRows[0].created_at).getTime()===new Date(newestMounted.created_at).getTime()&&String(appendRows[0].id)>String(newestMounted.id)));
+      const prependOnly=pendingOlderMessageIds.length>0&&existingBubbles.length>0;
+      const renderRows=prependOnly?rows.filter(message=>pendingOlderMessageIds.includes(String(message.id))):appendOnly?appendRows:roots;
+      let html=await renderMessagesInChunks(renderRows,m=>renderOne(m),6);'''
+    text = require_replace(text, old_render_rows, new_render_rows, "V16 incremental chat DOM updates")
+    old_branch = "}else{target.innerHTML=(hasOlderMessages?"
+    new_branch = "}else if(appendOnly){const holder=document.createElement('div');holder.innerHTML=html;const fragment=document.createDocumentFragment();while(holder.firstChild)fragment.appendChild(holder.firstChild);target.appendChild(fragment);}else{try{target._jointChatMediaObserver?.disconnect();}catch(_){}target._jointChatMediaObserver=null;target.innerHTML=(hasOlderMessages?"
+    text = require_replace(text, old_branch, new_branch, "V16 append new messages without rebuilding prior media")
+
+    # Voice notes must wait for playable data instead of calling play() immediately after load().
+    old_audio_click = "button.onclick=()=>{if(!audio.src&&audio.dataset.src){audio.src=audio.dataset.src;audio.removeAttribute('data-src');audio.load();}if(audio.paused)audio.play().catch(()=>say('Could not play this voice note. Check your connection and try again.',true));else audio.pause();};"
+    new_audio_click = r'''button.onclick=()=>{
+        if(!audio.src&&audio.dataset.src){audio.src=audio.dataset.src;audio.removeAttribute('data-src');audio.load();}
+        if(!audio.paused){audio.pause();return;}
+        const play=()=>audio.play().catch(error=>{console.warn('JOINT voice-note playback failed:',error);say('Could not play this voice note yet. Check your connection and tap play to retry.',true);});
+        if(audio.readyState>=2){play();return;}
+        if(button.dataset.jointAudioWaiting==='1')return;
+        button.dataset.jointAudioWaiting='1';button.disabled=true;
+        let timer;
+        const cleanup=()=>{clearTimeout(timer);audio.removeEventListener('canplay',ready);audio.removeEventListener('error',failed);audio.removeEventListener('stalled',failed);button.dataset.jointAudioWaiting='0';button.disabled=false;};
+        const ready=()=>{cleanup();play();};
+        const failed=()=>{cleanup();say('This voice note could not load. JOINT is still available; check your connection and retry playback.',true);};
+        audio.addEventListener('canplay',ready,{once:true});audio.addEventListener('error',failed,{once:true});audio.addEventListener('stalled',failed,{once:true});
+        timer=setTimeout(failed,15000);
+        if(audio.readyState===0&&audio.src){try{audio.load();}catch(_){} }
+      };'''
+    text = require_replace(text, old_audio_click, new_audio_click, "V16 wait for voice-note readiness")
+    text = text.replace("audio.addEventListener('ended',()=>{sync();if(refreshMessagesAfterLoad)loadMessages(true);});", "audio.addEventListener('ended',sync);")
+
+    lazy_pattern = re.compile(r"  function bindLazyChatMedia\(target\)\{.*?\n  \}", re.S)
+    lazy_replacement = r'''  function bindLazyChatMedia(target){
+    if(!target)return;
+    const attach=el=>{
+      if(!el||!el.isConnected||el.dataset.jointMediaAttached==='1')return;
+      const source=String(el.dataset.src||'').trim();if(!source)return;
+      el.dataset.jointMediaAttached='1';el.src=source;el.removeAttribute('data-src');
+      if(el.tagName==='VIDEO'||el.tagName==='AUDIO'){try{el.load();}catch(error){console.warn('JOINT media load could not start:',error);}}
+    };
+    const activate=el=>{
+      if(!el)return;
+      const isSticker=el.matches('[data-joint-sticker-animation="1"]');
+      if(isSticker&&el.dataset.jointStickerReadyBound!=='1'){
+        el.dataset.jointStickerReadyBound='1';
+        const playWhenReady=()=>{if(el.isConnected&&el.getBoundingClientRect().width>0)el.play().catch(()=>{});};
+        el.addEventListener('canplay',playWhenReady);
+        el.addEventListener('loadeddata',playWhenReady);
+      }
+      attach(el);
+      if(isSticker&&el.readyState>=2)el.play().catch(()=>{});
+    };
+    const media=[...target.querySelectorAll('video[data-src],audio[data-src],video[data-joint-sticker-animation="1"]')];
+    if('IntersectionObserver' in window){
+      let observer=target._jointChatMediaObserver;
+      if(!observer){
+        observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+          const el=entry.target;
+          if(entry.isIntersecting)activate(el);
+          else if(el.matches('[data-joint-sticker-animation="1"]'))el.pause();
+        }),{root:target,rootMargin:'700px 0px',threshold:0.01});
+        target._jointChatMediaObserver=observer;
+      }
+      media.forEach(el=>{if(el.dataset.jointMediaObserved==='1')return;el.dataset.jointMediaObserved='1';observer.observe(el);});
+      requestAnimationFrame(()=>{
+        const rootRect=target.getBoundingClientRect();
+        media.forEach(el=>{const rect=el.getBoundingClientRect();if(rect.bottom>=rootRect.top-700&&rect.top<=rootRect.bottom+700)activate(el);});
+      });
+    }else media.forEach(activate);
+    target.querySelectorAll('[data-audio-play]').forEach(button=>{
+      if(button.dataset.jointAudioAttachBound==='1')return;button.dataset.jointAudioAttachBound='1';
+      button.addEventListener('click',()=>{const audio=button.closest('.jconv-audio-wrap')?.querySelector('audio');if(audio)activate(audio);},{capture:true});
+    });
+    target.querySelectorAll('img[data-joint-media-fallback],video[data-joint-media-fallback],audio[data-joint-media-fallback]').forEach(media=>{
+      if(media.dataset.jointRetryBound==='1')return;media.dataset.jointRetryBound='1';
+      media.addEventListener('error',()=>{if(navigator.onLine)media.dataset.jointRetryFailed='1';},{once:true});
+    });
+  }'''
+    text, lazy_count = lazy_pattern.subn(lazy_replacement, text, count=1)
+    if lazy_count != 1:raise SystemExit("V16 sticker/media activation: expected one lazy-media binder.")
+    text = text.replace("}else{target.innerHTML=(hasOlderMessages?", "}else{try{target._jointChatMediaObserver?.disconnect();}catch(_){}target._jointChatMediaObserver=null;target.innerHTML=(hasOlderMessages?", 1)
+    text = text.replace('alt="Sticker" loading="lazy" decoding="async"', 'alt="Sticker" loading="eager" decoding="async"')
+    text = text.replace(MARKER, V16_CHAT_MARKER, 1)
+    path.write_text(text, encoding="utf-8")
+
+
+def patch_v16_conversation_css(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    marker = "<!-- /* JOINT_ANDROID_CHAT_CSS_V16 */ -->"
+    if marker in text:return
+    css = r'''<style id="joint-chat-v16-stability">
+.jconv-sticker-message{display:block!important;width:clamp(76px,20vw,100px)!important;height:clamp(76px,20vw,100px)!important;min-width:76px!important;min-height:76px!important;max-width:100px!important;max-height:100px!important;object-fit:contain!important;object-position:center!important;background:transparent!important;vertical-align:middle!important}
+.jconv-bubble video.jconv-sticker-message{aspect-ratio:1/1!important}
+.jconv-messages{overflow-anchor:none!important;overscroll-behavior:contain!important;touch-action:pan-y!important}
+.jconv-older-loader{pointer-events:none!important}
+</style>
+'''
+    if "</head>" not in text:raise SystemExit("V16 CSS: conversation.html has no </head> anchor.")
+    text=text.replace("</head>",css+marker+"\n</head>",1)
+    path.write_text(text,encoding="utf-8")
 
 if __name__ == "__main__":
     main()
