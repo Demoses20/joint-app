@@ -48,6 +48,49 @@
 .mp-avatar{cursor:zoom-in}
 #joint-profile-summary .profile-avatar,#joint-profile-summary .profile-photo{width:112px;height:112px;object-fit:cover;cursor:zoom-in}
 .profile-avatar-picker{width:132px!important;height:132px!important}
+
+/* Personal-profile sticker/gift draft: override the shared compact composer caps only here. */
+#joint-own-posts .joint-comment-composer.has-sticker-draft{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) 30px 30px!important;
+  grid-template-rows:84px auto!important;
+  align-items:center!important;
+  gap:7px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  min-height:140px!important;height:auto!important;max-height:none!important;
+  box-sizing:border-box!important;padding:8px 10px!important;
+  border:1px solid #d8d1e3!important;border-radius:16px!important;
+  overflow:visible!important;flex:1 1 100%!important;
+}
+#joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft{
+  display:flex!important;grid-column:1/-1!important;grid-row:1!important;
+  align-items:center!important;justify-content:flex-start!important;
+  width:100%!important;min-width:0!important;max-width:none!important;
+  height:84px!important;min-height:84px!important;max-height:84px!important;
+  box-sizing:border-box!important;padding:7px!important;margin:0!important;
+  overflow:visible!important;position:relative!important;
+  background:#f7f2ff!important;border:1px solid #e4d8f5!important;border-radius:12px!important;
+}
+#joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft img,
+#joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft video,
+#joint-own-posts .joint-comment-composer.has-sticker-draft .joint-comment-sticker-draft span{
+  display:flex!important;width:68px!important;height:68px!important;
+  min-width:68px!important;min-height:68px!important;max-width:68px!important;max-height:68px!important;
+  font-size:48px!important;line-height:1!important;object-fit:contain!important;
+}
+#joint-own-posts .joint-comment-composer.has-sticker-draft textarea{
+  display:block!important;grid-column:1/-1!important;grid-row:2!important;
+  width:100%!important;min-width:0!important;height:auto!important;
+  min-height:44px!important;max-height:110px!important;
+  padding:7px 3px!important;font-size:14px!important;line-height:1.35!important;
+}
+#joint-own-posts .joint-comment-composer.has-sticker-draft button[aria-label="Add sticker, upload or gift"]{
+  grid-column:2!important;grid-row:2!important;width:30px!important;min-width:30px!important;height:34px!important;
+}
+#joint-own-posts .joint-comment-composer.has-sticker-draft button[aria-label="Post comment"]{
+  grid-column:3!important;grid-row:2!important;width:30px!important;min-width:30px!important;height:34px!important;
+}
+#joint-own-posts .joint-comment-form{height:auto!important;min-height:0!important;overflow:visible!important;}
 </style><script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Classes</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a class="active" href="profile.html">Profile</a><a href="settings.html">Settings</a></nav></div></header><nav class="bottom-nav"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Classes</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav><main class="page"><div class="page-heading"><div><h1>Profile</h1><p class="subtitle">Update your photo and details, publish posts, and manage what you shared.</p></div></div><section class="card"><div id="joint-profile-summary" class="joint-profile-row"></div></section><div class="joint-profile-grid" id="profile-edit-panel" hidden><section class="card"><h2>Edit profile</h2><form id="profile-form"><div class="field profile-avatar-field"><label for="profile-picture">Profile picture</label><label class="profile-avatar-picker" for="profile-picture" aria-label="Choose profile picture" title="Choose profile picture"><span class="profile-avatar-placeholder" id="profile-avatar-placeholder" aria-hidden="true">J</span><img id="profile-picture-preview" alt="" aria-hidden="true"><span class="profile-avatar-plus" aria-hidden="true">+</span></label><input id="profile-picture" type="file" accept="image/*" aria-label="Choose profile picture"><small class="profile-avatar-hint">Choose a square or portrait photo (up to 3 MB).</small></div><div class="field"><label for="profile-name">Display name</label><input id="profile-name" maxlength="80" required></div><div class="field"><label for="profile-bio">About you</label><textarea id="profile-bio" maxlength="600" placeholder="Tell people about yourself"></textarea></div><div class="field"><label for="profile-dob">Date of birth</label><input id="profile-dob" type="date" required autocomplete="bday"><small>Your age is calculated automatically.</small></div>
 <div class="field"><label for="profile-country">Country</label><select id="profile-country" required><option value="">Select country</option></select><small>Country stays synchronized with Settings.</small></div>
