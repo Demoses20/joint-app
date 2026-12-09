@@ -167,6 +167,31 @@ html {
 .room-sticker-message { cursor: zoom-in; }
 
 
-/* JOINT profile-photo rings and compact social comments */
-.joint-own-post-avatar img,.joint-post-head img,.mp-post img,.mp-hero img,
-.comment-person img,.mp-comment img {border:3px solid #fff!important;outline:2px solid #a98ae8!important;box-shadow:0 1px 5px #6938d133!important;border-radius:50%!important;box-sizing:border-box!important}
+/* JOINT unified compact message-style comments */
+.joint-comment-composer{position:relative!important;display:flex!important;flex:1 1 100%!important;flex-direction:column!important;gap:0!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:54px!important;padding:0 78px 0 13px!important;box-sizing:border-box!important;border:1px solid #d9d3e2!important;border-radius:28px!important;background:#fff!important;overflow:hidden!important}
+.joint-comment-composer textarea,.joint-comment-composer input{display:block!important;width:100%!important;min-width:0!important;min-height:52px!important;max-height:96px!important;padding:13px 0!important;margin:0!important;border:0!important;border-radius:0!important;outline:0!important;resize:none!important;background:transparent!important;font:inherit!important;line-height:1.4!important;box-sizing:border-box!important}
+.joint-comment-composer .joint-comment-sticker-draft{position:absolute!important;left:12px!important;bottom:55px!important;z-index:3!important}
+.joint-comment-composer button[aria-label="Add sticker, upload or gift"],.joint-comment-composer button[aria-label="Add sticker"]{position:absolute!important;right:43px!important;top:50%!important;transform:translateY(-50%)!important;width:30px!important;height:34px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#5424b5!important;font-size:23px!important;font-weight:800!important;line-height:1!important;box-shadow:none!important}
+.joint-comment-composer button[type="submit"]{position:absolute!important;right:10px!important;top:50%!important;transform:translateY(-50%)!important;width:30px!important;height:34px!important;min-width:30px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#6938d1!important;font-size:27px!important;font-weight:900!important;line-height:1!important;box-shadow:none!important}
+.joint-comment-form,.mp-comment-form{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:0!important;width:100%!important;max-width:100%!important;padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important;background:#fff!important;border-top:1px solid #eee7f5!important}
+.joint-comment-panel{background:#fff!important;border-radius:24px 24px 0 0!important;width:100vw!important;max-width:100vw!important;margin-left:calc(50% - 50vw)!important;padding:0!important}
+.joint-own-comment-list,.mp-comment-list{gap:5px!important;padding:8px 10px!important}
+.mp-comment,.mp-comment-reply,[data-joint-comment-id]{padding:7px 9px!important;margin:0!important;border-radius:15px!important;min-height:0!important;line-height:1.3!important}
+.mp-comment-reply{margin-left:10px!important}
+.mp-comment>div:first-child,.mp-comment-reply>div:first-child{gap:7px!important}
+.mp-comment > div:first-child img,.mp-comment-reply > div:first-child img,.joint-own-comment-list > [data-joint-comment-id] > div:first-child img{border:2px solid #fff!important;outline:2px solid #b99be8!important;border-radius:50%!important;box-sizing:border-box!important}
+.mp-comment-replies,.joint-reply-area{background:transparent!important;border:0!important;border-radius:0!important;margin:3px 0 0 8px!important;padding:0!important;max-height:none!important}
+.mp-comment-reply-footer,.joint-reply-footer{padding:0!important;background:transparent!important;border:0!important}
+.mp-comment-reply-footer button,.joint-reply-footer button{background:transparent!important;border:0!important;border-radius:0!important;padding:0 2px!important;margin:0!important;min-width:0!important;font-size:18px!important;line-height:1!important;font-weight:900!important;color:#5424b5!important;box-shadow:none!important}
+.mp-comment time,.mp-comment small,.mp-comment-reply time,.mp-comment-reply small,.joint-own-comment-list time,.joint-own-comment-list .comment-date,.joint-own-comment-list .created-at{display:none!important}
+.mp-comment-reply-list,.joint-reply-list{gap:4px!important;padding:3px 0!important;background:transparent!important}
+.joint-comment-panel .joint-comment-form{margin:0!important}
+.comment-form{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:0!important;width:100%!important;padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;background:#fff!important;border-top:1px solid #eee7f5!important;box-sizing:border-box!important}
+.comment-replies{background:transparent!important;border:0!important;border-radius:0!important;margin:3px 0 0 8px!important;padding:0!important}
+.comment-reply-footer{padding:0!important;background:transparent!important;border:0!important}
+.comment-reply-footer button,.view-replies-btn{background:transparent!important;border:0!important;padding:0 2px!important;min-width:0!important;font-size:18px!important;line-height:1!important;color:#5424b5!important}
+.comment-reply-list{gap:4px!important;padding:3px 0!important}
+.comment-card .meta,.comment-replies .meta{display:none!important}
+.comment{padding:7px 9px!important;border-radius:14px!important;min-height:0!important;line-height:1.3!important}
+.comment-person img,.comment-person>span{border:2px solid #fff!important;outline:2px solid #b99be8!important;border-radius:50%!important;box-sizing:border-box!important}
+.comment-replies{margin-left:8px!important}
