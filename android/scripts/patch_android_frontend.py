@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import re
 
-MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V12 */"
+MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V13 */"
 PREVIOUS_MARKER = "/* JOINT_ANDROID_COMPAT_PATCH_V10 */"
 
 ANDROID_LONGPRESS_CODE = r'''  let messageActionMenu=null,messageHoldTimer=null,messageHoldTarget=null,messageHoldTriggered=false;
@@ -323,20 +323,86 @@ def patch_chat_backend(path: Path) -> None:
 
         # Smaller history pages prevent long threads from monopolising Android WebView.
         old_page_query = ".order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;const latestRows="
-        new_page_query = ".order('created_at',{ascending:false}).limit(35);if(r.error)throw r.error;const latestRows="
+        new_page_query = ".order('created_at',{ascending:false}).order('id',{ascending:false}).limit(36);if(r.error)throw r.error;const latestRows="
         if old_page_query in text:
             text = require_replace(text, old_page_query, new_page_query, "smaller initial private-chat page")
         elif new_page_query not in text:
             raise SystemExit("private chat page size: could not identify the newest-message query safely.")
         text = text.replace("hasOlderMessages=latestRows.length===100;", "hasOlderMessages=latestRows.length===35;", 1)
-        old_older_query = ".lt('created_at',oldest.created_at).order('created_at',{ascending:false}).limit(100);"
-        new_older_query = ".lt('created_at',oldest.created_at).order('created_at',{ascending:false}).limit(35);"
-        if old_older_query in text:
-            text = require_replace(text, old_older_query, new_older_query, "smaller older-message page")
-        elif new_older_query not in text:
-            raise SystemExit("private chat pagination: could not identify the older-message query safely.")
-        text = text.replace("hasOlderMessages=page.length===100;", "hasOlderMessages=page.length===35;", 1)
-
+        # Use a deterministic (created_at, id) cursor. Timestamp-only cursors
+        # skip messages that share the oldest row's created_at value.
+        text = require_replace(
+            text,
+            "const latestRows=(r.data||[]).reverse();window.jointLatestChatRows=latestRows;hasOlderMessages=latestRows.length===35;",
+            "const latestData=r.data||[];const latestRows=latestData.slice(0,35).reverse();window.jointLatestChatRows=latestRows;if(!initialChatPageLoaded){olderHistoryExhausted=latestData.length<=35;initialChatPageLoaded=true;}hasOlderMessages=!olderHistoryExhausted;",
+            "Android bounded initial chat page"
+        )
+        text = require_replace(
+            text,
+            "olderMessages=[],hasOlderMessages=false,loadingOlderMessages=false,activeReplyToId=null",
+            "olderMessages=[],hasOlderMessages=false,olderHistoryExhausted=false,initialChatPageLoaded=false,loadingOlderMessages=false,activeReplyToId=null",
+            "Android older-history exhaustion state"
+        )
+        text = require_replace(
+            text,
+            "olderMessages=[];hasOlderMessages=false;signedMediaUrlCache.clear()",
+            "olderMessages=[];hasOlderMessages=false;olderHistoryExhausted=false;initialChatPageLoaded=false;signedMediaUrlCache.clear()",
+            "Android conversation pagination reset"
+        )
+        text = require_replace(
+            text,
+            ").sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)),ids=allRows.map(m=>m.id)",
+            ").sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)||String(a.id).localeCompare(String(b.id))),ids=allRows.map(m=>m.id)",
+            "Android stable message ordering"
+        )
+        pagination_pattern = re.compile(r"  async function loadOlderMessages\(\)\{.*?\n  \}\n  function bindAndroidPrivateMediaFallbacks", re.S)
+        pagination_replacement = r'''  async function loadOlderMessages(){
+    const target=$('jconv-messages');
+    if(loadingOlderMessages||loadingMessages||!hasOlderMessages||!target)return;
+    const conversationId=activeConversationId;
+    const loaded=[...olderMessages,...(window.jointLatestChatRows||[])].filter(Boolean);
+    const compare=(a,b)=>new Date(a.created_at)-new Date(b.created_at)||String(a.id).localeCompare(String(b.id));
+    const oldest=loaded.reduce((found,row)=>!found||compare(row,found)<0?row:found,null);
+    if(!oldest)return;
+    const cursorTime=String(oldest.created_at||''),cursorId=String(oldest.id||'');
+    if(!cursorTime||!cursorId)return;
+    loadingOlderMessages=true;
+    const button=target.querySelector('[data-load-older]');
+    if(button){button.disabled=true;button.textContent='Loading older messages…';}
+    const priorHeight=target.scrollHeight,priorTop=target.scrollTop;
+    try{
+      const r=await client.from('joint_messages').select('*')
+        .eq('conversation_id',conversationId)
+        .or('created_at.lt.'+cursorTime+',and(created_at.eq.'+cursorTime+',id.lt.'+cursorId+')')
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(36);
+      if(r.error)throw r.error;
+      if(activeConversationId!==conversationId)return;
+      const data=r.data||[],page=data.slice(0,35).reverse();
+      const known=new Set([...olderMessages,...(window.jointLatestChatRows||[])].filter(Boolean).map(row=>String(row.id)));
+      const fresh=page.filter(row=>!known.has(String(row.id)));
+      const hasMore=data.length>35&&fresh.length>0;
+      if(!fresh.length){
+        olderHistoryExhausted=true;hasOlderMessages=false;lastRenderedSignature='';
+        await loadMessages(true);
+        return;
+      }
+      olderMessages=[...fresh,...olderMessages];
+      olderHistoryExhausted=!hasMore;hasOlderMessages=hasMore;lastRenderedSignature='';
+      await loadMessages(true);
+      requestAnimationFrame(()=>{if(target.isConnected)target.scrollTop=Math.max(0,priorTop+(target.scrollHeight-priorHeight));});
+    }catch(e){
+      console.warn('Could not load older private-chat messages',e);
+      say('Older messages could not be loaded. Please try again.',true);
+    }finally{
+      loadingOlderMessages=false;
+      const currentButton=target.querySelector('[data-load-older]');
+      if(currentButton&&currentButton.disabled){currentButton.disabled=false;currentButton.textContent='Load older messages';}
+    }
+  }
+  function bindAndroidPrivateMediaFallbacks'''
+        text, pagination_count = pagination_pattern.subn(pagination_replacement, text, count=1)
+        if pagination_count != 1:
+            raise SystemExit("private chat pagination: expected exactly one older-message loader.")
         # Retry failed public/private Supabase URLs as signed URLs before showing an error.
         # Replace the complete audio/video wrapper to prevent a narrow flex-child fallback.
         fallback_pattern = re.compile(r"function\s+bindAndroidPrivateMediaFallbacks\(root\)\s*\{.*?\n  \}\n  async function retryPrivateChatMedia\(\)", re.S)
