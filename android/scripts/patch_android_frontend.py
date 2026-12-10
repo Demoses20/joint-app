@@ -1458,6 +1458,32 @@ def patch_video_thumbnails(path: Path) -> None:
     text = require_replace(text, old, new, "video poster fallback")
     path.write_text(MARKER + "\n" + text, encoding="utf-8")
 
+
+def restore_website_social_video_layout(assets: Path) -> None:
+    """Remove legacy Android-only social-video overrides from home/member pages.
+
+    The website's index.html, member-profile.html, and shared video controller
+    already contain the working layout. Android must package those files as-is;
+    older patch versions injected competing positioning and loading overlays.
+    This cleanup intentionally never touches profile.html.
+    """
+    targets = ("index.html", "member-profile.html")
+    patterns = (
+        re.compile(r"\s*<style\b(?=[^>]*\bid=[\"']joint-android-social-video-layout-v[123][\"'])[^>]*>.*?</style>\s*", re.I | re.S),
+        re.compile(r"\s*<script\b(?=[^>]*\bid=[\"']joint-android-video-wait-v[12][\"'])[^>]*>.*?</script>\s*", re.I | re.S),
+    )
+    for name in targets:
+        path = assets / name
+        if not path.is_file():
+            raise SystemExit(f"Social video layout cleanup: required asset {name} is missing.")
+        text = path.read_text(encoding="utf-8")
+        original = text
+        for pattern in patterns:
+            text = pattern.sub("\n", text)
+        if text != original:
+            path.write_text(text, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -1466,6 +1492,7 @@ def main():
     missing = [name for name in required if not (assets / name).is_file()]
     if missing:
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
+    restore_website_social_video_layout(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -1475,8 +1502,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    patch_android_social_video_layout(assets)
-    print("Applied Android-only JOINT V21 home-feed and member-profile video engagement layout; preserved native page loading and existing chat/media compatibility patches.")
+    print("Applied Android-only JOINT V18 chat recovery and immediate media-state patch; retained V17 voice verification and V16 compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -1981,127 +2007,5 @@ def patch_v16_conversation_css(path: Path) -> None:
     text=text.replace("</head>",css+marker+"\n</head>",1)
     path.write_text(text,encoding="utf-8")
 
-
-
-def patch_android_social_video_layout(assets: Path) -> None:
-    """Fix Android home/member-profile engagement overlays without touching personal profile."""
-    css = r"""
-<style id="joint-android-social-video-layout-v3">
-/* HOME FEED: keep the six actions inside the media stage, below playback controls. */
-.home-media-stage{
-  position:relative!important;isolation:isolate!important;overflow:hidden!important;
-}
-.home-media-stage>.joint-video-player{
-  position:relative!important;display:block!important;width:100%!important;max-width:100%!important;
-  height:auto!important;min-height:0!important;margin:0!important;overflow:hidden!important;
-}
-.home-media-stage>.home-media-bottom{
-  position:absolute!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;
-  z-index:35!important;display:block!important;visibility:visible!important;opacity:1!important;
-  width:100%!important;min-height:62px!important;margin:0!important;padding:5px 8px 7px!important;
-  box-sizing:border-box!important;transform:none!important;background:transparent!important;
-  pointer-events:none!important;
-}
-.home-media-stage>.home-media-bottom>.actions,
-.home-media-stage .home-media-bottom .actions{
-  position:relative!important;display:grid!important;visibility:visible!important;opacity:1!important;
-  grid-template-columns:repeat(6,minmax(0,1fr))!important;align-items:center!important;
-  justify-content:space-around!important;gap:2px!important;width:100%!important;
-  margin:0!important;padding:0!important;transform:none!important;background:transparent!important;
-  pointer-events:none!important;
-}
-.home-media-stage .home-media-bottom .actions .action{
-  display:flex!important;visibility:visible!important;opacity:1!important;position:relative!important;
-  flex-direction:column!important;align-items:center!important;justify-content:center!important;
-  min-width:0!important;min-height:48px!important;height:auto!important;margin:0!important;
-  padding:2px!important;border:0!important;background:transparent!important;color:#fff!important;
-  box-shadow:none!important;text-shadow:0 2px 7px #000!important;pointer-events:auto!important;
-}
-.home-media-stage>.joint-video-player>.joint-video-controls,
-.home-media-stage>.joint-video-player .joint-video-controls{
-  position:absolute!important;left:0!important;right:0!important;bottom:62px!important;
-  z-index:45!important;display:flex!important;justify-content:center!important;
-  pointer-events:auto!important;
-}
-
-/* MEMBER PROFILE: mirror the proven personal-profile media-stage arrangement. */
-.mp-own-media-stage{
-  position:relative!important;isolation:isolate!important;overflow:hidden!important;
-  min-height:0!important;max-height:none!important;
-}
-.mp-own-media-stage>.joint-video-player{
-  position:relative!important;display:block!important;width:100%!important;max-width:100%!important;
-  height:auto!important;min-height:0!important;margin:0!important;overflow:hidden!important;
-}
-.mp-own-media-stage>.mp-own-media-bottom{
-  position:absolute!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;
-  z-index:35!important;display:block!important;visibility:visible!important;opacity:1!important;
-  width:100%!important;min-height:62px!important;margin:0!important;padding:5px 8px 7px!important;
-  box-sizing:border-box!important;transform:none!important;background:transparent!important;
-  pointer-events:none!important;
-}
-.mp-own-media-stage>.mp-own-media-bottom>.mp-post-actions,
-.mp-own-media-stage .mp-own-media-bottom .mp-post-actions{
-  position:relative!important;display:grid!important;visibility:visible!important;opacity:1!important;
-  grid-template-columns:repeat(6,minmax(0,1fr))!important;align-items:center!important;
-  justify-content:space-around!important;gap:2px!important;width:100%!important;
-  margin:0!important;padding:0!important;transform:none!important;background:transparent!important;
-  pointer-events:none!important;
-}
-.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action{
-  display:flex!important;visibility:visible!important;opacity:1!important;position:relative!important;
-  flex-direction:column!important;align-items:center!important;justify-content:center!important;
-  min-width:0!important;min-height:48px!important;height:auto!important;margin:0!important;
-  padding:2px!important;border:0!important;background:transparent!important;color:#fff!important;
-  box-shadow:none!important;text-shadow:0 2px 7px #000!important;pointer-events:auto!important;
-}
-.mp-own-media-stage>.joint-video-player>.joint-video-controls,
-.mp-own-media-stage>.joint-video-player .joint-video-controls{
-  position:absolute!important;left:0!important;right:0!important;bottom:62px!important;
-  z-index:45!important;display:flex!important;justify-content:center!important;
-  pointer-events:auto!important;
-}
-
-/* Counts and icons stay legible and the row never intercepts video taps between buttons. */
-.home-media-bottom .actions .action .action-count,
-.mp-own-media-bottom .mp-post-actions .action .action-count{
-  position:static!important;left:auto!important;bottom:auto!important;transform:none!important;
-  display:inline-flex!important;align-items:center!important;justify-content:center!important;
-  min-width:0!important;max-width:100%!important;height:auto!important;padding:0!important;
-  background:transparent!important;color:#fff!important;font-weight:950!important;
-  text-shadow:0 2px 7px #000!important;
-}
-@media(max-width:700px){
-  .home-media-stage>.home-media-bottom,.mp-own-media-stage>.mp-own-media-bottom{padding-left:6px!important;padding-right:6px!important}
-  .home-media-stage .home-media-bottom .actions .action,
-  .mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action{min-height:46px!important}
-}
-</style>
-"""
-    for name in ("index.html", "member-profile.html"):
-        path = assets / name
-        if not path.is_file():
-            raise SystemExit(f"Android social video patch: required asset {name} is missing.")
-        text = path.read_text(encoding="utf-8")
-
-        # Upgrade prior patch builds: remove the extra page-wide video wait overlay.
-        # These two pages already have their own media lifecycle/loading behaviour.
-        text = re.sub(
-            r"""\s*<script\s+id=["\']joint-android-video-wait-v2["\'][^>]*>.*?</script>\s*""",
-            '', text, flags=re.I | re.S
-        )
-        text = re.sub(
-            r"""\s*<style\s+id=["\']joint-android-social-video-layout-v2["\'][^>]*>.*?</style>\s*""",
-            '', text, flags=re.I | re.S
-        )
-        # Remove a previously injected v3 block before inserting it again.
-        text = re.sub(
-            r"""\s*<style\s+id=["\']joint-android-social-video-layout-v3["\'][^>]*>.*?</style>\s*""",
-            '', text, flags=re.I | re.S
-        )
-        if "</body>" not in text:
-            raise SystemExit(f"Android social video patch: {name} has no </body> anchor.")
-        # Normalize the insertion boundary so rerunning the packager is byte-stable.
-        text = re.sub(r"\s*</body>", "\n</body>", text, count=1, flags=re.I)
-        text = text.replace("</body>", css.strip() + "\n</body>", 1)
-        path.write_text(text, encoding="utf-8")
+if __name__ == "__main__":
+    main()
