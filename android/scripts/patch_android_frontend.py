@@ -1522,16 +1522,127 @@ def patch_android_home_member_control_spacing(assets: Path) -> None:
             text = text.replace("</body>", style + "\n</body>", 1)
         path.write_text(text, encoding="utf-8")
 
+
+def patch_android_social_video_loading(assets: Path) -> None:
+    'Add per-video loading dots and bounded ahead-of-scroll preloading.'
+    controller = assets / "joint-post-video-controls.js"
+    if not controller.is_file():
+        raise SystemExit("Social video loading: joint-post-video-controls.js is missing.")
+    js = controller.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_SOCIAL_VIDEO_LOADING_V1 */"
+    if marker not in js:
+        addition = r'''
+/* JOINT_ANDROID_SOCIAL_VIDEO_LOADING_V1 */
+(()=>{'use strict';
+ if(window.__jointAndroidSocialVideoLoadingV1)return;
+ window.__jointAndroidSocialVideoLoadingV1=true;
+ const style=document.createElement('style');
+ style.id='joint-android-social-video-loading-style';
+ style.textContent=`
+ .joint-video-player.joint-video-loading{position:relative!important;aspect-ratio:9/16!important;min-height:min(70vh,520px)!important;background:#09070d!important;overflow:hidden!important}
+ .joint-video-player.joint-video-loading>video{opacity:0!important;transition:opacity .18s ease}
+ .joint-video-player.joint-video-has-frame>video{opacity:1!important;transition:opacity .18s ease}
+ .joint-video-loading-dots{position:absolute!important;inset:0!important;z-index:90!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;background:rgba(9,7,13,.18)!important;pointer-events:none!important}
+ .joint-video-loading-dots[hidden]{display:none!important}
+ .joint-video-loading-dots span{display:block!important;width:9px!important;height:9px!important;border-radius:50%!important;background:#a982ff!important;box-shadow:0 0 12px rgba(169,130,255,.5)!important;animation:jointAndroidVideoDot .72s ease-in-out infinite alternate!important}
+ .joint-video-loading-dots span:nth-child(2){animation-delay:.16s!important}
+ .joint-video-loading-dots span:nth-child(3){animation-delay:.32s!important}
+ .joint-video-player.joint-video-buffering .joint-video-loading-dots{background:rgba(9,7,13,.28)!important}
+ .joint-video-player.joint-video-error .joint-video-loading-dots{background:rgba(9,7,13,.82)!important;color:#fff!important;font:600 13px system-ui,sans-serif!important}
+ @keyframes jointAndroidVideoDot{from{opacity:.35;transform:translateY(0) scale(.78)}to{opacity:1;transform:translateY(-5px) scale(1.12)}}
+ @media(prefers-reduced-motion:reduce){.joint-video-loading-dots span{animation:none!important;opacity:1!important}}
+ `;
+ document.head.appendChild(style);
+ const isTarget=v=>!!(v&&v.closest&&v.closest('.home-media-stage,.mp-own-media-stage,.joint-own-media-stage'))
+   &&!v.closest('.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content');
+ const queue=[],queued=new WeakSet(),active=new Set();let pumpScheduled=false;
+ function pump(){pumpScheduled=false;while(active.size<2&&queue.length){const v=queue.shift();if(!v||!v.isConnected||v.readyState>=2)continue;active.add(v);let done=false;const finish=()=>{if(done)return;done=true;active.delete(v);v.removeEventListener('loadeddata',finish);v.removeEventListener('error',finish);pump()};v.addEventListener('loadeddata',finish,{once:true});v.addEventListener('error',finish,{once:true});try{v.preload='auto';v.load()}catch(_){finish()}setTimeout(finish,18000)}}
+ function queuePreload(v){if(!isTarget(v)||queued.has(v)||v.readyState>=2)return;queued.add(v);queue.push(v);if(!pumpScheduled){pumpScheduled=true;requestAnimationFrame(pump)}}
+ const preloadObserver=('IntersectionObserver'in window)?new IntersectionObserver(entries=>{
+   entries.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top)).forEach(e=>queuePreload(e.target));
+ },{rootMargin:'180% 0px',threshold:0}):null;
+ function attach(v){
+  if(!(v instanceof HTMLVideoElement)||!isTarget(v)||v.dataset.jointAndroidLoadingUi==='1')return;
+  const player=v.closest('.joint-video-player');if(!player)return;
+  v.dataset.jointAndroidLoadingUi='1';
+  try{v.preload='none'}catch(_){}
+  let loader=player.querySelector(':scope > .joint-video-loading-dots');
+  if(!loader){loader=document.createElement('div');loader.className='joint-video-loading-dots';loader.setAttribute('role','status');loader.setAttribute('aria-label','Loading video');loader.innerHTML='<span></span><span></span><span></span>';player.appendChild(loader)}
+  const show=()=>{if(!v.dataset.jointAndroidHasFrame){player.classList.add('joint-video-loading')}else{player.classList.add('joint-video-buffering')}loader.hidden=false;player.classList.remove('joint-video-error')};
+  const hide=()=>{v.dataset.jointAndroidHasFrame='1';player.classList.remove('joint-video-loading','joint-video-buffering','joint-video-error');player.classList.add('joint-video-has-frame');loader.hidden=true};
+  const size=()=>{if(v.videoWidth>0&&v.videoHeight>0){player.style.setProperty('aspect-ratio',v.videoWidth+'/'+v.videoHeight,'important');player.style.setProperty('min-height','0','important')}};
+  show();
+  v.addEventListener('loadedmetadata',size);v.addEventListener('loadeddata',()=>{size();hide()},{once:true});
+  v.addEventListener('canplay',()=>{size();hide()});v.addEventListener('playing',hide);
+  v.addEventListener('waiting',show);v.addEventListener('stalled',show);
+  v.addEventListener('error',()=>{player.classList.add('joint-video-error');loader.hidden=false;loader.textContent='Video unavailable';},{once:true});
+  if(v.readyState>=2){size();hide()}else if(!v.dataset.jointAndroidPreloadObserved){v.dataset.jointAndroidPreloadObserved='1';if(preloadObserver)preloadObserver.observe(v);else queuePreload(v)}
+ }
+ function scan(root=document){if(root instanceof HTMLVideoElement)attach(root);root.querySelectorAll?.('video').forEach(attach)}
+ function start(){scan();new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+'''
+        js += addition
+        controller.write_text(js, encoding="utf-8")
+
+    # Home feed currently creates each rendered video with preload=auto and also
+    # starts detached auto-preloads for a large batch. Keep the detached helper
+    # for images only; the shared observer now preloads nearby rendered videos.
+    home = assets / "index.html"
+    if not home.is_file():
+        raise SystemExit("Social video loading: index.html is missing.")
+    text = home.read_text(encoding="utf-8")
+    add_media_pattern = re.compile(r'(function addMedia\(p,card\)\{.*?v\.preload=)"auto"', re.S)
+    if 'function addMedia(p,card)' in text and 'v.preload="auto"' in text:
+        text, count = add_media_pattern.subn(r'\1"metadata"', text, count=1)
+        if count != 1:
+            raise SystemExit("Social video loading: could not safely change home-feed video preload mode.")
+    elif 'function addMedia(p,card)' not in text:
+        raise SystemExit("Social video loading: home-feed media renderer was not found.")
+    # Detached home-feed preloader previously fetched many full videos before
+    # their cards were near the viewport. Keep this helper for images only.
+    preload_start = text.find("function preloadHomeMedia(posts)")
+    preload_end = text.find("\n function saveHomeFeedState", preload_start)
+    if preload_start < 0 or preload_end < 0:
+        raise SystemExit("Social video loading: could not locate the complete home media preloader.")
+    image_only_preloader = '''function preloadHomeMedia(posts){const queue=[];(posts||[]).forEach(post=>{const items=Array.isArray(post.mediaItems)&&post.mediaItems.length?post.mediaItems:[{url:post.mediaUrl,type:post.mediaType}];items.forEach(item=>{const source=url(item&&item.url),type=String(item.type||post.mediaType||"").toLowerCase();if(!source||type==="video"||homePreloadCache.has(source))return;homePreloadCache.add(source);queue.push(source);});});let active=0,index=0;const pump=()=>{while(active<4&&index<queue.length){const source=queue[index++];active++;const media=new Image();media.decoding="async";media.onload=media.onerror=()=>{active--;pump();};media.src=source;homePreloadElements.push(media);}};pump();}'''
+    text = text[:preload_start] + image_only_preloader + text[preload_end:]
+    home.write_text(text, encoding="utf-8")
+
+    # Member and personal profile code used to hold the entire stage until every
+    # video reached canplay, forcing all clips to load at once. Delegate readiness
+    # and the loading UI to the shared per-video controller instead.
+    replacement = '''function jointHoldVideoStageUntilReady(stage, videos) {
+  if (!stage) return;
+  Array.from(videos || []).filter(video => video && video.tagName === 'VIDEO').forEach(video => {
+    video.dataset.jointSocialPostVideo = '1';
+    video.preload = 'none';
+  });
+}'''
+    for name in ("social.js", "member-profile.js"):
+        path = assets / name
+        if not path.is_file():
+            raise SystemExit(f"Social video loading: {name} is missing.")
+        source = path.read_text(encoding="utf-8")
+        pattern = re.compile(r"function jointHoldVideoStageUntilReady\(stage, videos\) \{.*?\n\}", re.S)
+        updated, count = pattern.subn(replacement, source, count=1)
+        if count != 1:
+            raise SystemExit(f"Social video loading: could not safely update loading helper in {name}.")
+        path.write_text(updated, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
     assets = Path(sys.argv[1])
-    required = ["chat-backend.js", "conversation.html", "meeting-live.js", "joint-video-thumbnails.js"]
+    required = ["chat-backend.js", "conversation.html", "meeting-live.js", "joint-video-thumbnails.js", "joint-post-video-controls.js", "index.html", "social.js", "member-profile.js"]
     missing = [name for name in required if not (assets / name).is_file()]
     if missing:
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
     restore_website_social_video_layout(assets)
     patch_android_home_member_control_spacing(assets)
+    patch_android_social_video_loading(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -1541,7 +1652,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android home/member playback-control spacing and Android-only JOINT V18 chat recovery; retained V17 voice verification and V16 compatibility patches.")
+    print("Applied Android social-post three-dot loading and bounded video preloading for home, member and personal profiles; retained existing playback layout and Android chat compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
