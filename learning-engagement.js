@@ -452,15 +452,7 @@ if(scopedCommentUX)item.addEventListener('click',e=>{
   scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}});
   picker.hidden=!picker.hidden;item.dataset.reactionPickerOpen=picker.hidden?'0':'1';
  });
-  if(scopedCommentUX)item.addEventListener('click',e=>{
-  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-  if(target?.closest?.('.joint-engage-profile,button,textarea,input,select,a,.joint-comment-emoji-picker'))return;
-  if(target?.closest?.('.joint-engage-comment')!==item)return;
-  e.preventDefault();e.stopPropagation();
-  const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
-  scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}});
-  picker.hidden=!picker.hidden;item.dataset.reactionPickerOpen=picker.hidden?'0':'1';
- });
+  
  if(scopedCommentUX){
  let holdTimer=null,holdX=0,holdY=0,holdDidOpen=false;
  if(depth===0){
@@ -502,6 +494,13 @@ if(scopedCommentUX)item.addEventListener('click',e=>{
    if(!isMainCardEvent(e))return;
    e.preventDefault();e.stopPropagation();
    if(!mainCardOpened)openMainCardPicker();
+  },true);
+  // Android dispatches a synthetic click after a completed long-press. Consume
+  // that click so it cannot immediately toggle the picker closed again.
+  item.addEventListener('click',e=>{
+   if(!mainCardOpened)return;
+   mainCardOpened=false;
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
   },true);
   item.addEventListener('selectstart',e=>e.preventDefault(),true);
  }
