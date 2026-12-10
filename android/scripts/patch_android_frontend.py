@@ -1476,7 +1476,7 @@ def main():
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
     patch_android_social_video_layout(assets)
-    print("Applied Android-only JOINT V19 social video layout/loading patch and retained existing chat/media compatibility patches.")
+    print("Applied Android-only JOINT V20 in-video engagement layout and retained the working single-dot loading patch and retained existing chat/media compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -1984,41 +1984,84 @@ def patch_v16_conversation_css(path: Path) -> None:
 
 
 def patch_android_social_video_layout(assets: Path) -> None:
-    """Keep Android social-post video stages full-sized and engagement below playback."""
+    """Keep Android social engagement inside each video, below playback controls."""
     css = r"""
-<style id="joint-android-social-video-layout-v1">
-/* Android app only: reserve one full post-sized video stage while media buffers. */
-.post .joint-video-player,.mp-card .joint-video-player,
-.mp-own-media-stage .joint-video-player,#joint-own-posts .joint-video-player{
-  display:block!important;width:100%!important;max-width:100%!important;
-  min-width:0!important;min-height:min(56vh,520px)!important;
-  aspect-ratio:9/16!important;overflow:hidden!important;background:#09070d!important;
+<style id="joint-android-social-video-layout-v2">
+/* Android-only: engagement stays inside the media stage, below the play/mute row. */
+.home-media-stage{position:relative!important;overflow:hidden!important}
+.home-media-stage>.home-media-bottom{
+  position:absolute!important;left:0!important;right:0!important;bottom:0!important;
+  z-index:35!important;display:block!important;width:100%!important;margin:0!important;
+  transform:none!important;box-sizing:border-box!important;pointer-events:none!important;
+  padding:6px 8px max(9px,env(safe-area-inset-bottom))!important;background:transparent!important;
 }
-.post .joint-video-player>video,.mp-card .joint-video-player>video,
-.mp-own-media-stage .joint-video-player>video,#joint-own-posts .joint-video-player>video{
-  display:block!important;width:100%!important;height:100%!important;
-  max-width:100%!important;max-height:100%!important;object-fit:contain!important;
+.home-media-bottom .actions{
+  position:relative!important;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  width:100%!important;margin:0!important;padding:0!important;transform:none!important;
+  pointer-events:none!important;
 }
-.post>.actions,.mp-post-actions,#joint-own-posts .joint-profile-interactions,
-#joint-own-posts .joint-profile-action-row{
-  position:relative!important;inset:auto!important;transform:none!important;
-  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
-  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
-  margin:10px 0 0!important;padding:8px 0 2px!important;
-  background:transparent!important;z-index:1!important;
+.home-media-bottom .actions .action{position:relative!important;pointer-events:auto!important}
+.home-media-stage>.joint-video-player .joint-video-controls{
+  position:absolute!important;left:0!important;right:0!important;bottom:62px!important;
+  z-index:40!important;display:flex!important;justify-content:center!important;
 }
-#joint-own-posts .joint-own-media-stage,
+
+/* Personal profile: undo the earlier Android rule that pulled the action row
+   into normal document flow. Keep the original media-stage overlay structure. */
+#joint-own-posts .joint-own-media-stage{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;
+}
+#joint-own-posts .joint-own-media-stage>.joint-own-media-bottom{
+  position:absolute!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;
+  z-index:35!important;display:block!important;width:100%!important;margin:0!important;
+  padding:6px 8px max(9px,env(safe-area-inset-bottom))!important;
+  transform:none!important;background:transparent!important;pointer-events:none!important;
+  box-sizing:border-box!important;
+}
+#joint-own-posts .joint-own-media-bottom .joint-profile-interactions{
+  position:static!important;display:block!important;width:100%!important;max-width:100%!important;
+  margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+  transform:none!important;pointer-events:none!important;
+}
+#joint-own-posts .joint-own-media-bottom .joint-profile-action-row,
+#joint-own-posts .joint-own-media-bottom>.joint-profile-action-row{
+  position:static!important;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  align-items:center!important;justify-content:space-around!important;gap:2px!important;
+  width:100%!important;margin:0!important;padding:0!important;transform:none!important;
+  background:transparent!important;pointer-events:none!important;
+}
+#joint-own-posts .joint-own-media-bottom .joint-profile-action{pointer-events:auto!important}
+#joint-own-posts .joint-own-media-stage~.joint-profile-interactions{display:none!important}
+#joint-own-posts .joint-own-media-stage .joint-video-controls{
+  position:absolute!important;left:0!important;right:0!important;bottom:62px!important;
+  z-index:40!important;display:flex!important;justify-content:center!important;
+}
+
+/* Member profiles: keep their existing bottom overlay inside the video stage. */
 .mp-own-media-stage{
-  height:auto!important;min-height:0!important;max-height:none!important;
-  aspect-ratio:auto!important;overflow:visible!important;
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;
 }
-#joint-own-posts .joint-own-media-bottom,.mp-own-media-bottom{
-  position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
-  display:block!important;width:100%!important;margin:10px 0 0!important;
-  padding:8px 0 2px!important;background:transparent!important;transform:none!important;
+.mp-own-media-stage>.mp-own-media-bottom{
+  position:absolute!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;
+  z-index:35!important;display:block!important;width:100%!important;margin:0!important;
+  padding:6px 8px max(9px,env(safe-area-inset-bottom))!important;
+  transform:none!important;background:transparent!important;pointer-events:none!important;
+  box-sizing:border-box!important;
 }
-#joint-own-posts .joint-profile-interactions{display:block!important}
-#joint-own-posts .joint-profile-action-row{display:grid!important}
+.mp-own-media-bottom .mp-post-actions{
+  position:static!important;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  width:100%!important;margin:0!important;padding:0!important;transform:none!important;
+  background:transparent!important;pointer-events:none!important;
+}
+.mp-own-media-bottom .mp-post-actions button{pointer-events:auto!important}
+.mp-own-media-stage .joint-video-controls{
+  position:absolute!important;left:0!important;right:0!important;bottom:62px!important;
+  z-index:40!important;display:flex!important;justify-content:center!important;
+}
+
+/* Keep the loading indicator unchanged: one dot over the video until canplay. */
 .joint-android-video-wait{position:absolute!important;inset:0!important;z-index:100!important;
   display:flex!important;align-items:center!important;justify-content:center!important;
   pointer-events:none!important;background:#09070d!important;color:#8b5ce0!important;
@@ -2026,7 +2069,7 @@ def patch_android_social_video_layout(assets: Path) -> None:
 .joint-android-video-wait span{animation:jointAndroidDotPulse 1s ease-in-out infinite!important}
 @keyframes jointAndroidDotPulse{0%,100%{opacity:.35;transform:scale(.82)}50%{opacity:1;transform:scale(1.18)}}
 </style>
-<script id="joint-android-video-wait-v1">
+<script id="joint-android-video-wait-v2">
 (()=>{if(window.__jointAndroidVideoWaitV1)return;window.__jointAndroidVideoWaitV1=true;
  const watched=new WeakSet();
  function watch(video){if(!(video instanceof HTMLVideoElement)||watched.has(video))return;watched.add(video);
@@ -2049,14 +2092,10 @@ def patch_android_social_video_layout(assets: Path) -> None:
         if not path.is_file():
             raise SystemExit(f"Android social video patch: required asset {name} is missing.")
         text = path.read_text(encoding="utf-8")
-        marker = "joint-android-social-video-layout-v1"
+        marker = "joint-android-social-video-layout-v2"
         if marker in text:
             continue
         if "</body>" not in text:
             raise SystemExit(f"Android social video patch: {name} has no </body> anchor.")
         text = text.replace("</body>", css + "\n</body>", 1)
         path.write_text(text, encoding="utf-8")
-
-
-if __name__ == "__main__":
-    main()
