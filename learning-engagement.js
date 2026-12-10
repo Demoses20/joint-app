@@ -428,36 +428,45 @@ function renderOne(c,depth=0,container=list,threadRootId=null){
  if(depth===0){
   let mainCardTimer=null,mainCardStartX=0,mainCardStartY=0,mainCardOpened=false;
   const clearMainCardHold=()=>{if(mainCardTimer)window.clearTimeout(mainCardTimer);mainCardTimer=null};
-  const startMainCardHold=(e)=>{
-   if(e.target?.closest?.('button,textarea,input,select,.joint-comment-emoji-picker,.joint-comment-reaction-row'))return;
-   const point=e.touches?.[0]||e;
-   if(typeof point.clientX!=='number'||typeof point.clientY!=='number')return;
-   clearMainCardHold();mainCardOpened=false;mainCardStartX=point.clientX;mainCardStartY=point.clientY;
-   mainCardTimer=window.setTimeout(()=>{
-    mainCardTimer=null;if(!item.isConnected)return;
-    const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
-    scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{
-     if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}
-    });
-    picker.hidden=false;item.dataset.reactionPickerOpen='1';mainCardOpened=true;
-   },500);
+  const openMainCardPicker=()=>{
+   if(!item.isConnected)return;
+   const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
+   scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{
+    if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}
+   });
+   picker.hidden=false;item.dataset.reactionPickerOpen='1';mainCardOpened=true;
   };
-  const moveMainCardHold=e=>{
-   if(!mainCardTimer)return;
-   const point=e.touches?.[0]||e;
-   if(typeof point.clientX!=='number'||typeof point.clientY!=='number')return;
-   if(Math.abs(point.clientX-mainCardStartX)>18||Math.abs(point.clientY-mainCardStartY)>18)clearMainCardHold();
+  const isMainCardEvent=e=>{
+   const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+   return target?.closest?.('.joint-engage-comment')===item;
   };
+  const isMainCardControl=e=>{
+   const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+   return !isMainCardEvent(e)||!!target?.closest?.('button,textarea,input,select,a,.joint-comment-emoji-picker,.joint-comment-reaction-row');
+  };
+  item.style.webkitUserSelect='none';item.style.userSelect='none';item.style.webkitTouchCallout='none';
   [head,p].forEach(surface=>{
-   surface.addEventListener('touchstart',startMainCardHold,{passive:true});
-   surface.addEventListener('touchmove',moveMainCardHold,{passive:true});
-   ['touchend','touchcancel'].forEach(ev=>surface.addEventListener(ev,clearMainCardHold,{passive:true}));
-   surface.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')startMainCardHold(e)});
-   surface.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')moveMainCardHold(e)});
-   ['pointerup','pointercancel','pointerleave'].forEach(ev=>surface.addEventListener(ev,clearMainCardHold));
+   surface.style.webkitUserSelect='none';surface.style.userSelect='none';surface.style.webkitTouchCallout='none';
   });
+  item.addEventListener('touchstart',e=>{
+   if(isMainCardControl(e))return;
+   const t=e.touches?.[0];if(!t)return;
+   clearMainCardHold();mainCardOpened=false;mainCardStartX=t.clientX;mainCardStartY=t.clientY;
+   mainCardTimer=window.setTimeout(()=>{mainCardTimer=null;openMainCardPicker()},450);
+  },{capture:true,passive:true});
+  item.addEventListener('touchmove',e=>{
+   if(!mainCardTimer)return;
+   const t=e.touches?.[0];if(!t)return;
+   if(Math.abs(t.clientX-mainCardStartX)>18||Math.abs(t.clientY-mainCardStartY)>18)clearMainCardHold();
+  },{capture:true,passive:true});
+  ['touchend','touchcancel'].forEach(ev=>item.addEventListener(ev,clearMainCardHold,{capture:true,passive:true}));
+  item.addEventListener('contextmenu',e=>{
+   if(!isMainCardEvent(e))return;
+   e.preventDefault();e.stopPropagation();
+   if(!mainCardOpened)openMainCardPicker();
+  },true);
+  item.addEventListener('selectstart',e=>e.preventDefault(),true);
  }
-
  const eventBelongsToThisCard=e=>{
   const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
   return target?.closest?.('.joint-engage-comment')===item;
