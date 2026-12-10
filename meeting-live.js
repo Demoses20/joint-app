@@ -151,6 +151,9 @@
     $('focus-close')?.addEventListener('click',closeFocus);
     $('live-media-focus')?.addEventListener('click',e=>{if(e.target.id==='live-media-focus')closeFocus();});
     document.addEventListener('click',async e=>{
+      const expand=e.target.closest('[data-room-video-expand]');
+      if(expand){openRoomVideoFocus(expand.closest('.room-video-frame')?.querySelector('video'));return;}
+      if(e.target.closest('[data-room-video-focus-close]')||e.target.id==='room-video-focus'){closeRoomVideoFocus();return;}
       const sticker=e.target.closest('.room-sticker-message');
       if(sticker){openRoomStickerViewer(sticker);return;}
       if(e.target.closest('[data-room-sticker-close]')){closeRoomStickerViewer();}
@@ -334,7 +337,7 @@
           visibleBody=visibleBody.split(/\r?\n/).filter(line=>!line.trim().startsWith(marker)).join('\n');
         }
         if(m.message_type==='image')content=url?`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Image shared by ${esc(name)}" loading="lazy"></a>`:`<p class="muted">Image unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
-        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} ${(()=>{const marker='JOINT_MEETING_THUMBNAIL::';const line=String(m.body||'').split(/\r?\n/).find(x=>x.trim().startsWith(marker));const path=line?line.slice(marker.length).trim():'';return path?`data-poster-path="${esc(path)}"`:''})()} data-media-path="${esc(m.media_path||'')}" controls playsinline preload="metadata" controlslist="nofullscreen nodownload noplaybackrate noremoteplayback"></video></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
+        else if(m.message_type==='video')content=url?`<div class="room-video-frame"><video class="joint-video-preview" src="${esc(url)}" ${posterUrl?`poster="${esc(posterUrl)}"`:''} ${(()=>{const marker='JOINT_MEETING_THUMBNAIL::';const line=String(m.body||'').split(/\r?\n/).find(x=>x.trim().startsWith(marker));const path=line?line.slice(marker.length).trim():'';return path?`data-poster-path="${esc(path)}"`:''})()} data-media-path="${esc(m.media_path||'')}" controls playsinline preload="metadata" controlslist="nofullscreen nodownload noplaybackrate noremoteplayback"></video><button type="button" class="room-video-expand" data-room-video-expand aria-label="Open video full screen" title="Open full screen">⛶</button></div>`:`<p class="muted">Video unavailable${mediaError?': '+esc(mediaError):'. Check meeting media Storage permissions.'}</p>`;
         else content=url?`<div class="room-audio-wrap"><button type="button" class="room-audio-play" data-room-audio-play="${esc(m.id)}" aria-label="Play voice note">▶</button><input class="room-audio-progress" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-progress="${esc(m.id)}" aria-label="Voice note progress"><span class="room-audio-clock">0:00 / 0:00</span><audio class="room-audio-source" src="${esc(url)}" preload="metadata"></audio><button type="button" class="room-audio-menu-button" data-room-audio-menu-toggle="${esc(m.id)}" aria-label="Voice note options">⋮</button><div class="room-audio-menu" data-room-audio-menu="${esc(m.id)}" hidden><button type="button" data-room-audio-download>Download voice note</button><label>Playback speed</label><div class="room-speed-options"><button type="button" data-room-audio-speed="1">1×</button><button type="button" data-room-audio-speed="1.25">1.25×</button><button type="button" data-room-audio-speed="1.5">1.5×</button><button type="button" data-room-audio-speed="2">2×</button></div><label>Start playback position</label><input class="room-audio-seek" type="range" min="0" max="100" value="0" step="0.1" data-room-audio-seek><small data-room-audio-time>0:00</small></div></div>`:`<p class="muted room-media-error">Voice note unavailable${mediaError?': '+esc(mediaError):'. Signed URL was not returned.'}</p>`;
         if(visibleBody&&visibleBody!=='Voice note')content+=`<p class="muted">${esc(visibleBody)}</p>`;
       } else if(m.message_type==='link')content=`<p><a href="${esc(m.body||m.media_url||'#')}" target="_blank" rel="noopener">${esc(m.body||m.media_url||'Open link')}</a></p>`;
@@ -793,6 +796,46 @@
     player.addEventListener('timeupdate',update);player.addEventListener('loadedmetadata',update);player.addEventListener('durationchange',update);player.addEventListener('play',update);player.addEventListener('pause',update);player.addEventListener('ended',update);
     player.addEventListener('click',()=>{if(player.paused)player.play().catch(()=>{});else player.pause();});
     update();
+  }
+  function ensureRoomVideoFocus(){
+    let overlay=document.getElementById('room-video-focus');
+    if(overlay)return overlay;
+    overlay=document.createElement('div');
+    overlay.id='room-video-focus';
+    overlay.className='room-video-focus';
+    overlay.hidden=true;
+    overlay.setAttribute('role','dialog');
+    overlay.setAttribute('aria-modal','true');
+    overlay.setAttribute('aria-label','Expanded meeting chat video');
+    overlay.innerHTML='<button type="button" class="room-video-focus-close" data-room-video-focus-close aria-label="Close full-screen video">×</button><div class="room-video-focus-media"></div>';
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+  function openRoomVideoFocus(source){
+    if(!source)return;
+    const overlay=ensureRoomVideoFocus(),media=overlay.querySelector('.room-video-focus-media');
+    if(!media)return;
+    media.replaceChildren();
+    const video=document.createElement('video');
+    video.className='room-video-focus-player';
+    video.src=source.currentSrc||source.src;
+    video.controls=true;
+    video.autoplay=true;
+    video.playsInline=true;
+    video.preload='auto';
+    video.controlsList='nodownload noplaybackrate noremoteplayback';
+    video.disablePictureInPicture=true;
+    video.disableRemotePlayback=true;
+    video.addEventListener('contextmenu',event=>event.preventDefault());
+    const resumeAt=Number(source.currentTime)||0;
+    video.addEventListener('loadedmetadata',()=>{
+      if(resumeAt>0&&Number.isFinite(video.duration))video.currentTime=Math.min(resumeAt,Math.max(0,video.duration-0.25));
+      video.play().catch(()=>{});
+    },{once:true});
+    media.appendChild(video);
+    overlay.hidden=false;
+    document.body.classList.add('room-video-focus-open');
+    if(video.readyState>=1)video.play().catch(()=>{});
   }
   function closeRoomVideoFocus(){
     const overlay=document.getElementById('room-video-focus'),media=overlay?.querySelector('.room-video-focus-media');

@@ -177,6 +177,16 @@
 </style>
 
 
+<style id="joint-meeting-chat-video-expand-only">
+#room-chat-log .room-video-frame{position:relative!important;display:inline-block!important;max-width:100%!important}
+#room-chat-log .room-video-expand{position:absolute;top:9px;right:9px;z-index:2;width:38px;height:38px;display:grid;place-items:center;padding:0;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:rgba(30,22,42,.28);backdrop-filter:blur(2px);color:#fff;font-size:25px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.room-video-focus[hidden]{display:none!important}
+.room-video-focus{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:58px 12px 18px;background:rgba(10,8,16,.96)}
+.room-video-focus-media{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0}
+.room-video-focus-player{display:block;max-width:96vw;max-height:84vh;width:auto;height:auto;object-fit:contain;background:#050407;border-radius:10px}
+.room-video-focus-close{position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;z-index:3;width:46px;height:46px;border:1px solid #ffffff66;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:34px;line-height:1;cursor:pointer}
+body.room-video-focus-open{overflow:hidden!important}
+</style>
 <style id="joint-meeting-chat-media-viewer-fix">
 /* Meeting live chat only: preserve video aspect ratio and make the native play affordance subtle. */
 #room-chat-log .joint-video-preview{
