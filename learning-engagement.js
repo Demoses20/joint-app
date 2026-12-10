@@ -441,127 +441,90 @@ function renderOne(c,depth=0,container=list,threadRootId=null){
  const p=document.createElement('p');p.textContent=c.content||'';item.append(head,p);container.append(item);
  const reactionWrap=document.createElement('div');reactionWrap.className='joint-comment-reaction-row';item.append(reactionWrap);
  const picker=document.createElement('div');picker.className='joint-comment-emoji-picker';picker.style.position='relative';picker.style.zIndex='40';picker.style.width='max-content';picker.style.maxWidth='100%';picker.hidden=true;picker.setAttribute('role','group');picker.setAttribute('aria-label','Choose a reaction');
- ['❤️','👍','😂','😡'].forEach(emoji=>{const b=document.createElement('button');b.type='button';b.textContent=emoji;b.setAttribute('aria-label','React '+emoji);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();saveLearningCommentReaction(type,id,c.id,emoji,reactionWrap,picker);picker.hidden=true;item.dataset.reactionPickerOpen='0'});picker.append(b)});
+ const pickerHome=reactionWrap;
+ picker.__jointPickerHome=pickerHome;picker.__jointPickerItem=item;
+ const hideOneLearningPicker=el=>{
+  if(!el)return;
+  el.hidden=true;
+  el.style.removeProperty('position');el.style.removeProperty('left');el.style.removeProperty('top');el.style.removeProperty('z-index');el.style.removeProperty('visibility');el.style.removeProperty('pointer-events');el.style.removeProperty('width');el.style.removeProperty('max-width');el.style.removeProperty('padding');el.style.removeProperty('margin');el.style.removeProperty('background');el.style.removeProperty('border');el.style.removeProperty('border-radius');el.style.removeProperty('box-shadow');
+  const home=el.__jointPickerHome;
+  if(home&&el.parentNode!==home)home.appendChild(el);
+  el.__jointPickerItem?.setAttribute('data-reaction-picker-open','0');
+ };
+ const hideReactionPicker=()=>hideOneLearningPicker(picker);
+ const showReactionPicker=()=>{
+  document.querySelectorAll('.joint-comment-emoji-picker:not([hidden])').forEach(other=>{if(other!==picker)hideOneLearningPicker(other)});
+  if(picker.parentNode!==document.body)document.body.appendChild(picker);
+  picker.hidden=false;
+  picker.style.setProperty('display','flex','important');
+  picker.style.setProperty('position','fixed','important');
+  picker.style.setProperty('z-index','2147483500','important');
+  picker.style.setProperty('visibility','visible','important');
+  picker.style.setProperty('pointer-events','auto','important');
+  picker.style.setProperty('flex-flow','row nowrap','important');
+  picker.style.setProperty('align-items','center','important');
+  picker.style.setProperty('justify-content','center','important');
+  picker.style.setProperty('gap','5px','important');
+  picker.style.setProperty('width','max-content','important');
+  picker.style.setProperty('max-width','calc(100vw - 20px)','important');
+  picker.style.setProperty('padding','6px 9px','important');
+  picker.style.setProperty('margin','0','important');
+  picker.style.setProperty('background','#fff','important');
+  picker.style.setProperty('border','1px solid #e2d5f4','important');
+  picker.style.setProperty('border-radius','999px','important');
+  picker.style.setProperty('box-shadow','0 4px 18px rgba(36,27,50,.16)','important');
+  const anchor=reactionWrap.getBoundingClientRect();
+  const width=Math.min(picker.offsetWidth||164,Math.max(120,window.innerWidth-20));
+  const left=Math.max(10,Math.min(window.innerWidth-width-10,anchor.left+(anchor.width-width)/2));
+  const height=Math.max(42,picker.offsetHeight||44);
+  const top=anchor.top>=height+12?anchor.top-height-8:Math.min(window.innerHeight-height-10,anchor.bottom+8);
+  picker.style.setProperty('left',left+'px','important');
+  picker.style.setProperty('top',Math.max(8,top)+'px','important');
+  item.dataset.reactionPickerOpen='1';
+ };
+ ['❤️','👍','😂','😡'].forEach(emoji=>{const b=document.createElement('button');b.type='button';b.textContent=emoji;b.setAttribute('aria-label','React '+emoji);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();hideReactionPicker();saveLearningCommentReaction(type,id,c.id,emoji,reactionWrap,picker)});picker.append(b)});
  item.append(picker);
-if(scopedCommentUX)item.addEventListener('click',e=>{
-  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-  if(target?.closest?.('.joint-engage-profile,button,textarea,input,select,a,.joint-comment-emoji-picker'))return;
-  if(target?.closest?.('.joint-engage-comment')!==item)return;
-  e.preventDefault();e.stopPropagation();
-  const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
-  scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}});
-  picker.hidden=!picker.hidden;item.dataset.reactionPickerOpen=picker.hidden?'0':'1';
- });
-  
  if(scopedCommentUX){
- let holdTimer=null,holdX=0,holdY=0,holdDidOpen=false;
- if(depth===0){
-  let mainCardTimer=null,mainCardStartX=0,mainCardStartY=0,mainCardOpened=false;
-  const clearMainCardHold=()=>{if(mainCardTimer)window.clearTimeout(mainCardTimer);mainCardTimer=null};
-  const openMainCardPicker=()=>{
-   if(!item.isConnected)return;
-   const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
-   scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{
-    if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}
-   });
-   picker.hidden=false;item.dataset.reactionPickerOpen='1';mainCardOpened=true;
-  };
-  const isMainCardEvent=e=>{
+  let holdTimer=null,holdX=0,holdY=0,holdDidOpen=false;
+  const belongsToThisComment=e=>{
    const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
    return target?.closest?.('.joint-engage-comment')===item;
   };
-  const isMainCardControl=e=>{
+  const isCommentControl=e=>{
    const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-   return !isMainCardEvent(e)||!!target?.closest?.('button,textarea,input,select,a,.joint-comment-emoji-picker,.joint-comment-reaction-row');
+   return !belongsToThisComment(e)||!!target?.closest?.('button,textarea,input,select,a,form,.joint-comment-emoji-picker,.joint-comment-reaction-row');
   };
+  const clearHold=()=>{if(holdTimer)window.clearTimeout(holdTimer);holdTimer=null};
   item.style.webkitUserSelect='none';item.style.userSelect='none';item.style.webkitTouchCallout='none';
-  [head,p].forEach(surface=>{
-   surface.style.webkitUserSelect='none';surface.style.userSelect='none';surface.style.webkitTouchCallout='none';
-  });
-  item.addEventListener('touchstart',e=>{
-   if(isMainCardControl(e))return;
-   const t=e.touches?.[0];if(!t)return;
-   clearMainCardHold();mainCardOpened=false;mainCardStartX=t.clientX;mainCardStartY=t.clientY;
-   mainCardTimer=window.setTimeout(()=>{mainCardTimer=null;openMainCardPicker()},450);
+  [head,p].forEach(surface=>{surface.style.webkitUserSelect='none';surface.style.userSelect='none';surface.style.webkitTouchCallout='none'});
+  item.addEventListener('pointerdown',e=>{
+   if(isCommentControl(e))return;
+   clearHold();holdDidOpen=false;holdX=e.clientX;holdY=e.clientY;
+   holdTimer=window.setTimeout(()=>{holdTimer=null;if(!item.isConnected)return;showReactionPicker();holdDidOpen=true},500);
   },{capture:true,passive:true});
-  item.addEventListener('touchmove',e=>{
-   if(!mainCardTimer)return;
-   const t=e.touches?.[0];if(!t)return;
-   if(Math.abs(t.clientX-mainCardStartX)>18||Math.abs(t.clientY-mainCardStartY)>18)clearMainCardHold();
+  item.addEventListener('pointermove',e=>{
+   if(holdTimer&&belongsToThisComment(e)&&(Math.abs(e.clientX-holdX)>14||Math.abs(e.clientY-holdY)>14))clearHold();
   },{capture:true,passive:true});
-  ['touchend','touchcancel'].forEach(ev=>item.addEventListener(ev,clearMainCardHold,{capture:true,passive:true}));
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>item.addEventListener(ev,clearHold,{capture:true,passive:true}));
   item.addEventListener('contextmenu',e=>{
-   if(!isMainCardEvent(e))return;
+   if(!belongsToThisComment(e)||isCommentControl(e))return;
    e.preventDefault();e.stopPropagation();
-   if(!mainCardOpened)openMainCardPicker();
+   if(!holdDidOpen){showReactionPicker();holdDidOpen=true}
   },true);
-  // Android dispatches a synthetic click after a completed long-press. Consume
-  // that click so it cannot immediately toggle the picker closed again.
   item.addEventListener('click',e=>{
-   if(!mainCardOpened)return;
-   mainCardOpened=false;
-   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   if(!holdDidOpen)return;
+   const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+   if(target?.closest?.('.joint-comment-emoji-picker'))return;
+   holdDidOpen=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
   },true);
   item.addEventListener('selectstart',e=>e.preventDefault(),true);
- }
- const eventBelongsToThisCard=e=>{
-  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-  return target?.closest?.('.joint-engage-comment')===item;
- };
- const eventIsControl=e=>{
-  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-  return !!target?.closest?.('button,textarea,input,select,a,.joint-comment-emoji-picker,.joint-comment-reaction-row');
- };
- const clearHold=()=>{if(holdTimer)window.clearTimeout(holdTimer);holdTimer=null};
- const startHold=(e,x,y)=>{
-  if(!eventBelongsToThisCard(e)||eventIsControl(e))return;
-  clearHold();holdDidOpen=false;holdX=x;holdY=y;
-  holdTimer=window.setTimeout(()=>{
-   holdTimer=null;
-   if(!item.isConnected)return;
-   const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
-   scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{
-    if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}
-   });
-   picker.hidden=false;item.dataset.reactionPickerOpen='1';holdDidOpen=true;
-  },500);
- };
- const moveHold=(x,y)=>{if(holdTimer&&(Math.abs(x-holdX)>14||Math.abs(y-holdY)>14))clearHold()};
- item.addEventListener('touchstart',e=>{
-  const t=e.touches?.[0];if(t)startHold(e,t.clientX,t.clientY);
- },{capture:true,passive:true});
- item.addEventListener('touchmove',e=>{
-  const t=e.touches?.[0];if(t&&eventBelongsToThisCard(e))moveHold(t.clientX,t.clientY);
- },{capture:true,passive:true});
- ['touchend','touchcancel'].forEach(ev=>item.addEventListener(ev,e=>{
-  if(eventBelongsToThisCard(e))clearHold();
- },{capture:true}));
- item.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch')startHold(e,e.clientX,e.clientY);
- },{capture:true});
- item.addEventListener('pointermove',e=>{
-  if(e.pointerType!=='touch'&&eventBelongsToThisCard(e))moveHold(e.clientX,e.clientY);
- },{capture:true,passive:true});
- ['pointerup','pointercancel','pointerleave'].forEach(ev=>item.addEventListener(ev,e=>{
-  if(e.pointerType!=='touch'&&eventBelongsToThisCard(e))clearHold();
- },{capture:true}));
- item.addEventListener('contextmenu',e=>{if(holdDidOpen)e.preventDefault()});
- item.addEventListener('click',e=>{
-  if(!holdDidOpen)return;
-  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-  if(target?.closest?.('.joint-comment-emoji-picker'))return;
-  if(eventBelongsToThisCard(e)){e.preventDefault();e.stopPropagation()}
-  holdDidOpen=false;
- },true);
- if(!window.__jointLearningReactionDismissBoundV2){
-  window.__jointLearningReactionDismissBoundV2=true;
-  document.addEventListener('pointerdown',e=>{
-   if(e.target?.closest?.('.joint-comment-emoji-picker'))return;
-   document.querySelectorAll('.joint-comment-emoji-picker:not([hidden])').forEach(el=>{
-    el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0');
-   });
-  },true);
- }
+  if(!window.__jointLearningReactionDismissBoundV3){
+   window.__jointLearningReactionDismissBoundV3=true;
+   document.addEventListener('pointerdown',e=>{
+    if(e.target?.closest?.('.joint-comment-emoji-picker'))return;
+    document.querySelectorAll('.joint-comment-emoji-picker:not([hidden])').forEach(hideOneLearningPicker);
+   },true);
+  }
  }
  loadLearningCommentReactions(type,id,c.id,reactionWrap,picker);
  let swipeStartX=0,swipeStartY=0;
