@@ -345,6 +345,18 @@ css.textContent += `
 .joint-learning-comment-sheet:is([data-engagement-type="school"],[data-engagement-type="institute"],[data-engagement-type="course"]) .joint-comment-emoji-picker button{font-size:1.15rem!important;line-height:1!important;padding:2px!important;margin:0!important}
 .joint-learning-comment-sheet:is([data-engagement-type="school"],[data-engagement-type="institute"],[data-engagement-type="course"]) .joint-engage-replies-toggle{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 20px!important;width:20px!important;height:20px!important;padding:0!important;margin:0 0 0 3px!important;border:0!important;background:transparent!important;color:#5424b5!important;font-size:17px!important;font-weight:700!important;line-height:1!important}
 `;
+css.textContent += `
+ /* Force a lighter card fill on school / institute / course replies.
+    This specificity beats the earlier transparent-thread rule. */
+ .joint-learning-comment-sheet:is([data-engagement-type="school"],[data-engagement-type="institute"],[data-engagement-type="course"]) .joint-learning-comment-content .joint-engage-comment-list .joint-engage-comment.joint-engage-reply.joint-engage-thread-reply{
+   background:#f7f1ff!important;
+   border:1px solid #e5d8f7!important;
+   border-radius:9px!important;
+   margin:4px 0!important;
+   padding:8px 9px!important;
+   box-shadow:none!important;
+ }
+ `;
 document.head.append(css);document.body.append(sheet);if(window.visualViewport){window.visualViewport.addEventListener('resize',syncLearningCommentSheetViewport);window.visualViewport.addEventListener('scroll',syncLearningCommentSheetViewport)}window.addEventListener('resize',syncLearningCommentSheetViewport);const startClose=()=>closeLearningCommentSheet();const handle=sheet.querySelector('.joint-learning-comment-handle');let startY=0,lastY=0,dragging=false;handle.addEventListener('pointerdown',e=>{startY=e.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(e.pointerId);sheet.style.transition='none'});handle.addEventListener('pointermove',e=>{if(!dragging)return;lastY=e.clientY;const delta=Math.max(0,lastY-startY);sheet.style.transform=`translateY(${delta}px)`});const endDrag=()=>{if(!dragging)return;dragging=false;sheet.style.transition='transform .18s ease';if(lastY-startY>75)startClose();else sheet.style.transform='translateY(0)'};handle.addEventListener('pointerup',endDrag);handle.addEventListener('pointercancel',endDrag);handle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();startClose()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('is-open'))startClose()});learningCommentSheet=sheet;return sheet}
 function openLearningCommentSheet(root,area){const sheet=ensureLearningCommentSheet();sheet.dataset.engagementType=String(root?.dataset?.engagementType||'').toLowerCase();if(learningCommentSheetArea&&learningCommentSheetArea!==area)closeLearningCommentSheet();learningCommentSheetArea=area;learningCommentSheetRoot=root;learningCommentScrollY=window.scrollY||window.pageYOffset||0;learningCommentBodyState={position:document.body.style.position,top:document.body.style.top,left:document.body.style.left,right:document.body.style.right,width:document.body.style.width,overflow:document.body.style.overflow};document.body.style.position='fixed';document.body.style.top=`-${learningCommentScrollY}px`;document.body.style.left='0';document.body.style.right='0';document.body.style.width='100%';document.body.style.overflow='hidden';document.documentElement.classList.add('joint-learning-comment-locked');area.style.setProperty('display','flex','important');area.style.setProperty('flex-direction','column','important');area.style.setProperty('flex','1 1 0%','important');area.style.setProperty('height','100%','important');area.style.setProperty('min-height','0','important');area.style.setProperty('max-height','none','important');area.style.setProperty('width','100%','important');area.style.setProperty('overflow','hidden','important');sheet.querySelector('.joint-learning-comment-content').append(area);sheet.classList.add('is-open');syncLearningCommentSheetViewport();requestAnimationFrame(()=>{syncLearningCommentSheetViewport();area.querySelector('textarea')?.focus({preventScroll:true})});}
 function closeLearningCommentSheet(){if(!learningCommentSheet||!learningCommentSheetArea)return;const area=learningCommentSheetArea,root=learningCommentSheetRoot;learningCommentSheet.classList.remove('is-open');learningCommentSheet.style.transform='translateY(0)';learningCommentSheet.style.removeProperty('top');learningCommentSheet.style.removeProperty('bottom');learningCommentSheet.style.removeProperty('height');learningCommentSheet.style.removeProperty('max-height');if(root?.isConnected)root.append(area);area.hidden=true;area.style.setProperty('display','none','important');area.setAttribute('aria-hidden','true');const button=root?.querySelector('[data-action="comments"]');if(button){button.setAttribute('aria-expanded','false');button.title='Show comments';button.setAttribute('aria-label','Show comments')}if(root)root.dataset.commentsOpen='0';document.documentElement.classList.remove('joint-learning-comment-locked');if(learningCommentBodyState){Object.assign(document.body.style,learningCommentBodyState);learningCommentBodyState=null}learningCommentSheetArea=null;learningCommentSheetRoot=null;window.scrollTo(0,learningCommentScrollY);}
@@ -392,7 +404,54 @@ async function renderComments(area,type,id,owner,known){try{const rows=known||aw
 const composePlus=form.querySelector('.joint-engage-compose-plus'),composePicker=form.querySelector('.joint-engage-compose-picker');
 composePlus.addEventListener('click',()=>{composePicker.hidden=!composePicker.hidden});
 
-composePicker.addEventListener('click',e=>{const emoji=e.target?.textContent?.trim();if(!emoji)return;const start=commentInput.selectionStart??commentInput.value.length,end=commentInput.selectionEnd??commentInput.value.length;commentInput.value=commentInput.value.slice(0,start)+emoji+commentInput.value.slice(end);commentInput.focus({preventScroll:true});commentInput.setSelectionRange(start+emoji.length,start+emoji.length);composePicker.hidden=true;commentInput.dispatchEvent(new Event('input',{bubbles:true}))});const commentInput=form.querySelector('textarea');commentInput.addEventListener('input',()=>{if(replyTargetId&&replyMentionToken&&!commentInput.value.includes(replyMentionToken)){replyTargetId=null;replyMentionToken=null;commentInput.placeholder='Share your thoughts or ask about this course…';}});form.addEventListener('submit',async e=>{e.preventDefault();try{await connect();if(!user)throw new Error('Please sign in to comment.');const content=form.querySelector('textarea').value.trim();if(!content)return;const parentId=replyTargetId;const r=await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:'comment',content,parent_id:parentId});if(r.error)throw r.error;replyTargetId=null;replyMentionToken=null;form.reset();const input=form.querySelector('textarea');input.placeholder='Share your thoughts or ask about this course…';const updated=await fetchRows(type,id);const newComment=updated.filter(x=>x.action_type==='comment'&&String(x.parent_id||'')===String(parentId||'')&&x.actor_id===user.id&&x.content===content).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];if(parentId&&newComment){const openThreads=window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set());openThreads.add('learning:'+String(type)+':'+String(id)+':'+String(parentId));}await renderComments(area,type,id,owner,updated);const engagementRoot=learningCommentSheetRoot||area.closest('.joint-learning-engagement');await renderControlsRefresh(engagementRoot,type,id,owner);requestAnimationFrame(()=>{const freshRoot=Array.from(document.querySelectorAll('[data-joint-engagement-mounted=\"1\"]')).find(el=>el.dataset.engagementType===type&&el.dataset.engagementId===String(id))?.querySelector(':scope > .joint-learning-engagement');const target=freshRoot?.querySelector('[data-comment-id=\"'+String(newComment?.id)+'\"]');if(target)target.scrollIntoView({behavior:'smooth',block:'center'})})}catch(err){showError(area,err.message)}});const list=document.createElement('div');list.className='joint-engage-comment-list';list.setAttribute('aria-label','Comments');area.append(list);const byParent=new Map();comments.forEach(c=>{const k=String(c.parent_id||'');if(!byParent.has(k))byParent.set(k,[]);byParent.get(k).push(c)});const sorted=arr=>arr.sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
+composePicker.addEventListener('click',e=>{const emoji=e.target?.textContent?.trim();if(!emoji)return;const start=commentInput.selectionStart??commentInput.value.length,end=commentInput.selectionEnd??commentInput.value.length;commentInput.value=commentInput.value.slice(0,start)+emoji+commentInput.value.slice(end);commentInput.focus({preventScroll:true});commentInput.setSelectionRange(start+emoji.length,start+emoji.length);composePicker.hidden=true;commentInput.dispatchEvent(new Event('input',{bubbles:true}))});const commentInput=form.querySelector('textarea');commentInput.addEventListener('input',()=>{if(replyTargetId&&replyMentionToken&&!commentInput.value.includes(replyMentionToken)){replyTargetId=null;replyMentionToken=null;commentInput.placeholder='Share your thoughts or ask about this course…';}});form.addEventListener('submit',async e=>{e.preventDefault();try{await connect();if(!user)throw new Error('Please sign in to comment.');const content=form.querySelector('textarea').value.trim();if(!content)return;const parentId=replyTargetId;const r=await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:'comment',content,parent_id:parentId});if(r.error)throw r.error;replyTargetId=null;replyMentionToken=null;form.reset();const input=form.querySelector('textarea');input.placeholder='Share your thoughts or ask about this course…';const updated=await fetchRows(type,id);const newComment=updated.filter(x=>x.action_type==='comment'&&String(x.parent_id||'')===String(parentId||'')&&x.actor_id===user.id&&x.content===content).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];if(parentId&&newComment){const openThreads=window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set());openThreads.add('learning:'+String(type)+':'+String(id)+':'+String(parentId));}await renderComments(area,type,id,owner,updated);const engagementRoot=learningCommentSheetRoot||area.closest('.joint-learning-engagement');await renderControlsRefresh(engagementRoot,type,id,owner);requestAnimationFrame(()=>{const freshRoot=Array.from(document.querySelectorAll('[data-joint-engagement-mounted=\"1\"]')).find(el=>el.dataset.engagementType===type&&el.dataset.engagementId===String(id))?.querySelector(':scope > .joint-learning-engagement');const target=freshRoot?.querySelector('[data-comment-id=\"'+String(newComment?.id)+'\"]');if(target)target.scrollIntoView({behavior:'smooth',block:'center'})})}catch(err){showError(area,err.message)}});const list=document.createElement('div');list.className='joint-engage-comment-list';list.setAttribute('aria-label','Comments');area.append(list);
+ let reactionHoldTimer=null,reactionHoldItem=null,reactionHoldOpened=false,reactionHoldX=0,reactionHoldY=0;
+ const getReactionComment=e=>{const target=e.target?.nodeType===1?e.target:e.target?.parentElement;const card=target?.closest?.('.joint-engage-comment');return card&&list.contains(card)?card:null};
+ const clearReactionHold=()=>{if(reactionHoldTimer)window.clearTimeout(reactionHoldTimer);reactionHoldTimer=null};
+ const beginReactionHold=(e,x,y)=>{
+  const card=getReactionComment(e);if(!card)return;
+  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+  if(target?.closest?.('button,textarea,input,select,a,.joint-comment-emoji-picker'))return;
+  clearReactionHold();reactionHoldItem=card;reactionHoldOpened=false;reactionHoldX=x;reactionHoldY=y;
+  reactionHoldTimer=window.setTimeout(()=>{
+   reactionHoldTimer=null;
+   if(!reactionHoldItem||!list.contains(reactionHoldItem))return;
+   const picker=Array.from(reactionHoldItem.children).find(el=>el.classList?.contains('joint-comment-emoji-picker'));
+   if(!picker)return;
+   const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
+   scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{
+    if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}
+   });
+   picker.hidden=false;reactionHoldItem.dataset.reactionPickerOpen='1';reactionHoldOpened=true;
+  },500);
+ };
+ const moveReactionHold=(x,y)=>{if(reactionHoldTimer&&(Math.abs(x-reactionHoldX)>14||Math.abs(y-reactionHoldY)>14))clearReactionHold()};
+ list.addEventListener('touchstart',e=>{const t=e.touches?.[0];if(t)beginReactionHold(e,t.clientX,t.clientY)},true);
+ list.addEventListener('touchmove',e=>{const t=e.touches?.[0];if(t)moveReactionHold(t.clientX,t.clientY)},{capture:true,passive:true});
+ ['touchend','touchcancel'].forEach(ev=>list.addEventListener(ev,clearReactionHold,true));
+ list.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;beginReactionHold(e,e.clientX,e.clientY)},true);
+ list.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')moveReactionHold(e.clientX,e.clientY)},{capture:true,passive:true});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>list.addEventListener(ev,e=>{if(e.pointerType!=='touch')clearReactionHold()},true));
+ list.addEventListener('contextmenu',e=>{if(reactionHoldOpened)e.preventDefault()},true);
+ list.addEventListener('click',e=>{
+  if(!reactionHoldOpened)return;
+  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+  if(target?.closest?.('.joint-comment-emoji-picker'))return;
+  const card=getReactionComment(e);
+  if(card===reactionHoldItem){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
+  reactionHoldOpened=false;reactionHoldItem=null;
+ },true);
+ if(!window.__jointLearningReactionDismissBound){
+  window.__jointLearningReactionDismissBound=true;
+  document.addEventListener('pointerdown',e=>{
+   if(e.target?.closest?.('.joint-comment-emoji-picker'))return;
+   reactionHoldOpened=false;reactionHoldItem=null;
+   document.querySelectorAll('.joint-comment-emoji-picker:not([hidden])').forEach(el=>{
+    el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0');
+   });
+  },true);
+ }
+ const byParent=new Map();comments.forEach(c=>{const k=String(c.parent_id||'');if(!byParent.has(k))byParent.set(k,[]);byParent.get(k).push(c)});const sorted=arr=>arr.sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
 function renderOne(c,depth=0,container=list,threadRootId=null){
  const item=document.createElement('div');item.dataset.commentId=String(c.id);item.className='joint-engage-comment'+(depth?' joint-engage-reply joint-engage-thread-reply':'');item.style.position='relative';
  item.style.background=depth===0?'#d9c9f2':'transparent';item.style.borderLeft='0';item.style.borderBottom=depth?'1px solid #e8def4':'';item.style.borderRadius=depth?'0':'12px';
@@ -401,30 +460,8 @@ function renderOne(c,depth=0,container=list,threadRootId=null){
  const p=document.createElement('p');p.textContent=c.content||'';item.append(head,p);container.append(item);
  const reactionWrap=document.createElement('div');reactionWrap.className='joint-comment-reaction-row';item.append(reactionWrap);
  const picker=document.createElement('div');picker.className='joint-comment-emoji-picker';picker.hidden=true;picker.setAttribute('role','group');picker.setAttribute('aria-label','Choose a reaction');
- ['❤️','👍','😂','😡'].forEach(emoji=>{const b=document.createElement('button');b.type='button';b.textContent=emoji;b.setAttribute('aria-label','React '+emoji);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();saveLearningCommentReaction(type,id,c.id,emoji,reactionWrap,picker);picker.hidden=true;item.dataset.reactionPickerOpen='0'});picker.append(b)});
- item.append(picker);let holdTimer=null,didLongPress=false,holdStartX=0,holdStartY=0;
- const clearHold=()=>{if(holdTimer)window.clearTimeout(holdTimer);holdTimer=null};
- const closePicker=()=>{picker.hidden=true;item.dataset.reactionPickerOpen='0'};
- const openPicker=()=>{holdTimer=null;didLongPress=true;
-  const scope=item.closest('.joint-learning-comment-sheet')||item.closest('.joint-learning-engagement')||document;
-  scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}});
-  picker.hidden=false;item.dataset.reactionPickerOpen='1';
- };
- const isInteractive=e=>!!e.target.closest('button,textarea,input,select,a,.joint-comment-reaction-row,.joint-comment-emoji-picker');
- const beginHold=(x,y)=>{clearHold();didLongPress=false;holdStartX=x;holdStartY=y;holdTimer=window.setTimeout(openPicker,500)};
- const moveHold=(x,y)=>{if(holdTimer&&(Math.abs(x-holdStartX)>14||Math.abs(y-holdStartY)>14))clearHold()};
- item.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||isInteractive(e))return;e.stopPropagation();beginHold(e.clientX,e.clientY)});
- item.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')moveHold(e.clientX,e.clientY)},{passive:true});
- ['pointerup','pointercancel','pointerleave'].forEach(ev=>item.addEventListener(ev,e=>{if(e.pointerType!=='touch')clearHold()}));
- item.addEventListener('touchstart',e=>{if(isInteractive(e))return;e.stopPropagation();const t=e.touches&&e.touches[0];if(t)beginHold(t.clientX,t.clientY)},{passive:true});
- item.addEventListener('touchmove',e=>{const t=e.touches&&e.touches[0];if(t)moveHold(t.clientX,t.clientY)},{passive:true});
- ['touchend','touchcancel'].forEach(ev=>item.addEventListener(ev,clearHold));
- item.addEventListener('contextmenu',e=>{if(didLongPress)e.preventDefault()});
- item.addEventListener('click',e=>{if(isInteractive(e))return;if(didLongPress){e.preventDefault();didLongPress=false;return}if(!picker.hidden)closePicker()});
- if(!window.__jointLearningReactionDismissBound){window.__jointLearningReactionDismissBound=true;document.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.joint-comment-emoji-picker'))return;
-  document.querySelectorAll('.joint-comment-emoji-picker:not([hidden])').forEach(el=>{el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')});
- },true);}
+ ['❤️','👍','😂','😡'].forEach(emoji=>{const b=document.createElement('button');b.type='button';b.textContent=emoji;b.setAttribute('aria-label','React '+emoji);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();reactionHoldOpened=false;reactionHoldItem=null;saveLearningCommentReaction(type,id,c.id,emoji,reactionWrap,picker);picker.hidden=true;item.dataset.reactionPickerOpen='0'});picker.append(b)});
+ item.append(picker);
  loadLearningCommentReactions(type,id,c.id,reactionWrap,picker);
  let swipeStartX=0,swipeStartY=0;item.addEventListener('touchstart',e=>{const t=e.touches&&e.touches[0];if(t){swipeStartX=t.clientX;swipeStartY=t.clientY}},{passive:true});
  item.addEventListener('touchend',e=>{const t=e.changedTouches&&e.changedTouches[0];if(!t)return;const dx=t.clientX-swipeStartX,dy=Math.abs(t.clientY-swipeStartY);if(dx<55||dy>45)return;replyTargetId=threadRootId||c.id;const targetProfile=profileCache.get(String(c.actor_id))||{};const handle=String(targetProfile.username||targetProfile.display_name||'member').trim().replace(/\s+/g,'');replyMentionToken='@'+handle;commentInput.value=replyMentionToken+' ';commentInput.placeholder='Reply to '+(targetProfile.display_name||'this member')+'…';commentInput.focus({preventScroll:true});},{passive:true});
