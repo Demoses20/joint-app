@@ -1475,7 +1475,8 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only JOINT V18 chat recovery and immediate media-state patch; retained V17 voice verification and V16 compatibility patches.")
+    patch_android_social_video_layout(assets)
+    print("Applied Android-only JOINT V19 social video layout/loading patch and retained existing chat/media compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -1979,6 +1980,83 @@ def patch_v16_conversation_css(path: Path) -> None:
     if "</head>" not in text:raise SystemExit("V16 CSS: conversation.html has no </head> anchor.")
     text=text.replace("</head>",css+marker+"\n</head>",1)
     path.write_text(text,encoding="utf-8")
+
+
+
+def patch_android_social_video_layout(assets: Path) -> None:
+    """Keep Android social-post video stages full-sized and engagement below playback."""
+    css = r"""
+<style id="joint-android-social-video-layout-v1">
+/* Android app only: reserve one full post-sized video stage while media buffers. */
+.post .joint-video-player,.mp-card .joint-video-player,
+.mp-own-media-stage .joint-video-player,#joint-own-posts .joint-video-player{
+  display:block!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;min-height:min(56vh,520px)!important;
+  aspect-ratio:9/16!important;overflow:hidden!important;background:#09070d!important;
+}
+.post .joint-video-player>video,.mp-card .joint-video-player>video,
+.mp-own-media-stage .joint-video-player>video,#joint-own-posts .joint-video-player>video{
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;object-fit:contain!important;
+}
+.post>.actions,.mp-post-actions,#joint-own-posts .joint-profile-interactions,
+#joint-own-posts .joint-profile-action-row{
+  position:relative!important;inset:auto!important;transform:none!important;
+  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+  margin:10px 0 0!important;padding:8px 0 2px!important;
+  background:transparent!important;z-index:1!important;
+}
+#joint-own-posts .joint-own-media-stage,
+.mp-own-media-stage{
+  height:auto!important;min-height:0!important;max-height:none!important;
+  aspect-ratio:auto!important;overflow:visible!important;
+}
+#joint-own-posts .joint-own-media-bottom,.mp-own-media-bottom{
+  position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  display:block!important;width:100%!important;margin:10px 0 0!important;
+  padding:8px 0 2px!important;background:transparent!important;transform:none!important;
+}
+#joint-own-posts .joint-profile-interactions{display:block!important}
+#joint-own-posts .joint-profile-action-row{display:grid!important}
+.joint-android-video-wait{position:absolute!important;inset:0!important;z-index:100!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  pointer-events:none!important;background:#09070d!important;color:#8b5ce0!important;
+  font-size:19px!important;line-height:1!important}
+.joint-android-video-wait span{animation:jointAndroidDotPulse 1s ease-in-out infinite!important}
+@keyframes jointAndroidDotPulse{0%,100%{opacity:.35;transform:scale(.82)}50%{opacity:1;transform:scale(1.18)}}
+</style>
+<script id="joint-android-video-wait-v1">
+(()=>{if(window.__jointAndroidVideoWaitV1)return;window.__jointAndroidVideoWaitV1=true;
+ const watched=new WeakSet();
+ function watch(video){if(!(video instanceof HTMLVideoElement)||watched.has(video))return;watched.add(video);
+  const stage=video.closest('.joint-video-player')||video.parentElement;if(!stage)return;
+  if(stage.closest('.joint-media-waiting'))return;
+  if(video.readyState>=3)return;
+  stage.style.position='relative';stage.style.minHeight='min(56vh,520px)';
+  const dot=document.createElement('div');dot.className='joint-android-video-wait';dot.setAttribute('role','status');dot.setAttribute('aria-label','Loading video');
+  const ball=document.createElement('span');ball.textContent='●';dot.appendChild(ball);stage.appendChild(dot);
+  const finish=()=>{dot.remove();video.removeEventListener('canplay',finish);video.removeEventListener('error',finish);video.removeEventListener('abort',finish)};
+  video.addEventListener('canplay',finish);video.addEventListener('error',finish);video.addEventListener('abort',finish);
+ }
+ function scan(root=document){if(root instanceof HTMLVideoElement)watch(root);root.querySelectorAll?.('video').forEach(watch)}
+ scan();new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node)}))).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+"""
+    for name in ("index.html", "profile.html", "member-profile.html"):
+        path = assets / name
+        if not path.is_file():
+            raise SystemExit(f"Android social video patch: required asset {name} is missing.")
+        text = path.read_text(encoding="utf-8")
+        marker = "joint-android-social-video-layout-v1"
+        if marker in text:
+            continue
+        if "</body>" not in text:
+            raise SystemExit(f"Android social video patch: {name} has no </body> anchor.")
+        text = text.replace("</body>", css + "\n</body>", 1)
+        path.write_text(text, encoding="utf-8")
+
 
 if __name__ == "__main__":
     main()
