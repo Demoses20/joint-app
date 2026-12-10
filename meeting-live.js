@@ -768,6 +768,17 @@
     frame.style.aspectRatio=String(ratio);
     frame.style.setProperty('--joint-video-ratio',String(ratio));
   }
+  function positionRoomVideoExpandButton(frame,video){
+    const button=frame?.querySelector('[data-room-video-expand]');
+    if(!frame||!video||!button)return;
+    const frameRect=frame.getBoundingClientRect();
+    const videoRect=video.getBoundingClientRect();
+    if(!videoRect.width||!videoRect.height)return;
+    // Anchor to the rendered video bounds, not the potentially wider/taller wrapper.
+    button.style.left=Math.max(0,videoRect.right-frameRect.left-button.offsetWidth-8)+'px';
+    button.style.right='auto';
+    button.style.top=Math.max(0,videoRect.top-frameRect.top+8)+'px';
+  }
   function wireJointVideoFrames(root){
     (root||document).querySelectorAll('.room-video-frame').forEach(frame=>{
       const video=frame.querySelector('video');if(!video||video.dataset.jointWired==='1')return;
@@ -776,8 +787,22 @@
       video.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');
       video.disablePictureInPicture=true;video.disableRemotePlayback=true;
       video.addEventListener('contextmenu',event=>event.preventDefault());
-      const size=()=>setJointVideoFrameSize(frame,video);
-      video.addEventListener('loadedmetadata',size);video.addEventListener('loadeddata',size);size();
+      const position=()=>positionRoomVideoExpandButton(frame,video);
+      const size=()=>{
+        setJointVideoFrameSize(frame,video);
+        requestAnimationFrame(position);
+      };
+      video.addEventListener('loadedmetadata',size);
+      video.addEventListener('loadeddata',size);
+      video.addEventListener('resize',size);
+      window.addEventListener('resize',size,{passive:true});
+      if(typeof ResizeObserver!=='undefined'){
+        const observer=new ResizeObserver(()=>requestAnimationFrame(position));
+        observer.observe(frame);observer.observe(video);
+        frame._roomVideoExpandObserver=observer;
+      }
+      size();
+      requestAnimationFrame(position);
     });
   }
   function attachJointFullscreenControls(player,media){
