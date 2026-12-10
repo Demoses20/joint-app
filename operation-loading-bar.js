@@ -15,7 +15,7 @@
     // Reaction controls update counts in place. Never insert a progress element
     // beside them: doing so creates a new grid/flex item and expands the post card.
     if (el.classList.contains('action') || el.classList.contains('joint-profile-action')) return false;
-    if (el.closest('.joint-learning-engagement, .mp-post-actions, .joint-profile-action, .post-actions, .reaction-row, [data-reaction], [data-action]')) return false;
+    if (el.closest('.joint-learning-engagement, .joint-learning-comment-sheet, .mp-post-actions, .joint-profile-action, .post-actions, .reaction-row, [data-reaction], [data-action]')) return false;
 
     var text = ((el.innerText || el.textContent || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.value || '')).replace(/\s+/g, ' ').trim();
     if (/^(like|unlike|save|unsave|remove saved|share|follow|unfollow|react|show comments|comments|unique views|views|bookmark)(?:\b|\s)/i.test(text)) return false;
