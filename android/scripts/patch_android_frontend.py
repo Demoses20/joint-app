@@ -1484,6 +1484,44 @@ def restore_website_social_video_layout(assets: Path) -> None:
             path.write_text(text, encoding="utf-8")
 
 
+
+def patch_android_home_member_control_spacing(assets: Path) -> None:
+    """Separate playback controls from the in-video engagement row on Android.
+
+    Keep the website's media DOM and engagement overlay intact. Only lift the
+    play/pause and mute bar above the existing action row on the home feed and
+    member profiles. The personal profile is deliberately not modified.
+    """
+    style = r'''<style id="joint-android-home-member-control-spacing-v1">
+/* Android WebView: keep playback controls clearly above the bottom action row. */
+.home-media-stage .joint-video-player .joint-video-controls {
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 50 !important;
+}
+.mp-own-media-stage .joint-video-player .joint-video-controls {
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 50 !important;
+}
+</style>
+'''
+    for name in ("index.html", "member-profile.html"):
+        path = assets / name
+        if not path.is_file():
+            raise SystemExit(f"Home/member video control spacing: required asset {name} is missing.")
+        text = path.read_text(encoding="utf-8")
+        marker = 'id="joint-android-home-member-control-spacing-v1"'
+        if marker in text:
+            pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-home-member-control-spacing-v1['\"])[^>]*>.*?</style>", re.I | re.S)
+            updated, count = pattern.subn(style.strip(), text, count=1)
+            if count != 1:
+                raise SystemExit(f"Home/member video control spacing: could not safely update {name}.")
+            text = updated
+        else:
+            if "</body>" not in text:
+                raise SystemExit(f"Home/member video control spacing: {name} has no </body> anchor.")
+            text = text.replace("</body>", style + "\n</body>", 1)
+        path.write_text(text, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -1493,6 +1531,7 @@ def main():
     if missing:
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
     restore_website_social_video_layout(assets)
+    patch_android_home_member_control_spacing(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -1502,7 +1541,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only JOINT V18 chat recovery and immediate media-state patch; retained V17 voice verification and V16 compatibility patches.")
+    print("Applied Android home/member playback-control spacing and Android-only JOINT V18 chat recovery; retained V17 voice verification and V16 compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
