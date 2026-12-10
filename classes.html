@@ -7,6 +7,15 @@
  .classes-hero h1{font-size:clamp(1.45rem,6.5vw,1.9rem);line-height:1.12;margin:0 0 6px}
  .classes-hero p{font-size:.9rem;line-height:1.45}
 }
+
+@media(max-width:650px){
+  /* Edge-to-edge cards for school, institute and course listings only. */
+  .classes-page{padding-left:0!important;padding-right:0!important}
+  .classes-page .section-panel{padding-left:0!important;padding-right:0!important}
+  .classes-page .course-grid{grid-template-columns:minmax(0,1fr)!important;gap:0!important;width:100%!important}
+  .classes-page .course-card{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:14px 16px!important;border:0!important;border-bottom:1px solid #eee7f5!important;border-radius:0!important;box-shadow:none!important}
+  .classes-page .course-card:last-child{border-bottom:0!important}
+}
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
