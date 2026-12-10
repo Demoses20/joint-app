@@ -1282,5 +1282,169 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 <script src="joint-post-video-controls.js?v=20261112d" defer></script>
 <script src="joint-media-menu-download.js?v=20261028g" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
-<script src="joint-comment-ui.js?v=20261209-compact1"></script>\n</body>
+<script src="joint-comment-ui.js?v=20261209-compact1"></script>\n
+<style id="joint-home-member-comment-sheet-final-parity">
+/* Home-feed comment sheet: mirror the member-profile white bottom sheet. */
+#feed .comments.open,
+.comments.open{
+  position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+  z-index:2147482000!important;width:100vw!important;max-width:100vw!important;
+  height:min(68vh,650px)!important;max-height:68vh!important;min-height:220px!important;
+  margin:0!important;padding:10px 14px calc(8px + env(safe-area-inset-bottom))!important;
+  box-sizing:border-box!important;border:0!important;border-radius:22px 22px 0 0!important;
+  background:#fff!important;background-color:#fff!important;
+  box-shadow:0 -12px 40px #0003!important;overflow:hidden!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;
+}
+#feed .comments.open::before,.comments.open::before{
+  content:""!important;position:fixed!important;inset:0!important;z-index:-1!important;
+  background:rgba(12,8,20,.38)!important;pointer-events:none!important;
+}
+#feed .comments.open>.home-comment-sheet-header,
+.comments.open>.home-comment-sheet-header{
+  order:1!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  position:relative!important;flex:0 0 auto!important;min-height:0!important;height:auto!important;
+  padding:0 0 10px!important;margin:0 0 5px!important;border:0!important;
+  border-bottom:1px solid #eee8f4!important;background:#fff!important;
+  color:#211b2b!important;font-size:1.05rem!important;font-weight:850!important;
+}
+#feed .comments.open>.home-comment-sheet-header strong,
+.comments.open>.home-comment-sheet-header strong{
+  color:#211b2b!important;font-size:1.05rem!important;font-weight:850!important;
+}
+#feed .comments.open .home-comment-sheet-close,
+.comments.open .home-comment-sheet-close{display:none!important}
+#feed .comments.open>.home-comment-sheet-handle,
+.comments.open>.home-comment-sheet-handle{
+  order:2!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 17px!important;width:100%!important;min-height:17px!important;height:17px!important;
+  margin:0 0 4px!important;touch-action:pan-y!important;cursor:grab!important;
+}
+#feed .comments.open>.home-comment-sheet-handle:after,
+.comments.open>.home-comment-sheet-handle:after{
+  content:""!important;display:block!important;width:42px!important;height:5px!important;
+  border-radius:999px!important;background:#d8d2df!important;
+}
+#feed .comments.open>.comment-list,
+.comments.open>.comment-list{
+  order:3!important;display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+  align-items:stretch!important;gap:5px!important;width:100%!important;min-width:0!important;
+  min-height:0!important;max-height:none!important;margin:0!important;padding:6px 1px 5px!important;
+  overflow-y:auto!important;overflow-x:hidden!important;background:#fff!important;background-color:#fff!important;
+  overscroll-behavior:contain!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch!important;
+}
+#feed .comments.open>.comment-list>.comment,
+.comments.open>.comment-list>.comment{
+  flex:0 0 auto!important;align-self:stretch!important;width:auto!important;max-width:100%!important;
+  min-width:0!important;height:auto!important;min-height:fit-content!important;
+  padding:7px 9px!important;margin:0!important;border:1px solid #bda5e5!important;
+  border-radius:11px!important;background:#d9c9f2!important;box-sizing:border-box!important;
+  overflow-wrap:anywhere!important;word-break:break-word!important;
+}
+#feed .comments.open .comment p,#feed .comments.open .comment .comment-text,
+.comments.open .comment p,.comments.open .comment .comment-text{
+  margin:3px 0!important;font-size:13.5px!important;font-weight:650!important;
+  line-height:1.3!important;color:#211b2b!important;
+}
+#feed .comments.open .comment strong,.comments.open .comment strong{
+  font-size:14px!important;font-weight:800!important;
+}
+#feed .comments.open .comment-replies,
+.comments.open .comment-replies{
+  display:flex!important;flex:0 0 auto!important;flex-direction:column!important;gap:3px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;max-height:none!important;
+  height:auto!important;margin:2px 0 0!important;padding:0!important;overflow:visible!important;
+  background:transparent!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;
+}
+#feed .comments.open .comment-reply-list,
+.comments.open .comment-reply-list{
+  display:flex!important;flex:0 0 auto!important;flex-direction:column!important;gap:4px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:visible!important;background:transparent!important;
+  border:0!important;border-radius:0!important;box-sizing:border-box!important;
+}
+#feed .comments.open .comment-reply-list>.comment,
+.comments.open .comment-reply-list>.comment{
+  flex:0 0 auto!important;padding:6px 8px!important;margin:0!important;
+  border:1px solid #e4d7f3!important;border-radius:10px!important;background:#f2eafa!important;
+}
+#feed .comments.open .joint-comment-reaction-row,
+.comments.open .joint-comment-reaction-row{
+  display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;
+  align-items:center!important;justify-content:flex-start!important;gap:4px!important;
+  width:100%!important;min-width:0!important;margin:3px 0!important;
+}
+#feed .comments.open .view-replies-btn,
+.comments.open .view-replies-btn{
+  display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;
+  justify-content:center!important;align-self:center!important;order:99!important;
+  min-width:22px!important;min-height:22px!important;padding:0 3px!important;
+  margin:0 0 0 3px!important;border:0!important;background:transparent!important;
+  color:#5424b5!important;font-size:16px!important;font-weight:900!important;line-height:1!important;
+}
+#feed .comments.open>.comment-form,
+.comments.open>.comment-form{
+  order:4!important;position:relative!important;bottom:auto!important;z-index:1!important;
+  display:flex!important;flex:0 0 auto!important;flex-wrap:wrap!important;align-items:center!important;
+  gap:8px!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;margin:0!important;padding:10px 0 calc(8px + env(safe-area-inset-bottom))!important;
+  border-top:1px solid #eee8f4!important;background:#fff!important;background-color:#fff!important;
+}
+@media(max-width:520px){
+  #feed .comments.open,.comments.open{height:min(68vh,650px)!important;max-height:68vh!important;padding-left:14px!important;padding-right:14px!important}
+}
+</style>
+<script id="joint-home-comment-background-scroll-lock">
+(function(){
+  if(window.__jointHomeCommentScrollLockInstalled)return;
+  window.__jointHomeCommentScrollLockInstalled=true;
+  let saved=null;
+  const readStyle=(el,name)=>({value:el.style.getPropertyValue(name),priority:el.style.getPropertyPriority(name)});
+  const restoreStyle=(el,name,entry)=>{
+    if(entry.value)el.style.setProperty(name,entry.value,entry.priority);
+    else el.style.removeProperty(name);
+  };
+  function lockPage(){
+    if(saved)return;
+    const body=document.body,html=document.documentElement;
+    const y=window.scrollY||window.pageYOffset||0;
+    const names=['position','top','left','right','width','overflow','overscroll-behavior'];
+    const bodyStyles={},htmlStyles={};
+    names.forEach(n=>bodyStyles[n]=readStyle(body,n));
+    ['overflow','overscroll-behavior'].forEach(n=>htmlStyles[n]=readStyle(html,n));
+    saved={y,bodyStyles,htmlStyles};
+    html.style.setProperty('overflow','hidden','important');
+    html.style.setProperty('overscroll-behavior','none','important');
+    body.style.setProperty('position','fixed','important');
+    body.style.setProperty('top',(-y)+'px','important');
+    body.style.setProperty('left','0','important');
+    body.style.setProperty('right','0','important');
+    body.style.setProperty('width','100%','important');
+    body.style.setProperty('overflow','hidden','important');
+    body.style.setProperty('overscroll-behavior','none','important');
+  }
+  function unlockPage(){
+    if(!saved)return;
+    const state=saved;saved=null;
+    Object.keys(state.bodyStyles).forEach(n=>restoreStyle(document.body,n,state.bodyStyles[n]));
+    Object.keys(state.htmlStyles).forEach(n=>restoreStyle(document.documentElement,n,state.htmlStyles[n]));
+    window.scrollTo(0,state.y);
+  }
+  function sync(){
+    const isOpen=!!document.querySelector('#feed .comments.open, .comments.open');
+    if(isOpen)lockPage();else unlockPage();
+  }
+  const observer=new MutationObserver(sync);
+  function start(){
+    if(!document.body)return;
+    observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
+    sync();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
+  window.addEventListener('pagehide',unlockPage);
+})();
+</script>
+
+</body>
 </html>
