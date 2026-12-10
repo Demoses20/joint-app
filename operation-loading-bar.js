@@ -10,6 +10,11 @@
     if (!el || !el.matches) return false;
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
     if (el.matches('input[type="file"]')) return false;
+    // School / institute / course cards use a stable compact layout: never
+    // insert the animated progress strip beside their buttons or comment-sheet controls.
+    var learningSurface = el.closest('.joint-learning-feed-card, .joint-learning-comment-sheet, .course-card');
+    if (learningSurface && /^(school|institute|course)$/i.test(learningSurface.getAttribute('data-engagement-type') || '')) return false;
+    if (el.closest('.joint-learning-feed-card[data-engagement-type="school"], .joint-learning-feed-card[data-engagement-type="institute"], .joint-learning-feed-card[data-engagement-type="course"]')) return false;
     if (!el.matches('button, input[type="submit"], input[type="button"], [role="button"]')) return false;
 
     // Reaction controls update counts in place. Never insert a progress element
