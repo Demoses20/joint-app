@@ -1446,5 +1446,39 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 })();
 </script>
 
+
+<style id="joint-home-comment-sheet-white-gutter-fix">
+/* The dim backdrop must stay outside the sheet, never tint its white padding/gutters. */
+#feed .comments.open,
+.comments.open{
+  background:#fff!important;
+  background-color:#fff!important;
+  box-shadow:0 -12px 36px #20133424, 0 0 0 100vmax rgba(20,15,31,.48)!important;
+  isolation:isolate!important;
+}
+#feed .comments.open::before,
+.comments.open::before{
+  content:none!important;
+  display:none!important;
+  background:transparent!important;
+}
+#feed .comments.open>.home-comment-sheet-header,
+#feed .comments.open>.home-comment-sheet-handle,
+#feed .comments.open>.comment-list,
+#feed .comments.open>.comment-form,
+.comments.open>.home-comment-sheet-header,
+.comments.open>.home-comment-sheet-handle,
+.comments.open>.comment-list,
+.comments.open>.comment-form{
+  background:#fff!important;
+  background-color:#fff!important;
+}
+#feed .comments.open>.comment-list,
+.comments.open>.comment-list{
+  border:0!important;
+  outline:0!important;
+}
+</style>
+
 </body>
 </html>
