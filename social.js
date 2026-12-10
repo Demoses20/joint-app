@@ -1230,21 +1230,49 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
     return data.publicUrl;
   }
 
+  async function validateJointProfileVideo(file) {
+    if (!file || !/^video\//i.test(file.type)) {
+      throw new Error('Only video files are accepted for profile posts.');
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      throw new Error('Choose a video smaller than 50 MB.');
+    }
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const dimensions = await new Promise((resolve, reject) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => resolve({ width: video.videoWidth, height: video.videoHeight });
+        video.onerror = () => reject(new Error('This video could not be read. Please choose a valid video file.'));
+        video.src = objectUrl;
+      });
+      if (!dimensions.width || !dimensions.height) {
+        throw new Error('The video dimensions could not be detected.');
+      }
+      // JOINT profile uploads use a full-screen vertical 9:16 frame.
+      // A small tolerance accommodates harmless encoder rounding.
+      const actualRatio = dimensions.width / dimensions.height;
+      const expectedRatio = 9 / 16;
+      if (Math.abs(actualRatio - expectedRatio) > 0.01) {
+        throw new Error('This video does not match JOINT full-screen size. Upload a vertical 9:16 video (for example, 576 × 1024).');
+      }
+      return dimensions;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
   async function uploadPostMedia(client, file) {
-    if (!file) return [];
-    const isImage = /^image\//.test(file.type);
-    const isVideo = /^video\//.test(file.type);
-    if (!isImage && !isVideo) throw new Error('Choose an image or video file.');
-    const maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (file.size > maxBytes) throw new Error(isVideo ? 'Choose a video smaller than 50 MB.' : 'Choose an image smaller than 10 MB.');
-    const extension = (file.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '') || (isVideo ? 'mp4' : 'jpg');
+    if (!file) throw new Error('A video is required.');
+    await validateJointProfileVideo(file);
+    const extension = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
     const path = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
     const { error } = await client.storage.from('joint-post-media').upload(path, file, {
       upsert: false, contentType: file.type, cacheControl: '3600'
     });
     if (error) throw error;
     const { data } = client.storage.from('joint-post-media').getPublicUrl(path);
-    return [{ url: data.publicUrl, type: isVideo ? 'video' : 'image', name: file.name }];
+    return [{ url: data.publicUrl, type: 'video', name: file.name }];
   }
 
   async function initProfilePage() {
@@ -1502,45 +1530,41 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         if (clearInput && postFileInput) postFileInput.value = '';
       };
       if(postFileInput){postFileInput.required=true;postFileInput.setAttribute('aria-required','true');}
-      if(postFileInput) postFileInput.addEventListener('change', () => {
+      if (postFileInput) postFileInput.addEventListener('change', async () => {
         clearPostPreview(false);
         const file = postFileInput.files && postFileInput.files[0];
         const message = document.getElementById('joint-post-message');
         if (!file) return;
-        const isImage = /^image\//i.test(file.type);
-        const isVideo = /^video\//i.test(file.type);
-        if (!isImage && !isVideo) {
-          if (message) { message.className = 'settings-status error'; message.textContent = 'Choose an image or video file.'; }
-          clearPostPreview(true); return;
-        }
-        const maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-        if (file.size > maxBytes) {
-          if (message) { message.className = 'settings-status error'; message.textContent = isVideo ? 'Choose a video smaller than 50 MB.' : 'Choose an image smaller than 10 MB.'; }
-          clearPostPreview(true); return;
-        }
-        postPreviewObjectUrl = URL.createObjectURL(file);
-        if (previewPanel) previewPanel.hidden = false;
-        if (previewMeta) previewMeta.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-        if (previewContent) {
-          if (isVideo) {
+        try {
+          await validateJointProfileVideo(file);
+          postPreviewObjectUrl = URL.createObjectURL(file);
+          if (previewPanel) previewPanel.hidden = false;
+          if (previewMeta) previewMeta.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB · 9:16`;
+          if (previewContent) {
             const video = document.createElement('video');
-            video.className = 'joint-autoplay-video'; video.src = postPreviewObjectUrl; video.preload = 'metadata';
-            video.controls = false; video.muted = false; video.loop = false; video.playsInline = true;
-            video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', 'true');
-            video.setAttribute('aria-label', 'Preview of video before publishing');
+            video.className = 'joint-autoplay-video';
+            video.src = postPreviewObjectUrl;
+            video.preload = 'metadata';
+            video.controls = true;
+            video.muted = false;
+            video.loop = false;
+            video.playsInline = true;
+            video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', 'true');
+            video.setAttribute('aria-label', 'Full-screen 9:16 video preview');
             previewContent.appendChild(video);
-            video.addEventListener('loadedmetadata', () => {
-              if (previewMeta && postPreviewObjectUrl === video.src) {
-                const duration = Number.isFinite(video.duration) ? ` · ${Math.floor(video.duration / 60)}:${String(Math.floor(video.duration % 60)).padStart(2, '0')}` : '';
-                previewMeta.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB${duration}`;
-              }
-            }, { once: true });
-          } else {
-            const image = document.createElement('img'); image.src = postPreviewObjectUrl;
-            image.alt = 'Preview of image before publishing'; previewContent.appendChild(image);
           }
+          if (message) {
+            message.className = 'muted';
+            message.textContent = 'Your video matches JOINT full-screen format and is ready to publish.';
+          }
+        } catch (error) {
+          if (message) {
+            message.className = 'settings-status error';
+            message.textContent = error.message;
+          }
+          clearPostPreview(true);
         }
-        if (message) { message.className = 'muted'; message.textContent = 'Preview your media below before publishing.'; }
       });
       if (removePreviewButton) removePreviewButton.addEventListener('click', () => clearPostPreview(true));
       postForm.addEventListener('submit', async event => {
@@ -1551,10 +1575,11 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         const message = document.getElementById('joint-post-message');
         const button = postForm.querySelector('button[type="submit"]');
         if (!file) {
-          if (message) {message.className='settings-status error';message.textContent='Add a photo or video before publishing. Text-only profile posts are not allowed.';}
+          if (message) {message.className='settings-status error';message.textContent='Add a full-screen 9:16 video before publishing. Text-only and non-video posts are not allowed.';}
           postFileInput?.focus();return;
         }
-        if(!/^image\//i.test(file.type)&&!/^video\//i.test(file.type)){if(message){message.className='settings-status error';message.textContent='Only image and video posts are supported.';}return;}
+        if(!/^video\//i.test(file.type)){if(message){message.className='settings-status error';message.textContent='Only video files are accepted for profile posts.';}return;}
+        try { await validateJointProfileVideo(file); } catch (validationError) { if(message){message.className='settings-status error';message.textContent=validationError.message;} clearPostPreview(true); return; }
         if (button) { button.disabled = true; button.textContent = 'Publishing…'; }
         if (message) { message.textContent = ''; message.className = 'muted'; }
         try {
