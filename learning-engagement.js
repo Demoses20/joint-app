@@ -361,7 +361,7 @@ document.head.append(css);document.body.append(sheet);if(window.visualViewport){
 function openLearningCommentSheet(root,area){const sheet=ensureLearningCommentSheet();sheet.dataset.engagementType=String(root?.dataset?.engagementType||'').toLowerCase();if(learningCommentSheetArea&&learningCommentSheetArea!==area)closeLearningCommentSheet();learningCommentSheetArea=area;learningCommentSheetRoot=root;learningCommentScrollY=window.scrollY||window.pageYOffset||0;learningCommentBodyState={position:document.body.style.position,top:document.body.style.top,left:document.body.style.left,right:document.body.style.right,width:document.body.style.width,overflow:document.body.style.overflow};document.body.style.position='fixed';document.body.style.top=`-${learningCommentScrollY}px`;document.body.style.left='0';document.body.style.right='0';document.body.style.width='100%';document.body.style.overflow='hidden';document.documentElement.classList.add('joint-learning-comment-locked');area.style.setProperty('display','flex','important');area.style.setProperty('flex-direction','column','important');area.style.setProperty('flex','1 1 0%','important');area.style.setProperty('height','100%','important');area.style.setProperty('min-height','0','important');area.style.setProperty('max-height','none','important');area.style.setProperty('width','100%','important');area.style.setProperty('overflow','hidden','important');sheet.querySelector('.joint-learning-comment-content').append(area);sheet.classList.add('is-open');syncLearningCommentSheetViewport();requestAnimationFrame(()=>{syncLearningCommentSheetViewport();area.querySelector('textarea')?.focus({preventScroll:true})});}
 function closeLearningCommentSheet(){if(!learningCommentSheet||!learningCommentSheetArea)return;const area=learningCommentSheetArea,root=learningCommentSheetRoot;learningCommentSheet.classList.remove('is-open');learningCommentSheet.style.transform='translateY(0)';learningCommentSheet.style.removeProperty('top');learningCommentSheet.style.removeProperty('bottom');learningCommentSheet.style.removeProperty('height');learningCommentSheet.style.removeProperty('max-height');if(root?.isConnected)root.append(area);area.hidden=true;area.style.setProperty('display','none','important');area.setAttribute('aria-hidden','true');const button=root?.querySelector('[data-action="comments"]');if(button){button.setAttribute('aria-expanded','false');button.title='Show comments';button.setAttribute('aria-label','Show comments')}if(root)root.dataset.commentsOpen='0';document.documentElement.classList.remove('joint-learning-comment-locked');if(learningCommentBodyState){Object.assign(document.body.style,learningCommentBodyState);learningCommentBodyState=null}learningCommentSheetArea=null;learningCommentSheetRoot=null;window.scrollTo(0,learningCommentScrollY);}
 function mount(card,type,id,owner){if(!card||!type||!id||card.querySelector(':scope > .joint-learning-engagement'))return;card.dataset.jointEngagementMounted='1';card.dataset.engagementType=type;card.dataset.engagementId=String(id);card.dataset.engagementOwner=owner||'';const root=document.createElement('div');root.className='joint-learning-engagement actions';root.dataset.engagementType=type;card.append(root);const targetId=String(id),targetOwner=String(owner||'');renderControls(root,type,targetId,targetOwner);window.setTimeout(()=>{if(!root.isConnected||root.children.length)return;const retry=document.createElement('button');retry.type='button';retry.className='joint-engage-retry';retry.textContent='Tap to load reactions';retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='Retrying…';initPromise=null;db=null;user=null;root.replaceChildren();renderControls(root,type,targetId,targetOwner)});root.append(retry)},10000)}
-async function renderControls(root,type,id,owner){try{await connect();let rows=await fetchRows(type,id);if(user&&!rows.some(r=>r.actor_id===user.id&&r.action_type==='view')){const viewed=await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:'view'});if(viewed.error&&viewed.error.code!=='23505')console.warn('JOINT view could not be recorded:',viewed.error.message);rows=await fetchRows(type,id)}const mine=rows.filter(r=>r.actor_id===user?.id);const count=k=>rows.filter(r=>r.action_type===k).length;root.replaceChildren();root.append(actionButton('❤️','like',count('like'),mine.some(r=>r.action_type==='like'),'Like'),actionButton('💬','comments',count('comment'),false,'Comments'),actionButton('↗','share',count('share'),false,'Share'),actionButton('','save',count('save'),mine.some(r=>r.action_type==='save'),'Save'),actionButton('','view',count('view'),false,'Views'),actionButton('✦','follow',count('follow'),mine.some(r=>r.action_type==='follow'),'Follow'));root.querySelector('[data-action="view"]').disabled=true;const area=document.createElement('div');area.className='joint-engage-comments';area.hidden=true;root.dataset.commentsOpen='0';root.append(area);const commentsButton=root.querySelector('[data-action="comments"]');let commentsOpen=false;commentsButton.setAttribute('aria-expanded','false');commentsButton.setAttribute('aria-controls','joint-learning-comments-'+type+'-'+id);area.id='joint-learning-comments-'+type+'-'+id;area.setAttribute('aria-hidden','true');const setCommentsOpen=open=>{commentsOpen=!!open;root.dataset.commentsOpen=commentsOpen?'1':'0';area.hidden=!commentsOpen;area.toggleAttribute('hidden',!commentsOpen);area.style.setProperty('display',commentsOpen?'block':'none','important');area.setAttribute('aria-hidden',commentsOpen?'false':'true');commentsButton.setAttribute('aria-expanded',commentsOpen?'true':'false');commentsButton.title=commentsOpen?'Hide comments':'Show comments';commentsButton.setAttribute('aria-label',commentsButton.title)};commentsButton.onclick=async e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const useFullWidthSheet=['school','institute','course'].includes(String(type).toLowerCase());const opening=root.dataset.commentsOpen!=='1';if(!opening){if(useFullWidthSheet)closeLearningCommentSheet();setCommentsOpen(false);return}setCommentsOpen(true);if(!area.dataset.commentsRendered){await renderComments(area,type,id,owner,rows);area.dataset.commentsRendered='1'}if(useFullWidthSheet)openLearningCommentSheet(root,area)};root.addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b||!root.contains(b))return;const kind=b.dataset.action;if(kind==='comments')return;if(kind==='share'){try{const url=location.origin+location.pathname+(type==='school'?'?schoolId=':'?course=')+encodeURIComponent(id);if(navigator.share)await navigator.share({title:'JOINT learning opportunity',url});else if(navigator.clipboard)await navigator.clipboard.writeText(url);else prompt('Copy this link',url);await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:'share'});await renderControlsRefresh(root,type,id,owner)}catch(err){if(err?.name!=='AbortError')showError(root,err.message)}return}if(!user){window.jointAlert('Please sign in to react.');return}b.disabled=true;try{if(['like','save','follow'].includes(kind)){const existing=rows.find(r=>r.actor_id===user.id&&r.action_type===kind);if(existing){const d=await db.from(TABLE).delete().eq('id',existing.id).eq('actor_id',user.id);if(d.error)throw d.error;rows=rows.filter(r=>r.id!==existing.id)}else{const ins=await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:kind}).select('*').single();if(ins.error)throw ins.error;if(ins.data)rows.push(ins.data)}const nextCount=rows.filter(r=>r.action_type===kind).length;const countNode=b.querySelector('.action-count');if(countNode)countNode.textContent=compactCount(nextCount);b.classList.toggle('selected',!existing);b.setAttribute('aria-pressed',String(!existing));} }catch(err){console.error('JOINT learning reaction failed:',err);showError(root,'Could not save reaction. Please try again.')}finally{b.disabled=false}})}catch(err){
+async function renderControls(root,type,id,owner){try{await connect();let rows=await fetchRows(type,id);if(user&&!rows.some(r=>r.actor_id===user.id&&r.action_type==='view')){const viewed=await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:'view'});if(viewed.error&&viewed.error.code!=='23505')console.warn('JOINT view could not be recorded:',viewed.error.message);rows=await fetchRows(type,id)}const mine=rows.filter(r=>r.actor_id===user?.id);const count=k=>rows.filter(r=>r.action_type===k&&(k!=='comment'||r.parent_id===null||r.parent_id===undefined||String(r.parent_id).trim()==='')).length;root.replaceChildren();root.append(actionButton('❤️','like',count('like'),mine.some(r=>r.action_type==='like'),'Like'),actionButton('💬','comments',count('comment'),false,'Comments'),actionButton('↗','share',count('share'),false,'Share'),actionButton('','save',count('save'),mine.some(r=>r.action_type==='save'),'Save'),actionButton('','view',count('view'),false,'Views'),actionButton('✦','follow',count('follow'),mine.some(r=>r.action_type==='follow'),'Follow'));root.querySelector('[data-action="view"]').disabled=true;const area=document.createElement('div');area.className='joint-engage-comments';area.hidden=true;root.dataset.commentsOpen='0';root.append(area);const commentsButton=root.querySelector('[data-action="comments"]');let commentsOpen=false;commentsButton.setAttribute('aria-expanded','false');commentsButton.setAttribute('aria-controls','joint-learning-comments-'+type+'-'+id);area.id='joint-learning-comments-'+type+'-'+id;area.setAttribute('aria-hidden','true');const setCommentsOpen=open=>{commentsOpen=!!open;root.dataset.commentsOpen=commentsOpen?'1':'0';area.hidden=!commentsOpen;area.toggleAttribute('hidden',!commentsOpen);area.style.setProperty('display',commentsOpen?'block':'none','important');area.setAttribute('aria-hidden',commentsOpen?'false':'true');commentsButton.setAttribute('aria-expanded',commentsOpen?'true':'false');commentsButton.title=commentsOpen?'Hide comments':'Show comments';commentsButton.setAttribute('aria-label',commentsButton.title)};commentsButton.onclick=async e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const useFullWidthSheet=['school','institute','course'].includes(String(type).toLowerCase());const opening=root.dataset.commentsOpen!=='1';if(!opening){if(useFullWidthSheet)closeLearningCommentSheet();setCommentsOpen(false);return}setCommentsOpen(true);if(!area.dataset.commentsRendered){await renderComments(area,type,id,owner,rows);area.dataset.commentsRendered='1'}if(useFullWidthSheet)openLearningCommentSheet(root,area)};root.addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b||!root.contains(b))return;const kind=b.dataset.action;if(kind==='comments')return;if(kind==='share'){try{const url=location.origin+location.pathname+(type==='school'?'?schoolId=':'?course=')+encodeURIComponent(id);if(navigator.share)await navigator.share({title:'JOINT learning opportunity',url});else if(navigator.clipboard)await navigator.clipboard.writeText(url);else prompt('Copy this link',url);await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:'share'});await renderControlsRefresh(root,type,id,owner)}catch(err){if(err?.name!=='AbortError')showError(root,err.message)}return}if(!user){window.jointAlert('Please sign in to react.');return}b.disabled=true;try{if(['like','save','follow'].includes(kind)){const existing=rows.find(r=>r.actor_id===user.id&&r.action_type===kind);if(existing){const d=await db.from(TABLE).delete().eq('id',existing.id).eq('actor_id',user.id);if(d.error)throw d.error;rows=rows.filter(r=>r.id!==existing.id)}else{const ins=await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:kind}).select('*').single();if(ins.error)throw ins.error;if(ins.data)rows.push(ins.data)}const nextCount=rows.filter(r=>r.action_type===kind).length;const countNode=b.querySelector('.action-count');if(countNode)countNode.textContent=compactCount(nextCount);b.classList.toggle('selected',!existing);b.setAttribute('aria-pressed',String(!existing));} }catch(err){console.error('JOINT learning reaction failed:',err);showError(root,'Could not save reaction. Please try again.')}finally{b.disabled=false}})}catch(err){
  const code=String(err?.code||'').toUpperCase();
  const detail=String(err?.message||err||'');
  const missingTable=(code==='42P01'||code==='PGRST205'||(code==='404'&&/joint_learning_engagement/i.test(detail))||(/joint_learning_engagement/i.test(detail)&&/(does not exist|not found|schema cache)/i.test(detail)));
@@ -400,57 +400,11 @@ function showError(root,message){let e=root.querySelector('.joint-engage-error')
 async function loadLearningCommentReactions(type,id,commentId,wrap,picker){try{await connect();const r=await db.from('joint_comment_reactions').select('emoji,user_id').eq('context_type',String(type)).eq('context_id',String(id)).eq('comment_id',String(commentId));if(r.error)throw r.error;wrap.querySelectorAll('.joint-comment-reaction').forEach(n=>n.remove());const counts=new Map();(r.data||[]).forEach(x=>counts.set(x.emoji,(counts.get(x.emoji)||0)+1));for(const [emoji,count] of counts){const span=document.createElement('span');span.className='joint-comment-reaction';const icon=document.createElement('span');icon.textContent=emoji;const num=document.createElement('span');num.className='joint-comment-reaction-count';num.textContent=String(count);span.append(icon,num);const toggle=wrap.querySelector('.joint-engage-replies-toggle');wrap.insertBefore(span,toggle||null)}}catch(e){console.warn('JOINT comment reactions unavailable:',e.message)}}
 function incrementLearningCommentReaction(emoji,wrap){let chip=[...wrap.querySelectorAll('.joint-comment-reaction')].find(node=>node.querySelector('span')?.textContent===emoji);if(!chip){chip=document.createElement('span');chip.className='joint-comment-reaction';const icon=document.createElement('span');icon.textContent=emoji;const count=document.createElement('span');count.className='joint-comment-reaction-count';count.textContent='0';chip.append(icon,count);const toggle=wrap.querySelector('.joint-engage-replies-toggle');wrap.insertBefore(chip,toggle||null)}const countNode=chip.querySelector('.joint-comment-reaction-count');countNode.textContent=String((parseInt(countNode.textContent,10)||0)+1)}
 async function saveLearningCommentReaction(type,id,commentId,emoji,wrap,picker){const optimistic=['school','institute','course'].includes(String(type).toLowerCase());let didOptimistic=false;try{if(!user)throw new Error('Please sign in to react.');if(optimistic){incrementLearningCommentReaction(emoji,wrap);didOptimistic=true}picker.hidden=true;await connect();if(!user)throw new Error('Please sign in to react.');const r=await db.from('joint_comment_reactions').insert({context_type:String(type),context_id:String(id),comment_id:String(commentId),user_id:user.id,emoji});if(r.error){if(r.error.code==='23505'){if(optimistic)await loadLearningCommentReactions(type,id,commentId,wrap,picker);return}throw r.error}}catch(e){if(didOptimistic)await loadLearningCommentReactions(type,id,commentId,wrap,picker);console.error('JOINT comment reaction save failed:',e);showError(wrap,'Could not save reaction. Please try again.')}}
-async function renderComments(area,type,id,owner,known){try{const rows=known||await fetchRows(type,id);const comments=rows.filter(r=>r.action_type==='comment');await loadProfiles(comments.map(c=>c.actor_id));area.replaceChildren();let replyTargetId=null,replyMentionToken=null;const form=document.createElement('form');form.className='joint-engage-comment-form';form.innerHTML='<textarea maxlength="2000" required placeholder="Write a comment…" aria-label="Write a comment"></textarea><button class="joint-engage-compose-plus" type="button" aria-label="Add emoji" title="Add emoji">+</button><button class="joint-engage-send" type="submit" aria-label="Post comment" title="Post comment">↑</button><div class="joint-engage-compose-picker" hidden role="group" aria-label="Choose an emoji"><button type="button">😊</button><button type="button">😂</button><button type="button">❤️</button><button type="button">👍</button><button type="button">🥰</button><button type="button">🎉</button><button type="button">🙏</button><button type="button">🔥</button></div>';
+async function renderComments(area,type,id,owner,known){try{const scopedCommentUX=['school','institute','course'].includes(String(type).toLowerCase());const rows=known||await fetchRows(type,id);const comments=rows.filter(r=>r.action_type==='comment');await loadProfiles(comments.map(c=>c.actor_id));area.replaceChildren();let replyTargetId=null,replyMentionToken=null;const form=document.createElement('form');form.className='joint-engage-comment-form';form.innerHTML='<textarea maxlength="2000" required placeholder="Write a comment…" aria-label="Write a comment"></textarea><button class="joint-engage-compose-plus" type="button" aria-label="Add emoji" title="Add emoji">+</button><button class="joint-engage-send" type="submit" aria-label="Post comment" title="Post comment">↑</button><div class="joint-engage-compose-picker" hidden role="group" aria-label="Choose an emoji"><button type="button">😊</button><button type="button">😂</button><button type="button">❤️</button><button type="button">👍</button><button type="button">🥰</button><button type="button">🎉</button><button type="button">🙏</button><button type="button">🔥</button></div>';
 const composePlus=form.querySelector('.joint-engage-compose-plus'),composePicker=form.querySelector('.joint-engage-compose-picker');
 composePlus.addEventListener('click',()=>{composePicker.hidden=!composePicker.hidden});
 
 composePicker.addEventListener('click',e=>{const emoji=e.target?.textContent?.trim();if(!emoji)return;const start=commentInput.selectionStart??commentInput.value.length,end=commentInput.selectionEnd??commentInput.value.length;commentInput.value=commentInput.value.slice(0,start)+emoji+commentInput.value.slice(end);commentInput.focus({preventScroll:true});commentInput.setSelectionRange(start+emoji.length,start+emoji.length);composePicker.hidden=true;commentInput.dispatchEvent(new Event('input',{bubbles:true}))});const commentInput=form.querySelector('textarea');commentInput.addEventListener('input',()=>{if(replyTargetId&&replyMentionToken&&!commentInput.value.includes(replyMentionToken)){replyTargetId=null;replyMentionToken=null;commentInput.placeholder='Share your thoughts or ask about this course…';}});form.addEventListener('submit',async e=>{e.preventDefault();try{await connect();if(!user)throw new Error('Please sign in to comment.');const content=form.querySelector('textarea').value.trim();if(!content)return;const parentId=replyTargetId;const r=await db.from(TABLE).insert({target_type:type,target_id:id,target_owner_id:owner||null,actor_id:user.id,action_type:'comment',content,parent_id:parentId});if(r.error)throw r.error;replyTargetId=null;replyMentionToken=null;form.reset();const input=form.querySelector('textarea');input.placeholder='Share your thoughts or ask about this course…';const updated=await fetchRows(type,id);const newComment=updated.filter(x=>x.action_type==='comment'&&String(x.parent_id||'')===String(parentId||'')&&x.actor_id===user.id&&x.content===content).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];if(parentId&&newComment){const openThreads=window.__jointOpenReplyThreads||(window.__jointOpenReplyThreads=new Set());openThreads.add('learning:'+String(type)+':'+String(id)+':'+String(parentId));}await renderComments(area,type,id,owner,updated);const engagementRoot=learningCommentSheetRoot||area.closest('.joint-learning-engagement');await renderControlsRefresh(engagementRoot,type,id,owner);requestAnimationFrame(()=>{const freshRoot=Array.from(document.querySelectorAll('[data-joint-engagement-mounted=\"1\"]')).find(el=>el.dataset.engagementType===type&&el.dataset.engagementId===String(id))?.querySelector(':scope > .joint-learning-engagement');const target=freshRoot?.querySelector('[data-comment-id=\"'+String(newComment?.id)+'\"]');if(target)target.scrollIntoView({behavior:'smooth',block:'center'})})}catch(err){showError(area,err.message)}});const list=document.createElement('div');list.className='joint-engage-comment-list';list.setAttribute('aria-label','Comments');area.append(list);
- let reactionHoldTimer=null,reactionHoldItem=null,reactionHoldOpened=false,reactionHoldX=0,reactionHoldY=0;
- const getReactionComment=e=>{const target=e.target?.nodeType===1?e.target:e.target?.parentElement;const card=target?.closest?.('.joint-engage-comment');return card&&list.contains(card)?card:null};
- const clearReactionHold=()=>{if(reactionHoldTimer)window.clearTimeout(reactionHoldTimer);reactionHoldTimer=null};
- const beginReactionHold=(e,x,y)=>{
-  const card=getReactionComment(e);if(!card)return;
-  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-  if(target?.closest?.('button,textarea,input,select,a,.joint-comment-emoji-picker'))return;
-  clearReactionHold();reactionHoldItem=card;reactionHoldOpened=false;reactionHoldX=x;reactionHoldY=y;
-  reactionHoldTimer=window.setTimeout(()=>{
-   reactionHoldTimer=null;
-   if(!reactionHoldItem||!list.contains(reactionHoldItem))return;
-   const picker=Array.from(reactionHoldItem.children).find(el=>el.classList?.contains('joint-comment-emoji-picker'));
-   if(!picker)return;
-   const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
-   scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{
-    if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}
-   });
-   picker.hidden=false;reactionHoldItem.dataset.reactionPickerOpen='1';reactionHoldOpened=true;
-  },500);
- };
- const moveReactionHold=(x,y)=>{if(reactionHoldTimer&&(Math.abs(x-reactionHoldX)>14||Math.abs(y-reactionHoldY)>14))clearReactionHold()};
- list.addEventListener('touchstart',e=>{const t=e.touches?.[0];if(t)beginReactionHold(e,t.clientX,t.clientY)},true);
- list.addEventListener('touchmove',e=>{const t=e.touches?.[0];if(t)moveReactionHold(t.clientX,t.clientY)},{capture:true,passive:true});
- ['touchend','touchcancel'].forEach(ev=>list.addEventListener(ev,clearReactionHold,true));
- list.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;beginReactionHold(e,e.clientX,e.clientY)},true);
- list.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')moveReactionHold(e.clientX,e.clientY)},{capture:true,passive:true});
- ['pointerup','pointercancel','pointerleave'].forEach(ev=>list.addEventListener(ev,e=>{if(e.pointerType!=='touch')clearReactionHold()},true));
- list.addEventListener('contextmenu',e=>{if(reactionHoldOpened)e.preventDefault()},true);
- list.addEventListener('click',e=>{
-  if(!reactionHoldOpened)return;
-  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
-  if(target?.closest?.('.joint-comment-emoji-picker'))return;
-  const card=getReactionComment(e);
-  if(card===reactionHoldItem){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
-  reactionHoldOpened=false;reactionHoldItem=null;
- },true);
- if(!window.__jointLearningReactionDismissBound){
-  window.__jointLearningReactionDismissBound=true;
-  document.addEventListener('pointerdown',e=>{
-   if(e.target?.closest?.('.joint-comment-emoji-picker'))return;
-   reactionHoldOpened=false;reactionHoldItem=null;
-   document.querySelectorAll('.joint-comment-emoji-picker:not([hidden])').forEach(el=>{
-    el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0');
-   });
-  },true);
- }
  const byParent=new Map();comments.forEach(c=>{const k=String(c.parent_id||'');if(!byParent.has(k))byParent.set(k,[]);byParent.get(k).push(c)});const sorted=arr=>arr.sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
 function renderOne(c,depth=0,container=list,threadRootId=null){
  const item=document.createElement('div');item.dataset.commentId=String(c.id);item.className='joint-engage-comment'+(depth?' joint-engage-reply joint-engage-thread-reply':'');item.style.position='relative';
@@ -460,11 +414,94 @@ function renderOne(c,depth=0,container=list,threadRootId=null){
  const p=document.createElement('p');p.textContent=c.content||'';item.append(head,p);container.append(item);
  const reactionWrap=document.createElement('div');reactionWrap.className='joint-comment-reaction-row';item.append(reactionWrap);
  const picker=document.createElement('div');picker.className='joint-comment-emoji-picker';picker.hidden=true;picker.setAttribute('role','group');picker.setAttribute('aria-label','Choose a reaction');
- ['❤️','👍','😂','😡'].forEach(emoji=>{const b=document.createElement('button');b.type='button';b.textContent=emoji;b.setAttribute('aria-label','React '+emoji);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();reactionHoldOpened=false;reactionHoldItem=null;saveLearningCommentReaction(type,id,c.id,emoji,reactionWrap,picker);picker.hidden=true;item.dataset.reactionPickerOpen='0'});picker.append(b)});
+ ['❤️','👍','😂','😡'].forEach(emoji=>{const b=document.createElement('button');b.type='button';b.textContent=emoji;b.setAttribute('aria-label','React '+emoji);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();saveLearningCommentReaction(type,id,c.id,emoji,reactionWrap,picker);picker.hidden=true;item.dataset.reactionPickerOpen='0'});picker.append(b)});
  item.append(picker);
+ if(scopedCommentUX){
+ let holdTimer=null,holdX=0,holdY=0,holdDidOpen=false;
+ const eventBelongsToThisCard=e=>{
+  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+  return target?.closest?.('.joint-engage-comment')===item;
+ };
+ const eventIsControl=e=>{
+  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+  return !!target?.closest?.('button,textarea,input,select,a,.joint-comment-emoji-picker,.joint-comment-reaction-row');
+ };
+ const clearHold=()=>{if(holdTimer)window.clearTimeout(holdTimer);holdTimer=null};
+ const startHold=(e,x,y)=>{
+  if(!eventBelongsToThisCard(e)||eventIsControl(e))return;
+  clearHold();holdDidOpen=false;holdX=x;holdY=y;
+  holdTimer=window.setTimeout(()=>{
+   holdTimer=null;
+   if(!item.isConnected)return;
+   const scope=list.closest('.joint-learning-comment-sheet')||list.closest('.joint-learning-engagement')||document;
+   scope.querySelectorAll('.joint-comment-emoji-picker').forEach(el=>{
+    if(el!==picker){el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0')}
+   });
+   picker.hidden=false;item.dataset.reactionPickerOpen='1';holdDidOpen=true;
+  },500);
+ };
+ const moveHold=(x,y)=>{if(holdTimer&&(Math.abs(x-holdX)>14||Math.abs(y-holdY)>14))clearHold()};
+ item.addEventListener('touchstart',e=>{
+  const t=e.touches?.[0];if(t)startHold(e,t.clientX,t.clientY);
+ },{capture:true,passive:true});
+ item.addEventListener('touchmove',e=>{
+  const t=e.touches?.[0];if(t&&eventBelongsToThisCard(e))moveHold(t.clientX,t.clientY);
+ },{capture:true,passive:true});
+ ['touchend','touchcancel'].forEach(ev=>item.addEventListener(ev,e=>{
+  if(eventBelongsToThisCard(e))clearHold();
+ },{capture:true}));
+ item.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')startHold(e,e.clientX,e.clientY);
+ },{capture:true});
+ item.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='touch'&&eventBelongsToThisCard(e))moveHold(e.clientX,e.clientY);
+ },{capture:true,passive:true});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>item.addEventListener(ev,e=>{
+  if(e.pointerType!=='touch'&&eventBelongsToThisCard(e))clearHold();
+ },{capture:true}));
+ item.addEventListener('contextmenu',e=>{if(holdDidOpen)e.preventDefault()});
+ item.addEventListener('click',e=>{
+  if(!holdDidOpen)return;
+  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+  if(target?.closest?.('.joint-comment-emoji-picker'))return;
+  if(eventBelongsToThisCard(e)){e.preventDefault();e.stopPropagation()}
+  holdDidOpen=false;
+ },true);
+ if(!window.__jointLearningReactionDismissBoundV2){
+  window.__jointLearningReactionDismissBoundV2=true;
+  document.addEventListener('pointerdown',e=>{
+   if(e.target?.closest?.('.joint-comment-emoji-picker'))return;
+   document.querySelectorAll('.joint-comment-emoji-picker:not([hidden])').forEach(el=>{
+    el.hidden=true;el.closest('.joint-engage-comment')?.setAttribute('data-reaction-picker-open','0');
+   });
+  },true);
+ }
+ }
  loadLearningCommentReactions(type,id,c.id,reactionWrap,picker);
- let swipeStartX=0,swipeStartY=0;item.addEventListener('touchstart',e=>{const t=e.touches&&e.touches[0];if(t){swipeStartX=t.clientX;swipeStartY=t.clientY}},{passive:true});
- item.addEventListener('touchend',e=>{const t=e.changedTouches&&e.changedTouches[0];if(!t)return;const dx=t.clientX-swipeStartX,dy=Math.abs(t.clientY-swipeStartY);if(dx<55||dy>45)return;replyTargetId=threadRootId||c.id;const targetProfile=profileCache.get(String(c.actor_id))||{};const handle=String(targetProfile.username||targetProfile.display_name||'member').trim().replace(/\s+/g,'');replyMentionToken='@'+handle;commentInput.value=replyMentionToken+' ';commentInput.placeholder='Reply to '+(targetProfile.display_name||'this member')+'…';commentInput.focus({preventScroll:true});},{passive:true});
+ let swipeStartX=0,swipeStartY=0;
+ const swipeBelongsToThisCard=e=>{
+  const target=e.target?.nodeType===1?e.target:e.target?.parentElement;
+  return target?.closest?.('.joint-engage-comment')===item;
+ };
+ if(scopedCommentUX)item.addEventListener('touchstart',e=>{
+  if(!swipeBelongsToThisCard(e))return;
+  const t=e.touches?.[0];if(t){swipeStartX=t.clientX;swipeStartY=t.clientY}
+ },{passive:true});
+ if(scopedCommentUX)item.addEventListener('touchend',e=>{
+  if(!swipeBelongsToThisCard(e))return;
+  const t=e.changedTouches?.[0];if(!t)return;
+  const dx=t.clientX-swipeStartX,dy=Math.abs(t.clientY-swipeStartY);
+  if(dx<55||dy>45)return;
+  e.stopPropagation();
+  replyTargetId=threadRootId||c.id;
+  const targetProfile=profileCache.get(String(c.actor_id))||{};
+  const displayName=String(targetProfile.display_name||targetProfile.username||'this member').trim();
+  const handle=String(targetProfile.username||targetProfile.display_name||'member').trim().replace(/\\s+/g,'');
+  replyMentionToken='@'+handle;
+  commentInput.value=replyMentionToken+' ';
+  commentInput.placeholder='Reply to '+displayName+'…';
+  commentInput.focus({preventScroll:true});
+ },{passive:true});
  const children=depth===0?(function(){const all=[];const collect=pid=>sorted(byParent.get(String(pid))||[]).forEach(child=>{all.push(child);collect(child.id)});collect(c.id);return all})():[];
  if(children.length){
   const nested=document.createElement('div');nested.className='joint-engage-replies';nested.setAttribute('aria-label','Replies to this comment');nested.style.cssText='display:flex;flex-direction:column;gap:0;margin:3px 0 0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;width:100%;max-width:100%;min-width:0;box-sizing:border-box;max-height:none;overflow:visible';
@@ -534,7 +571,7 @@ async function dashboard(){
     else{const placeholder=document.createElement('div');placeholder.textContent=row.target_type==='school'?'SCHOOL / INSTITUTE':row.target_type==='course'?'COURSE':'CLASS';placeholder.style.cssText='display:flex;align-items:center;justify-content:center;height:76px;border-radius:12px;background:linear-gradient(135deg,#f2e8ff,#ddd0ff);color:#5424b5;font-weight:800;margin-bottom:12px';card.append(placeholder)}
     const head=document.createElement('div');head.style.cssText='margin-bottom:7px';const type=document.createElement('small');type.style.cssText='display:inline-block;background:#f2e8ff;color:#5424b5;border-radius:999px;padding:4px 9px;font-weight:800;margin-bottom:5px';type.textContent=row.target_type==='school'?'School / Institute':row.target_type==='course'?'Course':'Class';const h=document.createElement('h3');h.style.cssText='margin:0;font-size:1.08rem;overflow-wrap:anywhere';h.textContent=d.title;head.append(type,h);card.append(head);
     if(d.description){const p=document.createElement('p');p.style.cssText='margin:7px 0;color:#514b5e;overflow-wrap:anywhere';p.textContent=d.description;card.append(p)}const meta=document.createElement('p');meta.style.cssText='margin:6px 0 10px;color:#777486;overflow-wrap:anywhere';meta.textContent=[d.host,d.category,d.location].filter(Boolean).join(' · ');if(meta.textContent)card.append(meta);
-    const counts={like:0,comment:0,share:0,save:0,follow:0,view:0};activity.forEach(x=>{if(x.action_type in counts&&!(x.action_type==='comment'&&x.parent_id))counts[x.action_type]++});
+    const counts={like:0,comment:0,share:0,save:0,follow:0,view:0};activity.forEach(x=>{const isReply=x.parent_id!==null&&x.parent_id!==undefined&&String(x.parent_id).trim()!=='';if(x.action_type in counts&&!(x.action_type==='comment'&&isReply))counts[x.action_type]++});
     const stat=document.createElement('div');stat.className='joint-learning-engagement actions';stat.style.cssText='margin:10px 0 0';
     [['❤️','like'],['💬','comment'],['↗','share'],['','save'],['','view'],['✦','follow']].forEach(([icon,k])=>{const b=actionButton(icon,k,counts[k],false,({like:'Likes',comment:'Comments',share:'Shares',save:'Saves',view:'Views',follow:'Followers'})[k]);b.classList.add('dashboard-reaction');b.style.cursor='pointer';stat.append(b)});card.append(stat);
     const details=document.createElement('section');details.hidden=true;details.style.cssText='margin-top:10px;padding-top:10px;border-top:1px solid #eee8f5';const detailsTitle=document.createElement('strong');detailsTitle.textContent='Latest activity';details.append(detailsTitle);const activityList=document.createElement('div');activityList.className='joint-engagement-activity-scroll';details.append(activityList);card.append(details);
