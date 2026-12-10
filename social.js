@@ -679,7 +679,64 @@
     if (value) value.textContent = Number(count || 0).toLocaleString();
   }
 
-  async function renderOwnPosts(target, profile) {
+  if (!document.getElementById('joint-media-wait-style')) {
+  const style = document.createElement('style'); style.id = 'joint-media-wait-style';
+  style.textContent = '@keyframes jointMediaWaitPulse{0%,100%{opacity:.35;transform:scale(.82)}50%{opacity:1;transform:scale(1.18)}}.joint-media-waiting>:not(.joint-media-wait-dot){visibility:hidden!important}';
+  document.head.appendChild(style);
+}
+
+function jointHoldVideoStageUntilReady(stage, videos) {
+  const list = Array.from(videos || []).filter(v => v && v.tagName === 'VIDEO');
+  if (!stage || !list.length) return;
+  stage.style.position = 'relative';
+  stage.style.width = '100%';
+  stage.style.maxWidth = '100%';
+  stage.style.aspectRatio = '9 / 16';
+  stage.style.maxHeight = '82vh';
+  stage.style.overflow = 'hidden';
+  stage.style.background = '#09070d';
+  stage.classList.add('joint-media-waiting');
+  list.forEach(video => {
+    video.style.setProperty('display', 'block', 'important');
+    video.style.setProperty('width', '100%', 'important');
+    video.style.setProperty('height', '100%', 'important');
+    video.style.setProperty('max-width', '100%', 'important');
+    video.style.setProperty('max-height', '100%', 'important');
+    video.style.setProperty('object-fit', 'contain', 'important');
+    video.style.setProperty('object-position', 'center', 'important');
+    video.style.setProperty('aspect-ratio', '9 / 16', 'important');
+  });
+  const loader = document.createElement('div');
+  loader.className = 'joint-media-wait-dot';
+  loader.setAttribute('role', 'status');
+  loader.setAttribute('aria-label', 'Loading video and post details');
+  loader.textContent = '●';
+  loader.style.cssText = 'position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;color:#8b5ce0;font-size:19px;pointer-events:none;animation:jointMediaWaitPulse 1s ease-in-out infinite;';
+  stage.appendChild(loader);
+  const ready = list.map(video => new Promise(resolve => {
+    if (video.readyState >= 3) { resolve(true); return; }
+    let settled = false;
+    const finish = ok => { if (settled) return; settled = true; resolve(ok); };
+    video.addEventListener('canplay', () => finish(true), { once: true });
+    video.addEventListener('error', () => finish(false), { once: true });
+    try { video.load(); } catch (_) {}
+  }));
+  Promise.all(ready).then(results => {
+    loader.remove();
+    stage.classList.remove('joint-media-waiting');
+    if (results.every(Boolean)) {
+      list.forEach(video => { if (video.paused) video.play().catch(() => {}); });
+    } else {
+      const failed = document.createElement('div');
+      failed.className = 'joint-media-load-error';
+      failed.textContent = 'Video could not be loaded. Please refresh and try again.';
+      failed.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:#fff;background:#09070d;';
+      stage.appendChild(failed);
+    }
+  });
+}
+
+async function renderOwnPosts(target, profile) {
     if (!target) return;
     const previousY = window.scrollY;
     const hadContent = target.children.length > 0;
@@ -790,7 +847,7 @@
           const captionToggle=document.createElement('button');captionToggle.type='button';captionToggle.className='joint-own-media-caption-toggle';captionToggle.textContent='<> ';captionToggle.setAttribute('aria-label','Show post caption');
           const caption=document.createElement('div');caption.className='joint-own-media-caption';caption.hidden=true;caption.textContent=post.content||'No caption';
           captionToggle.onclick=()=>{caption.hidden=!caption.hidden;captionToggle.setAttribute('aria-expanded',String(!caption.hidden));};
-          top.append(head,captionToggle);mediaStage.append(top,caption);card.appendChild(mediaStage);
+          top.append(head,captionToggle);mediaStage.append(top,caption);card.appendChild(mediaStage);jointHoldVideoStageUntilReady(mediaStage,mediaStage.querySelectorAll("video"));
         } else {card.insertBefore(head,body);}
         const viewCount = Number(metrics.views[post.id] || 0);
 

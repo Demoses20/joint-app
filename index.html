@@ -806,6 +806,63 @@ async function toggleFollow(p){try{await requireAuth();if(!p.authorId||p.authorI
 function url(value){if(typeof value!=="string"||!value.trim())return "";try{const u=new URL(value,location.href);return ["http:","https:"].includes(u.protocol)?u.href:""}catch(e){return ""}}
 function youtube(value){try{const u=new URL(value);let id="";if(u.hostname==="youtu.be")id=u.pathname.slice(1);else if(["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname)){if(u.pathname==="/watch")id=u.searchParams.get("v")||"";else if(u.pathname.startsWith("/embed/")||u.pathname.startsWith("/shorts/"))id=u.pathname.split("/")[2]||""}return /^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube-nocookie.com/embed/"+id:""}catch(e){return ""}}
 function addMedia(p,card){const media=Array.isArray(p.mediaItems)?p.mediaItems:[];if(media.length){media.forEach(item=>{const u=url(item&&item.url);if(!u)return;if(item.type==="video"){const v=document.createElement("video");v.className="media video joint-autoplay-video";v.src=u;v.controls=false;v.muted=true;v.loop=true;v.playsInline=true;v.preload="auto";v.setAttribute("webkit-playsinline","true");v.setAttribute("aria-label","Video shared in this post");card.appendChild(v)}else{const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";img.onerror=()=>img.replaceWith(el("p","This image could not be displayed.","meta"));card.appendChild(img)}});return}const u=url(p.mediaUrl);if(!u)return;if(p.mediaType==="image"){const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";img.onerror=()=>img.replaceWith(el("p","This image could not be displayed.","meta"));card.appendChild(img)}else if(p.mediaType==="youtube"){const embed=youtube(u);if(embed){const f=document.createElement("iframe");f.className="video";f.src=embed;f.title="Shared video";f.loading="lazy";f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;card.appendChild(f)}else{const a=el("a","Watch shared video","link-card");a.href=u;a.target="_blank";a.rel="noopener noreferrer";card.appendChild(a)}}}
+if (!document.getElementById('joint-media-wait-style')) {
+  const style = document.createElement('style'); style.id = 'joint-media-wait-style';
+  style.textContent = '@keyframes jointMediaWaitPulse{0%,100%{opacity:.35;transform:scale(.82)}50%{opacity:1;transform:scale(1.18)}}.joint-media-waiting>:not(.joint-media-wait-dot){visibility:hidden!important}';
+  document.head.appendChild(style);
+}
+
+function jointHoldVideoStageUntilReady(stage, videos) {
+  const list = Array.from(videos || []).filter(v => v && v.tagName === 'VIDEO');
+  if (!stage || !list.length) return;
+  stage.style.position = 'relative';
+  stage.style.width = '100%';
+  stage.style.maxWidth = '100%';
+  stage.style.aspectRatio = '9 / 16';
+  stage.style.maxHeight = '82vh';
+  stage.style.overflow = 'hidden';
+  stage.style.background = '#09070d';
+  stage.classList.add('joint-media-waiting');
+  list.forEach(video => {
+    video.style.setProperty('display', 'block', 'important');
+    video.style.setProperty('width', '100%', 'important');
+    video.style.setProperty('height', '100%', 'important');
+    video.style.setProperty('max-width', '100%', 'important');
+    video.style.setProperty('max-height', '100%', 'important');
+    video.style.setProperty('object-fit', 'contain', 'important');
+    video.style.setProperty('object-position', 'center', 'important');
+    video.style.setProperty('aspect-ratio', '9 / 16', 'important');
+  });
+  const loader = document.createElement('div');
+  loader.className = 'joint-media-wait-dot';
+  loader.setAttribute('role', 'status');
+  loader.setAttribute('aria-label', 'Loading video and post details');
+  loader.textContent = '●';
+  loader.style.cssText = 'position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;color:#8b5ce0;font-size:19px;pointer-events:none;animation:jointMediaWaitPulse 1s ease-in-out infinite;';
+  stage.appendChild(loader);
+  const ready = list.map(video => new Promise(resolve => {
+    if (video.readyState >= 3) { resolve(true); return; }
+    let settled = false;
+    const finish = ok => { if (settled) return; settled = true; resolve(ok); };
+    video.addEventListener('canplay', () => finish(true), { once: true });
+    video.addEventListener('error', () => finish(false), { once: true });
+    try { video.load(); } catch (_) {}
+  }));
+  Promise.all(ready).then(results => {
+    loader.remove();
+    stage.classList.remove('joint-media-waiting');
+    if (results.every(Boolean)) {
+      list.forEach(video => { if (video.paused) video.play().catch(() => {}); });
+    } else {
+      const failed = document.createElement('div');
+      failed.className = 'joint-media-load-error';
+      failed.textContent = 'Video could not be loaded. Please refresh and try again.';
+      failed.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:#fff;background:#09070d;';
+      stage.appendChild(failed);
+    }
+  });
+}
+
 function renderOne(p){
 const card=el("article",undefined,"post");card.dataset.postId=String(p.id);const head=el("div",undefined,"post-header"),av=el("div",p.initials||"J","avatar-post");if(p.avatarUrl){const img=el("img");img.src=p.avatarUrl;img.alt=(p.author||"Member")+" profile picture";img.loading="lazy";img.style.width="100%";img.style.height="100%";img.style.objectFit="cover";img.style.borderRadius="50%";img.onerror=()=>{img.remove();av.textContent=p.initials||"J"};av.textContent="";av.appendChild(img)}if(p.remote&&p.authorId){const profileLink=el("a");profileLink.href="member-profile.html?id="+encodeURIComponent(p.authorId);profileLink.setAttribute("aria-label","Open "+p.author+" profile");profileLink.style.cssText="display:flex;flex:0 0 46px;border-radius:50%;text-decoration:none;color:inherit";profileLink.appendChild(av);head.appendChild(profileLink)}else head.appendChild(av);
 const author=el("div",undefined,"author"),nameRow=el("div",undefined,"author-name");if(p.remote&&p.authorId){const profileLink=el("a",p.author);profileLink.href="member-profile.html?id="+encodeURIComponent(p.authorId);profileLink.style.cssText="color:inherit;text-decoration:none";nameRow.appendChild(profileLink)}else nameRow.appendChild(el("span",p.author));
@@ -936,6 +993,7 @@ if(homeMediaNodes.length){
  bottomOverlay.appendChild(actionCounts);
  mediaStage.appendChild(bottomOverlay);
  card.appendChild(mediaStage);
+ jointHoldVideoStageUntilReady(mediaStage, homeMediaNodes.filter(node=>node.tagName==="VIDEO"));
 }
 
 const section=el("section",undefined,"comments"),cl=el("div",undefined,"comment-list");
@@ -1282,8 +1340,7 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 <script src="joint-post-video-controls.js?v=20261112d" defer></script>
 <script src="joint-media-menu-download.js?v=20261028g" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
-<script src="joint-comment-ui.js?v=20261209-compact1"></script>
-
+<script src="joint-comment-ui.js?v=20261209-compact1"></script>\n
 <style id="joint-home-member-comment-sheet-final-parity">
 /* Home-feed comment sheet: mirror the member-profile white bottom sheet. */
 #feed .comments.open,

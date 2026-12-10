@@ -329,7 +329,64 @@
       status(error.message || 'Profile unavailable. Check Supabase profile, post and follow read policies.');
     }
   }
-  async function renderPosts(posts) {
+  if (!document.getElementById('joint-media-wait-style')) {
+  const style = document.createElement('style'); style.id = 'joint-media-wait-style';
+  style.textContent = '@keyframes jointMediaWaitPulse{0%,100%{opacity:.35;transform:scale(.82)}50%{opacity:1;transform:scale(1.18)}}.joint-media-waiting>:not(.joint-media-wait-dot){visibility:hidden!important}';
+  document.head.appendChild(style);
+}
+
+function jointHoldVideoStageUntilReady(stage, videos) {
+  const list = Array.from(videos || []).filter(v => v && v.tagName === 'VIDEO');
+  if (!stage || !list.length) return;
+  stage.style.position = 'relative';
+  stage.style.width = '100%';
+  stage.style.maxWidth = '100%';
+  stage.style.aspectRatio = '9 / 16';
+  stage.style.maxHeight = '82vh';
+  stage.style.overflow = 'hidden';
+  stage.style.background = '#09070d';
+  stage.classList.add('joint-media-waiting');
+  list.forEach(video => {
+    video.style.setProperty('display', 'block', 'important');
+    video.style.setProperty('width', '100%', 'important');
+    video.style.setProperty('height', '100%', 'important');
+    video.style.setProperty('max-width', '100%', 'important');
+    video.style.setProperty('max-height', '100%', 'important');
+    video.style.setProperty('object-fit', 'contain', 'important');
+    video.style.setProperty('object-position', 'center', 'important');
+    video.style.setProperty('aspect-ratio', '9 / 16', 'important');
+  });
+  const loader = document.createElement('div');
+  loader.className = 'joint-media-wait-dot';
+  loader.setAttribute('role', 'status');
+  loader.setAttribute('aria-label', 'Loading video and post details');
+  loader.textContent = '●';
+  loader.style.cssText = 'position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;color:#8b5ce0;font-size:19px;pointer-events:none;animation:jointMediaWaitPulse 1s ease-in-out infinite;';
+  stage.appendChild(loader);
+  const ready = list.map(video => new Promise(resolve => {
+    if (video.readyState >= 3) { resolve(true); return; }
+    let settled = false;
+    const finish = ok => { if (settled) return; settled = true; resolve(ok); };
+    video.addEventListener('canplay', () => finish(true), { once: true });
+    video.addEventListener('error', () => finish(false), { once: true });
+    try { video.load(); } catch (_) {}
+  }));
+  Promise.all(ready).then(results => {
+    loader.remove();
+    stage.classList.remove('joint-media-waiting');
+    if (results.every(Boolean)) {
+      list.forEach(video => { if (video.paused) video.play().catch(() => {}); });
+    } else {
+      const failed = document.createElement('div');
+      failed.className = 'joint-media-load-error';
+      failed.textContent = 'Video could not be loaded. Please refresh and try again.';
+      failed.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:#fff;background:#09070d;';
+      stage.appendChild(failed);
+    }
+  });
+}
+
+async function renderPosts(posts) {
     const root = $('mp-posts'); root.replaceChildren();
     if (!posts.length) { root.innerHTML = '<div class="mp-empty"><strong>No posts yet</strong><p>When this member shares an update, it will appear here.</p></div>'; return; }
     for (const post of posts) {
@@ -378,10 +435,12 @@
       const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow'); followBtn.dataset.action = 'follow'; if (profile.id === me.id) followBtn.disabled = true;
       actions.append();
       const hasPostMedia = postMediaNodes.length > 0;
+      let mediaStageForLoading = null;
       if (hasPostMedia) {
         // Match the personal-profile media stage for both photos and videos, with identity,
         // caption toggle and transparent engagement controls layered over the media.
         const mediaStage = document.createElement('div');
+        mediaStageForLoading = mediaStage;
         mediaStage.className = 'mp-own-media-stage';
         mediaStage.setAttribute('data-post-media-stage', post.id);
 
@@ -695,6 +754,7 @@
       });
       shareBtn.addEventListener('click', async () => { const url = new URL(profileUrl(profile.id), location.href); url.searchParams.set('post', post.id); try { if (navigator.share) await navigator.share({ title: 'JOINT post', text: (profile.display_name || 'JOINT member') + ' on JOINT', url: url.href }); else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url.href); window.jointAlert('Post link copied.'); } else prompt('Copy this post link:', url.href); const {error}=await client.from('joint_post_shares').insert({post_id:post.id,user_id:me.id,share_method:'profile'});if(error&&error.code!=='23505')console.warn('Profile share count was not recorded:',error.message);await refreshCounts(); } catch (e) { if (e.name !== 'AbortError') window.jointAlert('Could not share this post.'); } });
       await refreshCounts().catch(e => console.warn('Post interactions unavailable:', e));
+      if (mediaStageForLoading) jointHoldVideoStageUntilReady(mediaStageForLoading, postMediaNodes.filter(node => node.tagName === 'VIDEO'));
     }
   }
   load();
