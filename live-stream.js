@@ -234,10 +234,10 @@
     }
     const avatar=makeCommentAvatar(item);
     row.append(emoji,avatar,text);
-    // New activity enters at the top; older rows naturally travel down and expire at the bottom.
-    feed.prepend(row);
+    // Each event travels independently from the top to the bottom of the mirror.
+    feed.append(row);
     while(feed.querySelectorAll('.joint-live-activity-item').length>5){
-      const rows=feed.querySelectorAll('.joint-live-activity-item');rows[rows.length-1].remove();
+      const oldest=feed.querySelector('.joint-live-activity-item');if(oldest)oldest.remove();
     }
     if(animate){
       row.classList.add('joint-live-activity-flow');
