@@ -15,10 +15,10 @@
 .live-hero-actions{display:flex;flex-wrap:wrap;gap:10px}.live-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:13px;padding:13px 17px;font:inherit;font-weight:800;text-decoration:none;cursor:pointer;transition:transform .15s,box-shadow .15s}.live-btn:hover{transform:translateY(-1px)}.live-btn-primary{background:#fff;color:#5928b7;box-shadow:0 6px 16px #29105c24}.live-btn-ghost{background:#ffffff1c;color:#fff;border:1px solid #ffffff55}.live-hero-art{justify-self:center;display:grid;place-items:center;width:min(100%,270px);aspect-ratio:1;border:1px solid #ffffff45;border-radius:34%;background:linear-gradient(145deg,#ffffff25,#ffffff08);box-shadow:inset 0 1px 0 #ffffff55;transform:rotate(4deg)}
 .live-hero-art-inner{display:grid;place-items:center;width:68%;aspect-ratio:1;border-radius:28%;background:#fff;color:#6938d1;font-size:clamp(3.5rem,9vw,6rem);box-shadow:0 15px 40px #28104d44;transform:rotate(-4deg)}
 .live-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;margin-top:22px}.live-panel[hidden]{display:none!important}.live-panel{background:#fff;border:1px solid var(--live-line);border-radius:21px;padding:22px;box-shadow:0 7px 24px #321e5a08;min-width:0}.live-panel-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:17px}.live-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:14px;background:#f0e8ff;color:#6938d1;font-size:22px}.live-panel h2{font-size:1.2rem;margin:2px 0 5px;letter-spacing:-.02em}.live-panel-heading p{margin:0;color:var(--live-muted);font-size:.92rem;line-height:1.5}.live-field{display:block;margin:13px 0}.live-field span{display:block;margin-bottom:7px;font-size:.88rem;font-weight:750}.live-field input,.live-field select,.live-field textarea{box-sizing:border-box;width:100%;min-width:0;padding:13px 14px;border:1px solid #ded6e9;border-radius:12px;background:#fff;color:var(--live-ink);font:inherit;outline:none}.live-field input:focus,.live-field select:focus,.live-field textarea:focus{border-color:#8e64df;box-shadow:0 0 0 3px #8e64df20}.live-field textarea{min-height:82px;resize:vertical}.live-check{display:flex;align-items:flex-start;gap:9px;color:var(--live-muted);font-size:.88rem;line-height:1.5;margin:14px 0}.live-check input{margin-top:4px;accent-color:#6938d1}.live-full{width:100%;box-sizing:border-box}.live-btn-purple{background:linear-gradient(135deg,#5b28bd,#7c42df);color:#fff;box-shadow:0 6px 14px #6938d126}.live-btn-light{background:#f1eaff;color:#5c2db7}.live-notice{display:none;margin-top:13px;padding:12px 14px;border-radius:12px;background:#f1eaff;color:#4e269e;line-height:1.5;font-size:.9rem}.live-notice.show{display:block}.live-summary{grid-column:1/-1}.live-summary-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.live-summary-top h2{margin:0}.live-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;background:#fff0f2;color:#c02b4b;font-size:.78rem;font-weight:850}.live-summary-empty{display:flex;align-items:center;gap:15px;padding:18px;border:1px dashed #d9cdea;border-radius:15px;background:#fcfaff}.live-summary-empty .live-icon{flex-basis:48px;width:48px;height:48px}.live-summary-empty strong{display:block;margin-bottom:4px}.live-summary-empty p{margin:0;color:var(--live-muted);line-height:1.55;font-size:.9rem}.live-footnote{margin:18px 2px 0;color:var(--live-muted);font-size:.84rem;line-height:1.6}.live-bottom-nav{z-index:20}
-/* Live viewing stage: wider, landscape-first, and edge-to-edge on phones. */
-#live-call-panel{padding:clamp(14px,2vw,28px);}
-.live-video-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;}
-.live-video-tile{position:relative;min-width:0;width:100%;aspect-ratio:4/5;min-height:520px;max-height:none;overflow:hidden;background:#100d17;border-radius:18px;box-shadow:0 8px 28px #21143118;}
+/* JOINT Live premium stage */
+#live-call-panel{padding:clamp(14px,2vw,28px);background:radial-gradient(ellipse at 10% 0%,#eee4ff 0,transparent 42%),linear-gradient(145deg,#fff 0%,#f7f1ff 55%,#fdfaff 100%);border:1px solid #ded0f6;box-shadow:0 18px 48px #4e1fae16;}
+.live-video-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;padding:10px;border-radius:22px;background:linear-gradient(135deg,#4e1fae,#7137d6 55%,#9b6af0);box-shadow:0 14px 34px #5525ad30;}
+.live-video-tile{position:relative;min-width:0;width:100%;aspect-ratio:4/5;min-height:520px;max-height:none;overflow:hidden;background:#171022;border:2px solid #d8c4ff;border-radius:18px;box-shadow:0 8px 28px #21143118;}
 .live-video-tile video{display:block;width:100%;height:100%;object-fit:cover;}
 .live-video-grid:has(.live-video-tile.remote){grid-template-columns:repeat(2,minmax(0,1fr));}
 .live-video-grid:has(.live-video-tile.remote) .live-video-tile{aspect-ratio:3/4;min-height:480px;}
@@ -225,6 +225,18 @@
 .live-public-search input{width:100%;min-width:0;border:0!important;outline:0!important;background:transparent!important;color:#21172f!important;font:inherit;font-size:.92rem!important;padding:9px 0!important;box-shadow:none!important}
 .live-public-search input::placeholder{color:#81798b;opacity:1}
 
+@media(max-width:650px){
+ .live-page{padding-top:12px}
+ .live-hero{grid-template-columns:minmax(0,1fr);gap:8px;padding:17px 16px;border-radius:20px}
+ .live-hero h1{font-size:clamp(1.55rem,7vw,2.05rem);line-height:1.08;margin:7px 0}
+ .live-hero p{font-size:.9rem;line-height:1.45;margin:0 0 12px}
+ .live-eyebrow{font-size:.68rem;letter-spacing:.1em}
+ .live-hero-art{display:none}
+ .live-btn{min-height:42px;padding:9px 12px;font-size:.9rem}
+}
+
+.live-stage-shell{position:relative;min-width:0}.live-away-overlay{position:absolute;inset:10px;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;border-radius:18px;color:#fff;background:linear-gradient(135deg,#32106fef,#6330b8f2 55%,#8c58e8f2);backdrop-filter:blur(12px)}.live-away-overlay[hidden]{display:none!important}.live-away-overlay strong{font-size:clamp(1.15rem,3vw,1.65rem)}.live-away-overlay small{color:#eee3ff;font-size:.9rem}.live-away-spinner{width:38px;height:38px;border:3px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:jointLiveSpin .85s linear infinite}@keyframes jointLiveSpin{to{transform:rotate(360deg)}}#live-remove-guest{background:#fff0f2;color:#a51e43;border:1px solid #ffc8d3}
+
 /* JOINT Live: refined split-screen stage and individual away state */
 .live-video-grid:has(.live-video-tile.remote){gap:12px;padding:12px;border:1px solid #b99bea;background:linear-gradient(135deg,#2b1450 0%,#5422a7 48%,#8b5be2 100%);box-shadow:0 18px 42px rgba(62,25,125,.28),inset 0 0 0 1px rgba(255,255,255,.3)}
 .live-video-grid:has(.live-video-tile.remote) .live-video-tile{aspect-ratio:1/1;min-height:0;height:auto;max-height:none;border:3px solid #fff;border-radius:20px;outline:2px solid rgba(197,164,255,.9);outline-offset:2px;box-shadow:0 10px 26px rgba(24,10,48,.3);background:#160d25}
@@ -282,8 +294,8 @@
 <div>
 <div class="live-eyebrow"><span class="live-pulse"></span> JOINT LIVE STUDIO</div>
 <h1>Go live.<br>Bring people together.</h1>
-<p>Host a public live session, watch public streams without a code, or request an on-screen guest place.</p>
-<div class="live-hero-actions"><button class="live-btn live-btn-primary" id="open-host-live" type="button" aria-controls="host-live" aria-expanded="false">＋&nbsp; Host a live</button><button class="live-btn live-btn-ghost" id="open-join-live" type="button" aria-controls="join-live" aria-expanded="false">↗&nbsp; Join a stream</button></div>
+<p>Start a public live session and bring your JOINT community together.</p>
+<div class="live-hero-actions"><button class="live-btn live-btn-primary" id="open-host-live" type="button" aria-controls="host-live" aria-expanded="false">＋&nbsp; Host a live</button></div>
 </div>
 <div class="live-hero-art" aria-hidden="true"><div class="live-hero-art-inner">▶</div></div>
 </section>
@@ -307,7 +319,7 @@
 </form>
 </section>
 
-<section class="live-panel" id="join-live" hidden>
+<section class="live-panel" id="join-live" hidden aria-hidden="true">
 <div class="live-panel-heading"><div class="live-icon" aria-hidden="true">↗</div><div><h2>Request to join a live</h2><p>Watch public streams directly from Public lives now. Use this form only to request an on-screen guest place.</p></div></div>
 <form id="live-join-form">
 <label class="live-field"><span>Public live room code or link (for on-screen guest request)</span><input id="live-room-code" name="room" autocomplete="off" placeholder="Enter the room code shared by the host"></label>
@@ -320,28 +332,26 @@
 <section class="live-panel live-summary" id="live-call-panel" hidden>
 <div class="live-summary-top"><h2>Live room</h2><span class="live-badge">● LIVE</span></div>
 <p id="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
-<div class="live-stage-tools"><button class="live-badge live-camera-switch" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">👁 0 watching</button><span class="live-footnote" style="margin:0">Live video</span></div><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div>
-<div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><strong>Live support</strong><span>✨ Reactions <b data-host-reactions>0</b></span><span>🎁 Gifts <b data-host-gifts>0</b></span><span>💎 Diamonds <b data-host-diamonds>0</b></span></div>
+<div class="live-stage-tools"><button class="live-badge live-camera-switch" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">👁 0 watching</button><span class="live-footnote" style="margin:0">Live video</span></div><div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
+<div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><strong>Live support</strong><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests</strong><div id="live-callers-list"></div></div>
 <div class="live-engagement" id="live-engagement-panel">
-  <h3>Join the moment ✨</h3>
-  <p style="margin:0 0 12px;color:var(--live-muted);font-size:.9rem">React, comment, send a gift, or share this live.</p>
+  <h3 class="live-engagement-heading">Join the moment</h3>
   <div class="live-reaction-row" aria-label="Live viewer controls">
-    <button class="live-reaction live-control-reaction" type="button" id="live-reaction-control" aria-label="Open reactions">＋ <span>React</span></button>
-    <button class="live-reaction live-control-comment" type="button" id="live-comment-control" aria-label="Comment on live">＋ <span>Comment</span></button>
-    <button class="live-reaction live-control-gift" type="button" id="open-live-gifts" aria-label="Open JOINT gifts" aria-haspopup="dialog">＋ <span>Gifts</span></button>
-    <button class="live-reaction live-control-share" type="button" id="live-share-control" aria-label="Share live">＋ <span>Share</span></button>
+    <button class="live-reaction live-control-reaction" type="button" id="live-reaction-control" aria-label="Reactions">✨</button>
+    <button class="live-reaction live-control-comment" type="button" id="live-comment-control" aria-label="Comment">💬</button>
+    <button class="live-reaction live-control-gift" type="button" id="open-live-gifts" aria-label="Send a gift" aria-haspopup="dialog">🎁</button>
+    <button class="live-reaction live-control-share" type="button" id="live-share-control" aria-label="Share live">↗️</button><button class="live-reaction live-control-call" type="button" id="live-request-call" aria-label="Request to join on screen">📞</button>
   </div>
   <div id="live-reaction-options" class="live-reaction-row" hidden aria-label="Choose a reaction"><button class="live-reaction" type="button" data-live-reaction="❤️">❤️</button><button class="live-reaction" type="button" data-live-reaction="👏">👏</button><button class="live-reaction" type="button" data-live-reaction="😂">😂</button><button class="live-reaction" type="button" data-live-reaction="🔥">🔥</button><button class="live-reaction" type="button" data-live-reaction="✨">✨</button></div>
-  <form id="live-comment-form" hidden style="display:flex;gap:8px;margin-top:12px"><input id="live-comment-input" maxlength="300" aria-label="Write a comment" placeholder="Write a comment…" style="flex:1;min-width:0;border:1px solid #ded6e9;border-radius:999px;padding:11px 14px;font:inherit"><button class="live-btn live-btn-purple" type="submit">Send</button></form>
-  <div id="live-activity-feed" class="live-feed" aria-live="polite" aria-label="Live reactions and gifts"><div class="live-feed-item">✨ <span>Live activity will appear here.</span></div></div>
+  <form id="live-comment-form" hidden class="live-comment-composer"><input id="live-comment-input" maxlength="300" aria-label="Write a comment" placeholder="Write a comment…"><button type="submit" aria-label="Send comment">↑</button></form>
   <div class="live-notice" id="live-engagement-notice" role="status" aria-live="polite"></div>
-</div>
+</div><section class="live-bottom-activity" aria-label="Live activity screen"><div class="live-feed-screen-label">Live activity</div><div id="live-activity-feed" class="live-feed" aria-live="polite" aria-label="Live reactions, comments and gifts"><div class="live-feed-item">✨ <span>Live activity will appear here.</span></div></div></section>
 <div id="live-room-share" hidden style="margin-top:14px;padding:12px 14px;border-radius:12px;background:#f4efff;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
 <div id="live-room-code-wrap" hidden><strong>On-screen guest code (viewers do not need a code): <span id="live-room-code-display"></span></strong> <button class="live-btn live-btn-light" id="live-copy-code" type="button">Copy guest code</button></div>
 <button class="live-gift-launch" id="live-add-guest" type="button" aria-label="Invite one guest to join your live" title="Invite one guest" hidden>＋</button><span id="live-add-guest-label" hidden>Invite one guest</span>
 </div>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-<button class="live-btn live-btn-purple" id="live-end-button" type="button" hidden>End live</button>
+<button class="live-btn live-btn-purple" id="live-end-button" type="button" hidden>End live</button><button class="live-btn live-btn-light" id="live-remove-guest" type="button" hidden>Remove guest</button>
 <button class="live-btn live-btn-light" id="live-leave-button" type="button">Leave room</button>
 </div>
 <p class="live-footnote">This first live connection supports up to two on-screen participants. Cloudflare SFU provides viewer delivery; full video recording and replay require a separate recording/storage integration.</p>
@@ -360,8 +370,8 @@
 (() => {
   const hostPanel=document.getElementById('host-live'),joinPanel=document.getElementById('join-live');
   const hostButton=document.getElementById('open-host-live'),joinButton=document.getElementById('open-join-live');
-  const showPanel=(panel)=>{const isHost=panel===hostPanel;hostPanel.hidden=!isHost;joinPanel.hidden=isHost;hostButton.setAttribute('aria-expanded',String(isHost));joinButton.setAttribute('aria-expanded',String(!isHost));panel.scrollIntoView({behavior:'smooth',block:'start'});};
-  hostButton.addEventListener('click',()=>showPanel(hostPanel));joinButton.addEventListener('click',()=>showPanel(joinPanel));
+  const showPanel=(panel)=>{hostPanel.hidden=panel!==hostPanel;hostButton.setAttribute('aria-expanded',String(panel===hostPanel));panel.scrollIntoView({behavior:'smooth',block:'start'});};
+  hostButton.addEventListener('click',()=>showPanel(hostPanel));
 })();
 </script>
 <div class="live-gift-modal" id="live-gift-modal" hidden>
@@ -397,7 +407,7 @@
     </select>
    </label>
    <label class="live-field"><span>Wallet PIN (6 digits)</span><input class="live-pin-input" id="live-gift-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{6}" maxlength="6" minlength="6" required placeholder="••••••"></label>
-   <div id="live-gift-selected" class="live-notice show" role="status">Select a gift above.</div>
+   <div id="live-gift-selected" class="live-notice show" role="status">Select a gift above.</div><div id="live-gift-preview" class="live-gift-preview" aria-live="polite"><span>🎁</span><span>Select a gift to preview it here.</span></div>
    <button class="live-btn live-btn-purple live-full" id="confirm-live-gift" type="submit" disabled>Confirm gift purchase</button>
    <p class="live-footnote">Your PIN is verified securely by JOINT. When two streamers are connected, you can gift either person or split a gift between both.</p>
   </form>
@@ -483,6 +493,8 @@
 }
 
 
+.live-stage-shell{position:relative;min-width:0}.live-away-overlay{position:absolute;inset:10px;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;border-radius:18px;color:#fff;background:linear-gradient(135deg,#32106fef,#6330b8f2 55%,#8c58e8f2);backdrop-filter:blur(12px)}.live-away-overlay[hidden]{display:none!important}.live-away-overlay strong{font-size:clamp(1.15rem,3vw,1.65rem)}.live-away-overlay small{color:#eee3ff;font-size:.9rem}.live-away-spinner{width:38px;height:38px;border:3px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:jointLiveSpin .85s linear infinite}@keyframes jointLiveSpin{to{transform:rotate(360deg)}}#live-remove-guest{background:#fff0f2;color:#a51e43;border:1px solid #ffc8d3}
+
 /* Final JOINT Live split-stage finish: square participant canvases and a premium purple frame. */
 #live-video-grid.live-two-participants,
 #live-video-grid.viewer-two-streams,
@@ -517,13 +529,28 @@
 
 <style id="joint-live-role-and-portrait-fixes">
 #live-remove-guest[hidden]{display:none!important}
+#live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote),
+#live-video-grid.viewer-two-streams,
+#live-video-grid.live-two-participants{
+  width:100%!important;max-width:none!important;aspect-ratio:1/1!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:minmax(0,1fr)!important;align-items:stretch!important;
+}
 #live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote) .live-video-tile,
-#live-video-grid.viewer-two-streams .live-video-tile{
-  aspect-ratio:2/3!important;
-  min-height:380px!important;
-  max-height:82vh!important;
+#live-video-grid.viewer-two-streams .live-video-tile,
+#live-video-grid.live-two-participants .live-video-tile{
+  aspect-ratio:auto!important;width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;max-height:none!important;
 }
 #live-public-list .live-public-card{cursor:pointer}
 #live-public-list .live-public-card:focus-visible{outline:3px solid #7137d6;outline-offset:3px}
 </style>
 </body></html>
+<style id="joint-live-refresh-2026">
+/* Live-only presentation refresh */
+.live-hero{grid-template-columns:1fr!important;padding:20px 22px!important;border-radius:22px!important}.live-hero-art{display:none!important}.live-hero h1{font-size:clamp(1.65rem,5vw,2.45rem)!important;margin:8px 0}.live-hero p{margin-bottom:12px!important}.live-hero-actions{gap:8px}.live-hero-actions .live-btn{padding:11px 18px}.live-grid{grid-template-columns:minmax(0,1fr)}#join-live,#live-room-code-wrap,#live-add-guest,#live-add-guest-label,#live-room-share{display:none!important}
+.live-public-card{min-height:190px!important;padding:12px!important}.live-public-card h3{margin:7px 0 2px!important;font-size:.92rem!important}.live-public-card .live-public-username{font-size:.72rem;color:#f3eaff;font-weight:700}.live-public-card .live-public-title{font-size:.78rem!important}.live-public-card .live-btn{min-height:36px;padding:7px 12px!important}.live-public-profile-link{display:block;width:max-content}.live-public-avatar{width:46px;height:46px}.live-public-list>*{flex-basis:clamp(150px,42vw,190px)}
+.live-video-grid{gap:5px!important;padding:6px!important;border:1px solid #fff;background:linear-gradient(135deg,#4e1fae,#9b6af0)!important;border-radius:18px!important}.live-video-grid .live-video-tile{aspect-ratio:1/1!important;min-height:0!important;height:auto!important;max-height:none!important;border:2px solid #fff!important;outline:1px solid #a98ae8!important;outline-offset:1px;border-radius:13px!important;overflow:hidden}.live-video-grid:not(.live-two-participants):not(.viewer-two-streams) .live-video-tile{width:100%;aspect-ratio:1/1!important}.live-video-grid.live-two-participants,.live-video-grid.viewer-two-streams{grid-template-columns:repeat(2,minmax(0,1fr))!important}.live-video-grid.live-two-participants .live-video-tile,.live-video-grid.viewer-two-streams .live-video-tile{aspect-ratio:1/1!important;min-height:0!important;max-height:none!important}
+.live-engagement{margin-top:10px!important;padding:11px!important;border-radius:16px!important}.live-engagement-heading{margin:0 0 7px!important}.live-reaction-row{display:flex!important;flex-direction:row!important;align-items:center;gap:7px!important;flex-wrap:wrap}.live-reaction{width:38px;min-width:38px!important;height:38px;min-height:38px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;box-shadow:none!important;font-size:1.25rem!important}.live-control-call{background:#f5edff!important}.live-comment-composer{display:flex;gap:6px;align-items:center;margin-top:9px}.live-comment-composer input{flex:1;min-width:0;height:40px;border:1px solid #ded6e9;border-radius:999px;padding:7px 14px;font:inherit;font-size:.9rem}.live-comment-composer button{width:38px;height:38px;flex:0 0 38px;border:0;border-radius:50%;background:#6938d1;color:#fff;font-size:1.45rem;font-weight:900}.live-bottom-activity{margin-top:10px;padding:9px;border:1px solid #e9e0f4;border-radius:15px;background:#fff}.live-feed-screen-label{margin-top:2px;padding:0 2px;color:#6532b7;font-size:.76rem;font-weight:850;letter-spacing:.04em;text-transform:uppercase}.live-feed{max-height:190px;overflow:auto;padding:7px;border:1px solid #eee6f8;border-radius:13px;background:linear-gradient(145deg,#fff,#faf6ff)}.live-feed-item.live-feed-gift-animation{animation:liveFeedGiftIn .5s ease-out both;border-left:3px solid #d69b31!important}@keyframes liveFeedGiftIn{0%{opacity:0;transform:translateY(8px) scale(.98)}100%{opacity:1;transform:translateY(0) scale(1)}}.live-feed-item{padding:7px 9px!important;margin:4px 0!important;border:0!important;border-radius:10px!important;background:#f7f1ff!important;font-size:.82rem!important}.live-floating-gift{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;padding:6px!important;animation:liveGiftCinema 5s ease-out forwards}.live-floating-gift b{width:54px!important;height:54px!important;font-size:2.7rem!important}.live-floating-gift:before,.live-gift-film-particles,.live-gift-shard,.live-gift-spark{display:none!important}.live-host-engagement-stats{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:9px 11px!important;border-radius:13px!important}.live-stat-action{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;padding:2px;cursor:pointer}.live-callers-panel{margin-top:8px;padding:10px 12px;border:1px solid #e8def5;border-radius:12px;background:#fff}.live-caller-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #f0eafa;font-size:.84rem}.live-caller-row button{border:0;border-radius:9px;background:#6938d1;color:#fff;padding:6px 11px;font-weight:800}.live-gift-dialog{width:min(440px,100%)!important;padding:14px!important;border-radius:17px!important}.live-gift-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;margin:9px 0!important}.live-gift-modal-grid .live-gift{min-height:58px!important;padding:7px!important;gap:8px!important;border-radius:11px!important}.live-gift-modal-grid .live-gift>span:first-child{flex-basis:34px!important;height:34px!important;border-radius:9px!important;font-size:1.35rem!important}.live-gift-modal-grid .live-gift small{margin-top:2px!important;font-size:.68rem!important}.live-gift-category-label{padding:6px 8px!important;margin-top:4px!important;font-size:.78rem}.live-gift-preview{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:7px 0;border-radius:11px;background:#f6f0ff;color:#51259c;font-size:.82rem;font-weight:750}.live-gift-preview span:first-child{font-size:1.65rem}.live-gift-modal-grid .live-gift{min-width:0}
+@media(max-width:520px){.live-public-list>*{flex-basis:150px}.live-video-grid{padding:5px!important}.live-video-grid.live-two-participants .live-video-tile,.live-video-grid.viewer-two-streams .live-video-tile{aspect-ratio:1/1!important}.live-gift-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.live-gift-dialog{max-height:82vh!important;padding:12px!important}}
+</style>
