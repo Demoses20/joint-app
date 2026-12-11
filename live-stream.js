@@ -230,17 +230,31 @@
   async function resolveLiveIdentity(userId, role){
     const fallback=role==='host'?'JOINT Host':'JOINT Guest';
     if(!userId)return {id:'',role,name:fallback,avatar_url:''};
-    let profile=String(userId)===String(state.user?.id)?state.user:null;
-    if(!profile&&state.db){
+
+    // Always read the public JOINT profile, including for the signed-in host.
+    // Supabase auth.user contains metadata but not necessarily the profile photo
+    // saved in joint_profiles; using auth.user alone caused the host mirror to
+    // fall back to a stale/default avatar while guest profile lookups worked.
+    const authUser=String(userId)===String(state.user?.id)?state.user:null;
+    let publicProfile=null;
+    if(state.db){
       try{
         const {data,error}=await state.db.from('joint_profiles').select('*').eq('id',userId).maybeSingle();
-        if(!error&&data)profile=data;
+        if(!error&&data)publicProfile=data;
       }catch(error){console.debug('Live idle identity profile unavailable',error);}
     }
+
+    // Prefer the persisted JOINT profile fields, while retaining auth metadata
+    // as a fallback for names and photos when a public-profile field is absent.
+    const profile={
+      ...(authUser||{}),
+      ...(publicProfile||{}),
+      user_metadata:authUser?.user_metadata||publicProfile?.user_metadata||{}
+    };
     return {
       id:userId,role,
       name:liveProfileName(profile,fallback),
-      avatar_url:commentAvatarFromProfile(profile,profile?.id===state.user?.id?profile:null)
+      avatar_url:commentAvatarFromProfile(profile,authUser)
     };
   }
   async function renderLiveIdleState(){
