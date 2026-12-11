@@ -1473,12 +1473,49 @@
     else{const person=giftRecipients.find(p=>p.id===recipientValue);if(!person){giftSelected.textContent='Please choose a valid streamer.';return;}if(person.id===state.user?.id){giftSelected.textContent='You cannot send a gift to yourself.';return;}targets=[{...person,amount:gift.value}];}
     giftConfirm.disabled=true;giftSelected.textContent='Verifying your PIN and processing gift securely…';let completed=[];
     try{for(const target of targets){const payment=gift.member_animation?await state.db.rpc('joint_live_send_paid_animation',{p_session_id:state.session.id,p_kind:memberAnimationKind,p_display_name:$('live-member-animation-name').value.trim(),p_duration_seconds:Math.ceil(gift.duration),p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()}):await state.db.rpc('joint_live_send_catalog_gift',{p_session_id:state.session.id,p_gift_id:gift.id,p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()});if(payment.error)throw new Error(payment.error.message||'Secure gift payment is not configured.');if(!payment.data||payment.data.ok!==true)throw new Error(payment.data?.message||payment.data?.error||'Gift payment was not confirmed.');completed.push(target);const event={kind:'gift',gift_name:gift.name,emoji:'🎁',animation_url:gift.animation_url,diamond_value:target.amount,recipient_user_id:target.id,user_id:state.user.id,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user)};appendActivity(event);if(state.channel)await state.channel.send({type:'broadcast',event:'live-activity',payload:{...event,from:state.user.id}});}
-      const playback={animation_url:gift.animation_url,duration:gift.duration||30,gift_name:gift.name,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user),from:state.user.id};playLivePaidAnimation(playback);if(state.channel)await state.channel.send({type:'broadcast',event:'live-paid-animation',payload:playback});
+      const playback={animation_url:gift.animation_url,duration:gift.duration||30,gift_name:gift.name,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user),recipient_user_id:target.id,from:state.user.id};playLivePaidAnimation(playback);if(state.channel)await state.channel.send({type:'broadcast',event:'live-paid-animation',payload:playback});
       if(gift.temporary_path){const path=gift.temporary_path;setTimeout(()=>{state.db.storage.from('joint-live-temporary').remove([path]).catch(()=>{});},Math.ceil((gift.duration||30)*1000)+5000);}
       giftSelected.textContent='Gift sent successfully to '+(recipientValue==='both'?'both streamers':targets[0].label)+'.';giftSelected.style.color='#287447';setTimeout(()=>{giftCheckout.hidden=true;giftModal.hidden=true;giftForm.reset();state.selectedGift=null;giftSelected.textContent='Select a gift above.';giftSelected.style.color='';},650);
     }catch(err){const prefix=completed.length?'Gift was only partly sent. Check the live totals before retrying. ':'Gift not sent: ';giftSelected.textContent=prefix+err.message;giftSelected.style.color='#a52834';}finally{giftConfirm.disabled=!state.selectedGift;}
   });
-  function playLivePaidAnimation(payload){const grid=$('live-video-grid');if(!grid)return;let stage=$('joint-paid-animation-stage');if(!stage){stage=document.createElement('div');stage.id='joint-paid-animation-stage';stage.style.cssText='position:absolute;left:0;right:0;bottom:0;z-index:30;pointer-events:none;display:grid;justify-items:center;gap:5px;padding:5px;background:linear-gradient(transparent,#0007)';grid.style.position='relative';grid.append(stage);}stage.replaceChildren();const video=document.createElement('video');video.src=payload.animation_url;video.autoplay=true;video.playsInline=true;video.muted=false;video.volume=.5;video.controls=false;video.style.cssText='display:block;width:100%;max-height:150px;object-fit:contain';video.addEventListener('ended',()=>stage.replaceChildren(),{once:true});const chip=document.createElement('div');chip.style.cssText='display:flex;align-items:center;gap:7px;max-width:90%;padding:4px 10px;border-radius:999px;background:#171020cc;color:#fff;font-size:12px;font-weight:800';if(payload.avatar_url){const avatar=document.createElement('img');avatar.src=payload.avatar_url;avatar.alt='';avatar.style.cssText='width:22px;height:22px;border-radius:50%;object-fit:cover';chip.append(avatar);}const caption=document.createElement('span');caption.textContent=(payload.sender||'JOINT member')+' · '+(payload.gift_name||'Gift');chip.append(caption);stage.append(video,chip);video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});const duration=Math.max(5,Math.min(30,Number(payload.duration)||30));setTimeout(()=>{if(video.isConnected){video.pause();stage.replaceChildren();}},duration*1000);}
+  function playLivePaidAnimation(payload){
+    const feed=$('live-activity-feed'),grid=$('live-video-grid');
+    if(!feed||!grid||!payload?.animation_url)return;
+    // The animation belongs in the dedicated display directly below the live video,
+    // not inside the participant grid (which can resize/reflow as guests join).
+    let stage=$('joint-paid-animation-stage');
+    if(!stage){
+      stage=document.createElement('div');stage.id='joint-paid-animation-stage';
+      stage.style.cssText='position:absolute;inset:0;z-index:8;width:100%;height:100%;display:block;overflow:hidden;pointer-events:none;background:#080510';
+      feed.style.position='relative';feed.append(stage);
+    }
+    if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}
+    stage.replaceChildren();
+    grid.querySelectorAll('.joint-paid-gifter-badge').forEach(node=>node.remove());
+    const video=document.createElement('video');video.src=payload.animation_url;video.autoplay=true;video.playsInline=true;
+    video.muted=false;video.volume=.5;video.controls=false;video.preload='auto';
+    video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
+    video.style.cssText='display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;background:#080510';
+    stage.append(video);
+
+    // Show the real gifter identity on the recipient's video tile beside HOST/GUEST.
+    const targetId=payload.recipient_user_id||payload.to_user_id||'';
+    const tile=(targetId&&[...grid.querySelectorAll('.live-video-tile')].find(node=>node.dataset.userId===targetId))
+      ||grid.querySelector('.live-video-tile');
+    let badge=null;
+    if(tile){
+      badge=document.createElement('div');badge.className='joint-paid-gifter-badge';
+      badge.style.cssText='position:absolute;left:68px;bottom:8px;z-index:25;display:flex;align-items:center;gap:6px;max-width:calc(100% - 78px);min-width:0;padding:4px 9px 4px 5px;border-radius:999px;background:rgba(91,42,157,.94);color:#fff;font:800 11px/1.15 system-ui,sans-serif;box-shadow:0 2px 9px #0005;pointer-events:none;box-sizing:border-box';
+      if(payload.avatar_url){const avatar=document.createElement('img');avatar.src=payload.avatar_url;avatar.alt='';avatar.style.cssText='display:block;width:25px;height:25px;min-width:25px;border-radius:50%;object-fit:cover';badge.append(avatar);}
+      const caption=document.createElement('span');caption.textContent=(payload.sender||'JOINT member')+' · '+(payload.gift_name||'Gift');
+      caption.style.cssText='display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';badge.append(caption);tile.append(badge);
+    }
+    const duration=Math.max(5,Math.min(30,Number(payload.duration)||30));
+    const finish=()=>{video.pause();stage.replaceChildren();badge?.remove();if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}};
+    video.addEventListener('ended',finish,{once:true});
+    video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});
+    state.paidAnimationTimer=setTimeout(finish,duration*1000);
+  }
   $('refresh-live-list')?.addEventListener('click',()=>{const list=$('live-public-list');if(list){const expanded=list.classList.toggle('expanded');$('refresh-live-list').textContent=expanded?'Show less':'View more';if(!expanded)list.scrollTo({left:0,behavior:'smooth'});}});
   loadPublicLives();
   loadRecaps();
