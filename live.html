@@ -333,7 +333,9 @@
 <div class="live-summary-top"><h2>Live room</h2><span class="live-badge">● LIVE</span></div>
 <p id="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
 <div class="live-stage-tools"><button class="live-badge live-camera-switch" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">👁 0 watching</button><span class="live-footnote" style="margin:0">Live video</span></div><div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
+<section class="live-bottom-activity" aria-label="Live activity screen"><div class="live-feed-screen-label">Live activity</div><div id="live-activity-feed" class="live-feed" aria-live="polite" aria-label="Live reactions, comments and gifts"><div class="live-feed-item">✨ <span>Live activity will appear here.</span></div></div></section>
 <div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><strong>Live support</strong><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests</strong><div id="live-callers-list"></div></div>
+
 <div class="live-engagement" id="live-engagement-panel">
   <h3 class="live-engagement-heading">Join the moment</h3>
   <div class="live-reaction-row" aria-label="Live viewer controls">
@@ -345,7 +347,8 @@
   <div id="live-reaction-options" class="live-reaction-row" hidden aria-label="Choose a reaction"><button class="live-reaction" type="button" data-live-reaction="❤️">❤️</button><button class="live-reaction" type="button" data-live-reaction="👏">👏</button><button class="live-reaction" type="button" data-live-reaction="😂">😂</button><button class="live-reaction" type="button" data-live-reaction="🔥">🔥</button><button class="live-reaction" type="button" data-live-reaction="✨">✨</button></div>
   <form id="live-comment-form" hidden class="live-comment-composer"><input id="live-comment-input" maxlength="300" aria-label="Write a comment" placeholder="Write a comment…"><button type="submit" aria-label="Send comment">↑</button></form>
   <div class="live-notice" id="live-engagement-notice" role="status" aria-live="polite"></div>
-</div><section class="live-bottom-activity" aria-label="Live activity screen"><div class="live-feed-screen-label">Live activity</div><div id="live-activity-feed" class="live-feed" aria-live="polite" aria-label="Live reactions, comments and gifts"><div class="live-feed-item">✨ <span>Live activity will appear here.</span></div></div></section>
+</div>
+
 <div id="live-room-share" hidden style="margin-top:14px;padding:12px 14px;border-radius:12px;background:#f4efff;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
 <div id="live-room-code-wrap" hidden><strong>On-screen guest code (viewers do not need a code): <span id="live-room-code-display"></span></strong> <button class="live-btn live-btn-light" id="live-copy-code" type="button">Copy guest code</button></div>
 <button class="live-gift-launch" id="live-add-guest" type="button" aria-label="Invite one guest to join your live" title="Invite one guest" hidden>＋</button><span id="live-add-guest-label" hidden>Invite one guest</span>
@@ -544,6 +547,46 @@
 }
 #live-public-list .live-public-card{cursor:pointer}
 #live-public-list .live-public-card:focus-visible{outline:3px solid #7137d6;outline-offset:3px}
+
+<style id="joint-live-polish-2026-12">
+/* Public live cards: avatar first, username immediately below; no overlap. */
+.live-public-card{justify-content:flex-start!important;align-items:stretch!important;gap:3px!important;padding:12px!important}
+.live-public-card .live-public-profile-link{position:static!important;display:block!important;order:0!important;width:50px!important;height:50px!important;margin:2px 0 3px!important}
+.live-public-card .live-public-profile-link .live-public-avatar{position:static!important;display:block!important;width:50px!important;height:50px!important;min-width:50px!important;min-height:50px!important}
+.live-public-card .live-badge{order:1!important;align-self:flex-start!important}
+.live-public-card .live-public-title-link{order:2!important;display:block!important;margin-top:2px!important}
+.live-public-card .live-public-title-link h3{margin:0!important;line-height:1.18!important}
+.live-public-card .live-public-username{order:3!important;display:block!important;margin:0!important;font-size:.76rem!important;line-height:1.25!important;overflow-wrap:anywhere}
+.live-public-card .live-public-title{order:4!important;margin:3px 0!important}
+.live-public-card>p:not(.live-public-title):not(.live-public-username){order:5!important;margin:2px 0!important}
+.live-public-card .live-btn{order:6!important;margin-top:auto!important;width:100%!important}
+.live-public-card .live-following-badge{right:10px!important;top:12px!important}
+/* The rolling activity strip visually joins the square video stage. */
+#live-call-panel .live-bottom-activity{position:relative!important;width:100%!important;box-sizing:border-box!important;margin:0!important;padding:7px 9px 9px!important;border:0!important;border-top:2px solid transparent!important;border-image:linear-gradient(90deg,#fff 0%,#6f39c8 48%,#fff 100%) 1!important;border-radius:0 0 15px 15px!important;background:linear-gradient(145deg,#f4edff 0%,#fff 48%,#eee5ff 100%)!important;overflow:hidden!important;min-height:86px!important}
+#live-call-panel .live-feed-screen-label{display:none!important}
+#live-call-panel .live-feed{position:relative!important;display:flex!important;flex-direction:column!important;justify-content:flex-end!important;gap:5px!important;width:100%!important;height:76px!important;max-height:76px!important;min-height:76px!important;box-sizing:border-box!important;margin:0!important;padding:2px!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:transparent!important}
+#live-call-panel .live-feed-item{flex:0 0 auto!important;min-height:29px!important;margin:0!important;padding:5px 9px!important;border:0!important;border-radius:9px!important;background:rgba(255,255,255,.76)!important;color:#39205f!important;font-size:.78rem!important;line-height:1.25!important;box-shadow:0 2px 7px #4c27840a!important;animation:jointLiveFeedArrive .22s ease-out both}
+#live-call-panel .live-feed-item:nth-child(n+4){display:none!important}
+#live-call-panel .live-feed-item .live-feed-emoji{font-size:1.05rem!important}
+#live-call-panel .live-feed-item img.live-comment-avatar{width:23px!important;height:23px!important;flex:0 0 23px!important;border-radius:50%!important;object-fit:cover!important}
+#live-call-panel .live-feed-gift-overlay{position:absolute!important;inset:0!important;z-index:20!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;overflow:hidden!important;pointer-events:none!important;border-radius:0!important;background:linear-gradient(110deg,#4d2189ed,#7c42c9ed 55%,#4d2189ed)!important;color:#fff!important;animation:jointLiveGiftOverlayIn .35s ease-out both!important}
+#live-call-panel .live-feed-gift-overlay .live-gift-overlay-icon{font-size:clamp(2.2rem,12vw,4rem)!important;line-height:1!important;filter:drop-shadow(0 4px 12px #160a2d88)!important;animation:jointLiveGiftPulse 1s ease-in-out infinite alternate!important}
+#live-call-panel .live-feed-gift-overlay .live-gift-overlay-copy{display:grid!important;gap:3px!important;max-width:72%!important;margin-left:12px!important;text-align:left!important;text-shadow:0 2px 5px #17072b!important}
+#live-call-panel .live-feed-gift-overlay strong{font-size:clamp(.9rem,3.8vw,1.2rem)!important;overflow-wrap:anywhere!important}
+#live-call-panel .live-feed-gift-overlay small{font-size:.72rem!important;opacity:.9!important}
+@keyframes jointLiveFeedArrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes jointLiveGiftOverlayIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@keyframes jointLiveGiftPulse{from{transform:scale(.9) rotate(-5deg)}to{transform:scale(1.12) rotate(5deg)}}
+/* Live support follows the activity screen, never interrupts the video stage. */
+#live-host-engagement-stats{margin:8px 0 0!important}
+/* JOINT-styled gift picker and consistent compact gift tiles. */
+#live-gift-modal .live-gift-dialog{border:2px solid transparent!important;border-image:linear-gradient(135deg,#fff,#7438d2 48%,#fff) 1!important;border-radius:20px!important;background:linear-gradient(145deg,#fbf8ff 0%,#f0e7ff 48%,#fff 100%)!important;box-shadow:0 22px 70px #1d0d3c55!important}
+#live-gift-modal .live-gift-modal-grid .live-gift{aspect-ratio:2.65/1!important;min-height:64px!important;height:auto!important;max-height:78px!important;box-sizing:border-box!important;padding:7px 9px!important;gap:8px!important;overflow:hidden!important}
+#live-gift-modal .live-gift-modal-grid .live-gift>span:first-child{flex:0 0 34px!important;width:34px!important;height:34px!important;font-size:1.3rem!important}
+#live-gift-modal .live-gift-modal-grid .live-gift>span:last-child{min-width:0!important;font-size:.88rem!important;line-height:1.12!important;overflow-wrap:anywhere!important}
+#live-gift-modal .live-gift-modal-grid .live-gift small{font-size:.67rem!important;line-height:1.15!important}
+@media(max-width:380px){#live-gift-modal .live-gift-modal-grid .live-gift{aspect-ratio:2.25/1!important;padding:6px!important}}
+</style>
 </style>
 </body></html>
 <style id="joint-live-refresh-2026">

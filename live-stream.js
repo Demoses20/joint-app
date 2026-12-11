@@ -216,40 +216,38 @@
   function appendActivity(item, animate=true){
     const feed=$('live-activity-feed'); if(!feed)return;
     if(feed.children.length===1 && feed.textContent.includes('Live activity will appear here'))feed.replaceChildren();
-    const row=document.createElement('div');row.className='live-feed-item'+(item.kind==='gift'?' gift live-feed-gift-animation':'');
-    const emoji=document.createElement('span');emoji.className='live-feed-emoji';emoji.textContent=item.emoji|| (item.kind==='gift'?'🎁':'✨');
+    const row=document.createElement('div');
+    row.className='live-feed-item'+(item.kind==='gift'?' gift live-feed-gift-animation':'');
+    const emoji=document.createElement('span');emoji.className='live-feed-emoji';
     const text=document.createElement('span');
-    if(item.kind==='gift') text.textContent=(item.sender||'A JOINT member')+' sent '+(item.gift_name||'a gift')+(item.diamond_value?' · '+Number(item.diamond_value).toLocaleString()+' Diamonds':'');
-    else text.textContent=(item.sender||'A JOINT member')+' reacted '+(item.reaction||'✨');
-    row.append(emoji,text);feed.prepend(row);while(feed.children.length>30)feed.lastElementChild.remove();
-    const tiles=[];
+    if(item.kind==='gift'){
+      emoji.textContent=item.emoji||'🎁';
+      text.textContent=(item.sender||'A JOINT member')+' sent '+(item.gift_name||'a gift')+(item.diamond_value?' · '+Number(item.diamond_value).toLocaleString()+' Diamonds':'');
+    }else if(item.kind==='comment'){
+      emoji.textContent='💬';
+      text.textContent=(item.sender||'JOINT member')+': '+String(item.text||'').slice(0,300);
+    }else{
+      emoji.textContent=item.reaction||item.emoji||'✨';
+      text.textContent=(item.sender||'A JOINT member')+' reacted '+(item.reaction||item.emoji||'✨');
+    }
+    row.append(emoji,text);feed.prepend(row);
+    // The activity area is a live display, not a history inbox: retain only the newest three events.
+    while(feed.children.length>3)feed.lastElementChild.remove();
     if(item.kind==='gift'){
       state.giftAnimationUntil=Date.now()+5200;
-      tiles.forEach(tile=>{const overlay=document.createElement('div');overlay.className='live-stage-overlay live-gift-cinema-scene';const floater=document.createElement('div');floater.className='live-floating-gift gift-style-'+giftStyle(item.gift_name);const icon=document.createElement('b');icon.textContent=item.emoji||'🎁';const label=document.createElement('span');const sender=document.createElement('small');sender.className='live-gift-sender';sender.textContent='@'+String(item.sender||'JOINT member').trim().replace(/^@+/, '');const title=document.createElement('strong');title.className='live-gift-title';title.textContent=item.gift_name||'JOINT Gift';const value=document.createElement('small');value.className='live-gift-value';value.textContent=Number(item.diamond_value||0).toLocaleString()+' Diamonds';label.append(sender,title,value);floater.append(icon,label);overlay.append(floater);
-      // The selected gift becomes a transparent mini-cinematic: fragments converge, form the gift, then burst outward.
-      const particles=document.createElement('span');particles.className='live-gift-film-particles';for(let i=0;i<26;i++){const dot=document.createElement('i');const angle=Math.random()*Math.PI*2;const distance=55+Math.random()*Math.min(220,Math.max(95,tile.clientWidth*.42));dot.style.setProperty('--px',(50+(Math.random()-.5)*12)+'%');dot.style.setProperty('--py',(46+(Math.random()-.5)*12)+'%');dot.style.setProperty('--size',(3+Math.random()*6)+'px');dot.style.setProperty('--burst-x',(Math.cos(angle)*distance*.55)+'px');dot.style.setProperty('--burst-y',(Math.sin(angle)*distance*.55)+'px');dot.style.setProperty('--end-x',(Math.cos(angle)*distance)+'px');dot.style.setProperty('--end-y',(Math.sin(angle)*distance)+'px');dot.style.animationDelay=(Math.random()*.5)+'s';particles.append(dot);}overlay.append(particles);
-      const shards=['✦','✧','✺',item.emoji||'🎁', '✧','✦'];for(let i=0;i<shards.length;i++){const shard=document.createElement('span');shard.className='live-gift-shard';shard.textContent=shards[i];const angle=(Math.PI*2*i/shards.length)+(Math.random()*.35);const from=100+Math.random()*170;const to=70+Math.random()*Math.min(150,tile.clientWidth*.3);shard.style.setProperty('--from-x',(Math.cos(angle)*from)+'px');shard.style.setProperty('--from-y',(Math.sin(angle)*from)+'px');shard.style.setProperty('--to-x',(Math.cos(angle)*to)+'px');shard.style.setProperty('--to-y',(Math.sin(angle)*to)+'px');shard.style.setProperty('--spin',(Math.random()>.5?'':'-')+(30+Math.random()*220)+'deg');shard.style.setProperty('--shard-size',(1.1+Math.random()*2.4)+'rem');shard.style.animationDelay=(Math.random()*.24)+'s';overlay.append(shard);}const spark=document.createElement('span');spark.className='live-gift-spark';spark.textContent='✧';overlay.append(spark);tile.append(overlay);setTimeout(()=>overlay.remove(),6000);});
-    } else if(Date.now()>=state.giftAnimationUntil){
-      // Reactions float over the video without adding an opaque card/background.
-      // Animate on each visible participant tile so the host and viewers can see them.
-      tiles.forEach(tile=>{
-        let layer=tile.querySelector('.live-stage-reaction-layer');
-        if(!layer){layer=document.createElement('div');layer.className='live-stage-reaction-layer';tile.append(layer);}
-        const floater=document.createElement('span');
-        floater.className='live-floating-reaction';
-        floater.style.setProperty('--x',(15+Math.random()*70)+'%');
-        floater.textContent=item.reaction||item.emoji||'✨';
-        layer.append(floater);setTimeout(()=>floater.remove(),2400);
-      });
+      const old=feed.querySelector('.live-feed-gift-overlay');if(old)old.remove();
+      const overlay=document.createElement('div');overlay.className='live-feed-gift-overlay';overlay.setAttribute('aria-live','polite');
+      const icon=document.createElement('span');icon.className='live-gift-overlay-icon';icon.textContent=item.emoji||'🎁';
+      const copy=document.createElement('span');copy.className='live-gift-overlay-copy';
+      const title=document.createElement('strong');title.textContent=(item.sender||'JOINT member')+' sent '+(item.gift_name||'a gift');
+      const value=document.createElement('small');value.textContent=Number(item.diamond_value||0).toLocaleString()+' Diamonds';
+      copy.append(title,value);overlay.append(icon,copy);feed.append(overlay);
+      setTimeout(()=>{if(overlay.isConnected)overlay.remove();},5200);
     }
     if(item.kind==='gift'&&(item.recipient_user_id===state.user?.id||(!item.recipient_user_id&&state.user?.id===state.session?.host_user_id))){state.giftCount++;state.giftDiamondTotal+=Number(item.diamond_value||0);}else if(item.kind==='reaction')state.reactionCount++;
-    // Gift RPCs already persist the event, but their return payload may not include its row id.
-    // Keep the live-stage cache updated from the confirmed payment/broadcast so the tiny
-    // per-streamer counters immediately show gifts and Diamonds instead of staying at zero.
     if(item.id){if(!state.eventCache.some(e=>e.id===item.id))state.eventCache.push(item);}
     else state.eventCache.push({...item,_liveLocalKey:[item.kind,item.user_id,item.recipient_user_id,item.gift_name,item.diamond_value,Date.now()].join(':')});
-    updateHostEngagementStats();updateStreamerOverlays();
-    state.activityCount++;
+    updateHostEngagementStats();updateStreamerOverlays();state.activityCount++;
   }
   async function recordActivity(item){
     if(!state.db||!state.session||!state.user)throw new Error('Join a live room before reacting or sending a gift.');
@@ -784,19 +782,16 @@
     return avatar;
   }
   function appendComment(item){
-    // Keep the full activity history below the controls, and also show a short,
-    // transparent rolling overlay at the bottom of each visible video tile.
-    const feed=$('live-activity-feed');
-    if(feed){
-      if(feed.children.length===1&&feed.textContent.includes('Live activity will appear here'))feed.replaceChildren();
-      const row=document.createElement('div');row.className='live-feed-item';
-      const icon=document.createElement('span');icon.className='live-feed-emoji';icon.textContent='💬';
-      const avatar=makeCommentAvatar(item);
-      const body=document.createElement('span');body.textContent=(item.sender||'JOINT member')+': '+String(item.text||'').slice(0,300);
-      row.append(icon,avatar,body);feed.prepend(row);while(feed.children.length>30)feed.lastElementChild.remove();
-    }
-
+    const feed=$('live-activity-feed');if(!feed)return;
+    if(feed.children.length===1&&feed.textContent.includes('Live activity will appear here'))feed.replaceChildren();
+    const row=document.createElement('div');row.className='live-feed-item';
+    const icon=document.createElement('span');icon.className='live-feed-emoji';icon.textContent='💬';
+    const avatar=makeCommentAvatar(item);
+    const body=document.createElement('span');body.textContent=(item.sender||'JOINT member')+': '+String(item.text||'').slice(0,300);
+    row.append(icon,avatar,body);feed.prepend(row);
+    while(feed.children.length>3){const oldest=[...feed.children].reverse().find(node=>!node.classList.contains('live-feed-gift-overlay'));if(!oldest)break;oldest.remove();}
   }
+
 
   // Reuse the user's existing participation row when the database enforces one
   // participation row per user. This avoids duplicate-key failures on re-entry.
@@ -1207,10 +1202,17 @@
         const desc=document.createElement('p');desc.textContent=session.description||'Tap to watch live';
         const time=document.createElement('p');time.className='live-public-time';time.textContent='Started '+(session.started_at?new Date(session.started_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'recently');
         const button=document.createElement('button');button.className='live-btn live-full';button.type='button';button.textContent='Watch live';
-        const openPublicLive=()=>{if(state.session){openCall();setStatus('You are already watching a live. Leave it before opening another stream.');return;}if(joinInFlight)return;state.targetSessionId=session.id;$('live-room-code').value='';join('viewer').catch(err=>show('join-notice',err?.message||'Could not open this public live.',true));};
-        button.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();openPublicLive();});
-        card.setAttribute('role','button');card.setAttribute('tabindex','0');card.setAttribute('aria-label','Watch '+(session.title||'public live'));
-        card.addEventListener('click',openPublicLive);card.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openPublicLive();}});
+        const openPublicLive=async()=>{
+          if(state.session){openCall();setStatus('You are already watching a live. Leave it before opening another stream.');return;}
+          if(joinInFlight)return;
+          button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Opening live…';
+          state.targetSessionId=session.id;$('live-room-code').value='';
+          try{await join('viewer');}
+          catch(err){show('join-notice',err?.message||'Could not open this public live.',true);}
+          finally{button.disabled=false;button.removeAttribute('aria-busy');button.textContent='Watch live';}
+        };
+        button.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();openPublicLive();},{passive:false});
+        card.removeAttribute('role');card.removeAttribute('tabindex');card.setAttribute('aria-label','Live stream hosted by '+hostName+'. Use Watch live to open.');
         profileLink.addEventListener('click',ev=>ev.stopPropagation());titleLink.addEventListener('click',ev=>ev.stopPropagation());
         card.append(profileLink,badge,titleLink,username,liveTitle,desc,time,button);list.append(card);
       });
@@ -1271,6 +1273,11 @@
     document.querySelectorAll('#live-gift-modal-grid [data-live-gift]').forEach(item=>{item.classList.toggle('is-selected',item===button);item.setAttribute('aria-pressed',String(item===button));});
     giftSelected.textContent=state.selectedGift.emoji+' '+state.selectedGift.name+' · '+state.selectedGift.value.toLocaleString()+' Diamonds selected. Choose the recipient and enter your wallet PIN.';
     giftSelected.style.color='';giftConfirm.disabled=false;
+    // Bring the payment controls into view within the gift dialog after selection.
+    requestAnimationFrame(()=>{
+      const dialog=document.querySelector('#live-gift-modal .live-gift-dialog');
+      if(dialog&&giftForm){const target=giftForm.getBoundingClientRect();const box=dialog.getBoundingClientRect();dialog.scrollBy({top:target.bottom-box.bottom+18,behavior:'smooth'});}
+    });
   }));
   giftForm?.addEventListener('submit',async ev=>{
     ev.preventDefault();
