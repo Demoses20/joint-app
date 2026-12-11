@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false };
+  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
   // individual HTTP requests, so a second tracks/new cannot race an unanswered offer.
@@ -283,57 +283,99 @@
     }
     idle.dataset.loading='false';
   }
-  function appendActivity(item, animate=true){
-    const feed=$('live-activity-feed'); if(!feed)return;
-    if(feed.dataset.empty==='true')feed.replaceChildren();
-    feed.dataset.empty='false';
-    const row=document.createElement('div');
-    row.className='live-feed-item joint-live-activity-item'+(item.kind==='gift'?' gift live-feed-gift-animation':'');
-    row.setAttribute('role','listitem');
-    const emoji=document.createElement('span');emoji.className='live-feed-emoji';
-    const text=document.createElement('span');text.className='live-feed-copy';
-    if(item.kind==='gift'){
-      emoji.textContent=item.emoji||'🎁';
-      text.textContent=(item.sender||'A JOINT member')+' sent '+(item.gift_name||'a gift')+(item.diamond_value?' · '+Number(item.diamond_value).toLocaleString()+' Diamonds':'');
-    }else if(item.kind==='comment'){
-      emoji.textContent='💬';
-      text.textContent=(item.sender||'JOINT member')+': '+String(item.text||'').slice(0,300);
-    }else{
-      emoji.textContent=item.reaction||item.emoji||'✨';
-      text.textContent=(item.sender||'A JOINT member')+' reacted '+(item.reaction||item.emoji||'✨');
-    }
-    const avatar=makeCommentAvatar(item);
-    row.append(emoji,avatar,text);
-
-    // Every event receives its own start slot. Existing rows are never evicted
-    // when a new event arrives; they finish the full top-to-bottom journey.
-    const duration=9000, interval=1100, now=Date.now();
-    const active=feed.querySelectorAll('.joint-live-activity-item').length;
-    let nextAt=Number(feed.dataset.nextFlowAt||0);
-    if(!active||!Number.isFinite(nextAt)||nextAt<now)nextAt=now;
-    const startAt=Math.max(now,nextAt);
-    const delay=Math.max(0,startAt-now);
-    feed.dataset.nextFlowAt=String(startAt+interval);
-    row.style.animationDelay=animate?delay+'ms':'0ms';
-    row.style.animationDuration=animate?duration+'ms':'1ms';
-    feed.append(row);
-
-    const finish=()=>{
-      if(row.isConnected)row.remove();
-      if(!feed.querySelector('.joint-live-activity-item')){
-        feed.dataset.empty='true';feed.dataset.nextFlowAt='0';
-        renderLiveIdleState();
-      }
+  function enqueueGiftShowcase(item){
+    state.giftQueue=state.giftQueue||[];
+    state.giftQueue.push(item);
+    if(state.giftDisplayActive)return;
+    const feed=$('live-activity-feed');if(!feed)return;
+    const showNext=()=>{
+      const next=state.giftQueue.shift();
+      if(!next){state.giftDisplayActive=false;return;}
+      state.giftDisplayActive=true;
+      const card=document.createElement('div');card.className='joint-live-gift-showcase';card.setAttribute('role','status');
+      const burst=document.createElement('div');burst.className='joint-live-gift-burst';burst.textContent=next.emoji||'🎁';
+      const details=document.createElement('div');details.className='joint-live-gift-details';
+      const title=document.createElement('strong');title.textContent=(next.sender||'A JOINT member')+' sent '+(next.gift_name||'a gift');
+      const meta=document.createElement('small');meta.textContent=(Number(next.diamond_value||0)>0?Number(next.diamond_value).toLocaleString()+' Diamonds':'A gift for the live');
+      details.append(title,meta);card.append(burst,details);feed.append(card);
+      window.setTimeout(()=>{
+        card.classList.add('is-leaving');
+        window.setTimeout(()=>{card.remove();state.giftDisplayActive=false;showNext();},420);
+      },4300);
     };
-    row.addEventListener('animationend',event=>{
-      if(event.animationName==='jointLiveMirrorConveyor')finish();
+    showNext();
+  }
+  function renderGifterStrip(){
+    const grid=$('live-video-grid');if(!grid)return;
+    let strip=$('live-gifter-strip');
+    if(!strip){strip=document.createElement('div');strip.id='live-gifter-strip';strip.className='live-gifter-strip';grid.append(strip);}
+    strip.replaceChildren();
+    const recent=(state.gifterCards||[]).slice(-2);
+    if(!recent.length){strip.hidden=true;return;}
+    strip.hidden=false;
+    recent.forEach(item=>{
+      const card=document.createElement('div');card.className='live-gifter-chip';
+      const avatar=makeCommentAvatar({sender:item.sender,avatar_url:item.avatar_url});avatar.classList.add('live-gifter-avatar');
+      const copy=document.createElement('span');copy.className='live-gifter-copy';
+      const name=document.createElement('strong');name.textContent=item.sender||'JOINT member';
+      const gift=document.createElement('small');gift.textContent=(item.emoji||'🎁')+' '+(item.gift_name||'Gift');
+      copy.append(name,gift);card.append(avatar,copy);strip.append(card);
     });
-    window.setTimeout(finish,delay+duration+450);
-
-    if(item.kind==='gift')state.giftAnimationUntil=Date.now()+5200;
-    if(item.kind==='gift'&&(item.recipient_user_id===state.user?.id||(!item.recipient_user_id&&state.user?.id===state.session?.host_user_id))){state.giftCount++;state.giftDiamondTotal+=Number(item.diamond_value||0);}else if(item.kind==='reaction')state.reactionCount++;
-    if(item.id){if(!state.eventCache.some(e=>e.id===item.id))state.eventCache.push(item);}
-    else state.eventCache.push({...item,_liveLocalKey:[item.kind,item.user_id,item.recipient_user_id,item.gift_name,item.diamond_value,Date.now()].join(':')});
+  }
+  function appendActivity(item, animate=true){
+    const feed=$('live-activity-feed');if(!feed)return;
+    if(item?.id&&state.eventCache.some(e=>e.id===item.id))return;
+    const normalized={...item,kind:item?.kind||'reaction'};
+    if(normalized.kind==='gift'){
+      state.gifterCards=state.gifterCards||[];
+      state.gifterCards.push(normalized);
+      if(state.gifterCards.length>30)state.gifterCards=state.gifterCards.slice(-30);
+      renderGifterStrip();
+      enqueueGiftShowcase(normalized);
+      state.giftAnimationUntil=Date.now()+5200;
+    }else{
+      if(feed.dataset.empty==='true')feed.querySelectorAll('.joint-live-idle').forEach(node=>node.remove());
+      feed.dataset.empty='false';
+      const row=document.createElement('div');
+      row.className='live-feed-item joint-live-activity-item';
+      row.setAttribute('role','listitem');
+      const emoji=document.createElement('span');emoji.className='live-feed-emoji';
+      const text=document.createElement('span');text.className='live-feed-copy';
+      if(normalized.kind==='comment'){
+        emoji.textContent='💬';
+        text.textContent=(normalized.sender||'JOINT member')+': '+String(normalized.text||'').slice(0,300);
+      }else{
+        emoji.textContent=normalized.reaction||normalized.emoji||'✨';
+        text.textContent=(normalized.sender||'A JOINT member')+' reacted '+(normalized.reaction||normalized.emoji||'✨');
+      }
+      const avatar=makeCommentAvatar(normalized);
+      row.append(emoji,avatar,text);
+      const duration=8500,interval=1650,now=Date.now();
+      let nextAt=Number(feed.dataset.nextFlowAt||0);
+      if(!Number.isFinite(nextAt)||nextAt<now)nextAt=now;
+      const startAt=Math.max(now,nextAt);
+      const delay=Math.max(0,startAt-now);
+      feed.dataset.nextFlowAt=String(startAt+interval);
+      row.style.animationDelay=animate?delay+'ms':'0ms';
+      row.style.animationDuration=animate?duration+'ms':'1ms';
+      feed.append(row);
+      const finish=()=>{
+        if(row.isConnected)row.remove();
+        if(!feed.querySelector('.joint-live-activity-item')){
+          feed.dataset.empty='true';feed.dataset.nextFlowAt='0';
+          renderLiveIdleState();
+        }
+      };
+      row.addEventListener('animationend',event=>{
+        if(event.animationName==='jointLiveActivityConveyorV2')finish();
+      });
+      window.setTimeout(finish,delay+duration+500);
+    }
+    if(normalized.kind==='gift'&&(normalized.recipient_user_id===state.user?.id||(!normalized.recipient_user_id&&state.user?.id===state.session?.host_user_id))){state.giftCount++;state.giftDiamondTotal+=Number(normalized.diamond_value||0);}
+    else if(normalized.kind==='reaction')state.reactionCount++;
+    if(normalized.id){if(!state.eventCache.some(e=>e.id===normalized.id))state.eventCache.push(normalized);}
+    else state.eventCache.push({...normalized,_liveLocalKey:[normalized.kind,normalized.user_id,normalized.recipient_user_id,normalized.gift_name,normalized.diamond_value,Date.now()].join(':')});
+    if(state.eventCache.length>500)state.eventCache=state.eventCache.slice(-500);
     updateHostEngagementStats();updateStreamerOverlays();state.activityCount++;
   }
   async function recordActivity(item){
@@ -713,9 +755,25 @@
     },3000);
   }
   function renderCallRequests(){
-    const panel=$('live-callers-panel'),list=$('live-callers-list'),count=$('live-callers-count');if(count)count.textContent=String(state.callRequests.length);if(!panel||!list)return;list.replaceChildren();
+    const panel=$('live-callers-panel'),list=$('live-callers-list'),count=$('live-callers-count');
+    if(count)count.textContent=String(state.callRequests.length);
+    if(!panel||!list)return;
+    list.replaceChildren();
     if(!state.callRequests.length){const empty=document.createElement('p');empty.textContent='No callers waiting.';list.append(empty);return;}
-    state.callRequests.forEach(request=>{const row=document.createElement('div');row.className='live-caller-row';const label=document.createElement('span');label.textContent='@'+request.username.replace(/^@/,'');const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';accept.addEventListener('click',async()=>{if(!state.channel||state.role!=='host')return;accept.disabled=true;try{await state.channel.send({type:'broadcast',event:'live-call-accepted',payload:{to:request.user_id,from:state.user.id}});state.callRequests=state.callRequests.filter(x=>x.user_id!==request.user_id);renderCallRequests();panel.hidden=true;}catch(error){show('live-engagement-notice','Could not accept this caller. Try again.',true);}finally{accept.disabled=false;}});row.append(label,accept);list.append(row);});
+    state.callRequests.forEach(request=>{
+      const row=document.createElement('div');row.className='live-caller-row';
+      const avatar=makeCommentAvatar({sender:request.username,avatar_url:request.avatar_url});avatar.classList.add('live-caller-avatar');
+      const label=document.createElement('span');label.className='live-caller-name';label.textContent='@'+String(request.username||'JOINT member').replace(/^@/,'');
+      const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
+      accept.addEventListener('click',async()=>{
+        if(!state.channel||state.role!=='host')return;
+        accept.disabled=true;
+        try{await state.channel.send({type:'broadcast',event:'live-call-accepted',payload:{to:request.user_id,from:state.user.id}});state.callRequests=state.callRequests.filter(x=>x.user_id!==request.user_id);renderCallRequests();panel.hidden=true;}
+        catch(error){show('live-engagement-notice','Could not accept this caller. Try again.',true);}
+        finally{accept.disabled=false;}
+      });
+      row.append(avatar,label,accept);list.append(row);
+    });
   }
   async function setupEngagementChannel(){
     if(!state.session||!state.db)return;
@@ -724,7 +782,7 @@
     renderLiveIdleState();
     state.channel.on('broadcast',{event:'live-activity'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile(payload);appendActivity(enriched);}});
     state.channel.on('broadcast',{event:'live-comment'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile({...payload,kind:'comment'});appendActivity(enriched);}});
-    state.channel.on('broadcast',{event:'live-call-request'},({payload})=>{if(state.role!=='host'||!payload?.from||payload.from===state.user.id)return;const request={user_id:payload.from,username:payload.username||'JOINT member',avatar_url:payload.avatar_url||''};if(!state.callRequests.some(x=>x.user_id===request.user_id))state.callRequests.push(request);renderCallRequests();});
+    state.channel.on('broadcast',{event:'live-call-request'},async({payload})=>{if(state.role!=='host'||!payload?.from||payload.from===state.user.id)return;const enriched=await hydrateCommentProfile({from:payload.from,sender:payload.username||'JOINT member',avatar_url:payload.avatar_url||''});const request={user_id:payload.from,username:payload.username||'JOINT member',avatar_url:enriched.avatar_url||''};if(!state.callRequests.some(x=>x.user_id===request.user_id))state.callRequests.push(request);renderCallRequests();});
     state.channel.on('broadcast',{event:'live-call-accepted'},async({payload})=>{if(!payload||payload.to!==state.user.id||state.role!=='viewer')return;const sessionId=state.session?.id;if(!sessionId)return;try{await cleanup(false);state.targetSessionId=sessionId;await join('guest');show('live-engagement-notice','The host accepted your call. You are joining the live screen.');}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not join the live screen.'),true);}});
     state.channel.on('broadcast',{event:'live-guest-removed'},({payload})=>{
       if(payload?.from===state.user.id)return;
@@ -735,6 +793,7 @@
         grid?.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===removedId){audio.pause();audio.srcObject=null;audio.remove();}});
         state.sfuSubscribedPublishers?.delete(removedId);state.sfuSubscribePending?.delete(removedId);
         updateStreamerOverlays();
+        renderLiveIdleState();
       }
       if(state.role==='guest'){
         setAwayOverlay(true,'The host has removed you from this live');
@@ -747,7 +806,7 @@
       grid.querySelectorAll('.live-video-tile.remote').forEach(tile=>{if(tile.dataset.userId===id)tile.remove();});
       grid.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===id){audio.pause();audio.srcObject=null;audio.remove();}});
       state.sfuSubscribedPublishers?.delete(id);state.sfuSubscribePending?.delete(id);
-      updateStreamerOverlays();
+      updateStreamerOverlays();renderLiveIdleState();
     });
     state.channel.on('broadcast',{event:'live-away'},({payload})=>{
       if(!payload||payload.from===state.user.id)return;
@@ -777,7 +836,7 @@
         grid.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===id){audio.pause();audio.srcObject=null;audio.remove();}});
         state.sfuSubscribedPublishers?.delete(id);
         state.sfuSubscribePending?.delete(id);
-        updateStreamerOverlays();
+        updateStreamerOverlays();renderLiveIdleState();
       });
     });
     state.channel.on('presence',{event:'sync'},()=>{
@@ -1163,7 +1222,7 @@
     if(endSession&&state.session&&state.role==='host'){await state.db.from('joint_live_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',state.session.id).eq('host_user_id',state.user.id);}
     if(leavingRole==='host')releaseHostTabLock();
     if(state.user&&leavingRole)try{localStorage.removeItem('joint_live_return_'+state.user.id);}catch(_){}
-    state.session=null;state.participant=null;state.role=null;joinInFlight=null;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}state.eventCache=[];state.callRequests=[];renderCallRequests();$('live-host-engagement-stats').hidden=true;$('live-call-panel').classList.remove('viewer-mode');$('live-viewer-count').disabled=true;$('live-video-grid').replaceChildren();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setAwayOverlay(false);$('live-comment-form').hidden=true;$('live-call-panel').hidden=true;setStatus('Live session ended.');loadRecaps();
+    state.session=null;state.participant=null;state.role=null;joinInFlight=null;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}state.eventCache=[];state.giftQueue=[];state.giftDisplayActive=false;state.gifterCards=[];renderGifterStrip();state.callRequests=[];renderCallRequests();$('live-host-engagement-stats').hidden=true;$('live-call-panel').classList.remove('viewer-mode');$('live-viewer-count').disabled=true;$('live-video-grid').replaceChildren();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setAwayOverlay(false);$('live-comment-form').hidden=true;$('live-call-panel').hidden=true;setStatus('Live session ended.');loadRecaps();
   }
   const wrapError=(id,fn)=>async e=>{e.preventDefault();show(id,'Connecting…');try{await fn();}catch(err){console.error(err);show(id,explainLiveError(err,'Live action failed. Please try again.'),true);if(state.localStream&&!state.session){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}if(state.hostTabOwner&&!state.session)releaseHostTabLock();}};
   $('live-host-form').addEventListener('submit',wrapError('host-notice',host));
@@ -1310,9 +1369,24 @@
   }
 
   $('live-reaction-control')?.addEventListener('click',()=>{const row=$('live-reaction-options');if(row)row.hidden=!row.hidden;});
-  $('live-request-call')?.addEventListener('click',async()=>{if(!state.session||state.role!=='viewer'||!state.channel){show('live-engagement-notice','Open a public live before requesting to join.',true);return;}try{const username=state.user?.user_metadata?.username||state.user?.user_metadata?.full_name||state.user?.email?.split('@')[0]||'JOINT member';await state.channel.send({type:'broadcast',event:'live-call-request',payload:{from:state.user.id,username}});show('live-engagement-notice','Call request sent to the host. Please wait for acceptance.');}catch(error){show('live-engagement-notice','Could not send your call request. Try again.',true);}});
+  $('live-request-call')?.addEventListener('click',async()=>{if(!state.session||state.role!=='viewer'||!state.channel){show('live-engagement-notice','Open a public live before requesting to join.',true);return;}try{const username=state.user?.user_metadata?.username||state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member';const profile=await hydrateCommentProfile({from:state.user.id,sender:username,avatar_url:commentAvatarFromProfile(null,state.user)});await state.channel.send({type:'broadcast',event:'live-call-request',payload:{from:state.user.id,username,avatar_url:profile.avatar_url||''}});show('live-engagement-notice','Call request sent to the host. Please wait for acceptance.');}catch(error){show('live-engagement-notice','Could not send your call request. Try again.',true);}});
   $('live-callers-control')?.addEventListener('click',()=>{const panel=$('live-callers-panel');if(panel){panel.hidden=!panel.hidden;renderCallRequests();}});
-  $('live-gifters-control')?.addEventListener('click',()=>{const gifts=(state.eventCache||[]).filter(e=>e.kind==='gift');const summary=gifts.length?gifts.map(e=>(e.sender||'JOINT member')+' — '+(e.gift_name||'Gift')).join(' · '):'No gifts received yet.';show('live-engagement-notice',summary);});
+  function renderGiftersList(){
+    const list=$('live-gifters-list');if(!list)return;list.replaceChildren();
+    const gifts=(state.eventCache||[]).filter(e=>e.kind==='gift').slice().reverse();
+    if(!gifts.length){const empty=document.createElement('p');empty.className='live-gifters-empty';empty.textContent='No gifts received yet.';list.append(empty);return;}
+    gifts.forEach(item=>{
+      const row=document.createElement('div');row.className='live-gifter-history-row';
+      const avatar=makeCommentAvatar({sender:item.sender,avatar_url:item.avatar_url});avatar.classList.add('live-gifter-history-avatar');
+      const copy=document.createElement('span');copy.className='live-gifter-history-copy';
+      const name=document.createElement('strong');name.textContent=item.sender||'JOINT member';
+      const gift=document.createElement('small');gift.textContent=(item.emoji||'🎁')+' '+(item.gift_name||'Gift');
+      copy.append(name,gift);row.append(avatar,copy);list.append(row);
+    });
+  }
+  $('live-gifters-control')?.addEventListener('click',()=>{renderGiftersList();const modal=$('live-gifters-modal');if(modal)modal.hidden=false;});
+  $('close-live-gifters')?.addEventListener('click',()=>{const modal=$('live-gifters-modal');if(modal)modal.hidden=true;});
+  $('live-gifters-modal')?.addEventListener('click',event=>{if(event.target?.id==='live-gifters-modal')event.currentTarget.hidden=true;});
   $('live-comment-control')?.addEventListener('click',()=>{const form=$('live-comment-form');if(!form)return;form.hidden=!form.hidden;if(!form.hidden)$('live-comment-input')?.focus();});
   $('live-comment-form')?.addEventListener('submit',async ev=>{
     ev.preventDefault();const input=$('live-comment-input'),text=(input?.value||'').trim();
@@ -1320,6 +1394,7 @@
     const sender=state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member';
     const payload=await hydrateCommentProfile({text:text.slice(0,300),sender,from:state.user.id});
     appendComment(payload);
+    appendActivity({...payload,kind:'comment'});
     try{await state.channel.send({type:'broadcast',event:'live-comment',payload});if(input)input.value='';$('live-comment-form').hidden=true;}catch(err){show('live-engagement-notice','Comment could not be sent. Please try again.',true);}
   });
   $('live-share-control')?.addEventListener('click',async()=>{
