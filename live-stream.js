@@ -322,6 +322,42 @@
       copy.append(name,gift);card.append(avatar,copy);strip.append(card);
     });
   }
+  function appendStageActivity(item){
+    const stage=$('live-stage-activity-overlay');
+    if(!stage)return;
+    const row=document.createElement('div');
+    row.className='joint-live-stage-activity';
+    row.setAttribute('role','listitem');
+    const emoji=document.createElement('span');emoji.className='joint-live-stage-emoji';
+    const copy=document.createElement('span');copy.className='joint-live-stage-copy';
+    const avatar=makeCommentAvatar(item);
+    if(item.kind==='comment'){
+      emoji.textContent='💬';
+      const name=document.createElement('strong');name.className='joint-live-stage-name';
+      name.textContent=(item.sender||'JOINT member')+': ';
+      const message=document.createElement('span');message.textContent=String(item.text||'').slice(0,300);
+      copy.append(name,message);
+    }else{
+      emoji.textContent=item.reaction||item.emoji||'✨';
+      const name=document.createElement('strong');name.className='joint-live-stage-name';
+      name.textContent=item.sender||'A JOINT member';
+      const message=document.createElement('span');message.textContent=' reacted';
+      copy.append(name,message);
+    }
+    row.append(emoji,avatar,copy);stage.append(row);
+    const duration=7500,now=Date.now();
+    let nextAt=Number(stage.dataset.nextFlowAt||0);
+    if(!Number.isFinite(nextAt)||nextAt<now)nextAt=now;
+    const delay=Math.max(0,nextAt-now);
+    const travel=Math.max(0,stage.clientHeight-row.offsetHeight);
+    const interval=Math.max(850,Math.min(1700,Math.round((row.offsetHeight+18)*duration/Math.max(1,stage.clientHeight)+180)));
+    stage.dataset.nextFlowAt=String(now+delay+interval);
+    row.style.setProperty('--stage-travel',travel+'px');
+    row.style.animationDelay=delay+'ms';row.style.animationDuration=duration+'ms';
+    const finish=()=>{if(row.isConnected)row.remove();};
+    row.addEventListener('animationend',finish,{once:true});
+    window.setTimeout(finish,delay+duration+500);
+  }
   function appendActivity(item, animate=true){
     const feed=$('live-activity-feed');if(!feed)return;
     if(item?.id&&state.eventCache.some(e=>e.id===item.id))return;
@@ -334,42 +370,7 @@
       enqueueGiftShowcase(normalized);
       state.giftAnimationUntil=Date.now()+5200;
     }else{
-      if(feed.dataset.empty==='true')feed.querySelectorAll('.joint-live-idle').forEach(node=>node.remove());
-      feed.dataset.empty='false';
-      const row=document.createElement('div');
-      row.className='live-feed-item joint-live-activity-item';
-      row.setAttribute('role','listitem');
-      const emoji=document.createElement('span');emoji.className='live-feed-emoji';
-      const text=document.createElement('span');text.className='live-feed-copy';
-      if(normalized.kind==='comment'){
-        emoji.textContent='💬';
-        text.textContent=(normalized.sender||'JOINT member')+': '+String(normalized.text||'').slice(0,300);
-      }else{
-        emoji.textContent=normalized.reaction||normalized.emoji||'✨';
-        text.textContent=(normalized.sender||'A JOINT member')+' reacted '+(normalized.reaction||normalized.emoji||'✨');
-      }
-      const avatar=makeCommentAvatar(normalized);
-      row.append(emoji,avatar,text);
-      const duration=8500,interval=1650,now=Date.now();
-      let nextAt=Number(feed.dataset.nextFlowAt||0);
-      if(!Number.isFinite(nextAt)||nextAt<now)nextAt=now;
-      const startAt=Math.max(now,nextAt);
-      const delay=Math.max(0,startAt-now);
-      feed.dataset.nextFlowAt=String(startAt+interval);
-      row.style.animationDelay=animate?delay+'ms':'0ms';
-      row.style.animationDuration=animate?duration+'ms':'1ms';
-      feed.append(row);
-      const finish=()=>{
-        if(row.isConnected)row.remove();
-        if(!feed.querySelector('.joint-live-activity-item')){
-          feed.dataset.empty='true';feed.dataset.nextFlowAt='0';
-          renderLiveIdleState();
-        }
-      };
-      row.addEventListener('animationend',event=>{
-        if(event.animationName==='jointLiveActivityConveyorV2')finish();
-      });
-      window.setTimeout(finish,delay+duration+500);
+      appendStageActivity(normalized);
     }
     if(normalized.kind==='gift'&&(normalized.recipient_user_id===state.user?.id||(!normalized.recipient_user_id&&state.user?.id===state.session?.host_user_id))){state.giftCount++;state.giftDiamondTotal+=Number(normalized.diamond_value||0);}
     else if(normalized.kind==='reaction')state.reactionCount++;
