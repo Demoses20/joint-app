@@ -215,11 +215,13 @@
   }
   function appendActivity(item, animate=true){
     const feed=$('live-activity-feed'); if(!feed)return;
-    if(feed.children.length===1 && feed.textContent.includes('Live activity will appear here'))feed.replaceChildren();
+    if(feed.dataset.empty==='true')feed.replaceChildren();
+    feed.dataset.empty='false';
     const row=document.createElement('div');
-    row.className='live-feed-item'+(item.kind==='gift'?' gift live-feed-gift-animation':'');
+    row.className='live-feed-item joint-live-activity-item'+(item.kind==='gift'?' gift live-feed-gift-animation':'');
+    row.setAttribute('role','listitem');
     const emoji=document.createElement('span');emoji.className='live-feed-emoji';
-    const text=document.createElement('span');
+    const text=document.createElement('span');text.className='live-feed-copy';
     if(item.kind==='gift'){
       emoji.textContent=item.emoji||'🎁';
       text.textContent=(item.sender||'A JOINT member')+' sent '+(item.gift_name||'a gift')+(item.diamond_value?' · '+Number(item.diamond_value).toLocaleString()+' Diamonds':'');
@@ -230,20 +232,18 @@
       emoji.textContent=item.reaction||item.emoji||'✨';
       text.textContent=(item.sender||'A JOINT member')+' reacted '+(item.reaction||item.emoji||'✨');
     }
-    row.append(emoji,text);feed.prepend(row);
-    // The activity area is a live display, not a history inbox: retain only the newest three events.
-    while(feed.children.length>3)feed.lastElementChild.remove();
-    if(item.kind==='gift'){
-      state.giftAnimationUntil=Date.now()+5200;
-      const old=feed.querySelector('.live-feed-gift-overlay');if(old)old.remove();
-      const overlay=document.createElement('div');overlay.className='live-feed-gift-overlay';overlay.setAttribute('aria-live','polite');
-      const icon=document.createElement('span');icon.className='live-gift-overlay-icon';icon.textContent=item.emoji||'🎁';
-      const copy=document.createElement('span');copy.className='live-gift-overlay-copy';
-      const title=document.createElement('strong');title.textContent=(item.sender||'JOINT member')+' sent '+(item.gift_name||'a gift');
-      const value=document.createElement('small');value.textContent=Number(item.diamond_value||0).toLocaleString()+' Diamonds';
-      copy.append(title,value);overlay.append(icon,copy);feed.append(overlay);
-      setTimeout(()=>{if(overlay.isConnected)overlay.remove();},5200);
+    const avatar=makeCommentAvatar(item);
+    row.append(emoji,avatar,text);
+    // New activity enters at the top; older rows naturally travel down and expire at the bottom.
+    feed.prepend(row);
+    while(feed.querySelectorAll('.joint-live-activity-item').length>5){
+      const rows=feed.querySelectorAll('.joint-live-activity-item');rows[rows.length-1].remove();
     }
+    if(animate){
+      row.classList.add('joint-live-activity-flow');
+      window.setTimeout(()=>{if(row.isConnected)row.remove();},8200);
+    }
+    if(item.kind==='gift')state.giftAnimationUntil=Date.now()+5200;
     if(item.kind==='gift'&&(item.recipient_user_id===state.user?.id||(!item.recipient_user_id&&state.user?.id===state.session?.host_user_id))){state.giftCount++;state.giftDiamondTotal+=Number(item.diamond_value||0);}else if(item.kind==='reaction')state.reactionCount++;
     if(item.id){if(!state.eventCache.some(e=>e.id===item.id))state.eventCache.push(item);}
     else state.eventCache.push({...item,_liveLocalKey:[item.kind,item.user_id,item.recipient_user_id,item.gift_name,item.diamond_value,Date.now()].join(':')});
@@ -262,7 +262,7 @@
       const {data:saved,error}=await state.db.from('joint_live_events').insert(payload).select('id,kind,reaction,gift_name,gift_emoji,diamond_value,recipient_user_id,created_at').single();
       if(error)throw new Error('Could not save live activity. '+error.message);data=saved;
     }
-    const event={...(data||{}),kind:item.kind,emoji:item.emoji||data?.gift_emoji||item.reaction,sender:profileName,user_id:state.user.id};
+    const event={...(data||{}),kind:item.kind,emoji:item.emoji||data?.gift_emoji||item.reaction,sender:profileName,user_id:state.user.id,avatar_url:commentAvatarFromProfile(null,state.user)};
     appendActivity(event);
     if(state.channel)await state.channel.send({type:'broadcast',event:'live-activity',payload:{...event,from:state.user.id}});
     show('live-engagement-notice',item.kind==='gift'?'Gift recorded in this live session.':'Reaction recorded in this live session.');
@@ -633,8 +633,8 @@
     if(!state.session||!state.db)return;
     try{if(state.channel)await state.db.removeChannel(state.channel);}catch(_){}
     state.channel=state.db.channel('joint-live-engagement-'+state.session.id,{config:{broadcast:{self:false},presence:{key:state.user.id}}});
-    state.channel.on('broadcast',{event:'live-activity'},({payload})=>{if(payload&&payload.from!==state.user.id){appendActivity(payload);}});
-    state.channel.on('broadcast',{event:'live-comment'},({payload})=>{if(payload&&payload.from!==state.user.id)appendComment(payload);});
+    state.channel.on('broadcast',{event:'live-activity'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile(payload);appendActivity(enriched);}});
+    state.channel.on('broadcast',{event:'live-comment'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile({...payload,kind:'comment'});appendActivity(enriched);}});
     state.channel.on('broadcast',{event:'live-call-request'},({payload})=>{if(state.role!=='host'||!payload?.from||payload.from===state.user.id)return;const request={user_id:payload.from,username:payload.username||'JOINT member',avatar_url:payload.avatar_url||''};if(!state.callRequests.some(x=>x.user_id===request.user_id))state.callRequests.push(request);renderCallRequests();});
     state.channel.on('broadcast',{event:'live-call-accepted'},async({payload})=>{if(!payload||payload.to!==state.user.id||state.role!=='viewer')return;const sessionId=state.session?.id;if(!sessionId)return;try{await cleanup(false);state.targetSessionId=sessionId;await join('guest');show('live-engagement-notice','The host accepted your call. You are joining the live screen.');}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not join the live screen.'),true);}});
     state.channel.on('broadcast',{event:'live-guest-removed'},({payload})=>{
@@ -782,14 +782,8 @@
     return avatar;
   }
   function appendComment(item){
-    const feed=$('live-activity-feed');if(!feed)return;
-    if(feed.children.length===1&&feed.textContent.includes('Live activity will appear here'))feed.replaceChildren();
-    const row=document.createElement('div');row.className='live-feed-item';
-    const icon=document.createElement('span');icon.className='live-feed-emoji';icon.textContent='💬';
-    const avatar=makeCommentAvatar(item);
-    const body=document.createElement('span');body.textContent=(item.sender||'JOINT member')+': '+String(item.text||'').slice(0,300);
-    row.append(icon,avatar,body);feed.prepend(row);
-    while(feed.children.length>3){const oldest=[...feed.children].reverse().find(node=>!node.classList.contains('live-feed-gift-overlay'));if(!oldest)break;oldest.remove();}
+    const enriched={...item,kind:'comment'};
+    appendActivity(enriched);
   }
 
 
@@ -1316,7 +1310,7 @@
         if(!payment.data||payment.data.ok!==true)throw new Error(payment.data?.message||payment.data?.error||'Gift payment was not confirmed.');
         completed.push(target);
         // The SQL RPC has already written the gift event. Broadcast only; never insert it a second time.
-        const event={kind:'gift',gift_name:gift.name,emoji:gift.emoji,diamond_value:target.amount,recipient_user_id:target.id,user_id:state.user.id,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member'};
+        const event={kind:'gift',gift_name:gift.name,emoji:gift.emoji,diamond_value:target.amount,recipient_user_id:target.id,user_id:state.user.id,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user)};
         appendActivity(event);
         if(state.channel)await state.channel.send({type:'broadcast',event:'live-activity',payload:{...event,from:state.user.id}});
       }
