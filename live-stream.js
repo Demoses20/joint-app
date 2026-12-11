@@ -666,7 +666,13 @@
     const streamKey=stream.id || event.track.id;
     // Track IDs and MediaStream IDs change after reconnects. The publisher's
     // JOINT user ID is the stable identity, so it takes precedence for dedupe.
-    let tile=[...grid.querySelectorAll('.live-video-tile.remote')].find(node=>(ownerId&&node.dataset.userId===ownerId)||node.dataset.trackId===event.track.id||node.dataset.streamKey===streamKey);
+    // A Cloudflare MediaStream ID is not guaranteed to be unique per publisher.
+    // Never merge two publishers' video tiles by streamKey: host and guest must
+    // remain separate tiles for viewers. Prefer stable publisher identity, then
+    // the individual track ID for reconnect/deduplication.
+    let tile=[...grid.querySelectorAll('.live-video-tile.remote')].find(node=>
+      (ownerId&&node.dataset.userId===ownerId)||node.dataset.trackId===event.track.id
+    );
     if(!tile){
       tile=document.createElement('div');tile.className='live-video-tile remote';
       const v=document.createElement('video');v.autoplay=true;v.playsInline=true;v.controls=false;v.muted=false;
