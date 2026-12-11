@@ -329,9 +329,9 @@
     row.className='joint-live-activity-item';
     row.setAttribute('role','listitem');
     const emoji=document.createElement('span');
-    emoji.className='joint-live-stage-emoji';
+    emoji.className='joint-live-stage-emoji live-feed-emoji';
     const copy=document.createElement('span');
-    copy.className='joint-live-stage-copy';
+    copy.className='joint-live-stage-copy live-feed-copy';
     const avatar=makeCommentAvatar(item);
     if(item.kind==='comment'){
       emoji.textContent='💬';
@@ -1412,7 +1412,6 @@
     if(!text)return;if(!state.session||!state.channel){show('live-engagement-notice','Join a live session before commenting.',true);return;}
     const sender=state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member';
     const payload=await hydrateCommentProfile({text:text.slice(0,300),sender,from:state.user.id});
-    appendComment(payload);
     appendActivity({...payload,kind:'comment'});
     try{await state.channel.send({type:'broadcast',event:'live-comment',payload});if(input)input.value='';$('live-comment-form').hidden=true;}catch(err){show('live-engagement-notice','Comment could not be sent. Please try again.',true);}
   });
