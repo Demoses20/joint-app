@@ -213,6 +213,76 @@
     if(/dragon|phoenix|royal|throne/.test(n))return 'legendary';
     return 'cosmic';
   }
+  function liveParticipantBadge(ownerId, isLocal=false, fallbackLabel=''){
+    if(isLocal)return state.role==='guest'?'GUEST':'HOST';
+    const hostId=String(state.session?.host_user_id||'');
+    if(ownerId&&hostId)return String(ownerId)===hostId?'HOST':'GUEST';
+    if(state.role==='guest')return 'HOST';
+    if(state.role==='host')return 'GUEST';
+    return /partner|guest/i.test(String(fallbackLabel))?'GUEST':'HOST';
+  }
+  function liveProfileName(profile, fallback){
+    const meta=profile?.user_metadata||{};
+    const value=profile?.display_name||profile?.full_name||profile?.username||profile?.name||
+      meta.full_name||meta.name||meta.username||profile?.email?.split('@')[0]||fallback;
+    return String(value||fallback||'JOINT member').trim();
+  }
+  async function resolveLiveIdentity(userId, role){
+    const fallback=role==='host'?'JOINT Host':'JOINT Guest';
+    if(!userId)return {id:'',role,name:fallback,avatar_url:''};
+    let profile=String(userId)===String(state.user?.id)?state.user:null;
+    if(!profile&&state.db){
+      try{
+        const {data,error}=await state.db.from('joint_profiles').select('*').eq('id',userId).maybeSingle();
+        if(!error&&data)profile=data;
+      }catch(error){console.debug('Live idle identity profile unavailable',error);}
+    }
+    return {
+      id:userId,role,
+      name:liveProfileName(profile,fallback),
+      avatar_url:commentAvatarFromProfile(profile,profile?.id===state.user?.id?profile:null)
+    };
+  }
+  async function renderLiveIdleState(){
+    const feed=$('live-activity-feed');
+    if(!feed||feed.querySelector('.joint-live-activity-item'))return;
+    let idle=feed.querySelector('.joint-live-idle');
+    if(!idle){idle=document.createElement('div');idle.className='joint-live-idle';idle.setAttribute('aria-label','Live participants are live now');feed.append(idle);}
+    feed.dataset.empty='true';
+    if(idle.dataset.loading==='true')return;
+    idle.dataset.loading='true';
+    const hostId=String(state.session?.host_user_id||'');
+    const tileIds=[...($('live-video-grid')?.querySelectorAll('.live-video-tile')||[])]
+      .map(tile=>String(tile.dataset.userId||'')).filter(Boolean);
+    let guestId=tileIds.find(id=>id!==hostId)||'';
+    if(!guestId&&state.role==='guest'&&String(state.user?.id||'')!==hostId)guestId=String(state.user?.id||'');
+    const identities=[];
+    if(hostId)identities.push(await resolveLiveIdentity(hostId,'host'));
+    else if(state.role==='host'&&state.user?.id)identities.push(await resolveLiveIdentity(state.user.id,'host'));
+    const refreshedTileIds=[...($('live-video-grid')?.querySelectorAll('.live-video-tile')||[])]
+      .map(tile=>String(tile.dataset.userId||'')).filter(Boolean);
+    guestId=refreshedTileIds.find(id=>id!==hostId)||guestId;
+    if(!guestId&&state.role==='guest'&&String(state.user?.id||'')!==hostId)guestId=String(state.user?.id||'');
+    if(guestId)identities.push(await resolveLiveIdentity(guestId,'guest'));
+    if(!identities.length&&state.user?.id&&state.role!=='viewer'){
+      identities.push(await resolveLiveIdentity(state.user.id,state.role==='guest'?'guest':'host'));
+    }
+    if(!idle.isConnected||feed.querySelector('.joint-live-activity-item'))return;
+    idle.replaceChildren();
+    for(const person of identities){
+      const row=document.createElement('div');row.className='joint-live-idle-person';
+      const avatar=makeCommentAvatar({sender:person.name,avatar_url:person.avatar_url});
+      avatar.classList.add('joint-live-idle-avatar');
+      const copy=document.createElement('span');copy.className='joint-live-idle-copy';
+      const name=document.createElement('strong');name.textContent=person.name+' is live now';
+      const roleLabel=document.createElement('small');roleLabel.textContent=person.role;
+      copy.append(name,roleLabel);row.append(avatar,copy);idle.append(row);
+    }
+    if(!identities.length){
+      const text=document.createElement('strong');text.textContent='JOINT Live is now streaming';idle.append(text);
+    }
+    idle.dataset.loading='false';
+  }
   function appendActivity(item, animate=true){
     const feed=$('live-activity-feed'); if(!feed)return;
     if(feed.dataset.empty==='true')feed.replaceChildren();
@@ -234,15 +304,32 @@
     }
     const avatar=makeCommentAvatar(item);
     row.append(emoji,avatar,text);
-    // Each event travels independently from the top to the bottom of the mirror.
+
+    // Every event receives its own start slot. Existing rows are never evicted
+    // when a new event arrives; they finish the full top-to-bottom journey.
+    const duration=9000, interval=1100, now=Date.now();
+    const active=feed.querySelectorAll('.joint-live-activity-item').length;
+    let nextAt=Number(feed.dataset.nextFlowAt||0);
+    if(!active||!Number.isFinite(nextAt)||nextAt<now)nextAt=now;
+    const startAt=Math.max(now,nextAt);
+    const delay=Math.max(0,startAt-now);
+    feed.dataset.nextFlowAt=String(startAt+interval);
+    row.style.animationDelay=animate?delay+'ms':'0ms';
+    row.style.animationDuration=animate?duration+'ms':'1ms';
     feed.append(row);
-    while(feed.querySelectorAll('.joint-live-activity-item').length>5){
-      const oldest=feed.querySelector('.joint-live-activity-item');if(oldest)oldest.remove();
-    }
-    if(animate){
-      row.classList.add('joint-live-activity-flow');
-      window.setTimeout(()=>{if(row.isConnected)row.remove();},8200);
-    }
+
+    const finish=()=>{
+      if(row.isConnected)row.remove();
+      if(!feed.querySelector('.joint-live-activity-item')){
+        feed.dataset.empty='true';feed.dataset.nextFlowAt='0';
+        renderLiveIdleState();
+      }
+    };
+    row.addEventListener('animationend',event=>{
+      if(event.animationName==='jointLiveMirrorConveyor')finish();
+    });
+    window.setTimeout(finish,delay+duration+450);
+
     if(item.kind==='gift')state.giftAnimationUntil=Date.now()+5200;
     if(item.kind==='gift'&&(item.recipient_user_id===state.user?.id||(!item.recipient_user_id&&state.user?.id===state.session?.host_user_id))){state.giftCount++;state.giftDiamondTotal+=Number(item.diamond_value||0);}else if(item.kind==='reaction')state.reactionCount++;
     if(item.id){if(!state.eventCache.some(e=>e.id===item.id))state.eventCache.push(item);}
@@ -292,8 +379,8 @@
   function addVideo(id,label,stream,muted=false){
     const wrap=document.createElement('div'); wrap.className='live-video-tile'+(label==='You'?' local':'');if(label==='You'&&state.user)wrap.dataset.userId=state.user.id;
     const video=document.createElement('video'); video.autoplay=true; video.playsInline=true; video.muted=muted; video.srcObject=stream;
-    const tag=document.createElement('span'); tag.className='live-video-label'; tag.textContent=label;
-    wrap.append(video,tag); $(id).appendChild(wrap); return video;
+    const tag=document.createElement('span'); tag.className='live-video-label joint-live-role-label'; tag.textContent=liveParticipantBadge(state.user?.id,true,label);
+    wrap.append(video,tag); $(id).appendChild(wrap); renderLiveIdleState(); return video;
   }
   async function startMediaOnce(options={}){
     if(!navigator.mediaDevices?.getUserMedia) throw new Error('Camera and microphone access requires HTTPS and a supported browser.');
@@ -508,15 +595,16 @@
     if(!tile){
       tile=document.createElement('div');tile.className='live-video-tile remote';
       const v=document.createElement('video');v.autoplay=true;v.playsInline=true;v.controls=false;v.muted=false;
-      const tag=document.createElement('span');tag.className='live-video-label';tag.textContent=label;
+      const tag=document.createElement('span');tag.className='live-video-label joint-live-role-label';tag.textContent=liveParticipantBadge(ownerId,false,label);
       tile.append(v,tag);grid.append(tile);
     }
     tile.dataset.streamKey=streamKey;tile.dataset.trackId=event.track.id;if(ownerId)tile.dataset.userId=ownerId;
+    const roleTag=tile.querySelector('.live-video-label');if(roleTag){roleTag.classList.add('joint-live-role-label');roleTag.textContent=liveParticipantBadge(ownerId,false,label);}
     const video=tile.querySelector('video');
     if(video.srcObject!==stream)video.srcObject=stream;
     const panel=$('live-call-panel');
     if(state.role==='viewer')panel?.classList.add('viewer-mode');else panel?.classList.remove('viewer-mode');
-    updateStageLayout();updateStreamerOverlays();
+    updateStageLayout();updateStreamerOverlays();renderLiveIdleState();
     video.play().catch(()=>setStatus('Live is connected. Tap the video to start playback if your browser blocks autoplay.'));
   }
   async function createSfuConnection(role){
@@ -633,6 +721,7 @@
     if(!state.session||!state.db)return;
     try{if(state.channel)await state.db.removeChannel(state.channel);}catch(_){}
     state.channel=state.db.channel('joint-live-engagement-'+state.session.id,{config:{broadcast:{self:false},presence:{key:state.user.id}}});
+    renderLiveIdleState();
     state.channel.on('broadcast',{event:'live-activity'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile(payload);appendActivity(enriched);}});
     state.channel.on('broadcast',{event:'live-comment'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile({...payload,kind:'comment'});appendActivity(enriched);}});
     state.channel.on('broadcast',{event:'live-call-request'},({payload})=>{if(state.role!=='host'||!payload?.from||payload.from===state.user.id)return;const request={user_id:payload.from,username:payload.username||'JOINT member',avatar_url:payload.avatar_url||''};if(!state.callRequests.some(x=>x.user_id===request.user_id))state.callRequests.push(request);renderCallRequests();});
