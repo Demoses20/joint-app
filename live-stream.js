@@ -1456,7 +1456,7 @@
   document.getElementById('close-live-gift-checkout')?.addEventListener('click',()=>{giftCheckout.hidden=true;$('live-gift-pin').value='';});
   giftGrid?.addEventListener('click',async event=>{const button=event.target.closest('[data-catalog-gift]');if(!button)return;const gift=liveGiftCatalog.find(x=>x.id===button.dataset.catalogGift);if(!gift)return;const value=Number(gift.diamond_price);if(!Number.isSafeInteger(value)||value<=0){show('live-engagement-notice','This gift has an invalid Diamond price.',true);return;}
     state.selectedGift={id:gift.id,name:gift.gift_name,emoji:'🎁',value,animation_url:giftAsset(gift.animation_path)};
-    $('live-gift-preview').replaceChildren();const img=document.createElement('img');img.src=giftAsset(gift.thumbnail_path);img.alt='';img.style.cssText='width:44px;height:44px;object-fit:cover;border-radius:9px';const label=document.createElement('span');label.textContent=gift.name+' · '+value.toLocaleString()+' Diamonds';$('live-gift-preview').append(img,label);
+    $('live-gift-preview').replaceChildren();const img=document.createElement('img');img.src=giftAsset(gift.thumbnail_path);img.alt='';img.style.cssText='width:44px;height:44px;object-fit:cover;border-radius:9px';const label=document.createElement('span');label.textContent=gift.gift_name+' · '+value.toLocaleString()+' Diamonds';$('live-gift-preview').append(img,label);
     giftSelected.textContent=gift.name+' · '+value.toLocaleString()+' Diamonds. Choose a streamer and enter your wallet PIN.';giftSelected.style.color='';giftConfirm.disabled=false;await loadGiftRecipients();giftModal.hidden=true;giftCheckout.hidden=false;
   });
   const memberAnimationModal=$('live-member-animation-modal');let memberAnimationKind='advertisement';
@@ -1472,23 +1472,48 @@
     if(recipientValue==='both'){const people=giftRecipients.filter(p=>p.id!==state.user?.id);if(people.length<2){giftSelected.textContent='Both streamers are not available to receive this gift.';return;}const firstAmount=Math.ceil(gift.value/2),secondAmount=gift.value-firstAmount;targets=[{...people[0],amount:firstAmount},{...people[1],amount:secondAmount}].filter(p=>p.amount>0);}
     else{const person=giftRecipients.find(p=>p.id===recipientValue);if(!person){giftSelected.textContent='Please choose a valid streamer.';return;}if(person.id===state.user?.id){giftSelected.textContent='You cannot send a gift to yourself.';return;}targets=[{...person,amount:gift.value}];}
     giftConfirm.disabled=true;giftSelected.textContent='Verifying your PIN and processing gift securely…';let completed=[];
-    try{for(const target of targets){const payment=gift.member_animation?await state.db.rpc('joint_live_send_paid_animation',{p_session_id:state.session.id,p_kind:memberAnimationKind,p_display_name:$('live-member-animation-name').value.trim(),p_duration_seconds:Math.ceil(gift.duration),p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()}):await state.db.rpc('joint_live_send_catalog_gift',{p_session_id:state.session.id,p_gift_id:gift.id,p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()});if(payment.error)throw new Error(payment.error.message||'Secure gift payment is not configured.');if(!payment.data||payment.data.ok!==true)throw new Error(payment.data?.message||payment.data?.error||'Gift payment was not confirmed.');completed.push(target);const event={kind:'gift',gift_name:gift.name,emoji:'🎁',animation_url:gift.animation_url,diamond_value:target.amount,recipient_user_id:target.id,user_id:state.user.id,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user)};appendActivity(event);if(state.channel)await state.channel.send({type:'broadcast',event:'live-activity',payload:{...event,from:state.user.id}});}
-      const playback={animation_url:gift.animation_url,duration:gift.duration||30,gift_name:gift.name,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user),recipient_user_id:target.id,from:state.user.id};playLivePaidAnimation(playback);if(state.channel)await state.channel.send({type:'broadcast',event:'live-paid-animation',payload:playback});
+    try{
+      for(const target of targets){
+        const payment=gift.member_animation
+          ?await state.db.rpc('joint_live_send_paid_animation',{p_session_id:state.session.id,p_kind:memberAnimationKind,p_display_name:$('live-member-animation-name').value.trim(),p_duration_seconds:Math.ceil(gift.duration),p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()})
+          :await state.db.rpc('joint_live_send_catalog_gift',{p_session_id:state.session.id,p_gift_id:gift.id,p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()});
+        if(payment.error)throw new Error(payment.error.message||'Secure gift payment is not configured.');
+        if(!payment.data||payment.data.ok!==true)throw new Error(payment.data?.message||payment.data?.error||'Gift payment was not confirmed.');
+        // From this point the wallet transaction is confirmed. UI/broadcast errors
+        // must never be reported as a failed or partly completed payment.
+        completed.push(target);
+        const event={kind:'gift',gift_name:gift.name,emoji:'🎁',animation_url:gift.animation_url,diamond_value:target.amount,recipient_user_id:target.id,user_id:state.user.id,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user)};
+        try{appendActivity(event);}catch(uiError){console.warn('Gift activity display failed after confirmed payment:',uiError);}
+        if(state.channel){try{await state.channel.send({type:'broadcast',event:'live-activity',payload:{...event,from:state.user.id}});}catch(broadcastError){console.warn('Gift activity broadcast failed after confirmed payment:',broadcastError);}}
+      }
+      // Use a recipient from the actual target list; `target` is block-scoped
+      // inside the loop and must not be referenced here.
+      const playback={animation_url:gift.animation_url,duration:gift.duration||30,gift_name:gift.name,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user),recipient_user_id:targets[0]?.id||'',from:state.user.id};
+      try{playLivePaidAnimation(playback);}catch(displayError){console.warn('Paid gift animation display failed after confirmed payment:',displayError);}
+      if(state.channel){try{await state.channel.send({type:'broadcast',event:'live-paid-animation',payload:playback});}catch(broadcastError){console.warn('Paid gift animation broadcast failed after confirmed payment:',broadcastError);}}
       if(gift.temporary_path){const path=gift.temporary_path;setTimeout(()=>{state.db.storage.from('joint-live-temporary').remove([path]).catch(()=>{});},Math.ceil((gift.duration||30)*1000)+5000);}
-      giftSelected.textContent='Gift sent successfully to '+(recipientValue==='both'?'both streamers':targets[0].label)+'.';giftSelected.style.color='#287447';setTimeout(()=>{giftCheckout.hidden=true;giftModal.hidden=true;giftForm.reset();state.selectedGift=null;giftSelected.textContent='Select a gift above.';giftSelected.style.color='';},650);
-    }catch(err){const prefix=completed.length?'Gift was only partly sent. Check the live totals before retrying. ':'Gift not sent: ';giftSelected.textContent=prefix+err.message;giftSelected.style.color='#a52834';}finally{giftConfirm.disabled=!state.selectedGift;}
+      giftSelected.textContent='Gift sent successfully to '+(recipientValue==='both'?'both streamers':targets[0].label)+'.';giftSelected.style.color='#287447';
+      setTimeout(()=>{giftCheckout.hidden=true;giftModal.hidden=true;giftForm.reset();state.selectedGift=null;giftSelected.textContent='Select a gift above.';giftSelected.style.color='';},650);
+    }catch(err){
+      const prefix=completed.length?'The gift payment was only partly completed. Do not retry until you check your Diamond Wallet history. ':'Gift not sent: ';
+      giftSelected.textContent=prefix+err.message;giftSelected.style.color='#a52834';
+    }finally{giftConfirm.disabled=!state.selectedGift;}
   });
   function playLivePaidAnimation(payload){
     const feed=$('live-activity-feed'),grid=$('live-video-grid');
-    if(!feed||!grid||!payload?.animation_url)return;
-    // The animation belongs in the dedicated display directly below the live video,
-    // not inside the participant grid (which can resize/reflow as guests join).
+    const display=$('live-call-panel')?.querySelector('.live-bottom-activity')||feed;
+    if(!display||!grid||!payload?.animation_url)return;
+    // The video fills the complete activity display directly underneath the
+    // streamer video. The feed remains mounted underneath and resumes afterwards.
     let stage=$('joint-paid-animation-stage');
     if(!stage){
       stage=document.createElement('div');stage.id='joint-paid-animation-stage';
-      stage.style.cssText='position:absolute;inset:0;z-index:8;width:100%;height:100%;display:block;overflow:hidden;pointer-events:none;background:#080510';
-      feed.style.position='relative';feed.append(stage);
-    }
+      stage.dataset.previousHeight=display.style.height||'';
+      stage.dataset.previousMinHeight=display.style.minHeight||'';
+      stage.dataset.previousPosition=display.style.position||'';
+      stage.style.cssText='position:absolute;inset:0;z-index:30;width:100%;height:100%;display:block;overflow:hidden;pointer-events:none;background:#080510;box-sizing:border-box';
+      display.style.position='relative';display.style.height='180px';display.style.minHeight='180px';display.append(stage);
+    }else if(stage.parentElement!==display){display.append(stage);}
     if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}
     stage.replaceChildren();
     grid.querySelectorAll('.joint-paid-gifter-badge').forEach(node=>node.remove());
@@ -1511,7 +1536,7 @@
       caption.style.cssText='display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';badge.append(caption);tile.append(badge);
     }
     const duration=Math.max(5,Math.min(30,Number(payload.duration)||30));
-    const finish=()=>{video.pause();stage.replaceChildren();badge?.remove();if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}};
+    const finish=()=>{video.pause();stage.replaceChildren();badge?.remove();display.style.height=stage.dataset.previousHeight||'';display.style.minHeight=stage.dataset.previousMinHeight||'';display.style.position=stage.dataset.previousPosition||'';stage.remove();if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}};
     video.addEventListener('ended',finish,{once:true});
     video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});
     state.paidAnimationTimer=setTimeout(finish,duration*1000);
