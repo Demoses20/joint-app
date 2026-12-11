@@ -1488,7 +1488,7 @@
       }
       // Use a recipient from the actual target list; `target` is block-scoped
       // inside the loop and must not be referenced here.
-      const playback={animation_url:gift.animation_url,duration:gift.duration||30,gift_name:gift.name,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user),recipient_user_id:targets[0]?.id||'',from:state.user.id};
+      const playback={animation_url:gift.animation_url,duration:gift.duration||30,gift_name:gift.name,sender:state.user?.user_metadata?.username||state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user),recipient_user_id:targets[0]?.id||'',from:state.user.id,gifter_user_id:state.user.id};
       try{playLivePaidAnimation(playback);}catch(displayError){console.warn('Paid gift animation display failed after confirmed payment:',displayError);}
       if(state.channel){try{await state.channel.send({type:'broadcast',event:'live-paid-animation',payload:playback});}catch(broadcastError){console.warn('Paid gift animation broadcast failed after confirmed payment:',broadcastError);}}
       if(gift.temporary_path){const path=gift.temporary_path;setTimeout(()=>{state.db.storage.from('joint-live-temporary').remove([path]).catch(()=>{});},Math.ceil((gift.duration||30)*1000)+5000);}
@@ -1499,20 +1499,20 @@
       giftSelected.textContent=prefix+err.message;giftSelected.style.color='#a52834';
     }finally{giftConfirm.disabled=!state.selectedGift;}
   });
-  function playLivePaidAnimation(payload){
+  async function playLivePaidAnimation(payload){
     const feed=$('live-activity-feed'),grid=$('live-video-grid');
     const display=$('live-call-panel')?.querySelector('.live-bottom-activity')||feed;
     if(!display||!grid||!payload?.animation_url)return;
-    // The video fills the complete activity display directly underneath the
-    // streamer video. The feed remains mounted underneath and resumes afterwards.
+    // The animation occupies the full available width below the live video.
+    // "cover" removes side bars; slight cropping is preferable to black gutters.
     let stage=$('joint-paid-animation-stage');
     if(!stage){
       stage=document.createElement('div');stage.id='joint-paid-animation-stage';
       stage.dataset.previousHeight=display.style.height||'';
       stage.dataset.previousMinHeight=display.style.minHeight||'';
       stage.dataset.previousPosition=display.style.position||'';
-      stage.style.cssText='position:absolute;inset:0;z-index:30;width:100%;height:100%;display:block;overflow:hidden;pointer-events:none;background:#080510;box-sizing:border-box';
-      display.style.position='relative';display.style.height='180px';display.style.minHeight='180px';display.append(stage);
+      stage.style.cssText='position:relative;z-index:30;width:100%;height:clamp(180px,56vw,420px);min-height:180px;display:block;overflow:hidden;pointer-events:none;background:transparent;box-sizing:border-box;margin:0;padding:0';
+      display.style.position='relative';display.append(stage);
     }else if(stage.parentElement!==display){display.append(stage);}
     if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}
     stage.replaceChildren();
@@ -1520,23 +1520,33 @@
     const video=document.createElement('video');video.src=payload.animation_url;video.autoplay=true;video.playsInline=true;
     video.muted=false;video.volume=.5;video.controls=false;video.preload='auto';
     video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
-    video.style.cssText='display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;background:#080510';
+    video.style.cssText='display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;background:transparent';
     stage.append(video);
 
-    // Show the real gifter identity on the recipient's video tile beside HOST/GUEST.
+    // Resolve the sender's actual profile photo on every receiving device.
+    const gifterId=payload.gifter_user_id||payload.from||payload.user_id||'';
+    let identity={...payload};
+    if(!identity.avatar_url&&gifterId){
+      try{identity=await hydrateCommentProfile({...identity,from:gifterId});}catch(error){console.warn('Could not resolve gifter profile photo:',error);}
+    }
     const targetId=payload.recipient_user_id||payload.to_user_id||'';
     const tile=(targetId&&[...grid.querySelectorAll('.live-video-tile')].find(node=>node.dataset.userId===targetId))
       ||grid.querySelector('.live-video-tile');
     let badge=null;
     if(tile){
       badge=document.createElement('div');badge.className='joint-paid-gifter-badge';
-      badge.style.cssText='position:absolute;left:68px;bottom:8px;z-index:25;display:flex;align-items:center;gap:6px;max-width:calc(100% - 78px);min-width:0;padding:4px 9px 4px 5px;border-radius:999px;background:rgba(91,42,157,.94);color:#fff;font:800 11px/1.15 system-ui,sans-serif;box-shadow:0 2px 9px #0005;pointer-events:none;box-sizing:border-box';
-      if(payload.avatar_url){const avatar=document.createElement('img');avatar.src=payload.avatar_url;avatar.alt='';avatar.style.cssText='display:block;width:25px;height:25px;min-width:25px;border-radius:50%;object-fit:cover';badge.append(avatar);}
-      const caption=document.createElement('span');caption.textContent=(payload.sender||'JOINT member')+' · '+(payload.gift_name||'Gift');
-      caption.style.cssText='display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';badge.append(caption);tile.append(badge);
+      badge.style.cssText='position:absolute;left:68px;bottom:8px;z-index:25;display:flex;align-items:center;gap:7px;max-width:calc(100% - 78px);min-width:0;padding:3px 8px 3px 4px;border-radius:999px;background:rgba(20,12,30,.22);border:1px solid rgba(255,255,255,.48);color:#fff;font:900 13px/1.2 system-ui,sans-serif;text-shadow:0 1px 4px #000,0 0 2px #000;box-shadow:0 1px 7px #0003;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);pointer-events:none;box-sizing:border-box';
+      const avatar=document.createElement('img');avatar.alt='';avatar.style.cssText='display:block;width:29px;height:29px;min-width:29px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 4px #0008';
+      const fallback=()=>{const initial=String(identity.sender||identity.username||'J').trim().charAt(0).toUpperCase()||'J';const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#7541b8"/><text x="20" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#fff">'+initial.replace(/[<>&"']/g,'')+'</text></svg>';avatar.src='data:image/svg+xml,'+encodeURIComponent(svg);};
+      avatar.onerror=fallback;
+      const avatarUrl=String(identity.avatar_url||'').trim();
+      if(avatarUrl&&(/^https:\/\//i.test(avatarUrl)||avatarUrl.startsWith('/')))avatar.src=avatarUrl;else fallback();
+      const caption=document.createElement('span');caption.textContent=(identity.username||identity.sender||'JOINT member')+' · '+(payload.gift_name||'Gift');
+      caption.style.cssText='display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;letter-spacing:.1px';
+      badge.append(avatar,caption);tile.append(badge);
     }
     const duration=Math.max(5,Math.min(30,Number(payload.duration)||30));
-    const finish=()=>{video.pause();stage.replaceChildren();badge?.remove();display.style.height=stage.dataset.previousHeight||'';display.style.minHeight=stage.dataset.previousMinHeight||'';display.style.position=stage.dataset.previousPosition||'';stage.remove();if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}};
+    const finish=()=>{video.pause();video.removeAttribute('src');video.load();stage.replaceChildren();badge?.remove();stage.remove();display.style.height=stage.dataset.previousHeight||'';display.style.minHeight=stage.dataset.previousMinHeight||'';display.style.position=stage.dataset.previousPosition||'';if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}};
     video.addEventListener('ended',finish,{once:true});
     video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});
     state.paidAnimationTimer=setTimeout(finish,duration*1000);
