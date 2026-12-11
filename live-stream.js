@@ -1511,8 +1511,13 @@
       stage.dataset.previousHeight=display.style.height||'';
       stage.dataset.previousMinHeight=display.style.minHeight||'';
       stage.dataset.previousPosition=display.style.position||'';
-      stage.style.cssText='position:relative;z-index:30;width:100%;height:clamp(180px,56vw,420px);min-height:180px;display:block;overflow:hidden;pointer-events:none;background:transparent;box-sizing:border-box;margin:0;padding:0';
-      display.style.position='relative';display.append(stage);
+      stage.style.cssText='position:absolute;inset:0;z-index:30;width:100%;height:100%;min-height:100%;display:block;overflow:hidden;pointer-events:none;background:transparent;box-sizing:border-box;margin:0;padding:0';
+      display.style.position='relative';
+      // Expand the lower display to the full mobile showcase height, then let
+      // the animation fill it edge-to-edge without leaving a bottom gap.
+      display.style.setProperty('height','clamp(360px,72vw,520px)','important');
+      display.style.setProperty('min-height','clamp(360px,72vw,520px)','important');
+      display.append(stage);
     }else if(stage.parentElement!==display){display.append(stage);}
     if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}
     stage.replaceChildren();
@@ -1520,7 +1525,7 @@
     const video=document.createElement('video');video.src=payload.animation_url;video.autoplay=true;video.playsInline=true;
     video.muted=false;video.volume=.5;video.controls=false;video.preload='auto';
     video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
-    video.style.cssText='display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;background:transparent';
+    video.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;background:transparent';
     stage.append(video);
 
     // Resolve the sender's actual profile photo on every receiving device.
@@ -1546,7 +1551,7 @@
       badge.append(avatar,caption);tile.append(badge);
     }
     const duration=Math.max(5,Math.min(30,Number(payload.duration)||30));
-    const finish=()=>{video.pause();video.removeAttribute('src');video.load();stage.replaceChildren();badge?.remove();stage.remove();display.style.height=stage.dataset.previousHeight||'';display.style.minHeight=stage.dataset.previousMinHeight||'';display.style.position=stage.dataset.previousPosition||'';if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}};
+    const finish=()=>{video.pause();video.removeAttribute('src');video.load();stage.replaceChildren();badge?.remove();stage.remove();if(stage.dataset.previousHeight)display.style.setProperty('height',stage.dataset.previousHeight);else display.style.removeProperty('height');if(stage.dataset.previousMinHeight)display.style.setProperty('min-height',stage.dataset.previousMinHeight);else display.style.removeProperty('min-height');display.style.position=stage.dataset.previousPosition||'';if(state.paidAnimationTimer){clearTimeout(state.paidAnimationTimer);state.paidAnimationTimer=null;}};
     video.addEventListener('ended',finish,{once:true});
     video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});
     state.paidAnimationTimer=setTimeout(finish,duration*1000);
