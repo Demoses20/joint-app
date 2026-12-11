@@ -567,43 +567,42 @@
 </script>
 <div class="live-gift-modal" id="live-gift-modal" hidden>
  <section class="live-gift-dialog" role="dialog" aria-modal="true" aria-labelledby="live-gift-modal-title">
-  <div class="live-summary-top"><h2 id="live-gift-modal-title">Choose a JOINT gift ✨</h2><button class="live-btn live-btn-light" id="close-live-gifts" type="button">Close</button></div>
-  <p style="color:var(--live-muted)">Choose a gift, then confirm securely with your six-digit Diamond Wallet PIN. Payment will only complete when the server confirms the transaction.</p>
-  <div class="live-gift-modal-grid" id="live-gift-modal-grid">
-   <button class="live-gift" type="button" data-live-gift="Glowdrop" data-gift-emoji="💧" data-gift-value="5"><span>💧</span><span>Glowdrop<small>5 Diamonds</small></span></button>
-   <button class="live-gift" type="button" data-live-gift="Sunburst" data-gift-emoji="🌞" data-gift-value="20"><span>🌞</span><span>Sunburst<small>20 Diamonds</small></span></button>
-   <button class="live-gift" type="button" data-live-gift="Starwave" data-gift-emoji="🌠" data-gift-value="50"><span>🌠</span><span>Starwave<small>50 Diamonds</small></span></button>
-   <button class="live-gift" type="button" data-live-gift="Royal Orbit" data-gift-emoji="👑" data-gift-value="200"><span>👑</span><span>Royal Orbit<small>200 Diamonds</small></span></button>
-   <button class="live-gift" type="button" data-live-gift="Nebula Dragon" data-gift-emoji="🐉" data-gift-value="1000"><span>🐉</span><span>Nebula Dragon<small>1,000 Diamonds</small></span></button>
-   <button class="live-gift" type="button" data-live-gift="Galaxy Throne" data-gift-emoji="🌌" data-gift-value="5000"><span>🌌</span><span>Galaxy Throne<small>5,000 Diamonds</small></span></button>
-   <button class="live-gift" type="button" data-live-gift="Eternal Phoenix" data-gift-emoji="🦅" data-gift-value="20000"><span>🦅</span><span>Eternal Phoenix<small>20,000 Diamonds</small></span></button>
-   <button class="live-gift" type="button" data-live-gift="JOINT Universe" data-gift-emoji="🌠" data-gift-value="100000"><span>🌠</span><span>JOINT Universe<small>100,000 Diamonds</small></span></button>
-   <div class="live-gift-category-label">🎄 Seasonal & holiday moments</div>
-   <button class="live-gift seasonal" type="button" data-live-gift="Christmas Surprise" data-gift-emoji="🎅" data-gift-value="350" data-gift-style="christmas"><span>🎅</span><span>Christmas Surprise<small>350 Diamonds · Holiday</small></span></button>
-   <button class="live-gift seasonal" type="button" data-live-gift="Winter Wonderland" data-gift-emoji="☃️" data-gift-value="750" data-gift-style="snow"><span>☃️</span><span>Winter Wonderland<small>750 Diamonds · Seasonal</small></span></button>
-   <button class="live-gift seasonal" type="button" data-live-gift="Valentine Rose" data-gift-emoji="💝" data-gift-value="500" data-gift-style="love"><span>💝</span><span>Valentine Rose<small>500 Diamonds · Love</small></span></button>
-   <button class="live-gift seasonal" type="button" data-live-gift="Easter Bloom" data-gift-emoji="🐣" data-gift-value="250" data-gift-style="spring"><span>🐣</span><span>Easter Bloom<small>250 Diamonds · Spring</small></span></button>
-   <div class="live-gift-category-label">🎉 Celebration & party</div>
-   <button class="live-gift celebration" type="button" data-live-gift="Birthday Cake" data-gift-emoji="🎂" data-gift-value="600" data-gift-style="birthday"><span>🎂</span><span>Birthday Cake<small>600 Diamonds · Birthday</small></span></button>
-   <button class="live-gift celebration" type="button" data-live-gift="Confetti Blast" data-gift-emoji="🎊" data-gift-value="900" data-gift-style="confetti"><span>🎊</span><span>Confetti Blast<small>900 Diamonds · Party</small></span></button>
-   <button class="live-gift celebration" type="button" data-live-gift="Champagne Pop" data-gift-emoji="🥂" data-gift-value="1500" data-gift-style="sparkle"><span>🥂</span><span>Champagne Pop<small>1,500 Diamonds · Celebration</small></span></button>
-   <button class="live-gift celebration" type="button" data-live-gift="Fireworks Finale" data-gift-emoji="🎆" data-gift-value="3000" data-gift-style="fireworks"><span>🎆</span><span>Fireworks Finale<small>3,000 Diamonds · Grand finale</small></span></button>
-   <button class="live-gift celebration" type="button" data-live-gift="Dance Party" data-gift-emoji="🪩" data-gift-value="2000" data-gift-style="disco"><span>🪩</span><span>Dance Party<small>2,000 Diamonds · Party</small></span></button>
-   <button class="live-gift celebration" type="button" data-live-gift="Victory Trophy" data-gift-emoji="🏆" data-gift-value="4000" data-gift-style="trophy"><span>🏆</span><span>Victory Trophy<small>4,000 Diamonds · Achievement</small></span></button>
-  </div>
+  <div class="live-summary-top"><h2 id="live-gift-modal-title">Live gifts</h2><button class="live-btn live-btn-light" id="close-live-gifts" type="button">Close</button></div>
+  <div class="live-gift-modes"><button type="button" id="open-live-advertisement">Advertisement</button><button type="button" id="open-live-expression">Expression</button></div>
+  <p style="color:var(--live-muted)">Choose an animated gift. Gifts are ordered from the lowest to the highest Diamond price.</p>
+  <div class="live-gift-modal-grid" id="live-gift-modal-grid" aria-live="polite"><p>Loading animated gifts…</p></div>
+ </section>
+</div>
+<div class="live-gift-modal" id="live-member-animation-modal" hidden>
+ <section class="live-gift-dialog" role="dialog" aria-modal="true" aria-labelledby="live-member-animation-title" style="width:min(420px,100%);padding:16px;background:#fff;border:1px solid #e7e1ed;border-radius:16px">
+  <div class="live-summary-top"><h2 id="live-member-animation-title">Upload live animation</h2><button class="live-btn live-btn-light" id="close-live-member-animation" type="button">Close</button></div>
+  <label class="live-field"><span id="live-member-animation-name-label">Brand / animation name</span><input id="live-member-animation-name" maxlength="60" required placeholder="Enter a name"></label>
+  <label class="live-field"><span>Animated video (5–30 seconds)</span><input id="live-member-animation-file" type="file" accept="video/mp4,video/webm" required></label>
+  <p id="live-member-animation-info" class="live-footnote">Video must fit the live animation display area. The price is calculated per second.</p>
+  <button class="live-btn live-btn-purple live-full" id="proceed-live-member-animation" type="button">Proceed to Diamond payment</button>
+ </section>
+</div>
+<div class="live-gift-modal" id="live-gift-checkout-modal" hidden>
+ <section class="live-gift-dialog live-gift-checkout-dialog" role="dialog" aria-modal="true" aria-labelledby="live-gift-checkout-title">
+  <div class="live-summary-top"><h2 id="live-gift-checkout-title">Confirm gift purchase</h2><button class="live-btn live-btn-light" id="close-live-gift-checkout" type="button">Close</button></div>
   <form id="live-gift-payment-form">
-   <label class="live-field"><span>Send this gift to</span>
-    <select id="live-gift-recipient" class="live-pin-input" required>
-     <option value="host">Host</option>
-    </select>
-   </label>
+   <label class="live-field"><span>Send this gift to</span><select id="live-gift-recipient" class="live-pin-input" required><option value="host">Host</option></select></label>
    <label class="live-field"><span>Wallet PIN (6 digits)</span><input class="live-pin-input" id="live-gift-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{6}" maxlength="6" minlength="6" required placeholder="••••••"></label>
-   <div id="live-gift-selected" class="live-notice show" role="status">Select a gift above.</div><div id="live-gift-preview" class="live-gift-preview" aria-live="polite"><span>🎁</span><span>Select a gift to preview it here.</span></div>
+   <div id="live-gift-selected" class="live-notice show" role="status">Select a gift above.</div><div id="live-gift-preview" class="live-gift-preview" aria-live="polite"><span>🎁</span><span>Selected gift</span></div>
    <button class="live-btn live-btn-purple live-full" id="confirm-live-gift" type="submit" disabled>Confirm gift purchase</button>
-   <p class="live-footnote">Your PIN is verified securely by JOINT. When two streamers are connected, you can gift either person or split a gift between both.</p>
   </form>
  </section>
 </div>
+<style>
+#live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important;color:#251d35!important}
+#live-gift-modal .live-gift-dialog{max-height:86vh!important;overflow:hidden;display:flex;flex-direction:column}
+#live-gift-modal .live-gift-modal-grid{overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px;min-height:100px}
+#live-gift-modal .live-gift-modal-grid .live-gift{min-height:65px!important;aspect-ratio:auto!important}
+.live-gift-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+.live-gift-modes button{border:1px solid #ded8e7;background:#f8f7fa;color:#38234e;border-radius:10px;padding:10px;font:inherit;font-size:.85rem;font-weight:800}
+#live-gift-checkout-modal .live-gift-dialog{width:min(390px,100%);padding:16px}
+@media(max-width:430px){#live-gift-modal .live-gift-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 <script src="supabase.js"></script>
 <script src="live-stream.js?v=20261211-mirror-fix1"></script>
 
@@ -904,4 +903,10 @@
 }
 
 </style>
-</body></html>
+</body></html><style>
+/* Final compact live-gift dialog overrides: neutral surface, no purple frame. */
+#live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-image:none!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important}
+#live-gift-modal .live-gift-modal-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow-y:auto!important;max-height:62vh!important}
+#live-gift-modal .live-gift-modal-grid .live-gift{aspect-ratio:auto!important;max-height:none!important;min-height:64px!important}
+@media(max-width:430px){#live-gift-modal .live-gift-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+</style>

@@ -2,7 +2,7 @@
   'use strict';
   const ADMIN_EMAIL = 'technicaldemoses@gmail.com';
   const current = location.pathname.split('/').pop() || 'admin.html';
-  const allowed = new Set(['admin.html','admin-school-applications.html','admin-organizations.html','admin-promotions.html','admin-personal-promotions.html','admin-appeals.html','admin-ai-points.html','admin-diamond-wallet.html','admin-support.html','admin-google-play-refunds.html']);
+  const allowed = new Set(['admin.html','admin-school-applications.html','admin-organizations.html','admin-promotions.html','admin-personal-promotions.html','admin-appeals.html','admin-ai-points.html','admin-diamond-wallet.html','admin-support.html','admin-google-play-refunds.html','admin-live-gifts.html']);
   if (!allowed.has(current)) return;
   const loginUrl = 'admin-login.html?next=' + encodeURIComponent(current);
   (async () => {

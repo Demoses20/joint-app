@@ -395,11 +395,11 @@
     if(item?.id&&state.eventCache.some(e=>e.id===item.id))return;
     const normalized={...item,kind:item?.kind||'reaction'};
     if(normalized.kind==='gift'){
-      state.gifterCards=state.gifterCards||[];
-      state.gifterCards.push(normalized);
-      if(state.gifterCards.length>30)state.gifterCards=state.gifterCards.slice(-30);
-      renderGifterStrip();
-      enqueueGiftShowcase(normalized);
+      if(!normalized.animation_url){
+        state.gifterCards=state.gifterCards||[];state.gifterCards.push(normalized);
+        if(state.gifterCards.length>30)state.gifterCards=state.gifterCards.slice(-30);
+        renderGifterStrip();enqueueGiftShowcase(normalized);
+      }
       state.giftAnimationUntil=Date.now()+5200;
     }else{
       appendStageActivity(normalized);
@@ -815,6 +815,7 @@
     renderLiveIdleState();
     state.channel.on('broadcast',{event:'live-activity'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile(payload);appendActivity(enriched);}});
     state.channel.on('broadcast',{event:'live-comment'},async({payload})=>{if(payload&&payload.from!==state.user.id){const enriched=await hydrateCommentProfile({...payload,kind:'comment'});appendActivity(enriched);}});
+    state.channel.on('broadcast',{event:'live-paid-animation'},({payload})=>{if(payload?.animation_url)playLivePaidAnimation(payload)});
     state.channel.on('broadcast',{event:'live-call-request'},async({payload})=>{if(state.role!=='host'||!payload?.from||payload.from===state.user.id)return;const enriched=await hydrateCommentProfile({from:payload.from,sender:payload.username||'JOINT member',avatar_url:payload.avatar_url||''});const request={user_id:payload.from,username:payload.username||'JOINT member',avatar_url:enriched.avatar_url||''};if(!state.callRequests.some(x=>x.user_id===request.user_id))state.callRequests.push(request);renderCallRequests();});
     state.channel.on('broadcast',{event:'live-call-accepted'},async({payload})=>{if(!payload||payload.to!==state.user.id||state.role!=='viewer')return;const sessionId=state.session?.id;if(!sessionId)return;try{await cleanup(false);state.targetSessionId=sessionId;await join('guest');show('live-engagement-notice','The host accepted your call. You are joining the live screen.');}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not join the live screen.'),true);}});
     state.channel.on('broadcast',{event:'live-guest-removed'},({payload})=>{
@@ -1434,90 +1435,50 @@
     const url=new URL(location.href);url.searchParams.set('room',state.session.room_code||'');
     try{if(navigator.share)await navigator.share({title:state.session.title||'JOINT Live',text:'Watch this JOINT Live session',url:url.toString()});else if(navigator.clipboard){await navigator.clipboard.writeText(url.toString());show('live-engagement-notice','Live link copied.');}else show('live-engagement-notice','Share this room code: '+(state.session.room_code||''));}catch(err){if(err?.name!=='AbortError')show('live-engagement-notice','Could not share this live link.',true);}
   });
-  const giftModal=$('live-gift-modal'), giftForm=$('live-gift-payment-form'), giftSelected=$('live-gift-selected'), giftConfirm=$('confirm-live-gift'), giftRecipient=$('live-gift-recipient');
-  let giftRecipients=[];
+  const giftModal=$('live-gift-modal'),giftCheckout=$('live-gift-checkout-modal'),giftGrid=$('live-gift-modal-grid'),giftForm=$('live-gift-payment-form'),giftSelected=$('live-gift-selected'),giftConfirm=$('confirm-live-gift'),giftRecipient=$('live-gift-recipient');
+  let giftRecipients=[],liveGiftCatalog=[];
   function giftKey(){return 'livegift_'+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'_'+Math.random().toString(36).slice(2));}
-  async function loadGiftRecipients(){
-    if(!giftRecipient||!state.session)return;
-    const sessionId=state.session.id, hostId=state.session.host_user_id;
-    giftRecipients=[{id:hostId,label:'Host streamer'}];
-    try{
-      const {data,error}=await state.db.from('joint_live_participants').select('user_id,role,status').eq('session_id',sessionId).eq('status','connected');
-      if(error)throw error;
-      const guest=(data||[]).find(p=>p.user_id!==hostId&&p.role==='guest');
-      if(guest)giftRecipients.push({id:guest.user_id,label:'Guest streamer'});
-    }catch(err){console.warn('Could not load live gift recipients',err);}
-    giftRecipient.replaceChildren();
-    giftRecipients.forEach(person=>{const option=document.createElement('option');option.value=person.id;option.textContent=person.label;giftRecipient.append(option);});
-    if(giftRecipients.length>1){const both=document.createElement('option');both.value='both';both.textContent='Both streamers (split this gift)';giftRecipient.append(both);}
+  function giftAsset(path){if(!path)return '';return state.db.storage.from('joint-live-animations').getPublicUrl(path).data.publicUrl;}
+  async function loadLiveGiftCatalog(){
+    if(!giftGrid||!state.db)return;giftGrid.textContent='Loading animated gifts…';
+    try{const {data,error}=await state.db.from('joint_live_gift_catalog').select('id,gift_name,diamond_price,animation_path,thumbnail_path').eq('active',true).order('diamond_price',{ascending:true});if(error)throw error;liveGiftCatalog=data||[];giftGrid.replaceChildren();
+      if(!liveGiftCatalog.length){const empty=document.createElement('p');empty.textContent='No animated gifts are available yet.';giftGrid.append(empty);return;}
+      liveGiftCatalog.forEach(gift=>{const button=document.createElement('button');button.type='button';button.className='live-gift';button.dataset.catalogGift=gift.id;const img=document.createElement('img');img.src=giftAsset(gift.thumbnail_path);img.alt='';img.style.cssText='width:38px;height:38px;object-fit:cover;border-radius:9px;flex:0 0 38px';const label=document.createElement('span');label.textContent=gift.gift_name;const price=document.createElement('small');price.textContent=Number(gift.diamond_price).toLocaleString()+' Diamonds';label.append(price);button.append(img,label);giftGrid.append(button);});
+    }catch(error){giftGrid.textContent='Animated gifts could not load. Apply the live gift catalog SQL migration and refresh.';console.warn('Live gift catalog unavailable',error);}
   }
-  document.getElementById('open-live-gifts')?.addEventListener('click',async()=>{if(!state.session){show('live-engagement-notice','Join a live session before sending gifts.',true);return;}await loadGiftRecipients();giftModal.hidden=false;});
-  document.getElementById('close-live-gifts')?.addEventListener('click',()=>{giftModal.hidden=true;$('live-gift-pin').value='';});
-  document.querySelectorAll('#live-gift-modal-grid [data-live-gift]').forEach(button=>button.addEventListener('click',()=>{
-    const giftAmount=Number(String(button.dataset.giftValue||'').replace(/,/g,'').trim());
-    if(!Number.isSafeInteger(giftAmount)||giftAmount<=0){
-      giftSelected.textContent='This gift has an invalid Diamond price. Please refresh the live page and try again.';
-      giftSelected.style.color='#a52834';giftConfirm.disabled=true;return;
-    }
-    state.selectedGift={name:button.dataset.liveGift,emoji:button.dataset.giftEmoji,value:giftAmount};const preview=$('live-gift-preview');if(preview){preview.replaceChildren();const icon=document.createElement('span');icon.textContent=state.selectedGift.emoji;const label=document.createElement('span');label.textContent=state.selectedGift.name+' · '+giftAmount.toLocaleString()+' Diamonds';preview.append(icon,label);}
-    document.querySelectorAll('#live-gift-modal-grid [data-live-gift]').forEach(item=>{item.classList.toggle('is-selected',item===button);item.setAttribute('aria-pressed',String(item===button));});
-    giftSelected.textContent=state.selectedGift.emoji+' '+state.selectedGift.name+' · '+state.selectedGift.value.toLocaleString()+' Diamonds selected. Choose the recipient and enter your wallet PIN.';
-    giftSelected.style.color='';giftConfirm.disabled=false;
-    // Bring the payment controls into view within the gift dialog after selection.
-    requestAnimationFrame(()=>{
-      const dialog=document.querySelector('#live-gift-modal .live-gift-dialog');
-      if(dialog&&giftForm){const target=giftForm.getBoundingClientRect();const box=dialog.getBoundingClientRect();dialog.scrollBy({top:target.bottom-box.bottom+18,behavior:'smooth'});}
-    });
-  }));
-  giftForm?.addEventListener('submit',async ev=>{
-    ev.preventDefault();
-    if(!state.selectedGift||!state.session)return;
-    const gift={...state.selectedGift};
-    const pin=$('live-gift-pin').value;
-    if(!/^\d{6}$/.test(pin)){giftSelected.textContent='Enter your six-digit Diamond Wallet PIN.';return;}
-    const recipientValue=giftRecipient?.value||state.session.host_user_id;
-    let targets;
-    if(recipientValue==='both'){
-      const people=giftRecipients.filter(p=>p.id!==state.user?.id);
-      if(people.length<2){giftSelected.textContent='Both streamers are not available to receive this gift.';return;}
-      // Split the chosen gift value across both streamers; odd Diamonds go to the first recipient.
-      const firstAmount=Math.ceil(gift.value/2), secondAmount=gift.value-firstAmount;
-      targets=[{...people[0],amount:firstAmount},{...people[1],amount:secondAmount}].filter(p=>p.amount>0);
-    }else{
-      const person=giftRecipients.find(p=>p.id===recipientValue);
-      if(!person){giftSelected.textContent='Please choose a valid streamer to receive this gift.';return;}
-      if(person.id===state.user?.id){giftSelected.textContent='You cannot send a gift to yourself.';return;}
-      targets=[{...person,amount:gift.value}];
-    }
-    giftConfirm.disabled=true;giftSelected.textContent='Verifying your PIN and processing gift securely…';
-    let completed=[];
-    try{
-      for(const target of targets){
-        const payment=await state.db.rpc('joint_live_send_gift',{
-          p_session_id:state.session.id,
-          p_gift_name:gift.name,
-          p_gift_emoji:gift.emoji,
-          p_diamond_amount:target.amount,
-          p_pin:pin,
-          p_recipient_user_id:target.id,
-          p_idempotency_key:giftKey()
-        });
-        if(payment.error)throw new Error(payment.error.message||'Secure gift payment is not configured.');
-        if(!payment.data||payment.data.ok!==true)throw new Error(payment.data?.message||payment.data?.error||'Gift payment was not confirmed.');
-        completed.push(target);
-        // The SQL RPC has already written the gift event. Broadcast only; never insert it a second time.
-        const event={kind:'gift',gift_name:gift.name,emoji:gift.emoji,diamond_value:target.amount,recipient_user_id:target.id,user_id:state.user.id,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user)};
-        appendActivity(event);
-        if(state.channel)await state.channel.send({type:'broadcast',event:'live-activity',payload:{...event,from:state.user.id}});
-      }
-      giftSelected.textContent=recipientValue==='both'?'Gift sent to both streamers. The Diamonds were split between them.':'Gift sent successfully to '+targets[0].label+'.';
-      giftSelected.style.color='#287447';
-      setTimeout(()=>{giftModal.hidden=true;giftForm.reset();state.selectedGift=null;document.querySelectorAll('#live-gift-modal-grid [data-live-gift]').forEach(item=>{item.classList.remove('is-selected');item.setAttribute('aria-pressed','false');});giftSelected.textContent='Select a gift above.';giftSelected.style.color='';},900);
-    }catch(err){
-      const prefix=completed.length?'Gift was only partly sent. One streamer received their share; please check the live totals before retrying. ':'Gift not sent: ';
-      giftSelected.textContent=prefix+err.message+(completed.length?'':' Your selected gift is still selected; you can retry.');giftSelected.style.color='#a52834';
-    }finally{giftConfirm.disabled=!state.selectedGift;}
+  async function loadGiftRecipients(){
+    if(!giftRecipient||!state.session)return;const sessionId=state.session.id,hostId=state.session.host_user_id;giftRecipients=[{id:hostId,label:'Host streamer'}];
+    try{const {data,error}=await state.db.from('joint_live_participants').select('user_id,role,status').eq('session_id',sessionId).eq('status','connected');if(error)throw error;const guest=(data||[]).find(p=>p.user_id!==hostId&&p.role==='guest');if(guest)giftRecipients.push({id:guest.user_id,label:'Guest streamer'});}catch(err){console.warn('Could not load live gift recipients',err);}
+    giftRecipient.replaceChildren();giftRecipients.forEach(person=>{const option=document.createElement('option');option.value=person.id;option.textContent=person.label;giftRecipient.append(option);});if(giftRecipients.length>1){const both=document.createElement('option');both.value='both';both.textContent='Both streamers (split this gift)';giftRecipient.append(both);}
+  }
+  document.getElementById('open-live-gifts')?.addEventListener('click',async()=>{if(!state.session){show('live-engagement-notice','Join a live session before sending gifts.',true);return;}await loadLiveGiftCatalog();giftModal.hidden=false;});
+  document.getElementById('close-live-gifts')?.addEventListener('click',()=>{giftModal.hidden=true;});
+  document.getElementById('close-live-gift-checkout')?.addEventListener('click',()=>{giftCheckout.hidden=true;$('live-gift-pin').value='';});
+  giftGrid?.addEventListener('click',async event=>{const button=event.target.closest('[data-catalog-gift]');if(!button)return;const gift=liveGiftCatalog.find(x=>x.id===button.dataset.catalogGift);if(!gift)return;const value=Number(gift.diamond_price);if(!Number.isSafeInteger(value)||value<=0){show('live-engagement-notice','This gift has an invalid Diamond price.',true);return;}
+    state.selectedGift={id:gift.id,name:gift.gift_name,emoji:'🎁',value,animation_url:giftAsset(gift.animation_path)};
+    $('live-gift-preview').replaceChildren();const img=document.createElement('img');img.src=giftAsset(gift.thumbnail_path);img.alt='';img.style.cssText='width:44px;height:44px;object-fit:cover;border-radius:9px';const label=document.createElement('span');label.textContent=gift.name+' · '+value.toLocaleString()+' Diamonds';$('live-gift-preview').append(img,label);
+    giftSelected.textContent=gift.name+' · '+value.toLocaleString()+' Diamonds. Choose a streamer and enter your wallet PIN.';giftSelected.style.color='';giftConfirm.disabled=false;await loadGiftRecipients();giftModal.hidden=true;giftCheckout.hidden=false;
   });
+  const memberAnimationModal=$('live-member-animation-modal');let memberAnimationKind='advertisement';
+  function openMemberAnimation(kind){if(!state.session){show('live-engagement-notice','Join a live session before sending an animation.',true);return;}memberAnimationKind=kind;$('live-member-animation-title').textContent=kind==='advertisement'?'Advertisement':'Expression';$('live-member-animation-name-label').textContent=kind==='advertisement'?'Brand / advertisement name':'Expression name';$('live-member-animation-name').placeholder=kind==='advertisement'?'Enter your brand name':'Name your expression';$('live-member-animation-file').value='';$('live-member-animation-info').textContent='Choose a video between 5 and 30 seconds. It must fit the live animation display width.';memberAnimationModal.hidden=false;}
+  $('open-live-advertisement')?.addEventListener('click',()=>openMemberAnimation('advertisement'));
+  $('open-live-expression')?.addEventListener('click',()=>openMemberAnimation('expression'));
+  $('close-live-member-animation')?.addEventListener('click',()=>{memberAnimationModal.hidden=true;});
+  $('proceed-live-member-animation')?.addEventListener('click',async()=>{const button=$('proceed-live-member-animation'),file=$('live-member-animation-file').files[0],name=$('live-member-animation-name').value.trim();if(!file||!name){$('live-member-animation-info').textContent='Enter a name and select an animated video.';return;}if(!['video/mp4','video/webm'].includes(file.type)){ $('live-member-animation-info').textContent='Choose an MP4 or WebM video.';return;}button.disabled=true;$('live-member-animation-info').textContent='Checking video duration and dimensions…';let objectUrl='';try{objectUrl=URL.createObjectURL(file);const meta=await new Promise((resolve,reject)=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>resolve({duration:v.duration,width:v.videoWidth,height:v.videoHeight});v.onerror=()=>reject(Error('Could not read this video.'));v.src=objectUrl;});URL.revokeObjectURL(objectUrl);objectUrl='';if(meta.duration<5||meta.duration>30)throw Error('Video duration must be at least 5 seconds and no more than 30 seconds.');const targetWidth=Math.max(1,$('live-video-grid')?.clientWidth||document.documentElement.clientWidth);if(meta.width>targetWidth)throw Error('Video width ('+meta.width+'px) is wider than the live animation display ('+targetWidth+'px). Choose a narrower video.');if(file.size>50*1024*1024)throw Error('Video must not exceed 50 MB.');const {data:settings,error}=await state.db.from('joint_live_gift_settings').select('advertisement_diamonds_per_second,expression_diamonds_per_second').eq('id','global').single();if(error)throw error;const rate=Number(memberAnimationKind==='advertisement'?settings.advertisement_diamonds_per_second:settings.expression_diamonds_per_second);if(!Number.isSafeInteger(rate)||rate<1)throw Error('Admin has not configured a valid price per second.');const seconds=Math.ceil(meta.duration),cost=seconds*rate;if(!Number.isSafeInteger(cost)||cost<1)throw Error('Calculated Diamond price is invalid.');$('live-member-animation-info').textContent='Uploading temporary animation…';const ext=file.type==='video/webm'?'webm':'mp4',path=state.user.id+'/'+crypto.randomUUID()+'.'+ext;const {error:uploadError}=await state.db.storage.from('joint-live-temporary').upload(path,file,{upsert:false,contentType:file.type});if(uploadError)throw uploadError;const url=state.db.storage.from('joint-live-temporary').getPublicUrl(path).data.publicUrl;state.selectedGift={name:(memberAnimationKind==='advertisement'?'Advertisement: ':'Expression: ')+name,emoji:memberAnimationKind==='advertisement'?'📣':'✨',value:cost,animation_url:url,duration:meta.duration,temporary_path:path,member_animation:true};giftSelected.textContent=state.selectedGift.name+' · '+seconds+' seconds × '+rate+' Diamonds = '+cost.toLocaleString()+' Diamonds.';giftSelected.style.color='';$('live-gift-preview').replaceChildren();const preview=document.createElement('span');preview.textContent=state.selectedGift.emoji;const label=document.createElement('span');label.textContent=state.selectedGift.name+' · '+cost.toLocaleString()+' Diamonds';$('live-gift-preview').append(preview,label);giftConfirm.disabled=false;await loadGiftRecipients();memberAnimationModal.hidden=true;giftCheckout.hidden=false;}catch(error){$('live-member-animation-info').textContent=error.message||'Could not prepare this animation.';if(objectUrl)URL.revokeObjectURL(objectUrl);}finally{button.disabled=false;}});
+  giftForm?.addEventListener('submit',async ev=>{
+    ev.preventDefault();if(!state.selectedGift||!state.session)return;const gift={...state.selectedGift},pin=$('live-gift-pin').value;
+    if(!/^\d{6}$/.test(pin)){giftSelected.textContent='Enter your six-digit Diamond Wallet PIN.';return;}
+    const recipientValue=giftRecipient?.value||state.session.host_user_id;let targets;
+    if(recipientValue==='both'){const people=giftRecipients.filter(p=>p.id!==state.user?.id);if(people.length<2){giftSelected.textContent='Both streamers are not available to receive this gift.';return;}const firstAmount=Math.ceil(gift.value/2),secondAmount=gift.value-firstAmount;targets=[{...people[0],amount:firstAmount},{...people[1],amount:secondAmount}].filter(p=>p.amount>0);}
+    else{const person=giftRecipients.find(p=>p.id===recipientValue);if(!person){giftSelected.textContent='Please choose a valid streamer.';return;}if(person.id===state.user?.id){giftSelected.textContent='You cannot send a gift to yourself.';return;}targets=[{...person,amount:gift.value}];}
+    giftConfirm.disabled=true;giftSelected.textContent='Verifying your PIN and processing gift securely…';let completed=[];
+    try{for(const target of targets){const payment=gift.member_animation?await state.db.rpc('joint_live_send_paid_animation',{p_session_id:state.session.id,p_kind:memberAnimationKind,p_display_name:$('live-member-animation-name').value.trim(),p_duration_seconds:Math.ceil(gift.duration),p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()}):await state.db.rpc('joint_live_send_catalog_gift',{p_session_id:state.session.id,p_gift_id:gift.id,p_diamond_amount:target.amount,p_is_split:recipientValue==='both',p_pin:pin,p_recipient_user_id:target.id,p_idempotency_key:giftKey()});if(payment.error)throw new Error(payment.error.message||'Secure gift payment is not configured.');if(!payment.data||payment.data.ok!==true)throw new Error(payment.data?.message||payment.data?.error||'Gift payment was not confirmed.');completed.push(target);const event={kind:'gift',gift_name:gift.name,emoji:'🎁',animation_url:gift.animation_url,diamond_value:target.amount,recipient_user_id:target.id,user_id:state.user.id,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user)};appendActivity(event);if(state.channel)await state.channel.send({type:'broadcast',event:'live-activity',payload:{...event,from:state.user.id}});}
+      const playback={animation_url:gift.animation_url,duration:gift.duration||30,gift_name:gift.name,sender:state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member',avatar_url:commentAvatarFromProfile(null,state.user),from:state.user.id};playLivePaidAnimation(playback);if(state.channel)await state.channel.send({type:'broadcast',event:'live-paid-animation',payload:playback});
+      if(gift.temporary_path){const path=gift.temporary_path;setTimeout(()=>{state.db.storage.from('joint-live-temporary').remove([path]).catch(()=>{});},Math.ceil((gift.duration||30)*1000)+5000);}
+      giftSelected.textContent='Gift sent successfully to '+(recipientValue==='both'?'both streamers':targets[0].label)+'.';giftSelected.style.color='#287447';setTimeout(()=>{giftCheckout.hidden=true;giftModal.hidden=true;giftForm.reset();state.selectedGift=null;giftSelected.textContent='Select a gift above.';giftSelected.style.color='';},650);
+    }catch(err){const prefix=completed.length?'Gift was only partly sent. Check the live totals before retrying. ':'Gift not sent: ';giftSelected.textContent=prefix+err.message;giftSelected.style.color='#a52834';}finally{giftConfirm.disabled=!state.selectedGift;}
+  });
+  function playLivePaidAnimation(payload){const grid=$('live-video-grid');if(!grid)return;let stage=$('joint-paid-animation-stage');if(!stage){stage=document.createElement('div');stage.id='joint-paid-animation-stage';stage.style.cssText='position:absolute;left:0;right:0;bottom:0;z-index:30;pointer-events:none;display:grid;justify-items:center;gap:5px;padding:5px;background:linear-gradient(transparent,#0007)';grid.style.position='relative';grid.append(stage);}stage.replaceChildren();const video=document.createElement('video');video.src=payload.animation_url;video.autoplay=true;video.playsInline=true;video.muted=false;video.volume=.5;video.controls=false;video.style.cssText='display:block;width:100%;max-height:150px;object-fit:contain';video.addEventListener('ended',()=>stage.replaceChildren(),{once:true});const chip=document.createElement('div');chip.style.cssText='display:flex;align-items:center;gap:7px;max-width:90%;padding:4px 10px;border-radius:999px;background:#171020cc;color:#fff;font-size:12px;font-weight:800';if(payload.avatar_url){const avatar=document.createElement('img');avatar.src=payload.avatar_url;avatar.alt='';avatar.style.cssText='width:22px;height:22px;border-radius:50%;object-fit:cover';chip.append(avatar);}const caption=document.createElement('span');caption.textContent=(payload.sender||'JOINT member')+' · '+(payload.gift_name||'Gift');chip.append(caption);stage.append(video,chip);video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});const duration=Math.max(5,Math.min(30,Number(payload.duration)||30));setTimeout(()=>{if(video.isConnected){video.pause();stage.replaceChildren();}},duration*1000);}
   $('refresh-live-list')?.addEventListener('click',()=>{const list=$('live-public-list');if(list){const expanded=list.classList.toggle('expanded');$('refresh-live-list').textContent=expanded?'Show less':'View more';if(!expanded)list.scrollTo({left:0,behavior:'smooth'});}});
   loadPublicLives();
   loadRecaps();
