@@ -68,7 +68,7 @@ self.addEventListener('notificationclick', event => {
 
 
 /* JOINT offline support. Network/API writes are never cached by this worker. */
-const JOINT_SHELL_CACHE = 'joint-shell-v4';
+const JOINT_SHELL_CACHE = 'joint-shell-v5';
 const JOINT_MEDIA_CACHE = 'joint-media-v3';
 const JOINT_PRIVATE_MEDIA_CACHE = 'joint-private-media-v1';
 const JOINT_OFFLINE_FALLBACK = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#6938d1"><title>JOINT offline</title><body style="margin:0;background:#f7f4fc;color:#242033;font:16px/1.5 Arial,sans-serif;display:grid;min-height:100vh;place-items:center"><main style="max-width:420px;padding:28px;text-align:center"><div style="font-size:42px;font-weight:900;color:#6938d1">J</div><h1 style="font-size:24px">You're offline</h1><p>Previously opened JOINT pages and cached content remain available. Connect to the internet to load something new.</p><button onclick="location.href='/'" style="border:0;border-radius:10px;background:#6938d1;color:#fff;padding:12px 20px;font-weight:700">Try JOINT home</button></main></body></html>`;
@@ -119,6 +119,19 @@ function jointIsApiUrl(url) {
 function jointNavigationKey(request) {
   const url = new URL(request.url);
   return new Request(url.origin + url.pathname, { method: 'GET' });
+}
+
+
+async function jointNetworkFirst(request) {
+  const cache = await caches.open(JOINT_SHELL_CACHE);
+  try {
+    const response = await fetch(request, { cache: 'no-store' });
+    if (response && response.ok) await cache.put(request, response.clone());
+    return response;
+  } catch (_) {
+    const cached = await cache.match(request);
+    return cached || new Response('', { status: 504, statusText: 'Live resource unavailable offline' });
+  }
 }
 
 async function jointStaleWhileRevalidateNavigation(request) {
@@ -281,6 +294,12 @@ self.addEventListener('fetch', event => {
   if (!request || request.method !== 'GET') return;
   const url = new URL(request.url);
   if (jointIsApiUrl(url)) return;
+  // Live page and live activity logic must not be served from a stale shell cache.
+  if (url.origin === self.location.origin &&
+      (/\/live\.html$/i.test(url.pathname) || /\/live-stream\.js$/i.test(url.pathname))) {
+    event.respondWith(jointNetworkFirst(request));
+    return;
+  }
   // Do not synthesize partial-content responses for media. Chromium/WebView
   // must receive the origin's native 206 + Content-Range response for reliable
   // seeking and playback. Full image/audio/video responses remain cacheable below.
