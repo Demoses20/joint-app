@@ -230,9 +230,10 @@
       emoji.textContent=item.reaction||item.emoji||'✨';
       text.textContent=(item.sender||'A JOINT member')+' reacted '+(item.reaction||item.emoji||'✨');
     }
-    row.append(emoji,makeCommentAvatar(item),text);feed.prepend(row);
-    // Keep a rolling in-room stream; newest activity enters at the bottom and rises.
-    while(feed.children.length>12)feed.lastElementChild.remove();
+    row.append(emoji,makeCommentAvatar(item),text);feed.append(row);
+    // Activity enters at the bottom, rises through the display, then leaves at the top.
+    setTimeout(()=>{if(row.isConnected)row.remove();},10000);
+    while([...feed.children].filter(node=>!node.classList.contains('live-feed-gift-overlay')).length>12){const oldest=[...feed.children].find(node=>!node.classList.contains('live-feed-gift-overlay'));if(!oldest)break;oldest.remove();}
     if(item.kind==='gift'){
       state.giftAnimationUntil=Date.now()+5200;
       const old=feed.querySelector('.live-feed-gift-overlay');if(old)old.remove();
@@ -788,8 +789,9 @@
     const icon=document.createElement('span');icon.className='live-feed-emoji';icon.textContent='💬';
     const avatar=makeCommentAvatar(item);
     const body=document.createElement('span');body.textContent=(item.sender||'JOINT member')+': '+String(item.text||'').slice(0,300);
-    row.append(icon,avatar,body);feed.prepend(row);
-    while(feed.children.length>12){const oldest=[...feed.children].reverse().find(node=>!node.classList.contains('live-feed-gift-overlay'));if(!oldest)break;oldest.remove();}
+    row.append(icon,avatar,body);feed.append(row);
+    setTimeout(()=>{if(row.isConnected)row.remove();},10000);
+    while([...feed.children].filter(node=>!node.classList.contains('live-feed-gift-overlay')).length>12){const oldest=[...feed.children].find(node=>!node.classList.contains('live-feed-gift-overlay'));if(!oldest)break;oldest.remove();}
   }
 
 
