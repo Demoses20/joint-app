@@ -230,9 +230,9 @@
       emoji.textContent=item.reaction||item.emoji||'✨';
       text.textContent=(item.sender||'A JOINT member')+' reacted '+(item.reaction||item.emoji||'✨');
     }
-    row.append(emoji,text);feed.prepend(row);
-    // The activity area is a live display, not a history inbox: retain only the newest three events.
-    while(feed.children.length>3)feed.lastElementChild.remove();
+    row.append(emoji,makeCommentAvatar(item),text);feed.prepend(row);
+    // Keep a rolling in-room stream; newest activity enters at the bottom and rises.
+    while(feed.children.length>12)feed.lastElementChild.remove();
     if(item.kind==='gift'){
       state.giftAnimationUntil=Date.now()+5200;
       const old=feed.querySelector('.live-feed-gift-overlay');if(old)old.remove();
@@ -789,7 +789,7 @@
     const avatar=makeCommentAvatar(item);
     const body=document.createElement('span');body.textContent=(item.sender||'JOINT member')+': '+String(item.text||'').slice(0,300);
     row.append(icon,avatar,body);feed.prepend(row);
-    while(feed.children.length>3){const oldest=[...feed.children].reverse().find(node=>!node.classList.contains('live-feed-gift-overlay'));if(!oldest)break;oldest.remove();}
+    while(feed.children.length>12){const oldest=[...feed.children].reverse().find(node=>!node.classList.contains('live-feed-gift-overlay'));if(!oldest)break;oldest.remove();}
   }
 
 

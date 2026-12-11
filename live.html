@@ -280,6 +280,35 @@
 
 </style>
 <script defer src="./joint-error-handler.js"></script>
+
+<style id="joint-live-unified-activity-screen">
+/* Unified JOINT Live screen: video and activity are one uninterrupted stage. */
+#live-call-panel{position:relative!important;padding:clamp(10px,2vw,18px)!important;background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important}
+#live-call-panel .live-stage-shell{position:relative!important;width:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#251044!important;overflow:hidden!important}
+#live-call-panel .live-stage-shell:before{content:"";position:absolute;z-index:12;left:0;right:0;top:0;height:5px;background:linear-gradient(90deg,#fff 0%,#e9ddff 22%,#7438d2 50%,#e9ddff 78%,#fff 100%);pointer-events:none}
+#live-call-panel .live-video-grid{position:relative!important;display:grid!important;gap:0!important;width:100%!important;box-sizing:border-box!important;margin:0!important;padding:5px 2px 0!important;border:0!important;border-left:1px solid #7543c8!important;border-right:1px solid #7543c8!important;border-radius:0!important;background:#211038!important;box-shadow:none!important}
+#live-call-panel .live-video-tile{aspect-ratio:4/5!important;min-height:clamp(300px,62vh,620px)!important;max-height:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;outline:0!important}
+#live-call-panel .live-video-grid:has(.live-video-tile.remote){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#live-call-panel .live-video-grid:has(.live-video-tile.remote) .live-video-tile{aspect-ratio:3/4!important;min-height:clamp(280px,54vh,560px)!important}
+#live-call-panel .live-video-tile video{border:0!important;border-radius:0!important}
+#live-call-panel .live-bottom-activity{position:relative!important;display:block!important;width:100%!important;min-height:230px!important;height:clamp(230px,34vh,340px)!important;box-sizing:border-box!important;margin:0!important;padding:14px 13px 20px!important;overflow:hidden!important;border:0!important;border-left:1px solid #7543c8!important;border-right:1px solid #7543c8!important;border-radius:0!important;background:linear-gradient(145deg,#f8f3ff 0%,#e9ddff 18%,#fff 48%,#e8dcff 78%,#f8f3ff 100%)!important;box-shadow:inset 0 0 28px #7440b51c!important}
+#live-call-panel .live-bottom-activity:after{content:"";position:absolute;z-index:8;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,#fff 0%,#e9ddff 22%,#7438d2 50%,#e9ddff 78%,#fff 100%);pointer-events:none}
+#live-call-panel .live-feed-screen-label{display:none!important}
+#live-call-panel .live-feed{position:absolute!important;inset:12px 10px 14px!important;display:flex!important;flex-direction:column-reverse!important;justify-content:flex-start!important;align-items:stretch!important;gap:7px!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:4px!important;box-sizing:border-box!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:transparent!important}
+#live-call-panel .live-feed-item{position:relative!important;display:flex!important;flex:0 0 auto!important;align-items:center!important;gap:9px!important;min-height:38px!important;margin:0!important;padding:7px 11px!important;border:1px solid #ffffffb8!important;border-radius:13px!important;background:rgba(255,255,255,.48)!important;color:#38205f!important;font-size:clamp(.78rem,2.2vw,.94rem)!important;line-height:1.35!important;box-shadow:0 3px 12px #4c278414!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;animation:jointLiveRise 8s linear both!important}
+#live-call-panel .live-feed-item:nth-child(n+7){opacity:.78!important}
+#live-call-panel .live-feed-item .live-feed-emoji{font-size:1.15rem!important;flex:0 0 auto!important}
+#live-call-panel .live-feed-item img.live-comment-avatar{width:27px!important;height:27px!important;flex:0 0 27px!important;border-radius:50%!important;object-fit:cover!important}
+#live-call-panel .live-feed-gift-overlay{border-radius:0!important}
+#live-call-panel .live-host-engagement-stats{width:100%!important;box-sizing:border-box!important}
+@keyframes jointLiveRise{0%{opacity:0;transform:translateY(36px)}8%{opacity:1}82%{opacity:1;transform:translateY(-12px)}100%{opacity:0;transform:translateY(-32px)}}
+@media(max-width:560px){
+ #live-call-panel{padding:8px!important}
+ #live-call-panel .live-video-grid:has(.live-video-tile.remote) .live-video-tile{min-height:clamp(260px,50vh,430px)!important}
+ #live-call-panel .live-bottom-activity{height:clamp(220px,32vh,290px)!important;min-height:220px!important}
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
