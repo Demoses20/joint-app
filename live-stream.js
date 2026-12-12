@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false };
+  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
   // individual HTTP requests, so a second tracks/new cannot race an unanswered offer.
@@ -89,6 +89,7 @@
     let video=tile?.querySelector('video');
     if(!video){video=addVideo('live-video-grid','You',stream,true);}
     else if(video.srcObject!==stream)video.srcObject=stream;
+    attachPauseControl(tile,true);
     video.muted=true;video.playsInline=true;
     video.play().catch(()=>{});
   }
@@ -110,7 +111,7 @@
     if(document.getElementById('joint-live-enhancements-css'))return;
     const style=document.createElement('style');style.id='joint-live-enhancements-css';
     style.textContent=`
-      .live-video-label.joint-live-role-label.joint-live-role-clickable{cursor:pointer;pointer-events:auto;user-select:none}
+      #live-call-panel .live-video-label.joint-live-role-label.joint-live-role-clickable{cursor:pointer!important;pointer-events:auto!important;user-select:none!important;touch-action:manipulation!important;z-index:20!important}
       .live-video-label.joint-live-role-label.joint-live-role-clickable:focus-visible{outline:2px solid #fff;outline-offset:3px}
       .joint-live-paused-overlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;background:#fff;color:#6938d1;font-weight:900;font-size:clamp(1rem,3vw,1.45rem);line-height:1.3;pointer-events:none}
       .joint-live-paused-overlay[hidden]{display:none!important}
@@ -124,30 +125,37 @@
     `;
     document.head.append(style);
   }
-  function setPausedOverlay(tile,paused){
+  function setPausedOverlay(tile,paused,role='host'){
     if(!tile)return;
     let overlay=tile.querySelector('.joint-live-paused-overlay');
     if(paused){
-      if(!overlay){overlay=document.createElement('div');overlay.className='joint-live-paused-overlay';overlay.textContent='host/guest will be back soon';tile.append(overlay);}
-      overlay.hidden=false;tile.classList.add('is-paused');
+      if(!overlay){overlay=document.createElement('div');overlay.className='joint-live-paused-overlay';tile.append(overlay);}
+      overlay.textContent=String(role||tile.dataset.liveRole||'host').toLowerCase()+' will be back soon';overlay.hidden=false;tile.classList.add('is-paused');
     }else{overlay?.remove();tile.classList.remove('is-paused');}
   }
   async function toggleMyLivePause(){
     if(!state.session||!state.user||!['host','guest'].includes(state.role)||!state.channel)return;
     const next=!state.pausedByMe;
     const tracks=state.localStream?.getTracks?.()||[];
-    if(!tracks.length){show('live-engagement-notice','Your camera and microphone are not ready yet.',true);return;}
+    if(!tracks.some(track=>track.kind==='video'&&track.readyState==='live')||!tracks.some(track=>track.kind==='audio'&&track.readyState==='live')){
+      show('live-engagement-notice','Your camera and microphone are not ready yet.',true);return;
+    }
+    const localTile=$('live-video-grid')?.querySelector('.live-video-tile.local');
     state.pausedByMe=next;
     tracks.forEach(track=>{track.enabled=!next;});
-    const localTile=$('live-video-grid')?.querySelector('.live-video-tile.local');
-    setPausedOverlay(localTile,next);
+    state.pausedParticipants.set(state.user.id,{paused:next,role:state.role});
+    setPausedOverlay(localTile,next,state.role);
     const label=localTile?.querySelector('.joint-live-role-label');
     if(label){label.setAttribute('aria-pressed',String(next));label.title=next?'Tap to resume your live screen':'Tap to pause your live screen';}
     try{
-      await state.channel.track({user_id:state.user.id,role:state.role,joined_at:new Date().toISOString(),paused:next});
-      await state.channel.send({type:'broadcast',event:'live-participant-paused',payload:{from:state.user.id,role:state.role,paused:next}});
+      const status=await state.channel.send({type:'broadcast',event:'live-participant-paused',payload:{from:state.user.id,role:state.role,paused:next}});
+      if(status&&status!=='ok')throw new Error('Live pause update was not delivered ('+status+').');
+      try{await state.channel.track({user_id:state.user.id,role:state.role,joined_at:new Date().toISOString(),paused:next});}catch(presenceError){console.debug('Live pause presence refresh unavailable; broadcast was still sent.',presenceError);}
+      show('live-engagement-notice',next?'Your camera and microphone are paused.':'Your live camera and microphone are back.');
     }catch(error){
-      state.pausedByMe=!next;tracks.forEach(track=>{track.enabled=next;});setPausedOverlay(localTile,!next);
+      state.pausedByMe=!next;state.pausedParticipants.set(state.user.id,{paused:!next,role:state.role});
+      tracks.forEach(track=>{track.enabled=next;});setPausedOverlay(localTile,!next,state.role);
+      if(label)label.setAttribute('aria-pressed',String(!next));
       show('live-engagement-notice','Could not update your live pause status. Please try again.',true);
       console.warn('JOINT Live pause broadcast failed',error);
     }
@@ -155,10 +163,13 @@
   function attachPauseControl(tile,isLocal=false){
     const tag=tile?.querySelector('.joint-live-role-label');
     if(!tag||!isLocal||!['host','guest'].includes(state.role))return;
+    tile.dataset.liveRole=state.role;
     tag.classList.add('joint-live-role-clickable');tag.setAttribute('role','button');tag.tabIndex=0;
     tag.setAttribute('aria-label','Pause or resume your live camera and microphone');
-    tag.addEventListener('click',toggleMyLivePause);
-    tag.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMyLivePause();}});
+    if(tag.dataset.jointPauseBound==='1')return;
+    tag.dataset.jointPauseBound='1';
+    tag.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();toggleMyLivePause();});
+    tag.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();toggleMyLivePause();}});
   }
   async function addFollowPrompt(tile){
     if(!tile||tile.dataset.followPromptReady==='1')return;
@@ -551,13 +562,14 @@
     const wrap=document.createElement('div'); wrap.className='live-video-tile'+(label==='You'?' local':'');if(label==='You'&&state.user)wrap.dataset.userId=state.user.id;
     const video=document.createElement('video'); video.autoplay=true; video.playsInline=true; video.muted=muted; video.srcObject=stream;
     const tag=document.createElement('span'); tag.className='live-video-label joint-live-role-label'; tag.textContent=liveParticipantBadge(state.user?.id,true,label);
-    wrap.append(video,tag); $(id).appendChild(wrap); attachPauseControl(wrap,label==='You'); addFollowPrompt(wrap); renderLiveIdleState(); return video;
+    if(label==='You'&&state.role)wrap.dataset.liveRole=state.role;
+    wrap.append(video,tag); $(id).appendChild(wrap); attachPauseControl(wrap,label==='You'); if(label==='You'&&state.pausedByMe)setPausedOverlay(wrap,true,state.role); addFollowPrompt(wrap); renderLiveIdleState(); return video;
   }
   async function startMediaOnce(options={}){
     if(!navigator.mediaDevices?.getUserMedia) throw new Error('Camera and microphone access requires HTTPS and a supported browser.');
     const existing=state.localStream;
     const existingTracks=existing?.getTracks?.()||[];
-    const existingHealthy=existingTracks.some(t=>t.kind==='video'&&t.readyState==='live'&&t.enabled)&&existingTracks.some(t=>t.kind==='audio'&&t.readyState==='live'&&t.enabled);
+    const existingHealthy=existingTracks.some(t=>t.kind==='video'&&t.readyState==='live')&&existingTracks.some(t=>t.kind==='audio'&&t.readyState==='live');
     if(!options.replaceExisting&&existingHealthy){ensureLocalPreview(existing);return existing;}
     const previous=state.localStream;
     // Stop the old capture before opening another one. This avoids overlapping
@@ -566,6 +578,7 @@
     const facing=state.cameraFacing||'user';
     const freshStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:true});
     state.localStream=freshStream;
+    if(state.pausedByMe)freshStream.getTracks().forEach(track=>{track.enabled=false;});
     const grid=$('live-video-grid');
     if(grid){
       grid.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{audio.pause();audio.srcObject=null;audio.remove();});
@@ -593,8 +606,8 @@
       const videoTrack=stream?.getVideoTracks?.()[0];
       const audioTrack=stream?.getAudioTracks?.()[0];
       const peer=state.sfuPeer;
-      const tracksHealthy=!!videoTrack&&videoTrack.readyState==='live'&&videoTrack.enabled&&
-        !!audioTrack&&audioTrack.readyState==='live'&&audioTrack.enabled;
+      const tracksHealthy=!!videoTrack&&videoTrack.readyState==='live'&&(state.pausedByMe||videoTrack.enabled)&&
+        !!audioTrack&&audioTrack.readyState==='live'&&(state.pausedByMe||audioTrack.enabled);
       const peerHealthy=!!peer&&peer.connectionState==='connected'&&peer.iceConnectionState!=='failed';
       if(peerHealthy&&tracksHealthy){ensureLocalPreview(stream);return;}
       setStatus('Welcome back. Restoring your existing live connection…');
@@ -771,6 +784,8 @@
     }
     tile.dataset.streamKey=streamKey;tile.dataset.trackId=event.track.id;if(ownerId)tile.dataset.userId=ownerId;
     const roleTag=tile.querySelector('.live-video-label');if(roleTag){roleTag.classList.add('joint-live-role-label');roleTag.textContent=liveParticipantBadge(ownerId,false,label);} addFollowPrompt(tile);
+    const pausedState=ownerId?state.pausedParticipants.get(ownerId):null;
+    if(pausedState){tile.dataset.liveRole=pausedState.role||'host';setPausedOverlay(tile,!!pausedState.paused,pausedState.role||'host');}
     const video=tile.querySelector('video');
     if(video.srcObject!==stream)video.srcObject=stream;
     const panel=$('live-call-panel');
@@ -799,7 +814,7 @@
     if(!state.localStream||!state.localStream.getTracks().some(track=>track.readyState==='live')){
       await startMedia({replaceExisting:true});
     }
-    const liveTracks=state.localStream.getTracks().filter(track=>track.readyState==='live'&&track.enabled);
+    const liveTracks=state.localStream.getTracks().filter(track=>track.readyState==='live');
     if(!liveTracks.some(track=>track.kind==='video'))throw new Error('Your camera is not producing a live video track. Allow camera access and try again.');
     if(!liveTracks.some(track=>track.kind==='audio'))throw new Error('Your microphone is not producing a live audio track. Allow microphone access and try again.');
     const pc=await createSfuConnection(state.role==='host'?'host':'guest');
@@ -945,9 +960,11 @@
       setAwayOverlay(false);
     });
     state.channel.on('broadcast',{event:'live-participant-paused'},({payload})=>{
-      if(!payload?.from||payload.from===state.user.id)return;
+      if(!payload?.from)return;
+      state.pausedParticipants.set(String(payload.from),{paused:!!payload.paused,role:payload.role||'host'});
+      if(payload.from===state.user.id)return;
       const tile=[...($('live-video-grid')?.querySelectorAll('.live-video-tile')||[])].find(node=>node.dataset.userId===payload.from);
-      setPausedOverlay(tile,!!payload.paused);
+      if(tile){tile.dataset.liveRole=payload.role||'host';setPausedOverlay(tile,!!payload.paused,payload.role||'host');}
     });
     state.channel.on('broadcast',{event:'live-publisher-ready'},({payload})=>{
       if(payload?.from===state.user.id||!payload?.user_id)return;
@@ -978,6 +995,11 @@
     state.channel.on('presence',{event:'sync'},()=>{
       const presence=state.channel.presenceState();
       const presenceEntries=Object.values(presence).flat().filter(Boolean);
+      presenceEntries.forEach(entry=>{
+        if(!entry?.user_id||!['host','guest'].includes(entry.role))return;
+        const paused=!!entry.paused;state.pausedParticipants.set(String(entry.user_id),{paused,role:entry.role});
+        if(entry.user_id!==state.user.id){const tile=[...($('live-video-grid')?.querySelectorAll('.live-video-tile')||[])].find(node=>node.dataset.userId===entry.user_id);if(tile){tile.dataset.liveRole=entry.role;setPausedOverlay(tile,paused,entry.role);}}
+      });
       // A member may briefly have more than one presence meta while returning
       // from another tab/device. Count unique JOINT accounts, not tab instances.
       const uniquePresence=new Map();
@@ -1022,7 +1044,7 @@
       }
       updateStreamerOverlays();
     });
-    const status=await state.channel.subscribe(async (status)=>{if(status==='SUBSCRIBED'){try{await state.channel.track({user_id:state.user.id,role:state.role||'viewer',joined_at:new Date().toISOString()});}catch(e){console.warn('Live presence tracking unavailable',e);}startPublisherDiscovery();}});
+    const status=await state.channel.subscribe(async (status)=>{if(status==='SUBSCRIBED'){try{await state.channel.track({user_id:state.user.id,role:state.role||'viewer',joined_at:new Date().toISOString(),paused:!!state.pausedByMe});}catch(e){console.warn('Live presence tracking unavailable',e);}startPublisherDiscovery();}});
   }
   function commentAvatarFromProfile(profile,user){
     const metadata=user?.user_metadata||{};
@@ -1336,7 +1358,7 @@
     try{if(state.channel)await state.channel.send({type:'broadcast',event:'live-participant-left',payload:{user_id:state.user.id,role}});}catch(error){console.warn('JOINT Live participant departure notice failed',error);}
     await announceAway(true);
     if(state.publisherPollTimer){clearInterval(state.publisherPollTimer);state.publisherPollTimer=null;}
-    if(state.followPromptTimer){clearInterval(state.followPromptTimer);state.followPromptTimer=null;}state.pausedByMe=false;
+    if(state.followPromptTimer){clearInterval(state.followPromptTimer);state.followPromptTimer=null;}state.pausedByMe=false;state.pausedParticipants.clear();
     try{if(state.channel)await state.db.removeChannel(state.channel);}catch(_){}
     state.channel=null;
     try{if(state.sfuSessionId)await closeSfuConnection();}catch(error){console.warn('JOINT Live publisher pause did not close cleanly',error);}
@@ -1353,7 +1375,7 @@
   async function cleanup(endSession=false){
     const leavingRole=state.role;
     if(state.publisherPollTimer){clearInterval(state.publisherPollTimer);state.publisherPollTimer=null;}
-    if(state.followPromptTimer){clearInterval(state.followPromptTimer);state.followPromptTimer=null;}state.pausedByMe=false;
+    if(state.followPromptTimer){clearInterval(state.followPromptTimer);state.followPromptTimer=null;}state.pausedByMe=false;state.pausedParticipants.clear();
     try{if(state.channel)await state.db.removeChannel(state.channel);}catch(_){}state.channel=null;
     if(state.sfuSessionId&&state.session){try{await closeSfuConnection();}catch(e){console.warn('Could not close Cloudflare Live session cleanly',e);}}state.sfuSessionId=null;if(state.sfuPeer){state.sfuPeer.close();state.sfuPeer=null;}if(state.pc){state.pc.close();state.pc=null;}if(state.localStream){state.localStream.getTracks().forEach(t=>t.stop());state.localStream=null;}
     if(state.participant&&state.db){await state.db.from('joint_live_participants').update({status:'left',left_at:new Date().toISOString()}).eq('id',state.participant.id);}
