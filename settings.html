@@ -219,6 +219,9 @@
 .settings-notification-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.86rem;color:#6f687d}
 .settings-notification-link{font-weight:700;color:#5d2bb9;text-decoration:underline}
 
+
+/* Keep the password form collapsed until explicitly opened. */
+#change-password-form[hidden] { display: none !important; }
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
@@ -1116,7 +1119,11 @@
       const {error:updateError}=await db.auth.updateUser({password:newPassword});
       if(updateError)throw updateError;
       passwordForm.reset();
-      showStatus("Your JOINT login password has been changed successfully.");
+      passwordForm.hidden=true;
+      openButton.hidden=false;
+      status.textContent="";
+      status.style.display="none";
+      window.alert("Your JOINT login password has been changed successfully.");
     }catch(error){
       console.error("JOINT password update failed",error);
       showStatus(error.message||"We could not change your password. Please try again.",true);
