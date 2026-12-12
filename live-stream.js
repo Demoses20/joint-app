@@ -1531,20 +1531,73 @@
   $('live-reaction-control')?.addEventListener('click',()=>{const row=$('live-reaction-options');if(row)row.hidden=!row.hidden;});
   $('live-request-call')?.addEventListener('click',async()=>{if(!state.session||state.role!=='viewer'||!state.channel){show('live-engagement-notice','Open a public live before requesting to join.',true);return;}try{const username=state.user?.user_metadata?.username||state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member';const profile=await hydrateCommentProfile({from:state.user.id,sender:username,avatar_url:commentAvatarFromProfile(null,state.user)});await state.channel.send({type:'broadcast',event:'live-call-request',payload:{from:state.user.id,username,avatar_url:profile.avatar_url||''}});show('live-engagement-notice','Call request sent to the host. Please wait for acceptance.');}catch(error){show('live-engagement-notice','Could not send your call request. Try again.',true);}});
   $('live-callers-control')?.addEventListener('click',()=>{const panel=$('live-callers-panel');if(panel){panel.hidden=!panel.hidden;renderCallRequests();}});
-  function renderGiftersList(){
-    const list=$('live-gifters-list');if(!list)return;list.replaceChildren();
-    const gifts=(state.eventCache||[]).filter(e=>e.kind==='gift').slice().reverse();
-    if(!gifts.length){const empty=document.createElement('p');empty.className='live-gifters-empty';empty.textContent='No gifts received yet.';list.append(empty);return;}
+  async function renderGiftersList(){
+    const list=$('live-gifters-list');if(!list)return;
+    list.replaceChildren();
+    const loading=document.createElement('p');loading.className='live-gifters-empty';loading.textContent='Loading gift history…';list.append(loading);
+
+    // Start with live events already received in this browser, then refresh from
+    // the current session so the list also includes gifts sent before opening it.
+    const byId=new Map();
+    (state.eventCache||[]).filter(e=>e.kind==='gift').forEach((event,index)=>{
+      byId.set(event.id||event._liveLocalKey||('local-'+index),{...event});
+    });
+    if(state.db&&state.session?.id){
+      try{
+        const {data,error}=await state.db.from('joint_live_events')
+          .select('id,user_id,kind,gift_name,gift_emoji,diamond_value,recipient_user_id,created_at')
+          .eq('session_id',state.session.id).eq('kind','gift')
+          .order('created_at',{ascending:false}).limit(200);
+        if(error)throw error;
+        (data||[]).forEach(event=>{
+          const existing=byId.get(event.id)||{};
+          byId.set(event.id,{...existing,...event,emoji:existing.emoji||event.gift_emoji});
+        });
+      }catch(error){console.warn('Could not refresh live gift history:',error);}
+    }
+
+    const gifts=[...byId.values()].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+    const userIds=[...new Set(gifts.map(item=>item.user_id||item.from).filter(Boolean))];
+    const profiles=new Map();
+    if(state.db&&userIds.length){
+      try{
+        const {data,error}=await state.db.from('joint_profiles')
+          .select('id,username,display_name,avatar_url').in('id',userIds);
+        if(error)throw error;
+        (data||[]).forEach(profile=>profiles.set(profile.id,profile));
+      }catch(error){console.warn('Could not load live gifter profiles:',error);}
+    }
+
+    list.replaceChildren();
+    if(!gifts.length){
+      const empty=document.createElement('p');empty.className='live-gifters-empty';
+      empty.textContent='No gifts received yet.';list.append(empty);return;
+    }
     gifts.forEach(item=>{
+      const profile=profiles.get(item.user_id||item.from)||{};
+      const username=String(profile.username||item.username||'').trim();
+      const displayName=String(profile.display_name||item.sender||'JOINT member').trim();
+      const avatarUrl=profile.avatar_url||item.avatar_url||'';
       const row=document.createElement('div');row.className='live-gifter-history-row';
-      const avatar=makeCommentAvatar({sender:item.sender,avatar_url:item.avatar_url});avatar.classList.add('live-gifter-history-avatar');
+      const avatar=makeCommentAvatar({sender:username||displayName,avatar_url:avatarUrl});
+      avatar.classList.add('live-gifter-history-avatar');
       const copy=document.createElement('span');copy.className='live-gifter-history-copy';
-      const name=document.createElement('strong');name.textContent=item.sender||'JOINT member';
-      const gift=document.createElement('small');gift.textContent=(item.emoji||'🎁')+' '+(item.gift_name||'Gift');
-      copy.append(name,gift);row.append(avatar,copy);list.append(row);
+      const name=document.createElement('strong');
+      name.textContent=username?'@'+username:displayName;
+      if(username&&displayName&&displayName.toLowerCase()!==username.toLowerCase()){
+        const display=document.createElement('small');display.className='live-gifter-display-name';
+        display.textContent=displayName;copy.append(name,display);
+      }else copy.append(name);
+      const gift=document.createElement('small');
+      gift.textContent=(item.emoji||item.gift_emoji||'🎁')+' '+(item.gift_name||'Gift');
+      copy.append(gift);row.append(avatar,copy);list.append(row);
     });
   }
-  $('live-gifters-control')?.addEventListener('click',()=>{renderGiftersList();const modal=$('live-gifters-modal');if(modal)modal.hidden=false;});
+  $('live-gifters-control')?.addEventListener('click',async()=>{
+    const modal=$('live-gifters-modal');if(modal)modal.hidden=false;
+    await renderGiftersList();
+  });
+
   $('close-live-gifters')?.addEventListener('click',()=>{const modal=$('live-gifters-modal');if(modal)modal.hidden=true;});
   $('live-gifters-modal')?.addEventListener('click',event=>{if(event.target?.id==='live-gifters-modal')event.currentTarget.hidden=true;});
   $('live-comment-control')?.addEventListener('click',()=>{const form=$('live-comment-form');if(!form)return;form.hidden=!form.hidden;if(!form.hidden)$('live-comment-input')?.focus();});
