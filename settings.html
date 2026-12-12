@@ -222,6 +222,15 @@
 
 /* Keep the password form collapsed until explicitly opened. */
 #change-password-input-card[hidden] { display: none !important; visibility: hidden !important; }\n#show-change-password[hidden] { display: none !important; }
+/* Native disclosure keeps the password input card closed until tapped. */
+#change-password-input-card > summary {
+  list-style: none;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+#change-password-input-card > summary::-webkit-details-marker { display: none; }
+#change-password-input-card > summary::marker { content: ""; }
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
@@ -454,34 +463,32 @@
       <section class="settings-card" id="change-password-settings-card">
         <h2>🔑 Login password</h2>
         <p>Update the password you use to sign in to your JOINT account.</p>
-        <div class="settings-actions">
-          <button class="settings-button" type="button" id="show-change-password" style="display:inline-flex">Change Login Password</button>
-        </div>
-        <div id="change-password-input-card" hidden style="display:none !important;visibility:hidden !important;margin-top:18px">
-        <form id="change-password-form" style="margin-top:0">
-          <div class="setting-field">
-            <label for="current-login-password">Current password</label>
-            <input type="password" id="current-login-password" autocomplete="current-password" required>
-          </div>
-          <div class="setting-field">
-            <label for="new-login-password">New password</label>
-            <input type="password" id="new-login-password" autocomplete="new-password" minlength="8" required>
-            <span class="setting-help">Use at least 8 characters.</span>
-          </div>
-          <div class="setting-field">
-            <label for="confirm-login-password">Confirm new password</label>
-            <input type="password" id="confirm-login-password" autocomplete="new-password" minlength="8" required>
-          </div>
-          <div class="settings-actions">
-            <button class="settings-button" type="submit" id="proceed-password-change">Proceed</button>
-            <button class="settings-button secondary" type="button" id="cancel-password-change">Cancel</button>
-          </div>
-          <p id="password-change-status" class="settings-status" role="status" aria-live="polite"></p>
-        </form>
-        </div>
+        <details id="change-password-input-card" style="margin-top:18px">
+          <summary id="show-change-password" class="settings-button">Change Login Password</summary>
+          <form id="change-password-form" style="margin-top:18px">
+            <div class="setting-field">
+              <label for="current-login-password">Current password</label>
+              <input type="password" id="current-login-password" autocomplete="current-password" required>
+            </div>
+            <div class="setting-field">
+              <label for="new-login-password">New password</label>
+              <input type="password" id="new-login-password" autocomplete="new-password" minlength="8" required>
+              <span class="setting-help">Use at least 8 characters.</span>
+            </div>
+            <div class="setting-field">
+              <label for="confirm-login-password">Confirm new password</label>
+              <input type="password" id="confirm-login-password" autocomplete="new-password" minlength="8" required>
+            </div>
+            <div class="settings-actions">
+              <button class="settings-button" type="submit" id="proceed-password-change">Proceed</button>
+              <button class="settings-button secondary" type="button" id="cancel-password-change">Cancel</button>
+            </div>
+            <p id="password-change-status" class="settings-status" role="status" aria-live="polite"></p>
+          </form>
+        </details>
       </section>
 
-      <!-- TDM STORE -->
+            <!-- TDM STORE -->
       <section class="settings-card" id="tdm-store-settings-card">
         <h2>🛍️ TDM Store</h2>
         <p>Discover products and shop at TDM Store.</p>
@@ -1092,16 +1099,13 @@
 </script>
 <script>
 (()=>{
-  const openButton=document.getElementById("show-change-password");
-  const passwordForm=document.getElementById("change-password-form");
   const passwordPanel=document.getElementById("change-password-input-card");
+  const passwordForm=document.getElementById("change-password-form");
   const cancelButton=document.getElementById("cancel-password-change");
   const status=document.getElementById("password-change-status");
-  if(!openButton||!passwordForm||!passwordPanel)return;
-  const closePasswordPanel=()=>{passwordForm.reset();passwordPanel.hidden=true;passwordPanel.style.setProperty("display","none","important");passwordPanel.style.setProperty("visibility","hidden","important");openButton.hidden=false;openButton.style.display="inline-flex";status.textContent="";status.style.display="none";};
-  const openPasswordPanel=()=>{passwordPanel.hidden=false;passwordPanel.style.setProperty("display","block","important");passwordPanel.style.setProperty("visibility","visible","important");openButton.hidden=true;openButton.style.display="none";status.textContent="";status.style.display="none";};
+  if(!passwordPanel||!passwordForm||!cancelButton||!status)return;
+  const closePasswordPanel=()=>{passwordForm.reset();passwordPanel.open=false;status.textContent="";status.style.display="none";};
   const showStatus=(message,isError=false)=>{status.textContent=message;status.classList.toggle("error",isError);status.style.display="block";};
-  openButton.addEventListener("click",openPasswordPanel);
   cancelButton.addEventListener("click",closePasswordPanel);
   passwordForm.addEventListener("submit",async event=>{
     event.preventDefault();
@@ -1124,11 +1128,7 @@
       const {error:updateError}=await db.auth.updateUser({password:newPassword});
       if(updateError)throw updateError;
       passwordForm.reset();
-      passwordPanel.hidden=true;
-      passwordPanel.style.setProperty("display","none","important");
-      passwordPanel.style.setProperty("visibility","hidden","important");
-      openButton.hidden=false;
-      openButton.style.display="inline-flex";
+      passwordPanel.open=false;
       status.textContent="";
       status.style.display="none";
       window.alert("Your JOINT login password has been changed successfully.");
