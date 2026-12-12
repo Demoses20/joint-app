@@ -231,6 +231,80 @@
 }
 #change-password-input-card > summary::-webkit-details-marker { display: none; }
 #change-password-input-card > summary::marker { content: ""; }
+
+/* JOINT-styled password update confirmation */
+#joint-password-success[hidden] { display:none !important; }
+#joint-password-success {
+  position:fixed;
+  inset:0;
+  z-index:12000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:22px;
+  box-sizing:border-box;
+  background:rgba(25,16,43,.62);
+  backdrop-filter:blur(3px);
+}
+#joint-password-success .joint-success-card {
+  width:min(100%,420px);
+  box-sizing:border-box;
+  padding:30px 24px 24px;
+  border:1px solid #eee8fb;
+  border-radius:24px;
+  background:#fff;
+  box-shadow:0 22px 65px rgba(34,18,66,.28);
+  text-align:center;
+  animation:jointSuccessPop .2s ease-out;
+}
+#joint-password-success .joint-success-icon {
+  width:66px;
+  height:66px;
+  margin:0 auto 16px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:50%;
+  background:#eee8ff;
+  color:#6938d1;
+  font-size:34px;
+  font-weight:800;
+}
+#joint-password-success h2 {
+  margin:0 0 10px;
+  color:#211b2b;
+  font-size:23px;
+  line-height:1.25;
+}
+#joint-password-success p {
+  margin:0 0 24px;
+  color:#716b7c;
+  font-size:16px;
+  line-height:1.55;
+}
+#joint-password-success .joint-success-ok {
+  width:100%;
+  min-height:50px;
+  border:0;
+  border-radius:13px;
+  background:#6938d1;
+  color:#fff;
+  font:inherit;
+  font-weight:750;
+  cursor:pointer;
+}
+#joint-password-success .joint-success-ok:focus-visible {
+  outline:3px solid #bba4f4;
+  outline-offset:3px;
+}
+@keyframes jointSuccessPop {
+  from { opacity:0; transform:translateY(8px) scale(.97); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  #joint-password-success .joint-success-card { animation:none; }
+}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
@@ -558,6 +632,16 @@
   </form>
 
 </main>
+
+
+<div id="joint-password-success" hidden role="dialog" aria-modal="true" aria-labelledby="joint-password-success-title" aria-describedby="joint-password-success-message">
+  <section class="joint-success-card">
+    <div class="joint-success-icon" aria-hidden="true">✓</div>
+    <h2 id="joint-password-success-title">Password changed!</h2>
+    <p id="joint-password-success-message">Your JOINT login password has been changed successfully.</p>
+    <button type="button" class="joint-success-ok" id="joint-password-success-ok">OK</button>
+  </section>
+</div>
 
 <div id="joint-terms-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="joint-terms-title" style="position:fixed;inset:0;z-index:10000;background:#17102099;padding:18px;overflow:auto;box-sizing:border-box">
   <section style="max-width:760px;margin:3vh auto;background:#fff;border-radius:22px;padding:24px;box-shadow:0 18px 60px #0003;max-height:90vh;overflow:auto">
@@ -1196,7 +1280,7 @@
       passwordPanel.open=false;
       status.textContent="";
       status.style.display="none";
-      window.alert("Your JOINT login password has been changed successfully.");
+      window.jointShowPasswordSuccess?.();
     }catch(error){
       console.error("JOINT password update failed",error);
       showStatus(error.message||"We could not change your password. Please try again.",true);
@@ -1205,6 +1289,30 @@
       submit.textContent="Proceed";
     }
   });
+})();
+</script>
+
+<script>
+(()=>{
+  const modal=document.getElementById("joint-password-success");
+  const okButton=document.getElementById("joint-password-success-ok");
+  if(!modal||!okButton)return;
+  const close=()=>{
+    modal.hidden=true;
+    document.body.style.overflow="";
+  };
+  okButton.addEventListener("click",close);
+  modal.addEventListener("click",event=>{
+    if(event.target===modal)close();
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&!modal.hidden)close();
+  });
+  window.jointShowPasswordSuccess=()=>{
+    modal.hidden=false;
+    document.body.style.overflow="hidden";
+    okButton.focus();
+  };
 })();
 </script>
 <script src="payment-settings.js"></script>
