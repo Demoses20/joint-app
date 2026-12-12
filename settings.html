@@ -465,14 +465,14 @@
         <p>Update the password you use to sign in to your JOINT account.</p>
         <details id="change-password-input-card" style="margin-top:18px">
           <summary id="show-change-password" class="settings-button">Change Login Password</summary>
-          <form id="change-password-form" style="margin-top:18px">
+          <div id="change-password-form" style="margin-top:18px">
             <div class="setting-field">
               <label for="current-login-password">Current password</label>
-              <input type="password" id="current-login-password" autocomplete="current-password" required>
+              <input type="password" id="current-login-password" autocomplete="current-password">
             </div>
             <div class="setting-field">
               <label for="new-login-password">New password</label>
-              <input type="password" id="new-login-password" autocomplete="new-password" minlength="8" required>
+              <input type="password" id="new-login-password" autocomplete="new-password" minlength="8">
               <span class="setting-help">Use at least 8 characters.</span>
             </div>
             <div class="setting-field">
@@ -480,11 +480,11 @@
               <input type="password" id="confirm-login-password" autocomplete="new-password" minlength="8" required>
             </div>
             <div class="settings-actions">
-              <button class="settings-button" type="submit" id="proceed-password-change">Proceed</button>
+              <button class="settings-button" type="button" id="proceed-password-change">Proceed</button>
               <button class="settings-button secondary" type="button" id="cancel-password-change">Cancel</button>
             </div>
             <p id="password-change-status" class="settings-status" role="status" aria-live="polite"></p>
-          </form>
+          </div>
         </details>
       </section>
 
@@ -1106,7 +1106,7 @@
   if(!passwordPanel||!passwordForm||!cancelButton||!status)return;
 
   const closePasswordPanel=()=>{
-    passwordForm.reset();
+    passwordForm.querySelectorAll("input").forEach(input=>input.value="");
     passwordPanel.open=false;
     status.textContent="";
     status.style.display="none";
@@ -1119,8 +1119,7 @@
 
   cancelButton.addEventListener("click",closePasswordPanel);
 
-  passwordForm.addEventListener("submit",async event=>{
-    event.preventDefault();
+  document.getElementById("proceed-password-change").addEventListener("click",async event=>{
 
     const currentPassword=document.getElementById("current-login-password").value;
     const newPassword=document.getElementById("new-login-password").value;
@@ -1193,7 +1192,7 @@
         throw new Error("The password update could not be confirmed. Please sign in again and check your password.");
       }
 
-      passwordForm.reset();
+      passwordForm.querySelectorAll("input").forEach(input=>input.value="");
       passwordPanel.open=false;
       status.textContent="";
       status.style.display="none";
