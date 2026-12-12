@@ -1104,29 +1104,95 @@
   const cancelButton=document.getElementById("cancel-password-change");
   const status=document.getElementById("password-change-status");
   if(!passwordPanel||!passwordForm||!cancelButton||!status)return;
-  const closePasswordPanel=()=>{passwordForm.reset();passwordPanel.open=false;status.textContent="";status.style.display="none";};
-  const showStatus=(message,isError=false)=>{status.textContent=message;status.classList.toggle("error",isError);status.style.display="block";};
+
+  const closePasswordPanel=()=>{
+    passwordForm.reset();
+    passwordPanel.open=false;
+    status.textContent="";
+    status.style.display="none";
+  };
+  const showStatus=(message,isError=false)=>{
+    status.textContent=message;
+    status.classList.toggle("error",isError);
+    status.style.display="block";
+  };
+
   cancelButton.addEventListener("click",closePasswordPanel);
+
   passwordForm.addEventListener("submit",async event=>{
     event.preventDefault();
+
     const currentPassword=document.getElementById("current-login-password").value;
     const newPassword=document.getElementById("new-login-password").value;
     const confirmPassword=document.getElementById("confirm-login-password").value;
-    if(newPassword.length<8){showStatus("Your new password must contain at least 8 characters.",true);return;}
-    if(newPassword!==confirmPassword){showStatus("The new passwords do not match.",true);return;}
+
+    if(!currentPassword){
+      showStatus("Enter your current password.",true);
+      return;
+    }
+    if(newPassword.length<8){
+      showStatus("Your new password must contain at least 8 characters.",true);
+      return;
+    }
+    if(newPassword!==confirmPassword){
+      showStatus("The new passwords do not match.",true);
+      return;
+    }
+    if(newPassword===currentPassword){
+      showStatus("Your new password must be different from your current password.",true);
+      return;
+    }
+
     const submit=document.getElementById("proceed-password-change");
-    submit.disabled=true;submit.textContent="Updating…";
+    submit.disabled=true;
+    submit.textContent="Updating…";
+    showStatus("Verifying your current password…");
+
     try{
-      if(!window.jointSupabaseConnection)throw new Error("The JOINT account service is unavailable. Please try again.");
+      if(!window.jointSupabaseConnection){
+        throw new Error("The JOINT account service is unavailable. Please try again.");
+      }
+
       const db=await window.jointSupabaseConnection;
-      const {data,error:userError}=await db.auth.getUser();
+      const {data:userData,error:userError}=await db.auth.getUser();
       if(userError)throw userError;
-      const user=data?.user;
-      if(!user?.email)throw new Error("We could not identify your signed-in email. Please sign in again.");
-      const {error:verifyError}=await db.auth.signInWithPassword({email:user.email,password:currentPassword});
-      if(verifyError)throw new Error("Your current password is incorrect.");
-      const {error:updateError}=await db.auth.updateUser({password:newPassword});
+
+      const user=userData?.user;
+      if(!user?.email){
+        throw new Error("We could not identify your signed-in email. Please sign in again.");
+      }
+
+      // Verify the current password without replacing the active JOINT browser session.
+      const verifyResponse=await fetch(
+        db.supabaseUrl.replace(/\/$/,"")+"/auth/v1/token?grant_type=password",
+        {
+          method:"POST",
+          headers:{
+            "apikey":db.supabaseKey,
+            "Content-Type":"application/json"
+          },
+          cache:"no-store",
+          body:JSON.stringify({email:user.email,password:currentPassword})
+        }
+      );
+
+      let verifyResult={};
+      try{verifyResult=await verifyResponse.json();}catch(_){}
+      if(!verifyResponse.ok){
+        const reason=verifyResult.msg||verifyResult.message||verifyResult.error_description;
+        if(verifyResponse.status===400||verifyResponse.status===401){
+          throw new Error("Your current password is incorrect. Please check it and try again.");
+        }
+        throw new Error(reason||"We could not verify your current password. Please try again.");
+      }
+
+      showStatus("Updating your JOINT login password…");
+      const {data:updateData,error:updateError}=await db.auth.updateUser({password:newPassword});
       if(updateError)throw updateError;
+      if(!updateData?.user){
+        throw new Error("The password update could not be confirmed. Please sign in again and check your password.");
+      }
+
       passwordForm.reset();
       passwordPanel.open=false;
       status.textContent="";
@@ -1135,7 +1201,10 @@
     }catch(error){
       console.error("JOINT password update failed",error);
       showStatus(error.message||"We could not change your password. Please try again.",true);
-    }finally{submit.disabled=false;submit.textContent="Proceed";}
+    }finally{
+      submit.disabled=false;
+      submit.textContent="Proceed";
+    }
   });
 })();
 </script>
