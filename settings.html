@@ -221,7 +221,7 @@
 
 
 /* Keep the password form collapsed until explicitly opened. */
-#change-password-form[hidden] { display: none !important; }
+#change-password-form[hidden], #show-change-password[hidden] { display: none !important; }
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
@@ -455,9 +455,9 @@
         <h2>🔑 Login password</h2>
         <p>Update the password you use to sign in to your JOINT account.</p>
         <div class="settings-actions">
-          <button class="settings-button" type="button" id="show-change-password">Change Login Password</button>
+          <button class="settings-button" type="button" id="show-change-password" style="display:inline-flex">Change Login Password</button>
         </div>
-        <form id="change-password-form" hidden style="margin-top:18px">
+        <form id="change-password-form" hidden style="margin-top:18px;display:none">
           <div class="setting-field">
             <label for="current-login-password">Current password</label>
             <input type="password" id="current-login-password" autocomplete="current-password" required>
@@ -1096,8 +1096,8 @@
   const status=document.getElementById("password-change-status");
   if(!openButton||!passwordForm)return;
   const showStatus=(message,isError=false)=>{status.textContent=message;status.classList.toggle("error",isError);status.style.display="block";};
-  openButton.addEventListener("click",()=>{passwordForm.hidden=false;openButton.hidden=true;status.textContent="";status.style.display="none";});
-  cancelButton.addEventListener("click",()=>{passwordForm.reset();passwordForm.hidden=true;openButton.hidden=false;status.textContent="";status.style.display="none";});
+  openButton.addEventListener("click",()=>{passwordForm.hidden=false;passwordForm.style.display="block";openButton.hidden=true;openButton.style.display="none";status.textContent="";status.style.display="none";});
+  cancelButton.addEventListener("click",()=>{passwordForm.reset();passwordForm.hidden=true;passwordForm.style.display="none";openButton.hidden=false;openButton.style.display="inline-flex";status.textContent="";status.style.display="none";});
   passwordForm.addEventListener("submit",async event=>{
     event.preventDefault();
     const currentPassword=document.getElementById("current-login-password").value;
@@ -1120,7 +1120,9 @@
       if(updateError)throw updateError;
       passwordForm.reset();
       passwordForm.hidden=true;
+      passwordForm.style.display="none";
       openButton.hidden=false;
+      openButton.style.display="inline-flex";
       status.textContent="";
       status.style.display="none";
       window.alert("Your JOINT login password has been changed successfully.");
