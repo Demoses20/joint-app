@@ -410,18 +410,7 @@
 
       <section class="settings-card">
         <h2>🔒 Privacy</h2>
-
-        <div class="setting-field">
-          <label for="setting-privacy">Profile visibility</label>
-
-          <select id="setting-privacy" name="privacy">
-            <option value="community">Community</option>
-            <option value="friends">Friends only</option>
-            <option value="private">Private</option>
-          </select>
-        </div>
-
-        <label class="settings-check">
+<label class="settings-check">
           <input
             type="checkbox"
             id="setting-email-notifications"
@@ -456,6 +445,42 @@
             Receive JOINT product updates
           </span>
         </label>
+      </section>
+
+      <!-- CHANGE LOGIN PASSWORD -->
+      <section class="settings-card" id="change-password-settings-card">
+        <h2>🔑 Login password</h2>
+        <p>Update the password you use to sign in to your JOINT account.</p>
+        <div class="settings-actions">
+          <button class="settings-button" type="button" id="show-change-password">Change Login Password</button>
+        </div>
+        <form id="change-password-form" hidden style="margin-top:18px">
+          <div class="setting-field">
+            <label for="current-login-password">Current password</label>
+            <input type="password" id="current-login-password" autocomplete="current-password" required>
+          </div>
+          <div class="setting-field">
+            <label for="new-login-password">New password</label>
+            <input type="password" id="new-login-password" autocomplete="new-password" minlength="8" required>
+            <span class="setting-help">Use at least 8 characters.</span>
+          </div>
+          <div class="setting-field">
+            <label for="confirm-login-password">Confirm new password</label>
+            <input type="password" id="confirm-login-password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="settings-actions">
+            <button class="settings-button" type="submit" id="proceed-password-change">Proceed</button>
+            <button class="settings-button secondary" type="button" id="cancel-password-change">Cancel</button>
+          </div>
+          <p id="password-change-status" class="settings-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <!-- TDM STORE -->
+      <section class="settings-card" id="tdm-store-settings-card">
+        <h2>🛍️ TDM Store</h2>
+        <p>Discover products and shop at TDM Store.</p>
+        <a class="settings-button" href="https://tdmmanufacturing.com" target="_blank" rel="noopener noreferrer" style="background:#f6b35e;color:#4b321b;min-height:40px;padding:9px 14px;font-size:14px;width:auto;display:inline-flex">SHOP ON TDM STORE</a>
       </section>
 
       <!-- Payment preferences are managed by Saved payment methods below. -->
@@ -780,7 +805,6 @@
       countrySelect.value = countryRow ? countryRow[0] : "";
       fillStates(countrySelect.value, saved.state_region || profile.state_region || "");
       currencySelect.value = countrySelect.value ? defaultCurrencyForCountry(countrySelect.value) : "USD";
-      document.getElementById("setting-privacy").value = saved.privacy || "community";
       document.getElementById("setting-email-notifications").checked = saved.emailNotifications !== false;
       document.getElementById("setting-class-reminders").checked = saved.classReminders !== false;
       document.getElementById("setting-product-updates").checked = saved.productUpdates === true;
@@ -928,7 +952,6 @@
     countrySelect.value = "";
     fillStates("", "");
     currencySelect.value = "USD";
-    document.getElementById("setting-privacy").value = "community";
     document.getElementById("setting-email-notifications").checked = true;
     document.getElementById("setting-class-reminders").checked = true;
     document.getElementById("setting-product-updates").checked = false;
@@ -986,7 +1009,6 @@
     const preferences = {
       language:"en", country:countrySelect.value, state_region:stateSelect?.value || "",
       currency:defaultCurrencyForCountry(countrySelect.value),
-      privacy:document.getElementById("setting-privacy").value,
       emailNotifications:document.getElementById("setting-email-notifications").checked,
       classReminders:document.getElementById("setting-class-reminders").checked,
       productUpdates:document.getElementById("setting-product-updates").checked
@@ -1007,7 +1029,7 @@
     }
     const defaults = {
       language:"en", country:countrySelect.value, state_region:"",
-      currency:defaultCurrencyForCountry(countrySelect.value), privacy:"community",
+      currency:defaultCurrencyForCountry(countrySelect.value),
       emailNotifications:true, classReminders:true, productUpdates:false
     };
     const result = await saveAccountPreferences(defaults);
@@ -1050,17 +1072,55 @@
       const result = await saveAccountPreferences({
         language:"en", country:countrySelect.value, state_region:stateSelect?.value || "",
         currency:defaultCurrencyForCountry(countrySelect.value),
-        privacy:document.getElementById("setting-privacy").value,
-        emailNotifications:document.getElementById("setting-email-notifications").checked,
+          emailNotifications:document.getElementById("setting-email-notifications").checked,
         classReminders:document.getElementById("setting-class-reminders").checked,
         productUpdates:document.getElementById("setting-product-updates").checked
       });
       showStatus(result.ok ? "Your privacy and notification preferences have been saved to your JOINT account." : result.message, !result.ok);
     };
-    ["setting-privacy","setting-email-notifications","setting-class-reminders","setting-product-updates"].forEach(id => {
+    ["setting-email-notifications","setting-class-reminders","setting-product-updates"].forEach(id => {
       const control=document.getElementById(id);
       if(control) control.addEventListener("change", persistPrivacyAndNotifications);
     });
+  });
+})();
+</script>
+<script>
+(()=>{
+  const openButton=document.getElementById("show-change-password");
+  const passwordForm=document.getElementById("change-password-form");
+  const cancelButton=document.getElementById("cancel-password-change");
+  const status=document.getElementById("password-change-status");
+  if(!openButton||!passwordForm)return;
+  const showStatus=(message,isError=false)=>{status.textContent=message;status.classList.toggle("error",isError);status.style.display="block";};
+  openButton.addEventListener("click",()=>{passwordForm.hidden=false;openButton.hidden=true;status.textContent="";status.style.display="none";});
+  cancelButton.addEventListener("click",()=>{passwordForm.reset();passwordForm.hidden=true;openButton.hidden=false;status.textContent="";status.style.display="none";});
+  passwordForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const currentPassword=document.getElementById("current-login-password").value;
+    const newPassword=document.getElementById("new-login-password").value;
+    const confirmPassword=document.getElementById("confirm-login-password").value;
+    if(newPassword.length<8){showStatus("Your new password must contain at least 8 characters.",true);return;}
+    if(newPassword!==confirmPassword){showStatus("The new passwords do not match.",true);return;}
+    const submit=document.getElementById("proceed-password-change");
+    submit.disabled=true;submit.textContent="Updating…";
+    try{
+      if(!window.jointSupabaseConnection)throw new Error("The JOINT account service is unavailable. Please try again.");
+      const db=await window.jointSupabaseConnection;
+      const {data,error:userError}=await db.auth.getUser();
+      if(userError)throw userError;
+      const user=data?.user;
+      if(!user?.email)throw new Error("We could not identify your signed-in email. Please sign in again.");
+      const {error:verifyError}=await db.auth.signInWithPassword({email:user.email,password:currentPassword});
+      if(verifyError)throw new Error("Your current password is incorrect.");
+      const {error:updateError}=await db.auth.updateUser({password:newPassword});
+      if(updateError)throw updateError;
+      passwordForm.reset();
+      showStatus("Your JOINT login password has been changed successfully.");
+    }catch(error){
+      console.error("JOINT password update failed",error);
+      showStatus(error.message||"We could not change your password. Please try again.",true);
+    }finally{submit.disabled=false;submit.textContent="Proceed";}
   });
 })();
 </script>
