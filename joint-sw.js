@@ -36,9 +36,9 @@ self.addEventListener('push', event => {
     badge: payload.badge || '/icon-192.png',
     data: {
       url: payload.url || payload.target_url || '/notifications.html',
-      notification_id: payload.notification_id || '',
       attachment_url: payload.attachment_url || '',
-      attachment_type: payload.attachment_type || ''
+      attachment_type: payload.attachment_type || '',
+      attachment_preview_url: payload.attachment_preview_url || payload.image || ''
     },
     tag: payload.tag || payload.notification_id || undefined,
     renotify: false
@@ -53,9 +53,14 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = (event.notification.data && event.notification.data.url) || '/notifications.html';
-  let destination;
-  try { destination = new URL(target, self.location.origin).href; } catch (_) { destination = new URL('/notifications.html', self.location.origin).href; }
-  if (new URL(destination).origin !== self.location.origin) destination = new URL('/notifications.html', self.location.origin).href;
+  let destination = new URL('/notifications.html', self.location.origin).href;
+  try {
+    const parsed = new URL(target, self.location.origin);
+    // Notification clicks must stay inside JOINT and open the supplied content URL.
+    if (parsed.origin === self.location.origin && /^https?:$/.test(parsed.protocol)) {
+      destination = parsed.href;
+    }
+  } catch (_) { /* Keep the notification inbox as a safe fallback. */ }
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
