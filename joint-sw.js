@@ -36,6 +36,7 @@ self.addEventListener('push', event => {
     badge: payload.badge || '/icon-192.png',
     data: {
       url: payload.url || payload.target_url || '/notifications.html',
+      notification_id: payload.notification_id || '',
       attachment_url: payload.attachment_url || '',
       attachment_type: payload.attachment_type || ''
     },
@@ -52,7 +53,9 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = (event.notification.data && event.notification.data.url) || '/notifications.html';
-  const destination = new URL(target, self.location.origin).href;
+  let destination;
+  try { destination = new URL(target, self.location.origin).href; } catch (_) { destination = new URL('/notifications.html', self.location.origin).href; }
+  if (new URL(destination).origin !== self.location.origin) destination = new URL('/notifications.html', self.location.origin).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {

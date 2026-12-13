@@ -73,24 +73,28 @@
   function notificationTarget(n, actorId) {
     const metadata = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
     const explicit = n.target_url || metadata.target_url || metadata.url || metadata.href;
-    if (explicit) return String(explicit);
+    // Never allow a notification record to send a user to another origin.
+    if (explicit) {
+      try { const u = new URL(String(explicit), location.origin); if (u.origin === location.origin && /^https?:$/.test(u.protocol)) return u.pathname.replace(/^\//, '') + u.search + u.hash; } catch (_) {}
+    }
     const entityType = String(n.entity_type || metadata.entity_type || '').toLowerCase();
-    const entityId = n.entity_id || metadata.entity_id || metadata.post_id || metadata.message_id || metadata.course_id || metadata.meeting_id;
+    const entityId = n.entity_id || metadata.entity_id || metadata.post_id || metadata.message_id || metadata.course_id || metadata.class_id || metadata.meeting_id || metadata.application_id;
     const type = String(n.event_type || n.notification_type || '').toLowerCase();
-    const conversationId = metadata.conversation_id || metadata.conversationId;
-    if ((entityType === 'post' || /post|comment|like|reaction|share|mention/.test(type)) && (entityId || metadata.post_id)) {
-      const id = entityId || metadata.post_id;
-      return `index.html?post=${encodeURIComponent(id)}`;
+    const pick = (...values) => values.find(v => typeof v === 'string' && v.trim()) || '';
+    const postId = pick(metadata.post_id, entityType === 'post' ? entityId : '');
+    const messageId = pick(metadata.conversation_id, metadata.chat_conversation_id, metadata.message_id, entityType === 'message' ? entityId : '');
+    const meetingId = pick(metadata.meeting_id, entityType === 'meeting' ? entityId : '');
+    const courseId = pick(metadata.course_id, metadata.class_id, entityType === 'course' || entityType === 'class' ? entityId : '');
+    const lessonId = pick(metadata.lesson_id, metadata.chapter_id);
+    if (postId || /post|comment|like|reaction|share|mention/.test(type)) return postId ? `index.html?post=${encodeURIComponent(postId)}` : 'index.html';
+    if (messageId || /message|chat/.test(type)) return messageId ? `conversation.html?id=${encodeURIComponent(messageId)}` : 'chat.html';
+    if (meetingId || /meeting/.test(type)) return meetingId ? `meeting-room.html?id=${encodeURIComponent(meetingId)}` : 'meetings.html';
+    if (courseId || /course|lesson|assignment|quiz|class_start|class_end/.test(type)) {
+      if (!courseId) return 'classes.html';
+      const destination = `class-details.html?id=${encodeURIComponent(courseId)}`;
+      return lessonId ? `${destination}&lesson=${encodeURIComponent(lessonId)}` : destination;
     }
-    if ((entityType === 'message' || /message|chat/.test(type)) && (conversationId || entityId)) {
-      return `conversation.html?id=${encodeURIComponent(conversationId || entityId)}`;
-    }
-    if ((entityType === 'meeting' || /meeting/.test(type)) && (entityId || metadata.meeting_id)) {
-      return `meeting-room.html?id=${encodeURIComponent(entityId || metadata.meeting_id)}`;
-    }
-    if ((entityType === 'course' || /course|lesson|assignment|quiz/.test(type)) && (entityId || metadata.course_id)) {
-      return `class-details.html?id=${encodeURIComponent(entityId || metadata.course_id)}`;
-    }
+    if (/host|approval|approved/.test(type)) return 'host-dashboard.html';
     if (actorId) return `member-profile.html?id=${encodeURIComponent(actorId)}`;
     return 'notifications.html';
   }
