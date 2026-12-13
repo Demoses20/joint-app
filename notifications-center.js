@@ -16,6 +16,7 @@
     .joint-notification-actor{display:flex;width:42px;height:42px;border-radius:50%;overflow:hidden;align-items:center;justify-content:center;background:#f0eaff;margin-bottom:8px;text-decoration:none}
     .joint-notification-actor img{width:100%;height:100%;object-fit:cover}
   `;
+    style.textContent += `.joint-notification-media{display:block;max-width:min(100%,260px);max-height:190px;object-fit:contain;border-radius:10px;margin:10px 0;background:#f2ecfa}.joint-notification-media[hidden]{display:none}.joint-notification-description{overflow-wrap:break-word;word-break:normal}`;
   document.head.appendChild(style);
   const clientPromise = window.jointSupabaseConnection;
   if (!clientPromise) return;
@@ -73,30 +74,72 @@
   function notificationTarget(n, actorId) {
     const metadata = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
     const explicit = n.target_url || metadata.target_url || metadata.url || metadata.href;
-    // Never allow a notification record to send a user to another origin.
     if (explicit) {
-      try { const u = new URL(String(explicit), location.origin); if (u.origin === location.origin && /^https?:$/.test(u.protocol)) return u.pathname.replace(/^\//, '') + u.search + u.hash; } catch (_) {}
+      try {
+        const parsed = new URL(String(explicit), location.href);
+        if (parsed.origin === location.origin && /^https?:$/.test(parsed.protocol)) return parsed.href;
+      } catch (_) {}
     }
     const entityType = String(n.entity_type || metadata.entity_type || '').toLowerCase();
-    const entityId = n.entity_id || metadata.entity_id || metadata.post_id || metadata.message_id || metadata.course_id || metadata.class_id || metadata.meeting_id || metadata.application_id;
+    const entityId = n.entity_id || metadata.entity_id || metadata.post_id ||
+      metadata.message_id || metadata.course_id || metadata.class_id ||
+      metadata.lesson_id || metadata.meeting_id || metadata.conversation_id;
     const type = String(n.event_type || n.notification_type || '').toLowerCase();
-    const pick = (...values) => values.find(v => typeof v === 'string' && v.trim()) || '';
-    const postId = pick(metadata.post_id, entityType === 'post' ? entityId : '');
-    const messageId = pick(metadata.conversation_id, metadata.chat_conversation_id, metadata.message_id, entityType === 'message' ? entityId : '');
-    const meetingId = pick(metadata.meeting_id, entityType === 'meeting' ? entityId : '');
-    const courseId = pick(metadata.course_id, metadata.class_id, entityType === 'course' || entityType === 'class' ? entityId : '');
-    const lessonId = pick(metadata.lesson_id, metadata.chapter_id);
-    if (postId || /post|comment|like|reaction|share|mention/.test(type)) return postId ? `index.html?post=${encodeURIComponent(postId)}` : 'index.html';
-    if (messageId || /message|chat/.test(type)) return messageId ? `conversation.html?id=${encodeURIComponent(messageId)}` : 'chat.html';
-    if (meetingId || /meeting/.test(type)) return meetingId ? `meeting-room.html?id=${encodeURIComponent(meetingId)}` : 'meetings.html';
-    if (courseId || /course|lesson|assignment|quiz|class_start|class_end/.test(type)) {
-      if (!courseId) return 'classes.html';
-      const destination = `class-details.html?id=${encodeURIComponent(courseId)}`;
-      return lessonId ? `${destination}&lesson=${encodeURIComponent(lessonId)}` : destination;
+    const conversationId = metadata.conversation_id || metadata.chat_conversation_id || metadata.conversationId;
+    const postId = metadata.post_id || (entityType === 'post' ? entityId : null);
+    const meetingId = metadata.meeting_id || (entityType === 'meeting' ? entityId : null);
+    const courseId = metadata.course_id || metadata.class_id || metadata.lesson_id ||
+      ((/course|class|lesson|assignment|quiz/.test(type) || ['course','class','lesson'].includes(entityType)) ? entityId : null);
+    if ((entityType === 'post' || /post|comment|like|reaction|share|mention/.test(type)) && postId) {
+      return `index.html?post=${encodeURIComponent(postId)}`;
     }
-    if (/host|approval|approved/.test(type)) return 'host-dashboard.html';
-    if (actorId) return `member-profile.html?id=${encodeURIComponent(actorId)}`;
+    if ((entityType === 'message' || /message|chat/.test(type)) && (conversationId || entityId)) {
+      return `conversation.html?id=${encodeURIComponent(conversationId || entityId)}`;
+    }
+    if ((entityType === 'meeting' || /meeting/.test(type)) && meetingId) {
+      return `meeting-room.html?id=${encodeURIComponent(meetingId)}`;
+    }
+    if (courseId) {
+      return `class-details.html?id=${encodeURIComponent(courseId)}`;
+    }
+    if (/host.*approv|approv.*host|organization.*approv|personal.*approv/.test(type)) {
+      return 'host-dashboard.html';
+    }
+    if (/follow/.test(type) && actorId) return `member-profile.html?id=${encodeURIComponent(actorId)}`;
     return 'notifications.html';
+  }
+  function safeMediaUrl(value) {
+    try { const url = new URL(String(value || ''), location.href); return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : ''; } catch (_) { return ''; }
+  }
+  function notificationMedia(n) {
+    const meta = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
+    const raw = String(n.body || '');
+    const stickerPrefix = 'JOINT_CHAT_STICKER::';
+    let sticker = {};
+    if (raw.includes(stickerPrefix)) {
+      try { sticker = JSON.parse(raw.slice(raw.indexOf(stickerPrefix) + stickerPrefix.length)); } catch (_) {}
+    }
+    const nested = [meta.attachment, meta.media, meta.file].find(v => v && typeof v === 'object') || {};
+    const details = {...meta, ...nested, ...sticker};
+    const type = String(details.media_type || details.message_type || details.attachment_type || details.mime_type || details.type || '').toLowerCase();
+    const possible = details.media_url || details.image_url || details.sticker_url || details.video_url || details.attachment_url || details.file_url || details.thumbnail_url || details.preview_url || '';
+    const url = safeMediaUrl(possible);
+    const bodyUrl = raw.match(/https?:\/\/[^\s"'<>]+/i)?.[0] || '';
+    const candidate = url || safeMediaUrl(bodyUrl);
+    const isSticker = raw.includes(stickerPrefix) || /sticker/.test(type + ' ' + raw.slice(0,60));
+    const isVideo = /video|\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(type + ' ' + candidate + ' ' + raw.slice(0,120));
+    const isImage = /image|photo|picture|\.(png|jpe?g|gif|webp|avif)(?:[?#]|$)/i.test(type + ' ' + candidate + ' ' + raw.slice(0,120));
+    const isAudio = /audio|voice note|\.(mp3|m4a|ogg|wav)(?:[?#]|$)/i.test(type + ' ' + raw.slice(0,120));
+    const label = isSticker ? 'Sent you a sticker' : isVideo ? 'Sent you a video' : isImage ? 'Sent you a photo' : isAudio ? 'Sent you a voice note' : '';
+    const looksLikeFile = /(?:^|[\s:])[^\s/]+\.(?:mp4|webm|mov|m4v|png|jpe?g|gif|webp|avif)(?:$|[\s?])/i.test(raw);
+    const body = (raw.includes(stickerPrefix) || /https?:\/\/|\{["'](?:media_url|name)["']|storage\/v1\/|JOINT_CHAT_STICKER/i.test(raw) || (label && looksLikeFile)) ? (label || 'Sent you an attachment') : raw;
+    const thumbnail = safeMediaUrl(details.thumbnail_url || details.preview_url || details.poster_url || details.video_thumbnail_url || details.attachment_preview_url || '');
+    const previewUrl = thumbnail || candidate;
+    const previewType = thumbnail ? 'image' : isVideo ? 'video' : 'image';
+    const preview = previewUrl && (isSticker || isImage || isVideo) ? (previewType === 'video'
+      ? `<video class="joint-notification-media" src="${escapeHtml(previewUrl)}" controls playsinline preload="metadata" onerror="this.hidden=true"></video>`
+      : `<img class="joint-notification-media" src="${escapeHtml(previewUrl)}" alt="${escapeHtml(label || 'Notification attachment')}" loading="lazy" onerror="this.hidden=true">`) : '';
+    return {body, preview};
   }
   function render(rows, target) {
     if (!target) return;
@@ -106,9 +149,10 @@
       const actorName = n.actor_name || n.sender_name || '';
       const actorAvatar = n.actor_avatar_url || n.sender_avatar_url || '';
       const destination = notificationTarget(n, actorId);
+      const media = notificationMedia(n);
       const actor = actorId ? `<a class="joint-notification-actor" href="member-profile.html?id=${encodeURIComponent(actorId)}" aria-label="View ${escapeHtml(actorName || 'profile')} profile">${actorAvatar ? `<img src="${escapeHtml(actorAvatar)}" alt="" loading="lazy">` : '👤'}</a>` : '';
       const actorLabel = actorId ? `<a class="joint-notification-actor-name" href="member-profile.html?id=${encodeURIComponent(actorId)}">${escapeHtml(actorName || 'View profile')}</a>` : '';
-      return `<article class="joint-notification-row ${n.read_at ? '' : 'unread'}" data-notification-id="${escapeHtml(n.id)}" data-notification-target="${escapeHtml(destination)}" tabindex="0" role="link" aria-label="Open notification: ${escapeHtml(n.title || 'JOINT notification')}">${actor}${actorLabel}<strong>${escapeHtml(n.title)}</strong><p>${escapeHtml(n.body)}</p><div class="joint-notification-small">${escapeHtml(timeLabel(n.created_at))}${n.read_at ? ' · Read' : ' · Unread'}</div><p><a href="${escapeHtml(destination)}" data-notification-open="${escapeHtml(n.id)}">Open</a></p>${!n.read_at ? `<button type="button" data-notification-read="${escapeHtml(n.id)}" class="settings-button secondary" style="min-height:36px;padding:8px 12px;margin-top:8px">Mark read</button>` : ''}</article>`;
+      return `<article class="joint-notification-row ${n.read_at ? '' : 'unread'}" data-notification-id="${escapeHtml(n.id)}" data-notification-target="${escapeHtml(destination)}" tabindex="0" role="link" aria-label="Open notification: ${escapeHtml(n.title || 'JOINT notification')}">${actor}${actorLabel}<strong>${escapeHtml(n.title)}</strong><p class="joint-notification-description">${escapeHtml(media.body)}</p>${media.preview}<div class="joint-notification-small">${escapeHtml(timeLabel(n.created_at))}${n.read_at ? ' · Read' : ' · Unread'}</div><p><a href="${escapeHtml(destination)}" data-notification-open="${escapeHtml(n.id)}">Open</a></p>${!n.read_at ? `<button type="button" data-notification-read="${escapeHtml(n.id)}" class="settings-button secondary" style="min-height:36px;padding:8px 12px;margin-top:8px">Mark read</button>` : ''}</article>`;
     }).join('');
   }
   async function refresh() {
@@ -131,6 +175,27 @@
     if (actorIds.length) {
       const { data: actors, error: actorError } = await client.from('joint_profiles').select('id,display_name,avatar_url').in('id', actorIds);
       if (!actorError) { const actorMap = new Map((actors || []).map(p => [p.id, p])); rows.forEach(n => { const actor = actorMap.get(n.actor_user_id || n.actor_id || n.sender_user_id || n.from_user_id); if (actor) { n.actor_name = n.actor_name || actor.display_name; n.actor_avatar_url = n.actor_avatar_url || actor.avatar_url; } }); }
+    }
+    const messageIds = [...new Set(rows.map(n => {
+      const m = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
+      return m.message_id || (String(n.entity_type || '').toLowerCase() === 'message' ? n.entity_id : null);
+    }).filter(Boolean))];
+    if (messageIds.length) {
+      const result = await client.from('joint_messages').select('id,body,message_type,media_path,media_url').in('id', messageIds.slice(0,100));
+      if (!result.error) {
+        const messages = new Map((result.data || []).map(m => [String(m.id),m]));
+        for (const n of rows) {
+          const meta = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
+          const id = meta.message_id || (String(n.entity_type || '').toLowerCase() === 'message' ? n.entity_id : null);
+          const m = messages.get(String(id)); if (!m) continue;
+          n.metadata = {...meta, message_type:m.message_type, media_url:m.media_url || meta.media_url};
+          if (m.body && (String(m.body).startsWith('JOINT_CHAT_STICKER::') || m.message_type !== 'text')) n.body = m.body;
+          if (m.media_path && !n.metadata.media_url) {
+            const signed = await client.storage.from('joint-chat-media').createSignedUrl(m.media_path,3600);
+            if (signed.data?.signedUrl) n.metadata.media_url = signed.data.signedUrl;
+          }
+        }
+      }
     }
     badgeCount(rows.filter(n => !n.read_at).length);
     render(rows, settingsList); render(rows, centerList);

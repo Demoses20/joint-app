@@ -1319,17 +1319,62 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
     }
   }
 
+  async function createJointVideoPoster(file) {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const video = document.createElement('video');
+      video.muted = true; video.playsInline = true; video.preload = 'metadata'; video.src = objectUrl;
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = () => reject(new Error('Could not read video metadata for its thumbnail.'));
+      });
+      const seekTo = Math.min(0.75, Math.max(0, (Number(video.duration) || 0) * 0.08));
+      if (seekTo > 0) await new Promise(resolve => { video.onseeked = resolve; video.currentTime = seekTo; });
+      const width = Number(video.videoWidth) || 640, height = Number(video.videoHeight) || 360;
+      const scale = Math.min(1, 1280 / Math.max(width, height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) return null;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      return await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    } catch (error) {
+      console.warn('JOINT could not generate a video notification thumbnail:', error);
+      return null;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
   async function uploadPostMedia(client, file) {
     if (!file) throw new Error('A video is required.');
     await validateJointProfileVideo(file);
+    const stamp = Date.now();
     const extension = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
-    const path = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const path = `${currentUser.id}/${stamp}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
     const { error } = await client.storage.from('joint-post-media').upload(path, file, {
       upsert: false, contentType: file.type, cacheControl: '3600'
     });
     if (error) throw error;
     const { data } = client.storage.from('joint-post-media').getPublicUrl(path);
-    return [{ url: data.publicUrl, type: 'video', name: file.name }];
+    const mediaItem = { url: data.publicUrl, type: 'video', name: file.name };
+    // Save a real frame from the uploaded video so push notifications can show
+    // the video's own poster instead of the sender avatar or a blank preview.
+    const poster = await createJointVideoPoster(file);
+    if (poster) {
+      const posterPath = `${currentUser.id}/${stamp}-${Math.random().toString(36).slice(2, 8)}-poster.jpg`;
+      const posterUpload = await client.storage.from('joint-post-media').upload(posterPath, poster, {
+        upsert: false, contentType: 'image/jpeg', cacheControl: '3600'
+      });
+      if (!posterUpload.error) {
+        mediaItem.thumbnail_path = posterUpload.data.path;
+        mediaItem.thumbnail_url = client.storage.from('joint-post-media').getPublicUrl(posterUpload.data.path).data.publicUrl;
+      } else {
+        console.warn('JOINT video uploaded, but its notification thumbnail could not be saved:', posterUpload.error.message);
+      }
+    }
+    return [mediaItem];
   }
 
   async function initProfilePage() {
