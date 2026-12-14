@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#6938d1">
-<title>My Learning — JOINT</title>
+<title>My novus — JOINT</title>
 <link rel="stylesheet" href="style.css">
 
 <style>
@@ -163,13 +163,23 @@
     padding: 15px;
   }
 
-  .learning-stats {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .learning-stats { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+  .stat-card{padding:10px 8px;border-radius:12px}
+  .stat-card span{font-size:.72rem;line-height:1.25;margin-bottom:5px}
+  .stat-card strong{font-size:1.25rem}
 
   .learning-button {
     width: 100%;
   }
+}
+
+@media(max-width:600px){
+ .learning-page{padding-top:12px}
+ .learning-hero{padding:16px 15px;border-radius:18px;margin-bottom:14px}
+ .learning-hero>div{font-size:.78rem;letter-spacing:.02em}
+ .learning-hero h1{font-size:clamp(1.55rem,6.5vw,2rem);line-height:1.1;margin:6px 0}
+ .learning-hero p{font-size:.92rem;line-height:1.45;margin:7px 0 10px}
+ .learning-button{padding:10px 13px;margin-top:6px;font-size:.92rem}
 }
 </style>
 <script defer src="./joint-error-handler.js"></script>
@@ -186,8 +196,8 @@
     <nav class="main-nav" aria-label="Main navigation">
       <a href="index.html">Home</a>
       <a href="meetings.html">Meetings</a>
-      <a href="classes.html">Classes</a>
-      <a href="my-learning.html" class="active" aria-current="page">My Learning</a>
+      <a href="classes.html">Novus</a>
+      <a href="my-learning.html" class="active" aria-current="page">My novus</a>
       <a href="friends.html">Friends</a>
       <a href="chat.html">Chat</a>
       
@@ -204,7 +214,7 @@
 <nav class="bottom-nav" aria-label="Mobile navigation">
   <a href="index.html"><span>⌂</span>Home</a>
   <a href="meetings.html"><span>▣</span>Meetings</a>
-  <a href="classes.html"><span>▤</span>Classes</a>
+  <a href="classes.html"><span>▤</span>Novus</a>
   <a href="friends.html"><span>♧</span>Friends</a>
   <a href="chat.html"><span>✉</span>Chat</a>
 </nav>
@@ -212,9 +222,9 @@
 <main class="learning-page">
 
   <section class="learning-hero">
-    <div>JOINT LEARNING SPACE</div>
-    <h1>My Learning</h1>
-    <p>Continue your courses, track your progress, and celebrate what you have learned.</p>
+    <div>YOUR NOVUS SPACE</div>
+    <h1>My novus</h1>
+    <p>Pick up where you left off across courses, films, programmes and creator content. Your activity and progress live here.</p>
     <a href="classes.html" class="learning-button secondary">
       Discover more classes
     </a>
@@ -222,12 +232,12 @@
 
   <section class="learning-stats">
     <div class="stat-card">
-      <span>Enrolled courses</span>
+      <span>Subscriptions</span>
       <strong id="enrolled-count">0</strong>
     </div>
 
     <div class="stat-card">
-      <span>Lessons completed</span>
+      <span>Items completed</span>
       <strong id="completed-count">0</strong>
     </div>
 
@@ -238,23 +248,23 @@
   </section>
 
   <section class="learning-panel">
-    <h2>📚 My enrolled courses</h2>
-    <p class="course-meta">Select a course to continue learning.</p>
+    <h2>📚 My subscriptions & activity</h2>
+    <p class="course-meta">Continue your subscribed experiences and explore what is next.</p>
 
     <div id="learning-error" class="learning-error" hidden></div>
     <div id="my-course-list"></div>
 
     <div id="empty-learning" class="learning-empty">
-      <h3>You haven't enrolled in a course yet.</h3>
-      <p>Explore JOINT classes and enrol in a course to start learning.</p>
-      <a href="classes.html" class="learning-button">Explore classes</a>
+      <h3>Your Novus space is ready.</h3>
+      <p>Subscribe to a course, movie, programme or creator to see your progress here.</p>
+      <a href="classes.html" class="learning-button">Explore Novus</a>
     </div>
   </section>
 
 </main>
 
 <footer class="footer">
-  JOINT · Learn, connect, and grow together
+  JOINT · Discover, watch, learn and connect
 </footer>
 
 <script src="navigation.js"></script>

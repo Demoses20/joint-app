@@ -197,11 +197,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Keep page-specific links in the markup for compatibility, but ensure these
   // four account destinations always exist in the same order.
   const accountNavItems = [
-    ['my-learning.html', 'My Learning'],
+    ['my-learning.html', 'My novus'],
     ['profile.html', 'Profile'],
     ['settings.html', 'Settings'],
     ['notifications.html', 'Notifications']
   ];
+  document.querySelectorAll('a[href$="classes.html"]').forEach((link) => { link.textContent = 'Novus'; });
+  document.querySelectorAll('a[href$="my-learning.html"]').forEach((link) => { link.textContent = 'My novus'; });
+  document.querySelectorAll('.bottom-nav a[href$="classes.html"]').forEach((link) => { const label=link.childNodes[link.childNodes.length-1]; if(label && label.nodeType===Node.TEXT_NODE) label.textContent='Novus'; else link.append('Novus'); });
   document.querySelectorAll('.main-nav').forEach((nav) => {
     accountNavItems.forEach(([href, label]) => {
       let link = Array.from(nav.querySelectorAll('a')).find((item) =>
@@ -432,42 +435,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   const s = document.createElement('script');
   s.src = './notifications-center.js'; s.defer = true; s.dataset.jointNotificationsCenter = 'true';
   document.head.appendChild(s);
-})();
-
-
-/* JOINT_PAGE_SCROLL_RESTORE_V1: restore the previous reading position on page return.
-   Skip the saved offset after an intentional double-tap Home refresh. */
-(function () {
-  const key = 'joint_page_scroll_v1:' + location.pathname + location.search + location.hash;
-  let saved = null;
-  let forceHomeTop = false;
-  try {
-    forceHomeTop = sessionStorage.getItem('joint_home_force_top_v1') === '1';
-    saved = JSON.parse(sessionStorage.getItem(key) || 'null');
-  } catch (_) {}
-  function persist() {
-    try {
-      sessionStorage.setItem(key, JSON.stringify({
-        x: window.scrollX || 0,
-        y: window.scrollY || 0,
-        at: Date.now()
-      }));
-    } catch (_) {}
-  }
-  window.addEventListener('pagehide', persist, { capture: true });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') persist();
-  });
-  if (!forceHomeTop && saved && Number.isFinite(saved.y)) {
-    const restore = () => {
-      window.scrollTo({ left: Number(saved.x) || 0, top: Number(saved.y) || 0, behavior: 'instant' });
-    };
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => {
-        requestAnimationFrame(() => { restore(); setTimeout(restore, 350); setTimeout(restore, 1200); });
-      }, { once: true });
-    } else {
-      requestAnimationFrame(() => { restore(); setTimeout(restore, 350); setTimeout(restore, 1200); });
-    }
-  }
 })();
