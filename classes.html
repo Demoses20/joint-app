@@ -16,6 +16,40 @@
   .classes-page .course-card{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:14px 16px!important;border:0!important;border-bottom:1px solid #eee7f5!important;border-radius:0!important;box-shadow:none!important}
   .classes-page .course-card:last-child{border-bottom:0!important}
 }
+
+/* Novus compact search composer, filter popover and five equal quick destinations */
+.search-main{display:block}
+.search-composer{display:flex;align-items:center;gap:5px;padding:5px 6px 5px 13px;border:1px solid #e2d9ef;border-radius:15px;background:#fff;box-shadow:0 2px 10px rgba(65,35,110,.04)}
+.search-composer input{flex:1;min-width:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:10px 4px!important;font:inherit;font-size:.96rem}
+.composer-icon{width:38px;height:38px;flex:0 0 38px;border:0;background:transparent;color:#6938d1;font-size:27px;font-weight:800;line-height:1;border-radius:10px;display:grid;place-items:center;cursor:pointer}
+.composer-icon:active{background:#f2eaff}
+.search-arrow{font-size:30px;font-weight:900;transform:translateY(-1px)}
+.filter-popover{margin-top:9px;padding:12px;border:1px solid #e5dcf2;border-radius:13px;background:#fff;box-shadow:0 8px 24px rgba(40,20,70,.10)}
+.filter-popover[hidden]{display:none}
+.filter-popover-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;color:#282135}
+.filter-popover-head span{font-size:.76rem;color:#81798e}
+.filter-grid{grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.filter-grid label:last-child{grid-column:1/-1}
+.filter-grid label{font-size:.78rem}
+.filter-grid select{padding:9px 10px!important;font-size:.86rem!important}
+.filter-popover-actions{display:flex;justify-content:flex-end;margin-top:10px}
+.filter-apply{border:0;border-radius:9px;background:#6938d1;color:#fff;font-weight:800;padding:8px 13px;font-size:.82rem}
+.library-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:9px 0 12px}
+.library-tab{min-width:0;min-height:58px;padding:8px 3px;font-size:.82rem;line-height:1.1;overflow-wrap:anywhere}
+.library-tab span{font-size:.67rem;line-height:1.15;margin-top:4px}
+.class-section-title{margin-bottom:9px}
+.classes-page .course-card{border-bottom:2px solid #e5d8f5!important}
+@media(max-width:650px){
+ .search-panel{padding:10px!important}
+ .library-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+ .library-tab{min-height:54px;padding:7px 2px;font-size:.75rem;border-radius:10px}
+ .library-tab span{font-size:.61rem;letter-spacing:-.02em}
+ .filter-grid{grid-template-columns:1fr 1fr}
+ .filter-grid label:last-child{grid-column:1/-1}
+ .filter-popover{padding:10px}
+ .classes-page .course-card{border-bottom:2px solid #e2d4f3!important;padding:14px 15px!important}
+}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -35,22 +69,49 @@
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html" class="active"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
 <main class="classes-page">
 <section class="classes-hero"><h1>Novus · Explore more</h1><p>Discover learning, films, entertainment, creator content and programmes from communities across JOINT. Most experiences are premium; subscribe to access what interests you.</p></section>
-<section class="search-panel"><form id="class-search-form"><div class="search-main"><input id="class-search" type="search" placeholder="Search spaces, courses, films, programmes or creators…" aria-label="Search Novus"><button type="submit">Search</button></div><div class="filter-grid">
-<label>Country<select id="filter-country"><option value="">All countries</option></select></label>
-<label>State / Province<select id="filter-state" style="width:100%;min-width:0;margin-top:5px;padding:13px;border:1px solid #ded7eb;border-radius:11px;font:inherit"><option value="">Any state or province</option></select></label>
-<label>Find friends<select id="filter-friends"><option value="all">All creators and spaces</option><option value="friends">People you follow</option></select></label>
-</div></form></section>
-<nav class="library-tabs" id="library-tabs" aria-label="Your learning library">
-<button class="library-tab active" data-view="discover" type="button">Explore <span>Promoted & top ranked</span></button>
+<section class="search-panel">
+<form id="class-search-form">
+  <div class="search-composer">
+    <input id="class-search" type="search" placeholder="Search spaces, courses, films, programmes or creators…" aria-label="Search Novus">
+    <button type="button" id="novus-filter-toggle" class="composer-icon filter-plus" aria-label="Open search filters" aria-expanded="false">＋</button>
+    <button type="submit" class="composer-icon search-arrow" aria-label="Search Novus">↑</button>
+  </div>
+  <div id="novus-filter-popover" class="filter-popover" hidden>
+    <div class="filter-popover-head"><strong>Refine your discovery</strong><span>Choose any filters</span></div>
+    <div class="filter-grid">
+      <label>Country<select id="filter-country"><option value="">All countries</option></select></label>
+      <label>State / Province<select id="filter-state"><option value="">Any state or province</option></select></label>
+      <label>Find friends<select id="filter-friends"><option value="all">All creators and spaces</option><option value="friends">People you follow</option></select></label>
+    </div>
+    <div class="filter-popover-actions"><button type="button" id="novus-filter-close" class="filter-apply">Apply filters</button></div>
+  </div>
+</form>
+</section>
+<nav class="library-tabs" id="library-tabs" aria-label="Your Novus library">
+<button class="library-tab active" data-view="discover" type="button">Explore <span>Promoted & ranked</span></button>
 <button class="library-tab" data-view="saved" type="button">Saved <span id="saved-count">0 saved</span></button>
 <button class="library-tab" data-view="enrolled" type="button">Enrolled <span id="enrolled-count">0 paid</span></button>
-<button class="library-tab" data-view="joined" type="button">Joined <span id="joined-count">0 free</span></button>
-<button class="library-tab" data-view="host" type="button">Host <span>My spaces & content</span></button>
+<button class="library-tab" data-view="joined" type="button">Joined <span id="joined-count">0 joined</span></button>
+<button class="library-tab" data-view="host" type="button">HOST <span id="host-tab-caption">my space & content</span></button>
 </nav>
-<section class="section-panel"><div class="class-section-title"><h2 id="results-heading">Promoted & top-ranked on Novus</h2><a class="btn secondary host-school-link" href="host-school.html">＋ Create a space</a></div>
+<section class="section-panel"><div class="class-section-title"><h2 id="results-heading">Promoted & top-ranked on Novus</h2></div>
 <div id="course-results" class="course-grid"></div><div id="course-empty" class="classes-empty" hidden></div></section>
 </main><footer class="footer">JOINT · Learn, connect, and grow together</footer><script src="navigation.js"></script><script src="geo-data.js"></script>
-<script src="classes-learning-backend.js"></script><script src="social.js"></script><script src="learning-engagement.js?v=20261210-main-comment-holdfix"></script><script src="upload-plus-ui.js" defer></script><script src="operation-loading-bar.js" defer></script>
+<script src="classes-learning-backend.js"></script>
+<script>
+(function(){
+ const toggle=document.getElementById('novus-filter-toggle'),panel=document.getElementById('novus-filter-popover'),close=document.getElementById('novus-filter-close'),form=document.getElementById('class-search-form');
+ function setOpen(open){if(!panel||!toggle)return;panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'×':'＋';toggle.setAttribute('aria-label',open?'Close search filters':'Open search filters');}
+ toggle?.addEventListener('click',()=>setOpen(panel.hidden));
+ close?.addEventListener('click',()=>setOpen(false));
+ form?.addEventListener('submit',()=>setOpen(false));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')setOpen(false)});
+ const updateHost=()=>{const items=window.__jointLearningItems||[];const owned=items.some(x=>x&&x.school_entity&&String(x.owner_id||'')===String(window.__jointCurrentUserId||''));const tab=document.querySelector('[data-view="host"]');const cap=document.getElementById('host-tab-caption');if(tab){const first=Array.from(tab.childNodes).find(n=>n.nodeType===Node.TEXT_NODE);if(first)first.textContent=owned?'MANAGE ':'HOST ';}if(cap)cap.textContent=owned?'my spaces':'my space & content';};
+ const observer=new MutationObserver(()=>{if(Array.isArray(window.__jointLearningItems)){updateHost();observer.disconnect();}});
+ observer.observe(document.documentElement,{childList:true,subtree:true});
+ window.addEventListener('joint:novus-data-ready',updateHost);
+})();
+</script><script src="social.js"></script><script src="learning-engagement.js?v=20261210-main-comment-holdfix"></script><script src="upload-plus-ui.js" defer></script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
 </body></html>
