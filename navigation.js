@@ -197,11 +197,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Keep page-specific links in the markup for compatibility, but ensure these
   // four account destinations always exist in the same order.
   const accountNavItems = [
-    ['my-learning.html', 'My Learning'],
+    ['my-learning.html', 'My novus'],
     ['profile.html', 'Profile'],
     ['settings.html', 'Settings'],
     ['notifications.html', 'Notifications']
   ];
+  document.querySelectorAll('a[href$="classes.html"]').forEach((link) => { link.textContent = 'Novus'; });
+  document.querySelectorAll('a[href$="my-learning.html"]').forEach((link) => { link.textContent = 'My novus'; });
+  document.querySelectorAll('.bottom-nav a[href$="classes.html"]').forEach((link) => { const label=link.childNodes[link.childNodes.length-1]; if(label && label.nodeType===Node.TEXT_NODE) label.textContent='Novus'; else link.append('Novus'); });
   document.querySelectorAll('.main-nav').forEach((nav) => {
     accountNavItems.forEach(([href, label]) => {
       let link = Array.from(nav.querySelectorAll('a')).find((item) =>
