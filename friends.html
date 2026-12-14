@@ -5,12 +5,34 @@
 <title>People & Connections — JOINT</title><link rel="stylesheet" href="style.css">
 <style>
 .people-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.people-tools input{flex:1;min-width:180px}.people-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.people-tabs button{border:1px solid var(--line,#e6e0ee);background:#fff;border-radius:999px;padding:10px 15px;font-weight:700;color:#5b2bbd}.people-tabs button.active{background:#efe7ff;border-color:#d8c5ff}.people-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}.person-card{background:#fff;border:1px solid var(--line,#e6e0ee);border-radius:14px;padding:12px;min-width:0}.person-head{display:flex;gap:12px;align-items:center}.person-avatar{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#eee5ff;color:#5c2ab9;font-weight:800}.person-avatar img{width:100%;height:100%;object-fit:cover}.person-name{margin:0;font-size:1.02rem;overflow-wrap:anywhere}.person-meta{margin:4px 0;color:var(--muted,#777486);font-size:.9rem}.person-bio{white-space:pre-wrap;overflow-wrap:anywhere}.person-action{width:100%;margin-top:8px;border:0;border-radius:12px;padding:11px;background:#6938d1;color:#fff;font-weight:800}.person-action.following{background:#f0e8ff;color:#5424b5;border:1px solid #d8c5ff}.people-message{padding:12px 14px;border-radius:12px;background:#f5f0ff;color:#55476c;margin:12px 0}.people-count{color:var(--muted,#777486);font-size:.9rem}.people-empty{padding:18px;text-align:center;color:var(--muted,#777486)}
-.person-card .account-type,.person-card .person-role,.person-card .person-type,.person-card .role-label,.person-card .profile-role{display:none!important}</style><script defer src="./joint-error-handler.js"></script>
+.person-card .account-type,.person-card .person-role,.person-card .person-type,.person-card .role-label,.person-card .profile-role{display:none!important}
+/* Compact Friends discovery: one-row filters and swipeable profile cards */
+.people-tabs{display:flex;flex-wrap:nowrap;gap:6px;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px 0 5px}
+.people-tabs::-webkit-scrollbar{display:none}
+.people-tabs button{flex:1 1 0;min-width:0;white-space:nowrap;padding:8px 9px;font-size:.82rem;line-height:1.1;text-align:center}
+.people-tabs button span{display:inline-block;margin-left:3px;font-size:.78rem}
+@media(max-width:650px){
+ .page{padding-left:12px!important;padding-right:12px!important}
+ .people-tools{margin:9px 0}
+ .people-tabs{margin:9px 0 11px}
+ .people-tabs button{padding:8px 7px;font-size:.76rem}
+ .people-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,84%);grid-template-columns:none;gap:9px;overflow-x:auto;overflow-y:hidden;padding:0 1px 10px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin}
+ .person-card{width:auto;min-width:0;box-sizing:border-box;padding:11px;border-radius:13px;scroll-snap-align:start}
+ .person-head{gap:9px}
+ .person-avatar{width:40px;height:40px;flex-basis:40px}
+ .person-name{font-size:.96rem}
+ .person-meta,.people-count{font-size:.8rem}
+ .person-bio{font-size:.84rem;line-height:1.35}
+ .person-action{margin-top:7px;padding:9px;font-size:.86rem}
+}
+@media(min-width:651px){.people-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}}
+
+</style><script defer src="./joint-error-handler.js"></script>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a class="active" href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a class="active" href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
-<main class="page"><div class="page-heading"><div><div class="eyebrow">Build your community</div><h1>People & connections</h1><p class="subtitle">Find creators, hosts and members. Build your network and keep up with their updates.</p></div></div>
+<main class="page"><div class="page-heading"><div><div class="eyebrow">Build your community</div><h1>People & connections</h1><p class="subtitle">Discover members, creators and hosts.</p></div></div>
 <div id="people-status" class="people-message" role="status" hidden></div>
 <div class="people-tools"><input id="people-search" class="search" type="search" placeholder="Find people, creators and spaces…" aria-label="Search people and keywords"></div>
 <div class="people-tabs" role="tablist"><button type="button" class="active" data-view="discover">Discover</button><button type="button" data-view="following">Following <span id="following-count">0</span></button><button type="button" data-view="followers">Followers <span id="followers-count">0</span></button></div>

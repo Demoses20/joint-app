@@ -204,7 +204,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   ];
   document.querySelectorAll('a[href$="classes.html"]').forEach((link) => { link.textContent = 'Novus'; });
   document.querySelectorAll('a[href$="my-learning.html"]').forEach((link) => { link.textContent = 'My novus'; });
-  document.querySelectorAll('.bottom-nav a[href$="classes.html"]').forEach((link) => { const label=link.childNodes[link.childNodes.length-1]; if(label && label.nodeType===Node.TEXT_NODE) label.textContent='Novus'; else link.append('Novus'); });
+  document.querySelectorAll('.bottom-nav a[href$="classes.html"]').forEach((link) => { const glyph=link.querySelector('span'); if(glyph){glyph.textContent='✧';glyph.style.opacity='.58';glyph.style.fontSize='1.15em';} const label=Array.from(link.childNodes).find(node=>node.nodeType===Node.TEXT_NODE); if(label)label.textContent='Novus'; else link.append('Novus'); });
   document.querySelectorAll('.main-nav').forEach((nav) => {
     accountNavItems.forEach(([href, label]) => {
       let link = Array.from(nav.querySelectorAll('a')).find((item) =>

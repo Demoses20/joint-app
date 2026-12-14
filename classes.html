@@ -21,9 +21,9 @@
 .search-main{display:block}
 .search-composer{display:flex;align-items:center;gap:5px;padding:5px 6px 5px 13px;border:1px solid #e2d9ef;border-radius:15px;background:#fff;box-shadow:0 2px 10px rgba(65,35,110,.04)}
 .search-composer input{flex:1;min-width:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:10px 4px!important;font:inherit;font-size:.96rem}
-.composer-icon{width:38px;height:38px;flex:0 0 38px;border:0;background:transparent;color:#6938d1;font-size:27px;font-weight:800;line-height:1;border-radius:10px;display:grid;place-items:center;cursor:pointer}
+.composer-icon{width:36px;height:36px;flex:0 0 36px;border:0;background:transparent;color:#6938d1;font-size:27px;font-weight:800;line-height:1;border-radius:10px;display:grid;place-items:center;cursor:pointer}
 .composer-icon:active{background:#f2eaff}
-.search-arrow{font-size:30px;font-weight:900;transform:translateY(-1px)}
+.search-arrow{font-size:26px;font-weight:900;transform:none;align-self:center;line-height:1}
 .filter-popover{margin-top:9px;padding:12px;border:1px solid #e5dcf2;border-radius:13px;background:#fff;box-shadow:0 8px 24px rgba(40,20,70,.10)}
 .filter-popover[hidden]{display:none}
 .filter-popover-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;color:#282135}
@@ -50,6 +50,29 @@
  .classes-page .course-card{border-bottom:2px solid #e2d4f3!important;padding:14px 15px!important}
 }
 
+
+/* Final mobile polish */
+.classes-page{box-sizing:border-box;width:100%;max-width:1180px;overflow-x:clip}
+.classes-hero{box-sizing:border-box;width:100%;padding:14px 15px;border-radius:15px;margin-bottom:10px}
+.classes-hero h1{font-size:clamp(1.25rem,5vw,1.65rem);line-height:1.12;margin:0 0 5px;overflow-wrap:anywhere}
+.classes-hero p{font-size:.84rem;line-height:1.35;overflow-wrap:anywhere}
+.search-composer{align-items:center;min-height:48px}
+.search-composer input{height:36px;line-height:1.2}
+.composer-icon{align-self:center;display:flex;align-items:center;justify-content:center;line-height:1;padding:0;margin:0}
+.search-arrow{font-size:25px;transform:none}
+.library-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:100%;box-sizing:border-box}
+.library-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:54px;padding:6px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.05;letter-spacing:-.025em}
+.library-tab span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.64rem;line-height:1.1;margin-top:4px}
+@media(max-width:420px){
+ .classes-page{padding-left:8px!important;padding-right:8px!important}
+ .classes-hero{padding:12px 13px}
+ .classes-hero p{font-size:.8rem}
+ .library-tabs{gap:4px}
+ .library-tab{font-size:.67rem;min-height:50px}
+ .library-tab span{font-size:.6rem}
+ .composer-icon{width:32px;height:34px;flex-basis:32px}
+}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -68,7 +91,7 @@
 <div class="top-actions"><a class="btn secondary desktop-only" href="host-school.html">＋ Host</a><a class="avatar" href="profile.html" title="Open your profile" aria-label="Open your profile">JM</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html" class="active"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
 <main class="classes-page">
-<section class="classes-hero"><h1>Novus · Explore more</h1><p>Discover learning, films, entertainment, creator content and programmes from communities across JOINT. Most experiences are premium; subscribe to access what interests you.</p></section>
+<section class="classes-hero"><h1>Novus · Explore more</h1><p>Discover courses, films, creators and programmes. Subscribe to explore premium experiences across JOINT.</p></section>
 <section class="search-panel">
 <form id="class-search-form">
   <div class="search-composer">
@@ -88,11 +111,11 @@
 </form>
 </section>
 <nav class="library-tabs" id="library-tabs" aria-label="Your Novus library">
-<button class="library-tab active" data-view="discover" type="button">Explore <span>Promoted & ranked</span></button>
-<button class="library-tab" data-view="saved" type="button">Saved <span id="saved-count">0 saved</span></button>
-<button class="library-tab" data-view="enrolled" type="button">Enrolled <span id="enrolled-count">0 paid</span></button>
-<button class="library-tab" data-view="joined" type="button">Joined <span id="joined-count">0 joined</span></button>
-<button class="library-tab" data-view="host" type="button">HOST <span id="host-tab-caption">my space & content</span></button>
+<button class="library-tab active" data-view="discover" type="button">Explore <span>Top</span></button>
+<button class="library-tab" data-view="saved" type="button">Saved <span id="saved-count">0</span></button>
+<button class="library-tab" data-view="enrolled" type="button">Paid <span id="enrolled-count">0</span></button>
+<button class="library-tab" data-view="joined" type="button">Joined <span id="joined-count">0</span></button>
+<button class="library-tab" data-view="host" type="button">Host <span id="host-tab-caption">Manage</span></button>
 </nav>
 <section class="section-panel"><div class="class-section-title"><h2 id="results-heading">Promoted & top-ranked on Novus</h2></div>
 <div id="course-results" class="course-grid"></div><div id="course-empty" class="classes-empty" hidden></div></section>
