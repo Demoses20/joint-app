@@ -83,7 +83,7 @@ function resolveTarget(notification: AnyRecord, metadata: AnyRecord, siteUrl: st
   const id = firstString([notification, metadata], ["entity_id", "post_id", "message_id", "course_id", "class_id", "lesson_id", "meeting_id"]);
   const postId = firstString([metadata], ["post_id"]) || (entityType === "post" ? id : "");
   const conversationId = firstString([metadata], ["conversation_id", "chat_conversation_id", "conversationId"]);
-  if ((entityType === "post" || /post|comment|like|reaction|share|mention/.test(type)) && postId) {
+  if ((entityType === "post" || !!metadata.post_id || /post|comment|like|reaction|share|mention/.test(type)) && postId) {
     return `${siteUrl}/index.html?post=${encodeURIComponent(postId)}`;
   }
   if ((entityType === "message" || /message|chat/.test(type)) && (conversationId || id)) {
@@ -97,6 +97,28 @@ function resolveTarget(notification: AnyRecord, metadata: AnyRecord, siteUrl: st
   }
   if (/host.*approv|approv.*host/.test(type)) return `${siteUrl}/host-dashboard.html`;
   return `${siteUrl}/notifications.html`;
+}
+
+
+function getNovusPostId(notification: AnyRecord, metadata: AnyRecord): string {
+  const entityType = String(notification.entity_type || metadata.entity_type || "").toLowerCase();
+  const eventType = `${notification.event_type || ""} ${notification.notification_type || ""}`.toLowerCase();
+  return firstString([metadata, notification], ["post_id", "novus_post_id"]) ||
+    (entityType === "post" || /post/.test(eventType)
+      ? String(notification.entity_id || "") : "");
+}
+
+function normalizePostMedia(post: AnyRecord): AnyRecord[] {
+  const raw = post.media_urls ?? post.media ?? post.attachments ?? [];
+  const items = Array.isArray(raw) ? raw : (typeof raw === "string" ? [raw] : []);
+  return items.map((item: unknown) => typeof item === "string" ? { url: item } : asObject(item))
+    .filter((item: AnyRecord) => firstString([item], ["url", "media_url", "src", "video_url", "image_url", "signed_url"]));
+}
+
+function getPostCategory(post: AnyRecord, metadata: AnyRecord): string {
+  return firstString([metadata, post], [
+    "post_category", "novus_category", "category_name", "category", "content_category",
+  ]);
 }
 
 Deno.serve(async (req) => {
@@ -137,7 +159,11 @@ Deno.serve(async (req) => {
   if (prefsError) return json({ error: "Could not read notification preferences", details: prefsError.message }, 500);
   if (prefs) {
     const type = String(notification.event_type || notification.notification_type || "system").toLowerCase();
-    const prefKey = type.includes("new_post") || type.includes("followed_post") ? "followed_posts"
+    const metaForPreference = asObject(notification.metadata);
+    const isNovusPostForPreference = !!getNovusPostId(notification, metaForPreference) ||
+      String(notification.entity_type || "").toLowerCase() === "post";
+    const prefKey = isNovusPostForPreference || type.includes("new_post") || type.includes("followed_post") || type.includes("post")
+      ? "followed_posts"
       : type.includes("follow") || type.includes("live") ? "follows"
       : type.includes("message") || type.includes("chat") ? "messages"
       : type.includes("diamond") || type.includes("payment") || type.includes("transaction") ? "payments"
@@ -182,24 +208,33 @@ Deno.serve(async (req) => {
   if (!/^https?:\/\//i.test(actorAvatar)) actorAvatar = "";
 
   const eventText = `${notification.event_type || ""} ${notification.notification_type || ""} ${notification.entity_type || ""}`.toLowerCase();
-  const isPostNotification = String(notification.entity_type || "").toLowerCase() === "post" || eventText.includes("post");
+  const postId = getNovusPostId(notification, metadata);
+  const isPostNotification = !!postId || String(notification.entity_type || "").toLowerCase() === "post";
+  let postRow: AnyRecord = {};
   let postMedia: AnyRecord = {};
-  if (isPostNotification) {
-    const postId = firstString([metadata], ["post_id"]) ||
-      (String(notification.entity_type || "").toLowerCase() === "post" ? String(notification.entity_id || "") : "");
-    if (postId) {
-      const { data: postRow, error: postError } = await db.from("joint_posts")
-        .select("id, media_urls").eq("id", postId).maybeSingle();
-      if (postError) console.warn("JOINT push post lookup failed", postError.message);
-      const mediaItems = Array.isArray(postRow?.media_urls) ? postRow.media_urls : [];
-      const usableItems = mediaItems.map((item: AnyRecord) => typeof item === "string" ? { url: item } : asObject(item))
-        .filter((item: AnyRecord) => item.url || item.media_url || item.src || item.video_url);
-      const videoMedia = usableItems.find((item: AnyRecord) => {
-        const mediaUrl = String(item.url || item.media_url || item.src || item.video_url || "");
-        const mediaType = String(item.type || item.media_type || item.mime_type || item.content_type || "").toLowerCase();
-        return mediaType.includes("video") || /\\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(mediaUrl);
-      });
-      postMedia = videoMedia || usableItems[0] || {};
+  let postCategory = "";
+  if (isPostNotification && postId) {
+    // Select the full row so the notification can use whichever category/media columns
+    // are present in the deployed Novus schema without assuming a migration.
+    const { data, error: postError } = await db.from("joint_posts")
+      .select("*").eq("id", postId).maybeSingle();
+    if (postError) console.warn("JOINT push post lookup failed", postError.message);
+    postRow = asObject(data);
+    postCategory = getPostCategory(postRow, metadata);
+    const usableItems = normalizePostMedia(postRow);
+    const videoMedia = usableItems.find((item: AnyRecord) => {
+      const mediaUrl = firstString([item], ["url", "media_url", "src", "video_url", "image_url", "signed_url"]);
+      const mediaType = String(item.type || item.media_type || item.mime_type || item.content_type || "").toLowerCase();
+      return mediaType.includes("video") || /\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/i.test(mediaUrl);
+    });
+    postMedia = videoMedia || usableItems[0] || {};
+    // Preserve post-specific storage metadata for the shared attachment resolver below.
+    if (postMedia && Object.keys(postMedia).length) {
+      postMedia = {
+        ...postMedia,
+        bucket: postMedia.bucket || postRow.media_bucket || postRow.storage_bucket || "joint-post-media",
+        thumbnail_bucket: postMedia.thumbnail_bucket || postRow.thumbnail_bucket || "joint-post-media",
+      };
     }
   }
 
@@ -252,16 +287,16 @@ Deno.serve(async (req) => {
     }
   }
 
-  const messageBody = String(message.body || notification.body || "");
+  const messageBody = String(isPostNotification ? notification.body || "" : message.body || notification.body || "");
   const sticker = stickerFromBody(messageBody) || asObject(metadata.sticker);
-  const sourceObjects = [nestedAttachment, sticker, postMedia, metadata];
+  const sourceObjects = isPostNotification ? [postMedia, asObject(postMedia.thumbnail || postMedia.preview || postMedia.poster), nestedAttachment, metadata] : [nestedAttachment, sticker, metadata];
   let attachmentUrl = firstString(sourceObjects, [
     "attachment_url", "media_url", "file_url", "image_url", "video_url",
     "animation_url", "gif_url", "sticker_url", "url", "src",
   ]);
-  const mediaPath = String(message.media_path || firstString(sourceObjects, ["media_path", "storage_path", "file_path"]));
+  const mediaPath = String((isPostNotification ? "" : message.media_path || "") || firstString(sourceObjects, ["media_path", "storage_path", "file_path", "path"]));
   if (!attachmentUrl && mediaPath) {
-    const bucket = String(firstString(sourceObjects, ["bucket", "storage_bucket"]) || "joint-chat-media");
+    const bucket = String(firstString(sourceObjects, ["bucket", "storage_bucket"]) || (isPostNotification ? "joint-post-media" : "joint-chat-media"));
     const { data: signed, error } = await db.storage.from(bucket).createSignedUrl(mediaPath, 60 * 60 * 24 * 3);
     if (error) console.warn("JOINT push attachment signing failed", { bucket, message: error.message });
     else attachmentUrl = signed?.signedUrl || "";
@@ -307,6 +342,9 @@ Deno.serve(async (req) => {
     attachment_preview_url: previewUrl,
     attachment_name: firstString(sourceObjects, ["attachment_name", "file_name", "name"]),
     image: previewUrl,
+    entity_type: isPostNotification ? "post" : String(notification.entity_type || ""),
+    post_id: isPostNotification ? postId : "",
+    content_category: postCategory,
   };
 
   const pushPayload = JSON.stringify({
