@@ -371,7 +371,61 @@ css.textContent+=`
 .joint-learning-feed-card > .joint-learning-engagement.actions:is([data-engagement-type="school"],[data-engagement-type="institute"],[data-engagement-type="course"]) > .joint-engage-comments:not([hidden]){grid-column:1/-1!important}
 
 .joint-learning-engagement.actions:is([data-engagement-type="school"],[data-engagement-type="institute"],[data-engagement-type="course"])>.action{flex:0 1 auto!important;min-width:42px!important;min-height:42px!important;padding:5px 9px!important;margin:0!important;border-radius:12px!important;box-sizing:border-box!important}
-`;document.head.append(css);document.body.append(sheet);if(window.visualViewport){window.visualViewport.addEventListener('resize',syncLearningCommentSheetViewport);window.visualViewport.addEventListener('scroll',syncLearningCommentSheetViewport)}window.addEventListener('resize',syncLearningCommentSheetViewport);const startClose=()=>closeLearningCommentSheet();const handle=sheet.querySelector('.joint-learning-comment-handle');let startY=0,lastY=0,dragging=false;handle.addEventListener('pointerdown',e=>{startY=e.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(e.pointerId);sheet.style.transition='none'});handle.addEventListener('pointermove',e=>{if(!dragging)return;lastY=e.clientY;const delta=Math.max(0,lastY-startY);sheet.style.transform=`translateY(${delta}px)`});const endDrag=()=>{if(!dragging)return;dragging=false;sheet.style.transition='transform .18s ease';if(lastY-startY>75)startClose();else sheet.style.transform='translateY(0)'};handle.addEventListener('pointerup',endDrag);handle.addEventListener('pointercancel',endDrag);handle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();startClose()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('is-open'))startClose()});learningCommentSheet=sheet;return sheet}
+
+/* Keep the six Novus / learning-card reactions in one stable horizontal row.
+   The buttons live inside .joint-learning-action-row; the comments panel is
+   its own sibling so opening it cannot resize or reflow the reaction buttons. */
+.joint-learning-engagement.actions{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ grid-auto-flow:row!important;
+ align-items:start!important;
+ justify-items:stretch!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ box-sizing:border-box!important;
+}
+.joint-learning-engagement.actions>.joint-learning-action-row{
+ grid-column:1/-1!important;
+ display:grid!important;
+ grid-template-columns:repeat(6,minmax(0,1fr))!important;
+ grid-auto-flow:column!important;
+ align-items:center!important;
+ justify-items:stretch!important;
+ gap:2px!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ margin:0!important;
+ padding:0!important;
+ box-sizing:border-box!important;
+}
+.joint-learning-engagement.actions>.joint-learning-action-row>.action{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ flex:initial!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:100%!important;
+ height:48px!important;
+ min-height:48px!important;
+ margin:0!important;
+ padding:2px 0 10px!important;
+ box-sizing:border-box!important;
+}
+.joint-learning-engagement.actions>.joint-engage-comments{
+ grid-column:1/-1!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ box-sizing:border-box!important;
+}
+.joint-learning-engagement.actions>.joint-engage-comments[hidden]{display:none!important}
+`;
+document.head.append(css);document.body.append(sheet);if(window.visualViewport){window.visualViewport.addEventListener('resize',syncLearningCommentSheetViewport);window.visualViewport.addEventListener('scroll',syncLearningCommentSheetViewport)}window.addEventListener('resize',syncLearningCommentSheetViewport);const startClose=()=>closeLearningCommentSheet();const handle=sheet.querySelector('.joint-learning-comment-handle');let startY=0,lastY=0,dragging=false;handle.addEventListener('pointerdown',e=>{startY=e.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(e.pointerId);sheet.style.transition='none'});handle.addEventListener('pointermove',e=>{if(!dragging)return;lastY=e.clientY;const delta=Math.max(0,lastY-startY);sheet.style.transform=`translateY(${delta}px)`});const endDrag=()=>{if(!dragging)return;dragging=false;sheet.style.transition='transform .18s ease';if(lastY-startY>75)startClose();else sheet.style.transform='translateY(0)'};handle.addEventListener('pointerup',endDrag);handle.addEventListener('pointercancel',endDrag);handle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();startClose()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('is-open'))startClose()});learningCommentSheet=sheet;return sheet}
 function openLearningCommentSheet(root,area){const sheet=ensureLearningCommentSheet();sheet.dataset.engagementType=String(root?.dataset?.engagementType||'').toLowerCase();if(learningCommentSheetArea&&learningCommentSheetArea!==area)closeLearningCommentSheet();learningCommentSheetArea=area;learningCommentSheetRoot=root;learningCommentScrollY=window.scrollY||window.pageYOffset||0;learningCommentBodyState={position:document.body.style.position,top:document.body.style.top,left:document.body.style.left,right:document.body.style.right,width:document.body.style.width,overflow:document.body.style.overflow};document.body.style.position='fixed';document.body.style.top=`-${learningCommentScrollY}px`;document.body.style.left='0';document.body.style.right='0';document.body.style.width='100%';document.body.style.overflow='hidden';document.documentElement.classList.add('joint-learning-comment-locked');area.style.setProperty('display','flex','important');area.style.setProperty('flex-direction','column','important');area.style.setProperty('flex','1 1 0%','important');area.style.setProperty('height','100%','important');area.style.setProperty('min-height','0','important');area.style.setProperty('max-height','none','important');area.style.setProperty('width','100%','important');area.style.setProperty('overflow','hidden','important');sheet.querySelector('.joint-learning-comment-content').append(area);sheet.classList.add('is-open');syncLearningCommentSheetViewport();requestAnimationFrame(()=>{syncLearningCommentSheetViewport()});}
 function closeLearningCommentSheet(){if(!learningCommentSheet||!learningCommentSheetArea)return;const area=learningCommentSheetArea,root=learningCommentSheetRoot;learningCommentSheet.classList.remove('is-open');learningCommentSheet.style.transform='translateY(0)';learningCommentSheet.style.removeProperty('top');learningCommentSheet.style.removeProperty('bottom');learningCommentSheet.style.removeProperty('height');learningCommentSheet.style.removeProperty('max-height');if(root?.isConnected)root.append(area);area.hidden=true;area.style.setProperty('display','none','important');area.setAttribute('aria-hidden','true');const button=root?.querySelector('[data-action="comments"]');if(button){button.setAttribute('aria-expanded','false');button.title='Show comments';button.setAttribute('aria-label','Show comments')}if(root)root.dataset.commentsOpen='0';document.documentElement.classList.remove('joint-learning-comment-locked');if(learningCommentBodyState){Object.assign(document.body.style,learningCommentBodyState);learningCommentBodyState=null}learningCommentSheetArea=null;learningCommentSheetRoot=null;window.scrollTo(0,learningCommentScrollY);}
 function mount(card,type,id,owner){if(!card||!type||!id||card.querySelector(':scope > .joint-learning-engagement'))return;card.dataset.jointEngagementMounted='1';card.dataset.engagementType=type;card.dataset.engagementId=String(id);card.dataset.engagementOwner=owner||'';const root=document.createElement('div');root.className='joint-learning-engagement actions';root.dataset.engagementType=type;card.append(root);const targetId=String(id),targetOwner=String(owner||'');renderControls(root,type,targetId,targetOwner);window.setTimeout(()=>{if(!root.isConnected||root.children.length)return;const retry=document.createElement('button');retry.type='button';retry.className='joint-engage-retry';retry.textContent='Tap to load reactions';retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='Retrying…';initPromise=null;db=null;user=null;root.replaceChildren();renderControls(root,type,targetId,targetOwner)});root.append(retry)},10000)}
