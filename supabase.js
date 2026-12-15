@@ -585,31 +585,8 @@
   }
 
   async function preloadFeedMedia(posts) {
-    if (!Array.isArray(posts) || lowDataMode()) return;
-    const tasks = [];
-    for (const post of posts) {
-      const media = Array.isArray(post.mediaItems) ? post.mediaItems :
-        (Array.isArray(post.media_urls) ? post.media_urls : []);
-      for (const item of media) {
-        const entry = typeof item === 'string'
-          ? { url: item, type: /\.(mp4|webm|mov)(\?|$)/i.test(item) ? 'video' : 'image' }
-          : item;
-        if (entry && entry.url) tasks.push({ url: entry.url, kind: entry.type || entry.media_type || 'image' });
-      }
-      if (post.mediaUrl) tasks.push({ url: post.mediaUrl, kind: post.mediaType || 'image' });
-      if (tasks.length >= 28) break;
-    }
-    const seen = new Set();
-    const unique = tasks.filter(item => {
-      if (seen.has(item.url)) return false;
-      seen.add(item.url); return true;
-    }).slice(0, 28);
-    // Images are cached in full; videos get only an initial segment to avoid
-    // unexpectedly consuming a large amount of mobile data.
-    for (let i = 0; i < unique.length; i += 3) {
-      await Promise.all(unique.slice(i, i + 3).map(item =>
-        preloadMediaUrl(item.url, item.kind, false)));
-    }
+    // Intentionally disabled: feed videos/images load on demand in the visible page.
+    return;
   }
 
   async function warmChatData(client, user) {
@@ -705,38 +682,9 @@
       try { localStorage.setItem(warmKey, String(Date.now())); } catch (_) {}
       // Warm the common feed and private inbox in the background. Queries mirror
       // the current JOINT screens so their first render can hit the same cache keys.
-      const feedPromise = (async () => {
-        try {
-          const result = await client.from('joint_posts').select('*')
-            .order('created_at', { ascending: false }).limit(100);
-          if (result.error || !Array.isArray(result.data)) return;
-          const rows = result.data;
-          const ids = [...new Set(rows.map(r => r.author_id || r.user_id).filter(Boolean))];
-          if (ids.length) await client.from('joint_profiles')
-            .select('id,display_name,avatar_url,account_type,interests').in('id', ids);
-          const postIds = rows.map(r => r.id).filter(Boolean);
-          const authorIds = [...new Set(rows.map(r => r.author_id || r.user_id).filter(Boolean))];
-          const socialResults = await Promise.all([
-            postIds.length ? client.from('joint_likes').select('post_id,user_id').in('post_id', postIds) : Promise.resolve({data:[]}),
-            postIds.length ? client.from('joint_saves').select('post_id,user_id').in('post_id', postIds) : Promise.resolve({data:[]}),
-            client.from('joint_follows').select('follower_id,followed_user_id').eq('follower_id', user.id),
-            postIds.length ? client.from('joint_comments').select('id,post_id,user_id,content,created_at,parent_comment_id')
-              .in('post_id', postIds).order('created_at', { ascending: false }) : Promise.resolve({data:[]}),
-            postIds.length ? client.from('joint_post_views').select('post_id,user_id').in('post_id', postIds) : Promise.resolve({data:[]}),
-            postIds.length ? client.from('joint_post_shares').select('post_id,user_id,share_method').in('post_id', postIds) : Promise.resolve({data:[]}),
-            authorIds.length ? client.from('joint_follows').select('followed_user_id').in('followed_user_id', authorIds) : Promise.resolve({data:[]})
-          ]);
-          const commentAuthors = [...new Set((socialResults[3]?.data || []).map(row => row.user_id).filter(Boolean))];
-          if (commentAuthors.length) await client.from('joint_profiles')
-            .select('id,display_name,username,avatar_url').in('id', commentAuthors);
-          await preloadFeedMedia(rows.slice(0, 24).map(r => ({
-            mediaItems: Array.isArray(r.media_urls) ? r.media_urls : [],
-            mediaUrl: r.media_url || r.image_url || r.video_url || '',
-            mediaType: r.media_type || (r.video_url ? 'video' : 'image')
-          })));
-        } catch (_) {}
-      })();
-      const friendsPromise = (async () => {
+      // The active page loads its own feed. Avoid duplicating 100-post/social queries in the background.
+      const feedPromise = Promise.resolve();
+            const friendsPromise = (async () => {
         try {
           await Promise.all([
             client.from('joint_profiles').select('id,username,display_name,bio,avatar_url,account_type,country,state_region')
@@ -789,7 +737,7 @@
   };
 
   registerOfflineWorker();
-  setupMediaPreloading();
+  // Automatic site-wide media preloading is disabled to prevent mobile renderer memory spikes.
   restorePagePosition();
   restoreMediaPlayback();
   window.addEventListener('online', flushPendingActions);
