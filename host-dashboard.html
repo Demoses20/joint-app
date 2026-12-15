@@ -28,7 +28,7 @@
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>✧</span>Novus</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
 <main class="host-hub">
 <section class="host-hero"><h1>My spaces & branches</h1><p>Manage your hosted spaces, open each dashboard, and control the programmes and content you publish on JOINT.</p></section>
-<div class="host-actions" id="host-actions"><a class="btn" id="host-another-space" href="host-school.html">＋ Host another space</a><a class="btn secondary" href="classes.html">Explore Novus</a></div>
+<div class="host-actions"><a class="btn" href="host-school.html">＋ Host another space</a><a class="btn secondary" href="classes.html">Explore Novus</a></div>
 <div id="host-status" class="status-note" role="status">Loading your hosting workspace…</div>
 <section id="host-spaces" class="space-list" aria-label="Your hosted spaces"></section>
 </main>
@@ -47,17 +47,14 @@
    .select('id,owner_type,status,school_name,category,city,state_region,country,application_data,updated_at,submitted_at')
    .eq('owner_id',auth.data.user.id).order('updated_at',{ascending:false}).limit(100);
   if(result.error)throw result.error;
-  const rows=(result.data||[]).filter(a=>a.status!=='merged' && !(a.status==='approved'&&a.application_data?.request_type==='upgrade'));
-  const approved=rows.filter(a=>a.status==='approved' && a.application_data?.request_type!=='upgrade');
-  const approvedOrganization=approved.some(a=>String(a.owner_type||'').toLowerCase()==='organization');
-  const hostAnother=document.getElementById('host-another-space');
-  if(hostAnother && approvedOrganization) hostAnother.remove();
+  const rows=result.data||[];
+  const approved=rows.filter(a=>a.status==='approved');
   const pending=rows.filter(a=>['pending','under_review','submitted'].includes(String(a.status||'').toLowerCase()));
   status.textContent=approved.length
    ? approved.length+' approved space'+(approved.length===1?'':'s')+' available to manage'+(pending.length?' · '+pending.length+' application(s) under review':'')
    : pending.length?'Your hosting application is being reviewed. You can return here when it is approved.':'You have not hosted a space yet. Create your first space to get started.';
-  if(!rows.length){list.innerHTML='<article class="space-card"><h2>No hosted spaces yet</h2><p class="space-meta">Create and manage a space, channel, programme, community or other hosted presence.</p><a class="btn" href="host-school.html">Create your first space</a></article>';return;}
-  rows.filter(a=>a.application_data?.request_type!=='upgrade' && a.status!=='merged').forEach(a=>{
+  if(!rows.length){list.innerHTML='<article class="space-card"><h2>No hosted spaces yet</h2><p class="space-meta">Create a school, institute, entertainment space, movie show, course or creator channel.</p><a class="btn" href="host-school.html">Create your first space</a></article>';return;}
+  rows.forEach(a=>{
    const isApproved=a.status==='approved';
    const category=a.category||a.application_data?.category||'JOINT space';
    const place=[a.city,a.state_region,a.country].filter(Boolean).join(', ');
@@ -70,5 +67,4 @@
 </script>
 <script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
-<script src="host-category-language.js?v=20261215-hostfix1" defer></script>
 </body></html>
