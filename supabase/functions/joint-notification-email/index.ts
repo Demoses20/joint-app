@@ -132,11 +132,43 @@ Deno.serve(async (req) => {
         }
       }
     }
+
+    // Scheduled course notifications carry the course ID, not a Novus post ID.
+    // Read the course's category and its nested content.course.banner_url.
+    const isCourseScheduleNotification = /course_schedule_(started|ended)/.test(eventType);
+    let courseCategory = "";
+    let courseBannerUrl = "";
+    if (isCourseScheduleNotification) {
+      const courseId = String(metadata.course_id || notification.entity_id || "").trim();
+      if (courseId) {
+        const { data: courseData, error: courseError } = await db.from("joint_courses")
+          .select("*").eq("id", courseId).maybeSingle();
+        if (courseError) console.warn("JOINT email scheduled course lookup failed:", courseError.message);
+        const course = courseData || {};
+        const nestedCourse = course.content && typeof course.content === "object"
+          ? course.content.course || {} : {};
+        courseCategory = String(course.category || nestedCourse.category || metadata.course_category || "").trim();
+        courseBannerUrl = String(course.banner_url || nestedCourse.banner_url || metadata.course_banner_url || "").trim();
+        const bannerPath = String(nestedCourse.banner_path || course.banner_path || "").trim();
+        if (!courseBannerUrl && bannerPath) {
+          const bucket = String(nestedCourse.banner_bucket || course.banner_bucket || "joint-learning-media");
+          const { data: signedBanner, error: bannerError } = await db.storage.from(bucket)
+            .createSignedUrl(bannerPath, 60 * 60 * 24 * 3);
+          if (bannerError) console.warn("JOINT email course banner signing failed:", bannerError.message);
+          else courseBannerUrl = signedBanner?.signedUrl || "";
+        }
+      }
+    }
+
     let title = String(notification.title || "New JOINT notification");
     let body = String(notification.body || "You have a new notification on JOINT.");
     if (postId) {
       title = title.replace(/\bcourse\b/ig, postCategory || "post").replace(/\bclass\b/ig, postCategory || "post");
       body = body.replace(/\bcourse\b/ig, postCategory || "post").replace(/\bclass\b/ig, postCategory || "post");
+    } else if (isCourseScheduleNotification && courseCategory) {
+      const categoryPhrase = `${courseCategory} content`;
+      title = title.replace(/\bcourse\b/ig, categoryPhrase).replace(/\bclass\b/ig, categoryPhrase);
+      body = body.replace(/\bcourse\b/ig, categoryPhrase).replace(/\bclass\b/ig, categoryPhrase);
     }
     const requestedTarget = String(notification.target_url || metadata.target_url || metadata.url || "");
     let safeTarget = `${siteUrl}/notifications.html`;
@@ -168,11 +200,12 @@ Deno.serve(async (req) => {
     const avatar = avatarUrl
       ? `<img src="${esc(avatarUrl)}" width="64" height="64" alt="${esc(actorName)} profile photo" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:50%;border:0;background:#eee5ff">`
       : `<div style="width:64px;height:64px;line-height:64px;text-align:center;border-radius:50%;background:#6938d1;color:#fff;font-size:24px;font-weight:bold">${esc(initials)}</div>`;
-    const contentImage = postPreviewUrl || (/video/.test(postMediaType) ? "" : postMediaUrl);
+    const contentImage = courseBannerUrl || postPreviewUrl || (/video/.test(postMediaType) ? "" : postMediaUrl);
+    const displayCategory = courseCategory || postCategory;
     const largePhoto = contentImage
-      ? `<tr><td style="padding:0 24px 20px"><a href="${esc(safeTarget)}" style="text-decoration:none"><img src="${esc(contentImage)}" width="520" alt="${esc(postCategory || "Novus post media")}" style="display:block;width:100%;max-width:520px;height:auto;max-height:360px;object-fit:contain;border-radius:14px;border:0;background:#f4f0fa"></a></td></tr>`
+      ? `<tr><td style="padding:0 24px 20px"><a href="${esc(safeTarget)}" style="text-decoration:none"><img src="${esc(contentImage)}" width="520" alt="${esc(displayCategory || "JOINT content media")}" style="display:block;width:100%;max-width:520px;height:auto;max-height:360px;object-fit:contain;border-radius:14px;border:0;background:#f4f0fa"></a></td></tr>`
       : "";
-    const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#f3eefb;font-family:Arial,Helvetica,sans-serif;color:#211a2e"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3eefb;padding:24px 8px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#fff;border:1px solid #e9defa;border-radius:18px;overflow:hidden"><tr><td style="padding:22px 24px 16px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td width="72" valign="middle" style="width:72px;padding-right:14px">${avatar}</td><td valign="middle"><div style="font-size:13px;font-weight:bold;letter-spacing:.04em;color:#6938d1;text-transform:uppercase">JOINT notifications</div><div style="font-size:15px;font-weight:bold;color:#30263e;margin-top:5px">${esc(actorName)}</div></td></tr></table></td></tr><tr><td style="padding:0 24px 8px"><h1 style="margin:0 0 10px;font-size:25px;line-height:1.25;color:#211a2e">${esc(title)}</h1>${postCategory ? `<div style="display:inline-block;margin:0 0 10px;padding:5px 10px;border-radius:99px;background:#f0eaff;color:#5b2ab9;font-size:12px;font-weight:bold">${esc(postCategory)}</div>` : ""}<p style="margin:0;font-size:16px;line-height:1.6;color:#51485f">${esc(body)}</p></td></tr>${largePhoto}<tr><td style="padding:0 24px 24px"><a href="${esc(safeTarget)}" style="display:inline-block;background:#6938d1;color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:bold;font-size:15px">Open notification in JOINT</a><p style="margin:18px 0 0;color:#82798e;font-size:12px;line-height:1.5">You received this email because email notifications are enabled for your JOINT account.</p></td></tr></table><p style="margin:14px 0 0;color:#82798e;font-size:11px;text-align:center">JOINT · Connect, learn and share</p></td></tr></table></body></html>`;
+    const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#f3eefb;font-family:Arial,Helvetica,sans-serif;color:#211a2e"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3eefb;padding:24px 8px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#fff;border:1px solid #e9defa;border-radius:18px;overflow:hidden"><tr><td style="padding:22px 24px 16px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td width="72" valign="middle" style="width:72px;padding-right:14px">${avatar}</td><td valign="middle"><div style="font-size:13px;font-weight:bold;letter-spacing:.04em;color:#6938d1;text-transform:uppercase">JOINT notifications</div><div style="font-size:15px;font-weight:bold;color:#30263e;margin-top:5px">${esc(actorName)}</div></td></tr></table></td></tr><tr><td style="padding:0 24px 8px"><h1 style="margin:0 0 10px;font-size:25px;line-height:1.25;color:#211a2e">${esc(title)}</h1>${displayCategory ? `<div style="display:inline-block;margin:0 0 10px;padding:5px 10px;border-radius:99px;background:#f0eaff;color:#5b2ab9;font-size:12px;font-weight:bold">${esc(displayCategory)}</div>` : ""}<p style="margin:0;font-size:16px;line-height:1.6;color:#51485f">${esc(body)}</p></td></tr>${largePhoto}<tr><td style="padding:0 24px 24px"><a href="${esc(safeTarget)}" style="display:inline-block;background:#6938d1;color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:bold;font-size:15px">Open notification in JOINT</a><p style="margin:18px 0 0;color:#82798e;font-size:12px;line-height:1.5">You received this email because email notifications are enabled for your JOINT account.</p></td></tr></table><p style="margin:14px 0 0;color:#82798e;font-size:11px;text-align:center">JOINT · Connect, learn and share</p></td></tr></table></body></html>`;
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
