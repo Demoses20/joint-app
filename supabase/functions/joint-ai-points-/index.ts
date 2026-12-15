@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     const { data: school, error: schoolError } = await db.from("joint_school_host_applications")
       .select("owner_id,school_name,status").eq("owner_id", auth.user.id).eq("status", "approved").order("updated_at", { ascending: false }).limit(1).maybeSingle();
     if (schoolError) throw schoolError;
-    if (!school) return json({ ok: false, error: "An approved school/institute workspace is required to manage its AI Points wallet." }, 403, origin);
+    if (!school) return json({ ok: false, error: "An approved hosted space is required to manage its AI Points wallet." }, 403, origin);
     const ownerId = String(school.owner_id);
 
     if (action === "wallet_get") {
