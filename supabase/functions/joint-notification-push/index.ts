@@ -103,9 +103,11 @@ function resolveTarget(notification: AnyRecord, metadata: AnyRecord, siteUrl: st
 function getNovusPostId(notification: AnyRecord, metadata: AnyRecord): string {
   const entityType = String(notification.entity_type || metadata.entity_type || "").toLowerCase();
   const eventType = `${notification.event_type || ""} ${notification.notification_type || ""}`.toLowerCase();
-  return firstString([metadata, notification], ["post_id", "novus_post_id"]) ||
-    (entityType === "post" || /post/.test(eventType)
-      ? String(notification.entity_id || "") : "");
+  return firstString([metadata, notification], [
+    "post_id", "novus_post_id", "novus_content_id", "content_post_id",
+    "feed_post_id", "publication_id"
+  ]) || (entityType === "post" || /post/.test(eventType)
+      ? String(notification.entity_id || metadata.entity_id || "") : "");
 }
 
 function normalizePostMedia(post: AnyRecord): AnyRecord[] {
@@ -117,7 +119,8 @@ function normalizePostMedia(post: AnyRecord): AnyRecord[] {
 
 function getPostCategory(post: AnyRecord, metadata: AnyRecord): string {
   return firstString([metadata, post], [
-    "post_category", "novus_category", "category_name", "category", "content_category",
+    "post_category", "novus_category", "category_name", "category",
+    "content_category", "content_type", "post_type", "novus_type", "topic", "genre", "interest_category",
   ]);
 }
 
@@ -193,7 +196,7 @@ Deno.serve(async (req) => {
   if (vapidPublicKey && vapidPrivateKey) webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
   const siteUrl = (Deno.env.get("JOINT_SITE_URL") || "https://myjointapp.com").replace(/\/$/, "");
   const metadata = asObject(notification.metadata);
-  const targetUrl = resolveTarget(notification, metadata, siteUrl);
+  let targetUrl = resolveTarget(notification, metadata, siteUrl);
   const nestedAttachment = asObject(metadata.attachment || metadata.media || metadata.file);
   const actorId = notification.actor_user_id || notification.actor_id ||
     (typeof metadata.actor_user_id === "string" ? metadata.actor_user_id : null) ||
@@ -210,6 +213,7 @@ Deno.serve(async (req) => {
   const eventText = `${notification.event_type || ""} ${notification.notification_type || ""} ${notification.entity_type || ""}`.toLowerCase();
   const postId = getNovusPostId(notification, metadata);
   const isPostNotification = !!postId || String(notification.entity_type || "").toLowerCase() === "post";
+  if (postId) targetUrl = `${siteUrl}/index.html?post=${encodeURIComponent(postId)}`;
   let postRow: AnyRecord = {};
   let postMedia: AnyRecord = {};
   let postCategory = "";
@@ -329,10 +333,16 @@ Deno.serve(async (req) => {
     safeHttpUrl(signedThumbnailUrl, siteUrl) ||
     (!isVideo && attachmentUrl ? attachmentUrl : "");
   const hasSticker = !!sticker.media_url || messageBody.includes("JOINT_CHAT_STICKER::");
-  const notificationBody = cleanMessageBody(String(notification.body || messageBody || "You have a new notification on JOINT."), hasSticker);
+  let notificationBody = cleanMessageBody(String(notification.body || messageBody || "You have a new notification on JOINT."), hasSticker);
+  let notificationTitle = String(notification.title || "JOINT notification");
+  if (isPostNotification && postCategory) {
+    const categoryWord = postCategory.trim();
+    notificationTitle = notificationTitle.replace(/\bcourse\b/ig, categoryWord).replace(/\bclass\b/ig, categoryWord);
+    notificationBody = notificationBody.replace(/\bcourse\b/ig, categoryWord).replace(/\bclass\b/ig, categoryWord);
+  }
 
   const commonData = {
-    title: String(notification.title || "JOINT notification"),
+    title: notificationTitle,
     body: notificationBody || "You have a new notification on JOINT.",
     url: targetUrl,
     notification_id: String(notification.id),
