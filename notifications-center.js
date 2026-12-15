@@ -143,10 +143,14 @@
     const thumbnail = safeMediaUrl((isNovusPost ? n._novusPostPreviewUrl : '') || details.thumbnail_url || details.preview_url || details.poster_url || details.video_thumbnail_url || details.attachment_preview_url || '');
     const previewUrl = thumbnail || candidate;
     const previewType = thumbnail ? 'image' : isVideo ? 'video' : 'image';
-    const preview = previewUrl && (isSticker || isImage || isVideo) ? (previewType === 'video'
+    let preview = previewUrl && (isSticker || isImage || isVideo) ? (previewType === 'video'
       ? `<video class="joint-notification-media" src="${escapeHtml(previewUrl)}" controls playsinline preload="metadata" onerror="this.hidden=true"></video>`
       : `<img class="joint-notification-media" src="${escapeHtml(previewUrl)}" alt="${escapeHtml(label || 'Notification attachment')}" loading="lazy" onerror="this.hidden=true">`) : '';
-    const category = String(n._novusPostCategory || meta.post_category || meta.novus_category || meta.category_name || meta.category || post.category || post.post_category || post.novus_category || post.category_name || '').trim();
+    const isCourseSchedule = /course_schedule_(started|ended)/.test(String(n.event_type || n.notification_type || '').toLowerCase());
+    if (isCourseSchedule && n._scheduleCourseBannerUrl) {
+      preview = `<img class="joint-notification-media" src="${escapeHtml(n._scheduleCourseBannerUrl)}" alt="${escapeHtml(n._scheduleCourseCategory || 'Course banner')}" loading="lazy" onerror="this.hidden=true">`;
+    }
+    const category = String(n._scheduleCourseCategory || n._novusPostCategory || meta.course_category || meta.post_category || meta.novus_category || meta.category_name || meta.category || post.category || post.post_category || post.novus_category || post.category_name || '').trim();
     return {body, preview, category};
   }
   function render(rows, target) {
@@ -159,11 +163,13 @@
       const destination = notificationTarget(n, actorId);
       const media = notificationMedia(n);
       const categoryWord = String(media.category || '').trim();
-      const displayTitle = categoryWord
-        ? String(n.title || '').replace(/\bcourse\b/ig, categoryWord).replace(/\bclass\b/ig, categoryWord)
+      const isCourseSchedule = /course_schedule_(started|ended)/.test(String(n.event_type || n.notification_type || '').toLowerCase());
+      const replacementPhrase = isCourseSchedule && categoryWord ? `${categoryWord} content` : categoryWord;
+      const displayTitle = replacementPhrase
+        ? String(n.title || '').replace(/\bcourse\b/ig, replacementPhrase).replace(/\bclass\b/ig, replacementPhrase)
         : String(n.title || '');
-      const displayBody = categoryWord
-        ? String(media.body || '').replace(/\bcourse\b/ig, categoryWord).replace(/\bclass\b/ig, categoryWord)
+      const displayBody = replacementPhrase
+        ? String(media.body || '').replace(/\bcourse\b/ig, replacementPhrase).replace(/\bclass\b/ig, replacementPhrase)
         : String(media.body || '');
       const actor = actorId ? `<a class="joint-notification-actor" href="member-profile.html?id=${encodeURIComponent(actorId)}" aria-label="View ${escapeHtml(actorName || 'profile')} profile">${actorAvatar ? `<img src="${escapeHtml(actorAvatar)}" alt="" loading="lazy">` : '👤'}</a>` : '';
       const actorLabel = actorId ? `<a class="joint-notification-actor-name" href="member-profile.html?id=${encodeURIComponent(actorId)}">${escapeHtml(actorName || 'View profile')}</a>` : '';
@@ -240,6 +246,42 @@
         }
       } else {
         console.warn('JOINT Novus notification post lookup failed:', postResult.error.message);
+      }
+    }
+
+    // Resolve scheduled course notifications from joint_courses. Their category
+    // and banner are stored on the course row / content.course JSON, not joint_posts.
+    const scheduledCourseIds = [...new Set(rows.filter(n =>
+      /course_schedule_(started|ended)/.test(String(n.event_type || n.notification_type || '').toLowerCase())
+    ).map(n => {
+      const meta = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
+      return meta.course_id || n.entity_id;
+    }).filter(Boolean).map(String))];
+    if (scheduledCourseIds.length) {
+      const courseResult = await client.from('joint_courses')
+        .select('id,title,category,banner_url,content')
+        .in('id', scheduledCourseIds.slice(0, 100));
+      if (!courseResult.error) {
+        const courseMap = new Map((courseResult.data || []).map(course => [String(course.id), course]));
+        for (const n of rows) {
+          if (!/course_schedule_(started|ended)/.test(String(n.event_type || n.notification_type || '').toLowerCase())) continue;
+          const meta = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
+          const courseId = String(meta.course_id || n.entity_id || '');
+          const course = courseMap.get(courseId);
+          if (!course) continue;
+          const nestedCourse = course.content && typeof course.content === 'object' ? course.content.course || {} : {};
+          n._scheduleCourseCategory = String(course.category || nestedCourse.category || meta.course_category || '').trim();
+          let bannerUrl = String(course.banner_url || nestedCourse.banner_url || meta.course_banner_url || '').trim();
+          const bannerPath = String(nestedCourse.banner_path || course.banner_path || '').trim();
+          if (!bannerUrl && bannerPath) {
+            const bucket = String(nestedCourse.banner_bucket || course.banner_bucket || 'joint-learning-media');
+            const signed = await client.storage.from(bucket).createSignedUrl(bannerPath, 3600);
+            if (!signed.error) bannerUrl = signed.data?.signedUrl || '';
+          }
+          n._scheduleCourseBannerUrl = safeMediaUrl(bannerUrl);
+        }
+      } else {
+        console.warn('JOINT scheduled course notification lookup failed:', courseResult.error.message);
       }
     }
 
