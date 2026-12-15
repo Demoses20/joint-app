@@ -197,9 +197,6 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
       row.append(button); list.append(row);
     });
     box.append(list);
-    const schoolLink = node('a', 'Browse this school in Classes', 'btn secondary');
-    schoolLink.href = 'classes.html?schoolId=' + encodeURIComponent(item.application_id);
-    schoolLink.style.marginTop = '12px'; box.append(schoolLink);
   } else if (item.class_entity) {
     box.append(node('p', Number(item.price) > 0 ? 'Access price: ' + new Intl.NumberFormat(undefined, { style: 'currency', currency: item.currency || 'NGN' }).format(item.price) : 'Free to join', 'course-price'));
     box.append(node('p', 'This class is provided by ' + (item.host_name || 'the school') + '. Open this page to see other available content.'));
