@@ -73,6 +73,17 @@
   }
   function notificationTarget(n, actorId) {
     const metadata = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
+    const entityType = String(n.entity_type || metadata.entity_type || '').toLowerCase();
+    const entityId = n.entity_id || metadata.entity_id || metadata.post_id || metadata.novus_post_id ||
+      metadata.novus_content_id || metadata.content_post_id || metadata.feed_post_id ||
+      metadata.message_id || metadata.course_id || metadata.class_id ||
+      metadata.lesson_id || metadata.meeting_id || metadata.conversation_id;
+    const type = String(n.event_type || n.notification_type || '').toLowerCase();
+    const conversationId = metadata.conversation_id || metadata.chat_conversation_id || metadata.conversationId;
+    const postId = metadata.post_id || metadata.novus_post_id || metadata.novus_content_id ||
+      metadata.content_post_id || metadata.feed_post_id ||
+      ((entityType === 'post' || /post/.test(type)) ? entityId : null);
+    if (postId) return `index.html?post=${encodeURIComponent(postId)}`;
     const explicit = n.target_url || metadata.target_url || metadata.url || metadata.href;
     if (explicit) {
       try {
@@ -80,13 +91,6 @@
         if (parsed.origin === location.origin && /^https?:$/.test(parsed.protocol)) return parsed.href;
       } catch (_) {}
     }
-    const entityType = String(n.entity_type || metadata.entity_type || '').toLowerCase();
-    const entityId = n.entity_id || metadata.entity_id || metadata.post_id ||
-      metadata.message_id || metadata.course_id || metadata.class_id ||
-      metadata.lesson_id || metadata.meeting_id || metadata.conversation_id;
-    const type = String(n.event_type || n.notification_type || '').toLowerCase();
-    const conversationId = metadata.conversation_id || metadata.chat_conversation_id || metadata.conversationId;
-    const postId = metadata.post_id || (entityType === 'post' ? entityId : null);
     const meetingId = metadata.meeting_id || (entityType === 'meeting' ? entityId : null);
     const courseId = metadata.course_id || metadata.class_id || metadata.lesson_id ||
       ((/course|class|lesson|assignment|quiz/.test(type) || ['course','class','lesson'].includes(entityType)) ? entityId : null);
@@ -154,10 +158,17 @@
       const actorAvatar = n.actor_avatar_url || n.sender_avatar_url || '';
       const destination = notificationTarget(n, actorId);
       const media = notificationMedia(n);
+      const categoryWord = String(media.category || '').trim();
+      const displayTitle = categoryWord
+        ? String(n.title || '').replace(/\bcourse\b/ig, categoryWord).replace(/\bclass\b/ig, categoryWord)
+        : String(n.title || '');
+      const displayBody = categoryWord
+        ? String(media.body || '').replace(/\bcourse\b/ig, categoryWord).replace(/\bclass\b/ig, categoryWord)
+        : String(media.body || '');
       const actor = actorId ? `<a class="joint-notification-actor" href="member-profile.html?id=${encodeURIComponent(actorId)}" aria-label="View ${escapeHtml(actorName || 'profile')} profile">${actorAvatar ? `<img src="${escapeHtml(actorAvatar)}" alt="" loading="lazy">` : '👤'}</a>` : '';
       const actorLabel = actorId ? `<a class="joint-notification-actor-name" href="member-profile.html?id=${encodeURIComponent(actorId)}">${escapeHtml(actorName || 'View profile')}</a>` : '';
       const categoryLabel = media.category ? `<div class="joint-notification-small" style="display:inline-block;margin:6px 0;padding:3px 9px;border-radius:99px;background:#f0eaff;color:#5b2ab9;font-weight:700">${escapeHtml(media.category)}</div>` : '';
-      return `<article class="joint-notification-row ${n.read_at ? '' : 'unread'}" data-notification-id="${escapeHtml(n.id)}" data-notification-target="${escapeHtml(destination)}" tabindex="0" role="link" aria-label="Open notification: ${escapeHtml(n.title || 'JOINT notification')}">${actor}${actorLabel}<strong>${escapeHtml(n.title)}</strong>${categoryLabel}<p class="joint-notification-description">${escapeHtml(media.body)}</p>${media.preview}<div class="joint-notification-small">${escapeHtml(timeLabel(n.created_at))}${n.read_at ? ' · Read' : ' · Unread'}</div><p><a href="${escapeHtml(destination)}" data-notification-open="${escapeHtml(n.id)}">Open</a></p>${!n.read_at ? `<button type="button" data-notification-read="${escapeHtml(n.id)}" class="settings-button secondary" style="min-height:36px;padding:8px 12px;margin-top:8px">Mark read</button>` : ''}</article>`;
+      return `<article class="joint-notification-row ${n.read_at ? '' : 'unread'}" data-notification-id="${escapeHtml(n.id)}" data-notification-target="${escapeHtml(destination)}" tabindex="0" role="link" aria-label="Open notification: ${escapeHtml(n.title || 'JOINT notification')}">${actor}${actorLabel}<strong>${escapeHtml(displayTitle)}</strong>${categoryLabel}<p class="joint-notification-description">${escapeHtml(displayBody)}</p>${media.preview}<div class="joint-notification-small">${escapeHtml(timeLabel(n.created_at))}${n.read_at ? ' · Read' : ' · Unread'}</div><p><a href="${escapeHtml(destination)}" data-notification-open="${escapeHtml(n.id)}">Open</a></p>${!n.read_at ? `<button type="button" data-notification-read="${escapeHtml(n.id)}" class="settings-button secondary" style="min-height:36px;padding:8px 12px;margin-top:8px">Mark read</button>` : ''}</article>`;
     }).join('');
   }
   async function refresh() {
@@ -187,7 +198,7 @@
       const m = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
       const entityType = String(n.entity_type || m.entity_type || '').toLowerCase();
       const eventType = String(n.event_type || n.notification_type || '').toLowerCase();
-      return m.post_id || m.novus_post_id ||
+      return m.post_id || m.novus_post_id || m.novus_content_id || m.content_post_id || m.feed_post_id ||
         ((entityType === 'post' || /post/.test(eventType)) ? n.entity_id : null);
     }).filter(Boolean).map(String))];
     if (postIds.length) {
@@ -196,7 +207,7 @@
         const postMap = new Map((postResult.data || []).map(post => [String(post.id), post]));
         for (const n of rows) {
           const meta = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
-          const id = meta.post_id || meta.novus_post_id ||
+          const id = meta.post_id || meta.novus_post_id || meta.novus_content_id || meta.content_post_id || meta.feed_post_id ||
             (String(n.entity_type || '').toLowerCase() === 'post' ? n.entity_id : null);
           if (!id) continue;
           const post = postMap.get(String(id));
@@ -204,7 +215,7 @@
           n._novusPostId = String(id);
           n._novusPost = post;
           n._novusPostCategory = String(meta.post_category || meta.novus_category || meta.category_name || meta.category ||
-            post.post_category || post.novus_category || post.category_name || post.category || post.content_category || '').trim();
+            post.post_category || post.novus_category || post.category_name || post.category || post.content_category || post.content_type || post.post_type || post.novus_type || '').trim();
           const mediaList = Array.isArray(post.media_urls) ? post.media_urls :
             (Array.isArray(post.media) ? post.media : Array.isArray(post.attachments) ? post.attachments : []);
           const media = mediaList.map(item => typeof item === 'string' ? {url:item} : (item && typeof item === 'object' ? item : {}))
