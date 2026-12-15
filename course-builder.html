@@ -298,6 +298,6 @@ applyPreferredCourseCurrency();ensureCourseBranch();renderModules();renderQuizze
 'Community':['Arts and Culture','Business','Education','Technology','Sports','Lifestyle','Social Impact','Other'],
 'Other':['General','Arts','Business','Education','Entertainment','Lifestyle','Technology','Other']};var options=groups[category]||groups.Other,old=select.value;select.replaceChildren();options.forEach(function(value){select.add(new Option(value,value))});if(old){if(!options.includes(old))select.add(new Option(old,old));select.value=old}else select.selectedIndex=0;select.dispatchEvent(new Event('change',{bubbles:true}));if(label)label.textContent=category+' category';var heading=document.querySelector('.builder .panel h2');if(heading)heading.textContent='1. '+category+' content information';var title=document.querySelector('label[for="course-title"]');if(title)title.textContent=category==='Movie show'?'Movie / programme title':'Content title';var desc=document.querySelector('label[for="course-description"]');if(desc)desc.textContent=category==='Movie show'?'Synopsis / description':'Description';var banner=document.querySelector('label[for="course-banner-file"]');if(banner)banner.textContent='Cover image (optional)';var identity=document.getElementById('school-page-name');if(identity)identity.textContent=app.school_name||'Hosted space';}catch(e){console.warn('Host category display adapter:',e)}})();
 </script>
-<script src="host-category-language.js" defer></script>
+<script src="host-category-language.js?v=20261215-hostfix1" defer></script>
 </body>
 </html>
