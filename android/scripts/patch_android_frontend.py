@@ -1632,6 +1632,86 @@ def patch_android_social_video_loading(assets: Path) -> None:
         path.write_text(updated, encoding="utf-8")
 
 
+
+ANDROID_PROFILE_POSTS_V19_MARKER = "/* JOINT_ANDROID_PROFILE_POSTS_AND_THUMBNAILS_V19 */"
+
+def patch_android_profile_posts_and_thumbnails(assets: Path) -> None:
+    """Android-only: keep personal-profile post text fully visible and prepaint feed video posters."""
+    social = assets / "social.js"
+    profile = assets / "profile.html"
+    if not social.is_file() or not profile.is_file():
+        raise SystemExit("Android personal profile post/thumbnail patch: social.js or profile.html is missing.")
+
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_POSTS_V19_MARKER not in js:
+        addition = r'''/* JOINT_ANDROID_PROFILE_POSTS_AND_THUMBNAILS_V19 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfilePostsAndThumbnailsV19)return;
+ window.__jointAndroidProfilePostsAndThumbnailsV19=true;
+ const style=document.createElement('style');
+ style.id='joint-android-personal-post-full-text-v19';
+ style.textContent=`
+ #joint-own-posts,.joint-own-media-stage{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+ #joint-own-posts .joint-user-post{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important}
+ #joint-own-posts .joint-user-post>p{display:block!important;visibility:visible!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;max-height:none!important;height:auto!important}
+ #joint-own-posts .joint-own-media-stage video{display:block!important;width:100%!important;max-width:100%!important;object-fit:contain!important;background:#09070d!important}
+ `;
+ document.head.appendChild(style);
+ const selector='.home-media-stage video,.mp-own-media-stage video,.joint-own-media-stage video,.novus-content-card video,.novus-card video';
+ const pending=new WeakSet();
+ function poster(video){
+   if(!(video instanceof HTMLVideoElement)||video.poster||pending.has(video))return;
+   pending.add(video);
+   const supplied=video.dataset.thumbnailUrl||video.dataset.poster||video.getAttribute('data-thumbnail');
+   if(supplied){video.poster=supplied;return;}
+   const capture=()=>{
+     if(video.poster||!video.videoWidth||!video.videoHeight)return;
+     try{
+       const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
+       const canvas=document.createElement('canvas');
+       canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+       canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+       const ctx=canvas.getContext('2d');if(!ctx)return;
+       ctx.drawImage(video,0,0,canvas.width,canvas.height);
+       video.poster=canvas.toDataURL('image/jpeg',.78);
+       video.dataset.jointAndroidPosterReady='1';
+     }catch(_){}
+   };
+   video.addEventListener('loadeddata',capture,{once:true});
+   video.addEventListener('seeked',capture,{once:true});
+   video.addEventListener('loadedmetadata',()=>{
+     if(video.poster||!Number.isFinite(video.duration)||video.duration<=0)return;
+     try{video.currentTime=Math.min(.15,video.duration/30);}catch(_){}
+   },{once:true});
+   try{video.preload='metadata';video.load();}catch(_){}
+ }
+ function scan(root){
+   if(root instanceof HTMLVideoElement&&root.matches(selector))poster(root);
+   root.querySelectorAll?.(selector).forEach(poster);
+ }
+ scan(document);
+ new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node)})))
+   .observe(document.documentElement,{childList:true,subtree:true});
+})();
+'''
+        js += "\\n" + addition
+        social.write_text(js, encoding="utf-8")
+
+    html = profile.read_text(encoding="utf-8")
+    style_id = 'joint-android-personal-post-full-text-v19'
+    if style_id not in html:
+        css = r'''<style id="joint-android-personal-post-full-text-v19">
+#joint-own-posts,.joint-own-media-stage{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+#joint-own-posts .joint-user-post{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important}
+#joint-own-posts .joint-user-post>p{display:block!important;visibility:visible!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;max-height:none!important;height:auto!important}
+</style>
+'''
+        if "</head>" not in html:
+            raise SystemExit("Android personal profile post patch: profile.html has no </head> anchor.")
+        html = html.replace("</head>", css + "\\n</head>", 1)
+        profile.write_text(html, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -1643,6 +1723,7 @@ def main():
     restore_website_social_video_layout(assets)
     patch_android_home_member_control_spacing(assets)
     patch_android_social_video_loading(assets)
+    patch_android_profile_posts_and_thumbnails(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -1652,7 +1733,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android social-post three-dot loading and bounded video preloading for home, member and personal profiles; retained existing playback layout and Android chat compatibility patches.")
+    print("Applied Android-only personal-profile full post display and Novus/home/profile video thumbnail preloading, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
