@@ -233,7 +233,52 @@ const compactLearningCommentCss = \`
 }
 \`;
 s.textContent += compactLearningCommentCss;
-`;;document.head.appendChild(s)}
+`;;s.textContent += `
+/* Keep the six engagement actions in one compact horizontal strip on every learning card, including nested branch cards. */
+.joint-learning-engagement.actions,
+.joint-learning-feed-card > .joint-learning-engagement.actions,
+.joint-learning-feed-card .joint-learning-engagement.actions {
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  grid-auto-rows:50px!important;
+  align-items:center!important;
+  justify-items:stretch!important;
+  justify-content:stretch!important;
+  gap:2px!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  flex:none!important;
+  flex-wrap:nowrap!important;
+  box-sizing:border-box!important;
+  overflow:visible!important;
+}
+.joint-learning-engagement.actions > .action,
+.joint-learning-feed-card > .joint-learning-engagement.actions > .action,
+.joint-learning-feed-card .joint-learning-engagement.actions > .action {
+  display:flex!important;
+  grid-column:auto!important;
+  align-self:center!important;
+  justify-self:stretch!important;
+  flex:none!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:48px!important;
+  min-height:48px!important;
+  max-height:48px!important;
+  margin:0!important;
+  padding:2px 0 10px!important;
+  box-sizing:border-box!important;
+  overflow:visible!important;
+}
+.joint-learning-engagement.actions > .joint-engage-comments {grid-column:1/-1!important;width:100%!important;max-width:100%!important;}
+`;
+document.head.appendChild(s)}
 async function fetchRows(type,id){const r=await db.from(TABLE).select('*').eq('target_type',type).eq('target_id',String(id)).order('created_at',{ascending:true}).limit(300);if(r.error)throw r.error;return (r.data||[]).filter(row=>!row.is_hidden||String(row.target_owner_id||'')===String(user?.id||''))}
 async function loadProfiles(ids){const unique=[...new Set((ids||[]).filter(Boolean).map(String))].filter(id=>!profileCache.has(id));if(!unique.length)return;try{const r=await db.from('joint_profiles').select('id,display_name,username,avatar_url').in('id',unique);if(r.error)throw r.error;(r.data||[]).forEach(p=>profileCache.set(String(p.id),p));unique.forEach(id=>{if(!profileCache.has(id))profileCache.set(id,null)})}catch(e){console.warn('JOINT commenter profiles unavailable:',e.message);unique.forEach(id=>{if(!profileCache.has(id))profileCache.set(id,null)})}}
 function profileIdentity(actorId,fallback='JOINT learner',compact=false){const id=String(actorId||''),p=profileCache.get(id)||{},name=p.display_name||p.username||fallback,link=document.createElement('a');link.className='joint-engage-profile';link.href=id?'member-profile.html?id='+encodeURIComponent(id):'#';link.setAttribute('aria-label','Open '+name+' profile');if(!id)link.addEventListener('click',e=>e.preventDefault());const avatar=document.createElement('span');avatar.className='joint-engage-avatar';if(p.avatar_url){const img=document.createElement('img');img.src=p.avatar_url;img.alt=name+' profile picture';img.loading='lazy';img.onerror=()=>{img.remove();avatar.textContent=initials(name)};avatar.append(img)}else avatar.textContent=initials(name);link.append(avatar);const label=document.createElement('span');label.className='joint-engage-profile-name';label.textContent=name;link.append(label);return link}
@@ -375,6 +420,16 @@ css.textContent+=`
 .joint-learning-feed-card>.joint-learning-engagement.actions{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:center!important;gap:2px!important;width:100%!important;box-sizing:border-box!important}
 .joint-learning-feed-card>.joint-learning-engagement.actions>.action{display:flex!important;grid-column:auto!important;min-width:0!important;width:100%!important;height:48px!important;min-height:48px!important;margin:0!important}
 .joint-learning-feed-card>.joint-learning-engagement.actions>.joint-engage-comments:not([hidden]){grid-column:1/-1!important}
+/* Final override for feed and branch cards: keep all six controls on one fixed row. */
+.joint-learning-engagement.actions:is([data-engagement-type="school"],[data-engagement-type="institute"],[data-engagement-type="course"],[data-engagement-type="class"]),
+.joint-learning-feed-card .joint-learning-engagement.actions {
+ display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-flow:row!important;grid-auto-rows:50px!important;align-items:center!important;justify-items:stretch!important;gap:2px!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;flex:none!important;flex-flow:unset!important;box-sizing:border-box!important;overflow:visible!important
+}
+.joint-learning-engagement.actions:is([data-engagement-type="school"],[data-engagement-type="institute"],[data-engagement-type="course"],[data-engagement-type="class"])>.action,
+.joint-learning-feed-card .joint-learning-engagement.actions>.action {
+ display:flex!important;grid-column:auto!important;flex:none!important;justify-self:stretch!important;align-self:center!important;width:auto!important;min-width:0!important;max-width:100%!important;height:48px!important;min-height:48px!important;max-height:48px!important;margin:0!important;padding:2px 0 10px!important;box-sizing:border-box!important
+}
+.joint-learning-engagement.actions>.joint-engage-comments:not([hidden]){grid-column:1/-1!important;width:100%!important;max-width:100%!important}
 `;document.head.append(css);document.body.append(sheet);if(window.visualViewport){window.visualViewport.addEventListener('resize',syncLearningCommentSheetViewport);window.visualViewport.addEventListener('scroll',syncLearningCommentSheetViewport)}window.addEventListener('resize',syncLearningCommentSheetViewport);const startClose=()=>closeLearningCommentSheet();const handle=sheet.querySelector('.joint-learning-comment-handle');let startY=0,lastY=0,dragging=false;handle.addEventListener('pointerdown',e=>{startY=e.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(e.pointerId);sheet.style.transition='none'});handle.addEventListener('pointermove',e=>{if(!dragging)return;lastY=e.clientY;const delta=Math.max(0,lastY-startY);sheet.style.transform=`translateY(${delta}px)`});const endDrag=()=>{if(!dragging)return;dragging=false;sheet.style.transition='transform .18s ease';if(lastY-startY>75)startClose();else sheet.style.transform='translateY(0)'};handle.addEventListener('pointerup',endDrag);handle.addEventListener('pointercancel',endDrag);handle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();startClose()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('is-open'))startClose()});learningCommentSheet=sheet;return sheet}
 function openLearningCommentSheet(root,area){const sheet=ensureLearningCommentSheet();sheet.dataset.engagementType=String(root?.dataset?.engagementType||'').toLowerCase();if(learningCommentSheetArea&&learningCommentSheetArea!==area)closeLearningCommentSheet();learningCommentSheetArea=area;learningCommentSheetRoot=root;learningCommentScrollY=window.scrollY||window.pageYOffset||0;learningCommentBodyState={position:document.body.style.position,top:document.body.style.top,left:document.body.style.left,right:document.body.style.right,width:document.body.style.width,overflow:document.body.style.overflow};document.body.style.position='fixed';document.body.style.top=`-${learningCommentScrollY}px`;document.body.style.left='0';document.body.style.right='0';document.body.style.width='100%';document.body.style.overflow='hidden';document.documentElement.classList.add('joint-learning-comment-locked');area.style.setProperty('display','flex','important');area.style.setProperty('flex-direction','column','important');area.style.setProperty('flex','1 1 0%','important');area.style.setProperty('height','100%','important');area.style.setProperty('min-height','0','important');area.style.setProperty('max-height','none','important');area.style.setProperty('width','100%','important');area.style.setProperty('overflow','hidden','important');sheet.querySelector('.joint-learning-comment-content').append(area);sheet.classList.add('is-open');syncLearningCommentSheetViewport();requestAnimationFrame(()=>{syncLearningCommentSheetViewport()});}
 function closeLearningCommentSheet(){if(!learningCommentSheet||!learningCommentSheetArea)return;const area=learningCommentSheetArea,root=learningCommentSheetRoot;learningCommentSheet.classList.remove('is-open');learningCommentSheet.style.transform='translateY(0)';learningCommentSheet.style.removeProperty('top');learningCommentSheet.style.removeProperty('bottom');learningCommentSheet.style.removeProperty('height');learningCommentSheet.style.removeProperty('max-height');if(root?.isConnected)root.append(area);area.hidden=true;area.style.setProperty('display','none','important');area.setAttribute('aria-hidden','true');const button=root?.querySelector('[data-action="comments"]');if(button){button.setAttribute('aria-expanded','false');button.title='Show comments';button.setAttribute('aria-label','Show comments')}if(root)root.dataset.commentsOpen='0';document.documentElement.classList.remove('joint-learning-comment-locked');if(learningCommentBodyState){Object.assign(document.body.style,learningCommentBodyState);learningCommentBodyState=null}learningCommentSheetArea=null;learningCommentSheetRoot=null;window.scrollTo(0,learningCommentScrollY);}
