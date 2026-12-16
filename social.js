@@ -171,8 +171,20 @@
     }
     #joint-own-posts .joint-own-media-top .joint-post-head{display:contents!important}
     #joint-own-posts .joint-own-media-top .joint-own-post-avatar{
-      order:1!important;width:48px!important;height:48px!important;flex:0 0 48px!important;
+      order:1!important;display:block!important;position:relative!important;
+      width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;
+      max-width:48px!important;max-height:48px!important;flex:0 0 48px!important;flex-shrink:0!important;
+      aspect-ratio:1/1!important;box-sizing:border-box!important;overflow:hidden!important;
+      border-radius:50%!important;clip-path:circle(50%)!important;
       border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;
+    }
+    #joint-own-posts .joint-own-media-top .joint-own-post-avatar img{
+      display:block!important;position:absolute!important;inset:0!important;
+      width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;
+      max-width:100%!important;max-height:100%!important;aspect-ratio:1/1!important;
+      object-fit:cover!important;object-position:center center!important;
+      box-sizing:border-box!important;border:0!important;border-radius:50%!important;
+      overflow:hidden!important;clip-path:circle(50%)!important;flex:none!important;
     }
     #joint-own-posts .joint-own-media-top .joint-post-head>div:not(.joint-post-menu-wrap){order:2!important;flex:0 1 auto!important;min-width:0!important}
     #joint-own-posts .joint-own-media-top .joint-post-head a{
@@ -806,13 +818,13 @@ async function renderOwnPosts(target, profile) {
         avatarLink.className = 'joint-own-post-avatar';
         avatarLink.href = 'profile.html';
         avatarLink.setAttribute('aria-label', 'Open your profile');
-        avatarLink.style.cssText = 'width:48px;height:48px;flex:0 0 48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#eee5ff;color:#5424b5;font-weight:800;text-decoration:none';
+        avatarLink.style.cssText = 'display:block;position:relative;width:48px;height:48px;min-width:48px;min-height:48px;max-width:48px;max-height:48px;flex:0 0 48px;flex-shrink:0;aspect-ratio:1/1;box-sizing:border-box;border-radius:50%;overflow:hidden;clip-path:circle(50%);background:#eee5ff;color:#5424b5;font-weight:800;text-decoration:none';
         const ownName = profile.display_name || 'JOINT Learner';
         const ownInitials = ownName.trim().split(/\s+/).slice(0,2).map(part => part.charAt(0)).join('').toUpperCase() || 'J';
         if (profile.avatar_url) {
           const avatarImg = document.createElement('img');
           avatarImg.src = profile.avatar_url; avatarImg.alt = ownName + ' profile picture';
-          avatarImg.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover;border:0;border-radius:50%';
+          avatarImg.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;min-width:100%;min-height:100%;max-width:100%;max-height:100%;aspect-ratio:1/1;object-fit:cover;object-position:center center;box-sizing:border-box;flex:none;border:0;border-radius:50%;overflow:hidden;clip-path:circle(50%)';
           avatarImg.onerror = () => { avatarImg.remove(); avatarLink.textContent = ownInitials; };
           avatarLink.appendChild(avatarImg);
         } else avatarLink.textContent = ownInitials;
