@@ -153,10 +153,18 @@
     const category = String(n._scheduleCourseCategory || n._novusPostCategory || meta.course_category || meta.post_category || meta.novus_category || meta.category_name || meta.category || post.category || post.post_category || post.novus_category || post.category_name || '').trim();
     return {body, preview, category};
   }
+  function normalizeNovusNotificationText(value) {
+    return String(value || '')
+      .replace(/school\s*\/\s*institute\s*\/\s*course/ig, 'Novus / Space')
+      .replace(/school|institute|course/ig, 'Novus / Space')
+      .replace(/course earnings after joint commission/ig, 'Novus earnings after JOINT commission');
+  }
   function render(rows, target) {
     if (!target) return;
     if (!rows.length) { target.innerHTML = '<p>You’re all caught up. New JOINT activity will appear here.</p>'; return; }
     target.innerHTML = rows.map(n => {
+      n.title = normalizeNovusNotificationText(n.title);
+      n.body = normalizeNovusNotificationText(n.body);
       const actorId = n.actor_user_id || n.actor_id || n.sender_user_id || n.from_user_id || '';
       const actorName = n.actor_name || n.sender_name || '';
       n.title = String(n.title || '').replace(/course earnings after joint commission/ig, 'Novus earnings after JOINT commission');
