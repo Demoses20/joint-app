@@ -2,7 +2,8 @@
 /* JOINT profile editor polish */
 #profile-form .profile-avatar-field{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 #profile-form .profile-avatar-field>label:first-child{margin-bottom:2px}
-#profile-form .profile-avatar-picker{position:relative;display:inline-flex;width:124px;height:124px;border-radius:50%;cursor:pointer;align-items:center;justify-content:center;background:#f0e7ff;color:#6d35d4;overflow:visible;isolation:isolate}
+#profile-form .profile-avatar-picker{position:relative;display:inline-flex;width:124px;height:124px;border-radius:50%;cursor:pointer;align-items:center;justify-content:center;background:#f0e7ff;color:#6d35d4;overflow:hidden;isolation:isolate;flex:0 0 124px;min-width:124px;min-height:124px;max-width:124px;max-height:124px;aspect-ratio:1/1;box-sizing:border-box}
+#profile-form .profile-avatar-picker img,#profile-form .profile-avatar-picker picture,#profile-form .profile-avatar-picker video{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:100%!important;max-height:100%!important;flex:0 0 100%!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;overflow:hidden!important;box-sizing:border-box!important}
 #profile-form .profile-avatar-picker:focus-within{outline:3px solid #d9c5ff;outline-offset:3px}
 #profile-form .profile-avatar-placeholder{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#f0e7ff;color:#6d35d4;font-size:48px;font-weight:700;overflow:hidden}
 #profile-form #profile-picture-preview{display:none;width:100%;height:100%;max-width:none!important;aspect-ratio:1/1;object-fit:cover;border:0!important;outline:0!important;border-radius:50%;margin:0;padding:0;box-shadow:none;background:transparent}
