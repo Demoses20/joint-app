@@ -119,7 +119,7 @@
     const meta = n.metadata && typeof n.metadata === 'object' ? n.metadata : {};
     const post = n._novusPost && typeof n._novusPost === 'object' ? n._novusPost : {};
     const isNovusPost = !!(n._novusPostId || String(n.entity_type || '').toLowerCase() === 'post' || meta.post_id);
-    const raw = String(n.body || '');
+    const raw = String(n.body || '').replace(/course earnings after joint commission/ig, 'Novus earnings after JOINT commission');
     const stickerPrefix = 'JOINT_CHAT_STICKER::';
     let sticker = {};
     if (raw.includes(stickerPrefix)) {
@@ -159,6 +159,7 @@
     target.innerHTML = rows.map(n => {
       const actorId = n.actor_user_id || n.actor_id || n.sender_user_id || n.from_user_id || '';
       const actorName = n.actor_name || n.sender_name || '';
+      n.title = String(n.title || '').replace(/course earnings after joint commission/ig, 'Novus earnings after JOINT commission');
       const actorAvatar = n.actor_avatar_url || n.sender_avatar_url || '';
       const destination = notificationTarget(n, actorId);
       const media = notificationMedia(n);
