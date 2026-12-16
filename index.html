@@ -651,6 +651,29 @@ async function loadSocialState(ids){
  for(const post of unseen){const ins=await client.from("joint_post_views").insert({post_id:post.id,user_id:uid});if(ins.error&&ins.error.code!=="23505")console.warn("JOINT view could not be recorded:",ins.error.message)}
  if(unseen.length){const refreshed=await client.from("joint_post_views").select("post_id,user_id").in("post_id",ids);if(!refreshed.error){viewCounts={};for(const x of refreshed.data||[])viewCounts[x.post_id]=(viewCounts[x.post_id]||0)+1}}
 }
+const postBoostExpiryTimers=new Map();
+function postBoostIsRunning(promo,now=Date.now()){
+ const status=String(promo?.status||'').toLowerCase();
+ const budget=Number(promo?.budget||0),spent=Number(promo?.spent_amount||0);
+ const endValue=promo?.ends_at||promo?.end_at||promo?.end_date||promo?.expires_at;
+ const endTime=endValue?new Date(endValue).getTime():0;
+ return ['active','running'].includes(status)&&budget>0&&Number.isFinite(spent)&&spent<budget&&(!endValue||(Number.isFinite(endTime)&&endTime>now));
+}
+function removePostBoostBadge(postId){
+ const key=String(postId),post=remotePosts.find(item=>String(item.id)===key);
+ if(post)post.activeBoost=false;
+ const timer=postBoostExpiryTimers.get(key);if(timer)clearTimeout(timer);postBoostExpiryTimers.delete(key);
+ document.querySelectorAll('.post[data-post-id="'+CSS.escape(key)+'"] .joint-video-ad-badge').forEach(node=>node.remove());
+}
+function syncPostBoostBadge(post){
+ if(!post)return;
+ const key=String(post.id),end=Number(post.boostEndsAt||0);
+ if(!post.activeBoost||!post.hasVideoMedia||(end&&end<=Date.now())){removePostBoostBadge(key);return}
+ const top=document.querySelector('.post[data-post-id="'+CSS.escape(key)+'"] .home-media-top');
+ if(top&&!top.querySelector('.joint-video-ad-badge')){const badge=el('span','ADS','joint-video-ad-badge');badge.title='Boosted post advertisement';badge.setAttribute('aria-label','Advertisement · boosted post');top.append(badge)}
+ const old=postBoostExpiryTimers.get(key);if(old)clearTimeout(old);postBoostExpiryTimers.delete(key);
+ if(end){const delay=end-Date.now();if(delay<=0){removePostBoostBadge(key);return}postBoostExpiryTimers.set(key,setTimeout(()=>syncPostBoostBadge(post),Math.min(delay,2147483000)))}
+}
 async function trackPostBoostEvent(postId,eventType,source){
  try{
   await requireAuth();
@@ -661,22 +684,13 @@ async function trackPostBoostEvent(postId,eventType,source){
   if(error)throw error;
   const result=Array.isArray(data)?(data[0]||{}):(data||{});
   const boostedPost=remotePosts.find(post=>String(post.id)===String(postId));
-  const resultStatus=String(result.status||'').toLowerCase();const unavailable=result.ok===false||result.stopped===true||result.ineligible===true||['exhausted','completed','stopped','expired'].includes(resultStatus);const activeResult=result.ok===true||['active','running','approved'].includes(resultStatus);
-  if(unavailable){
-   if(boostedPost)boostedPost.activeBoost=false;
-   document.querySelectorAll('.post[data-post-id="'+CSS.escape(String(postId))+'"] .joint-video-ad-badge').forEach(node=>node.remove());
-   console.info("Post boost event was not charged:",result.message||result.status||"Campaign unavailable",{postId,eventType,source});
-  }else if(activeResult&&eventType==='impression'&&boostedPost?.hasVideoMedia){
-   // The tracking RPC is authoritative when public campaign rows are not readable by feed viewers.
-   boostedPost.activeBoost=true;
-   const top=document.querySelector('.post[data-post-id="'+CSS.escape(String(postId))+'"] .home-media-top');
-   if(top&&!top.querySelector('.joint-video-ad-badge')){const badge=el('span','ADS','joint-video-ad-badge');badge.title='Boosted post advertisement';badge.setAttribute('aria-label','Advertisement · boosted post');top.append(badge)}
-  }
+  const resultStatus=String(result.status||'').toLowerCase();
+  const unavailable=result.ok===false||result.stopped===true||result.ineligible===true||result.active===false||result.exhausted===true||['exhausted','completed','stopped','expired','paused','rejected'].includes(resultStatus)||((Number(result.budget)>0)&&Number(result.spent_amount)>=Number(result.budget));
+  const activeResult=!unavailable&&(result.ok===true||result.active===true||result.running===true||['active','running'].includes(resultStatus));
+  if(unavailable){removePostBoostBadge(postId);console.info("Post boost event was not charged:",result.message||result.status||"Campaign unavailable",{postId,eventType,source});}
+  else if(activeResult&&boostedPost?.hasVideoMedia){boostedPost.activeBoost=true;const endValue=result.ends_at||result.end_at||result.end_date||result.expires_at;if(endValue)boostedPost.boostEndsAt=new Date(endValue).getTime();syncPostBoostBadge(boostedPost)}
   return result;
- }catch(e){
-  console.warn("Post boost tracking unavailable:",e.message,{postId,eventType,source});
-  return {ok:false,error:e.message};
- }
+ }catch(e){console.warn("Post boost tracking unavailable:",e.message,{postId,eventType,source});return {ok:false,error:e.message}}
 }
 function trackPostBoostClickAndNavigate(event,postId,href,source){
  event.preventDefault();
@@ -938,7 +952,7 @@ if(homeMediaNodes.length){
  if(nameNode)nameNode.style.setProperty('white-space','nowrap','important');
  menuWrap.remove();
  topOverlay.append(head,captionToggle,menuWrap);
- if(p.activeBoost&&p.hasVideoMedia){const adBadge=el('span','ADS','joint-video-ad-badge');adBadge.setAttribute('aria-label','Advertisement · boosted post');adBadge.title='Boosted post advertisement';topOverlay.appendChild(adBadge)}
+ if(p.activeBoost&&p.hasVideoMedia&&(!p.boostEndsAt||p.boostEndsAt>Date.now())){const adBadge=el('span','ADS','joint-video-ad-badge');adBadge.setAttribute('aria-label','Advertisement · boosted post');adBadge.title='Boosted post advertisement';topOverlay.appendChild(adBadge);if(p.boostEndsAt){const oldTimer=postBoostExpiryTimers.get(String(p.id));if(oldTimer)clearTimeout(oldTimer);postBoostExpiryTimers.set(String(p.id),setTimeout(()=>syncPostBoostBadge(p),Math.max(0,Math.min(p.boostEndsAt-Date.now(),2147483000))))}}
 
  homeMediaNodes.forEach(node=>{
   node.remove();
@@ -1266,9 +1280,11 @@ async function loadSharedFeed(){try{client=await window.jointSupabaseConnection;
  const me=await client.from("joint_profiles").select("interests").eq("id",currentUser.id).maybeSingle();if(!me.error&&me.data?.interests)currentInterests=String(me.data.interests).split(/[,;|]/).map(x=>x.trim()).filter(Boolean);let rows=null;let feedError=null;{const result=await client.from("joint_posts").select("*").order("created_at",{ascending:false}).limit(100);rows=result.data;feedError=result.error;}if(feedError){console.error("JOINT posts query failed:",feedError);throw feedError;}
  if(followedAuthorIds.length){const followedPosts=await client.from('joint_posts').select('*').in('author_id',followedAuthorIds).order('created_at',{ascending:false}).limit(100);if(!followedPosts.error){const seen=new Set((rows||[]).map(r=>String(r.id)));rows=[...(rows||[]),...(followedPosts.data||[]).filter(r=>!seen.has(String(r.id)))];}}
  const ids=[...new Set((rows||[]).map(r=>r.author_id||r.user_id).filter(Boolean))];let profiles=[];if(ids.length){const result=await client.from("joint_profiles").select("id,display_name,avatar_url,account_type,interests").in("id",ids);if(result.error)throw result.error;profiles=result.data||[]}const byId=new Map(profiles.map(p=>[p.id,p]));
- const postIds=(rows||[]).map(r=>r.id).filter(Boolean);let activeBoostPostIds=new Set();
- if(postIds.length){try{const promos=await client.from('joint_promotions').select('*').in('post_id',postIds).order('created_at',{ascending:false});if(!promos.error){const now=Date.now();for(const promo of promos.data||[]){const status=String(promo.status||'').toLowerCase();const budget=Number(promo.budget||0),spent=Number(promo.spent_amount||0);const endValue=promo.ends_at||promo.end_at||promo.end_date||promo.expires_at;const notEnded=!endValue||new Date(endValue).getTime()>now;if(['active','running','approved'].includes(status)&&budget>0&&spent<budget&&notEnded)activeBoostPostIds.add(String(promo.post_id));}}}catch(e){console.warn('Boost badge status could not be loaded:',e.message)}}
- remotePosts=(rows||[]).filter(r=>!r.visibility||!["private","deleted","hidden"].includes(String(r.visibility).toLowerCase())).map(r=>{const profile=byId.get(r.author_id||r.user_id)||{};const name=profile.display_name||"JOINT member";const initials=name.trim().split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";const rawMedia=Array.isArray(r.media_urls)?r.media_urls:(Array.isArray(r.media_items)?r.media_items:[]);const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):item).filter(item=>item&&item.url);const mediaUrl=r.media_url||r.image_url||r.video_url||"";const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");return{id:r.id,authorId:r.author_id||r.user_id,author:name,initials,avatarUrl:profile.avatar_url||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(' '):(r.tags||''),Array.isArray(r.hashtags)?r.hashtags.join(' '):(r.hashtags||''),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||"",createdAt:r.created_at||"",activeBoost:activeBoostPostIds.has(String(r.id)),hasVideoMedia:mediaItems.some(item=>String(item.type||'').toLowerCase().startsWith('video'))||mediaType==='video'||!!r.video_url,remote:true}});preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));await loadSocialState(remotePosts.map(x=>x.id));render();
+ const postIds=(rows||[]).map(r=>r.id).filter(Boolean);const activeBoostByPost=new Map();const checkedBoostPostIds=new Set();
+ if(postIds.length){try{const promos=await client.from('joint_promotions').select('id,post_id,status,budget,spent_amount,ends_at,end_at,end_date,expires_at,created_at').in('post_id',postIds).order('created_at',{ascending:false});if(!promos.error){for(const promo of promos.data||[]){const postKey=String(promo.post_id);if(checkedBoostPostIds.has(postKey))continue;checkedBoostPostIds.add(postKey);if(postBoostIsRunning(promo))activeBoostByPost.set(postKey,promo);}}}catch(e){console.warn('Boost badge status could not be loaded:',e.message)}}
+ remotePosts=(rows||[]).filter(r=>!r.visibility||!["private","deleted","hidden"].includes(String(r.visibility).toLowerCase())).map(r=>{const profile=byId.get(r.author_id||r.user_id)||{};const name=profile.display_name||"JOINT member";const initials=name.trim().split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";const rawMedia=Array.isArray(r.media_urls)?r.media_urls:(Array.isArray(r.media_items)?r.media_items:[]);const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):item).filter(item=>item&&item.url);const mediaUrl=r.media_url||r.image_url||r.video_url||"";const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");const boost=activeBoostByPost.get(String(r.id));return{id:r.id,authorId:r.author_id||r.user_id,author:name,initials,avatarUrl:profile.avatar_url||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(' '):(r.tags||''),Array.isArray(r.hashtags)?r.hashtags.join(' '):(r.hashtags||''),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||"",createdAt:r.created_at||"",activeBoost:!!boost,boostEndsAt:boost?new Date(boost.ends_at||boost.end_at||boost.end_date||boost.expires_at||0).getTime()||0:0,hasVideoMedia:mediaItems.some(item=>String(item.type||'').toLowerCase().startsWith('video'))||mediaType==='video'||!!r.video_url,remote:true}});preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));await loadSocialState(remotePosts.map(x=>x.id));render();
+ // Keep video badges synchronized with campaign status and budget exhaustion.
+ if(!window.__jointHomeBoostRealtime&&client.channel){window.__jointHomeBoostRealtime=client.channel('joint-home-post-boosts').on('postgres_changes',{event:'*',schema:'public',table:'joint_promotions'},payload=>{const promo=payload.new||payload.old;if(!promo?.post_id)return;const post=remotePosts.find(item=>String(item.id)===String(promo.post_id));if(!post)return;if(postBoostIsRunning(promo)){post.activeBoost=post.hasVideoMedia;const end=promo.ends_at||promo.end_at||promo.end_date||promo.expires_at;post.boostEndsAt=end?new Date(end).getTime():0;syncPostBoostBadge(post)}else removePostBoostBadge(post.id)}).subscribe()}
 if(homeRestore){
  const snapshot=homeRestore;homeRestore=null;
  const restoreMedia=()=>{(snapshot.videos||[]).forEach(item=>{const card=[...document.querySelectorAll("#feed .post")].find(node=>String(node.dataset.postId)===String(item.postId));if(!card)return;const videos=[...card.querySelectorAll("video")].filter(v=>v.dataset.jointCommentSticker!=="1"&&!v.classList.contains("comment-sticker")&&!v.classList.contains("joint-comment-sticker-media"));const video=videos[Number(item.index)||0];if(!video)return;try{video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;video.playbackRate=Number(item.playbackRate)||1;const seek=()=>{try{if(Number.isFinite(item.currentTime)&&item.currentTime>=0)video.currentTime=Math.min(item.currentTime,Number.isFinite(video.duration)?video.duration:item.currentTime);if(!item.paused)video.play().catch(()=>{});}catch(_){}};if(video.readyState>=1)seek();else video.addEventListener("loadedmetadata",seek,{once:true});}catch(_){}});};
