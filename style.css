@@ -118,6 +118,55 @@ html {
 .comment-form[hidden],.mp-comment-form[hidden]{display:none!important}
 
 
+/* JOINT comment/reply scroll chaining and media sticker viewer */
+.joint-own-comment-list,
+.comments,
+.comment-replies,
+.mp-comment-list,
+.mp-comment-replies,
+.reply-list,
+.jconv-messages,
+.room-chat-messages,
+[class*="comment-list"],
+[class*="reply-list"],
+[class*="comment-replies"] {
+  overscroll-behavior-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.joint-comment-media-viewer {
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; box-sizing: border-box;
+  background: rgba(0,0,0,.96);
+}
+.joint-comment-media-viewer[hidden] { display: none !important; }
+.joint-comment-media-viewer .joint-comment-media-stage {
+  width: 100%; height: 100%; display: flex;
+  align-items: center; justify-content: center; min-width: 0; min-height: 0;
+}
+.joint-comment-media-viewer img,
+.joint-comment-media-viewer video {
+  display: block; max-width: 100%; max-height: 100%;
+  width: auto; height: auto; object-fit: contain;
+}
+.joint-comment-media-viewer video { width: 100%; height: 100%; }
+.joint-comment-media-viewer .joint-comment-media-close {
+  position: absolute; top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 2; width: 46px; height: 46px; border: 0;
+  border-radius: 50%; color: #fff; background: rgba(45,35,60,.82);
+  font: 32px/1 Arial,sans-serif; cursor: pointer;
+}
+.joint-comment-media-viewer .joint-comment-media-close:focus-visible {
+  outline: 3px solid #b99aff; outline-offset: 3px;
+}
+.joint-comment-sticker-media,
+.comment-sticker,
+.jconv-sticker-message,
+.room-sticker-message { cursor: zoom-in; }
+
+
 /* JOINT unified compact message-style comments */
 .joint-comment-composer{position:relative!important;display:flex!important;flex:1 1 100%!important;flex-direction:column!important;gap:0!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:54px!important;padding:0 78px 0 13px!important;box-sizing:border-box!important;border:1px solid #d9d3e2!important;border-radius:28px!important;background:#fff!important;overflow:hidden!important}
 .joint-comment-composer textarea,.joint-comment-composer input{display:block!important;width:100%!important;min-width:0!important;min-height:52px!important;max-height:96px!important;padding:13px 0!important;margin:0!important;border:0!important;border-radius:0!important;outline:0!important;resize:none!important;background:transparent!important;font:inherit!important;line-height:1.4!important;box-sizing:border-box!important}
@@ -146,3 +195,15 @@ html {
 .comment{padding:7px 9px!important;border-radius:14px!important;min-height:0!important;line-height:1.3!important}
 .comment-person img,.comment-person>span{border:2px solid #fff!important;outline:2px solid #b99be8!important;border-radius:50%!important;box-sizing:border-box!important}
 .comment-replies{margin-left:8px!important}
+
+/* JOINT automatic 100k-follower profile verification and boosted-video ad marker. */
+.avatar-post.joint-avatar-verified{position:relative!important;overflow:visible!important}
+.joint-verified-avatar-tick{position:absolute;right:-2px;bottom:-2px;width:clamp(8px,38%,18px);height:clamp(8px,38%,18px);display:grid;place-items:center;border:1.5px solid #fff;border-radius:50%;background:#16a34a;color:#fff;font-size:clamp(6px,50%,10px);font-weight:900;line-height:1;box-shadow:0 1px 3px #0003;z-index:4}
+.joint-video-ad-badge{position:absolute;z-index:8;top:8px;right:8px;padding:3px 7px;border:1px solid #ffffff70;border-radius:5px;background:#1118;color:#fff;font-size:9px;font-weight:900;letter-spacing:.08em;line-height:1.2;backdrop-filter:blur(5px);pointer-events:none}
+.home-media-top{position:relative}
+
+.home-media-stage .avatar-post.joint-avatar-verified{overflow:visible!important}
+.joint-profile-avatar-verified{position:relative!important;overflow:visible!important}
+.mp-post-avatar.joint-avatar-verified{position:relative!important;overflow:visible!important}
+
+.person-avatar.joint-avatar-verified{position:relative!important;overflow:visible!important}

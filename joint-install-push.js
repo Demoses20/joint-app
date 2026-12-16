@@ -18,7 +18,6 @@
   const INSTALL_SKIPPED = 'joint_install_prompt_skipped_v1';
   const NOTIFY_SKIPPED = 'joint_push_prompt_skipped_v1';
   const NOTIFY_COMPLETED = 'joint_push_prompt_completed_v2';
-  // Keep native Android permission onboarding independent from browser Web Push state.
   const NATIVE_NOTIFY_SKIPPED = 'joint_native_push_prompt_skipped_v1';
   const NATIVE_NOTIFY_COMPLETED = 'joint_native_push_prompt_completed_v1';
 
@@ -46,18 +45,15 @@
       !/Chrome\/\d/i.test(navigator.userAgent)
     );
 
-  // The bridge is injected by MainActivity for trusted JOINT pages.
-  // Android WebView UA detection lets us wait for bridge injection instead of
-  // accidentally treating the native app as a browser and showing Install/Web Push UI.
-  const hasNativePushBridge = () =>
-    !!(window.jointNativePush &&
-      typeof window.jointNativePush.postMessage === 'function');
-
-  const isAndroidWebView = () =>
-    /Android/i.test(navigator.userAgent) && isWebView();
-
+  // The Android bridge is injected by MainActivity only for trusted JOINT pages.
+  // Detect the installed Android app even if WebView's message bridge is not
+  // available at the exact instant this script starts.
   const isNativeAndroid = () =>
-    hasNativePushBridge() || isAndroidWebView();
+    /JOINTNativeAndroid/i.test(navigator.userAgent) ||
+    !!(
+      window.jointNativePush &&
+      typeof window.jointNativePush.postMessage === 'function'
+    );
 
   const browserEligible = () => !isWebView();
 
@@ -440,14 +436,14 @@
   function nextNotificationPrompt() {
     const nativeAndroid = isNativeAndroid();
 
+    const skippedKey = nativeAndroid ? NATIVE_NOTIFY_SKIPPED : NOTIFY_SKIPPED;
+    const completedKey = nativeAndroid ? NATIVE_NOTIFY_COMPLETED : NOTIFY_COMPLETED;
+
     if (
       (!nativeAndroid && !browserEligible()) ||
       (!nativeAndroid && !('Notification' in window)) ||
-      (nativeAndroid
-        ? localStorage.getItem(NATIVE_NOTIFY_SKIPPED) === 'yes' ||
-          localStorage.getItem(NATIVE_NOTIFY_COMPLETED) === 'yes'
-        : localStorage.getItem(NOTIFY_SKIPPED) === 'yes' ||
-          localStorage.getItem(NOTIFY_COMPLETED) === 'yes')
+      localStorage.getItem(skippedKey) === 'yes' ||
+      localStorage.getItem(completedKey) === 'yes'
     ) return;
 
     const browserDenied =
@@ -481,8 +477,8 @@
 
             if (granted) {
               await registerNativeFcmToken();
-              localStorage.setItem(NATIVE_NOTIFY_COMPLETED, 'yes');
-              localStorage.removeItem(NATIVE_NOTIFY_SKIPPED);
+              localStorage.setItem(completedKey, 'yes');
+              localStorage.removeItem(skippedKey);
               closeModal();
             } else {
               closeModal();
@@ -521,8 +517,8 @@
             await Notification.requestPermission();
 
           if (permission === 'granted') {
-            localStorage.setItem(NOTIFY_COMPLETED, 'yes');
-            localStorage.removeItem(NOTIFY_SKIPPED);
+            localStorage.setItem(completedKey, 'yes');
+            localStorage.removeItem(skippedKey);
 
             await ensurePushSubscription();
 
@@ -553,7 +549,7 @@
                 onPrimary: closeModal
               });
             } else {
-              localStorage.setItem(NOTIFY_SKIPPED, 'yes');
+              localStorage.setItem(skippedKey, 'yes');
             }
           }
 
@@ -567,10 +563,7 @@
       },
 
       onSecondary: () => {
-        localStorage.setItem(
-          nativeAndroid ? NATIVE_NOTIFY_SKIPPED : NOTIFY_SKIPPED,
-          'yes'
-        );
+        localStorage.setItem(skippedKey, 'yes');
         closeModal();
       }
     });
@@ -687,30 +680,12 @@
   });
 
   window.addEventListener('load', () => {
-    // Android native app: never run browser installation or VAPID setup.
-    // Wait briefly for AndroidX WebMessageListener injection before showing
-    // the native-only notification prompt.
+    // Android native app: do not run browser installation or VAPID setup here.
     if (isNativeAndroid()) {
-      const startNativeFlow = () => {
+      setTimeout(() => {
         registerNativeFcmToken();
         nextNotificationPrompt();
-      };
-
-      let bridgeAttempts = 0;
-      const waitForBridge = () => {
-        if (hasNativePushBridge()) {
-          setTimeout(startNativeFlow, 500);
-          return;
-        }
-        bridgeAttempts += 1;
-        if (bridgeAttempts < 20) {
-          setTimeout(waitForBridge, 250);
-        } else {
-          console.warn('JOINT native push bridge was not available; browser prompts were suppressed.');
-        }
-      };
-
-      waitForBridge();
+      }, 1400);
       return;
     }
 

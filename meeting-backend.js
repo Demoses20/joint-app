@@ -5,7 +5,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const params = new URLSearchParams(location.search);
   const requestedMeetingId = params.get('meeting');
-  let db, user, currentMeeting, profileCache = [];
+  let db, user, currentMeeting, profileCache = [], invitedMemberIds = new Set();
   const dateFmt = value => value ? new Date(value).toLocaleString() : 'Starts when the host begins';
   const profileHref = id => 'member-profile.html?id=' + encodeURIComponent(id || '');
   const initials = name => String(name || 'J').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase() || 'J';
@@ -175,16 +175,8 @@
         const { data: created, error } = await db.from('joint_meetings').insert(row).select('*').single();
         if (error) throw error;
         currentMeeting = created;
-        const link = new URL('meeting-room.html?meeting=' + encodeURIComponent(created.id), location.href).href;
-        out.replaceChildren(); out.style.display = 'block'; out.hidden = false; out.style.color = '';
-        const heading = document.createElement('strong'); heading.textContent = 'Meeting created successfully'; out.appendChild(heading);
-        const details = document.createElement('p'); details.textContent = visibility === 'private' ? 'Keep the invitation code private and share it only with invited people.' : 'Share this meeting link with participants.'; out.appendChild(details);
-        const anchor = document.createElement('a'); anchor.href = link; anchor.textContent = link; anchor.style.overflowWrap = 'anywhere'; out.appendChild(anchor);
-        if (visibility === 'private') { const codeText = document.createElement('p'); codeText.textContent = 'Invitation code: ' + code; out.appendChild(codeText); }
-        const actions = document.createElement('div'); actions.className = 'actions'; actions.style.marginTop = '12px';
-        const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = 'Copy meeting link'; copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Link copied'; } catch (_) { window.prompt('Copy meeting link', link); } }); actions.appendChild(copy);
-        const open = document.createElement('a'); open.className = 'btn secondary'; open.href = link; open.textContent = 'Open meeting'; actions.appendChild(open); out.appendChild(actions);
-        out.scrollIntoView({behavior:'smooth', block:'nearest'});
+        // Open the room immediately; private invitation details stay host-only in the room.
+        location.replace('meeting-room.html?meeting=' + encodeURIComponent(created.id));
       } catch (error) {
         console.error('Meeting insert failed:', error);
         show(out, 'Meeting was NOT created. ' + friendlyError(error), true);
@@ -203,16 +195,25 @@
       const query = (search?.value || '').trim();
       if (!query) {
         target.innerHTML = '';
-        show(empty, 'Search by meeting name to find public meetings.');
+        show(empty, 'Paste a public meeting invitation link to find that meeting.');
+        return;
+      }
+      let publicMeetingId = '';
+      try {
+        const parsed = new URL(query, location.href);
+        publicMeetingId = parsed.searchParams.get('meeting') || '';
+      } catch (_) {}
+      if (!publicMeetingId || !/^[0-9a-f-]{36}$/i.test(publicMeetingId)) {
+        target.innerHTML = '';
+        show(empty, 'Enter a valid JOINT public meeting invitation URL.');
         return;
       }
       target.innerHTML = '<p class="muted">Searching meetings…</p>';
       try {
         const { data, error } = await db.from('joint_meetings')
           .select('id,host_id,title,description,room_type,visibility,status,scheduled_at,created_at,banner_url')
-          .eq('visibility', 'public').in('status', ['scheduled','active'])
-          .ilike('title', '%' + query.replace(/[%_]/g, '') + '%')
-          .order('created_at', {ascending:false}).limit(100);
+          .eq('id', publicMeetingId).eq('visibility', 'public').in('status', ['scheduled','active'])
+          .order('created_at', {ascending:false}).limit(1);
         if (error) throw error;
         const rows = data || [];
         const ids = [...new Set(rows.map(row => row.host_id).filter(Boolean))];
@@ -222,7 +223,7 @@
           if (result.error) console.warn('Host names unavailable:', result.error.message);
           (result.data || []).forEach(profile => { hostNames[profile.id] = { name: profile.display_name || profile.username || '', avatar: profile.avatar_url || '' }; });
         }
-        if (!rows.length) { target.innerHTML=''; show(empty, 'No public meetings match that meeting name.'); return; }
+        if (!rows.length) { target.innerHTML=''; show(empty, 'That link does not identify an available public meeting. Private meetings cannot be found here.'); return; }
         empty.hidden = true; empty.style.display = 'none';
         const cards = await Promise.all(rows.map(async row => {
           const hostProfile = hostNames[row.host_id] || {name:'JOINT member',avatar:''};
@@ -258,28 +259,142 @@
 
   async function renderInvitedMeetings() {
     try {
-      const {data:invites,error}=await db.from('joint_meeting_invitations').select('meeting_id,status').eq('invitee_id',user.id).in('status',['pending','accepted']).limit(100);
+      // Only invitations that the member has not accepted belong in this list.
+      const {data:invites,error}=await db.from('joint_meeting_invitations').select('meeting_id,status').eq('invitee_id',user.id).eq('status','pending').limit(100);
       if(error) throw error;
       const ids=[...new Set((invites||[]).map(x=>x.meeting_id).filter(Boolean))];
       if(!ids.length){await renderMeetingCards('invited-meetings','invited-empty',[],'No meeting invitations yet.');return;}
       const {data:rows,error:meetingError}=await db.from('joint_meetings').select('id,host_id,title,description,room_type,status,scheduled_at,banner_url').in('id',ids).in('status',['scheduled','active']);
       if(meetingError) throw meetingError;
-      await renderMeetingCards('invited-meetings','invited-empty',rows||[],'No active or scheduled invitations.','Open invitation');
+      const target = $('invited-meetings'), empty = $('invited-empty');
+      const activeRows = rows || [];
+      if (!activeRows.length) { await renderMeetingCards('invited-meetings','invited-empty',[],'No active or scheduled invitations.'); return; }
+      if (empty) { empty.hidden = true; empty.style.display = 'none'; }
+      const hostIds = [...new Set(activeRows.map(r => r.host_id).filter(Boolean))];
+      const profiles = {};
+      if (hostIds.length) {
+        const result = await db.from('joint_profiles').select('id,display_name,username,avatar_url').in('id', hostIds);
+        (result.data || []).forEach(p => profiles[p.id] = {name:p.display_name || p.username || 'JOINT member', avatar:p.avatar_url || ''});
+      }
+      const cards = await Promise.all(activeRows.map(async row => {
+        const banner = await bannerHref(row.banner_url), hp = profiles[row.host_id] || {};
+        return `<article class="meeting-card meeting-card-with-host">${hostBadge(row.host_id,hp)}${banner ? `<img class="meeting-card-banner" src="${esc(banner)}" alt="${esc(row.title || 'Meeting')} banner" loading="lazy">` : ''}<span class="meeting-label">Invitation</span><h3>${esc(row.title || 'Meeting')}</h3><p>${esc(row.description || '')}</p><p class="muted">${esc(row.room_type || 'Meeting')} · ${esc(dateFmt(row.scheduled_at))}</p><div class="meeting-actions"><a class="btn" href="meeting-room.html?meeting=${encodeURIComponent(row.id)}">Join invitation</a><button type="button" class="btn secondary" data-reject-meeting-invite="${esc(row.id)}">Reject / delete invitation</button></div></article>`;
+      }));
+      target.innerHTML = cards.join('');
+      target.querySelectorAll('[data-reject-meeting-invite]').forEach(button => button.addEventListener('click', async () => {
+        const meetingId = button.dataset.rejectMeetingInvite;
+        if (!(await window.jointConfirm('Reject and remove this meeting invitation?'))) return;
+        button.disabled = true;
+        try {
+          const rejected = await db.from('joint_meeting_invitations')
+            .update({status:'rejected'}).eq('meeting_id', meetingId).eq('invitee_id', user.id)
+            .select('meeting_id').maybeSingle();
+          if (rejected.error || !rejected.data) {
+            const removed = await db.from('joint_meeting_invitations')
+              .delete().eq('meeting_id', meetingId).eq('invitee_id', user.id)
+              .select('meeting_id').maybeSingle();
+            if (removed.error) throw removed.error;
+          }
+          const stillListed = await db.from('joint_meeting_invitations')
+            .select('meeting_id,status').eq('meeting_id', meetingId).eq('invitee_id', user.id)
+            .in('status',['pending','accepted']).maybeSingle();
+          if (stillListed.error) throw stillListed.error;
+          if (stillListed.data) throw new Error('Your account does not have permission to reject this invitation. Check the meeting invitation table policies.');
+          await renderInvitedMeetings();
+        } catch (error) {
+          console.error('Could not reject meeting invitation:', error);
+          window.jointAlert('Could not remove this invitation: ' + friendlyError(error));
+          button.disabled = false;
+        }
+      }));
     } catch(error){console.error('Invited meetings failed:',error);show($('invited-empty'),'Invitations could not load. '+friendlyError(error),true);}
   }
 
   async function renderJoinedMeetings() {
     try {
-      const {data:parts,error}=await db.from('joint_meeting_participants').select('meeting_id,joined_at,left_at').eq('user_id',user.id).order('joined_at',{ascending:false}).limit(100);
+      const {data:parts,error}=await db.from('joint_meeting_participants')
+        .select('meeting_id,joined_at,left_at').eq('user_id',user.id)
+        .order('joined_at',{ascending:false}).limit(100);
       if(error) throw error;
       const ids=[...new Set((parts||[]).map(x=>x.meeting_id).filter(Boolean))];
       if(!ids.length){await renderMeetingCards('joined-meetings','joined-empty',[],'Meetings you join will appear here.');return;}
-      const {data:rows,error:meetingError}=await db.from('joint_meetings').select('id,host_id,title,description,room_type,status,scheduled_at,banner_url').in('id',ids).in('status',['scheduled','active','ended']);
+      const {data:rows,error:meetingError}=await db.from('joint_meetings')
+        .select('id,host_id,title,description,room_type,status,scheduled_at,banner_url')
+        .in('id',ids).in('status',['scheduled','active','ended']);
       if(meetingError) throw meetingError;
+      // Pending invitations are not joined meetings.
+      const {data:pendingInvites,error:pendingError}=await db.from('joint_meeting_invitations')
+        .select('meeting_id').eq('invitee_id',user.id).eq('status','pending');
+      if(pendingError) throw pendingError;
+      const pendingIds=new Set((pendingInvites||[]).map(x=>x.meeting_id));
+      const joinedRows=(rows||[]).filter(row=>!pendingIds.has(row.id));
       const order=new Map(ids.map((id,i)=>[id,i]));
-      (rows||[]).sort((a,b)=>(order.get(a.id)??999)-(order.get(b.id)??999));
-      await renderMeetingCards('joined-meetings','joined-empty',rows||[],'Meetings you join will appear here.','Return to meeting');
-    } catch(error){console.error('Joined meetings failed:',error);show($('joined-empty'),'Joined meetings could not load. '+friendlyError(error),true);}
+      joinedRows.sort((a,b)=>(order.get(a.id)??999)-(order.get(b.id)??999));
+
+      const target=$('joined-meetings'), empty=$('joined-empty');
+      if(!target) return;
+      if(!joinedRows.length){
+        await renderMeetingCards('joined-meetings','joined-empty',[],'Meetings you join will appear here.');
+        return;
+      }
+      if(empty){empty.hidden=true;empty.style.display='none';}
+      const hostIds=[...new Set(joinedRows.map(row=>row.host_id).filter(Boolean))];
+      const hostProfiles={};
+      if(hostIds.length){
+        const pr=await db.from('joint_profiles').select('id,display_name,username,avatar_url').in('id',hostIds);
+        if(pr.error) console.warn('Meeting host profiles unavailable:',pr.error.message);
+        (pr.data||[]).forEach(p=>hostProfiles[p.id]={name:p.display_name||p.username||'',avatar:p.avatar_url||''});
+      }
+      const cards=await Promise.all(joinedRows.map(async row=>{
+        const banner=await bannerHref(row.banner_url),hp=hostProfiles[row.host_id]||{};
+        return `<article class="meeting-card meeting-card-with-host">
+          <div class="joined-card-menu">
+            <button type="button" class="joined-card-menu-trigger" aria-label="Meeting options" aria-expanded="false" aria-haspopup="true" data-joined-menu="${esc(row.id)}">...</button>
+            <div class="joined-card-menu-popover" hidden data-joined-menu-popover="${esc(row.id)}">
+              <button type="button" class="joined-card-menu-item" data-leave-delete-meeting="${esc(row.id)}">Leave and delete</button>
+            </div>
+          </div>
+          ${hostBadge(row.host_id,hp)}
+          ${banner?`<a class="meeting-banner-link" href="meeting-room.html?meeting=${encodeURIComponent(row.id)}"><img class="meeting-card-banner" src="${esc(banner)}" alt="${esc(row.title||'Meeting')} banner" loading="lazy"></a>`:''}
+          <span class="meeting-label">${row.status==='active'?'Active':row.status==='scheduled'?'Scheduled':row.status==='ended'?'Ended':'Cancelled'}</span>
+          <h3>${esc(row.title||'Meeting')}</h3><p>${esc(row.description||'')}</p>
+          <p class="muted">${esc(row.room_type||'Meeting')} · ${esc(dateFmt(row.scheduled_at))}</p>
+          <div class="meeting-actions"><a class="btn" href="meeting-room.html?meeting=${encodeURIComponent(row.id)}">Return to meeting</a></div>
+        </article>`;
+      }));
+      target.innerHTML=cards.join('');
+
+      target.querySelectorAll('[data-joined-menu]').forEach(button=>button.addEventListener('click',()=>{
+        const meetingId=button.dataset.joinedMenu;
+        const popover=target.querySelector(`[data-joined-menu-popover="${meetingId}"]`);
+        const shouldOpen=popover?.hidden;
+        target.querySelectorAll('.joined-card-menu-popover').forEach(menu=>menu.hidden=true);
+        target.querySelectorAll('[data-joined-menu]').forEach(trigger=>trigger.setAttribute('aria-expanded','false'));
+        if(popover){popover.hidden=!shouldOpen;button.setAttribute('aria-expanded',String(!!shouldOpen));}
+      }));
+
+      target.querySelectorAll('[data-leave-delete-meeting]').forEach(button=>button.addEventListener('click',async()=>{
+        const meetingId=button.dataset.leaveDeleteMeeting;
+        if(!(await window.jointConfirm('Leave and remove this meeting from your Joined meetings? The meeting will remain available to other members.'))) return;
+        button.disabled=true;
+        try{
+          // Delete only this member's participant row; never delete the shared meeting.
+          const removed=await db.from('joint_meeting_participants').delete()
+            .eq('meeting_id',meetingId).eq('user_id',user.id)
+            .select('meeting_id').maybeSingle();
+          if(removed.error) throw removed.error;
+          if(!removed.data) throw new Error('The meeting could not be removed from your account. Please check your participant-record permissions.');
+          await renderJoinedMeetings();
+        }catch(error){
+          console.error('Could not remove joined meeting:',error);
+          window.jointAlert('Could not leave and delete this meeting: '+friendlyError(error));
+          button.disabled=false;
+        }
+      }));
+    } catch(error){
+      console.error('Joined meetings failed:',error);
+      show($('joined-empty'),'Joined meetings could not load. '+friendlyError(error),true);
+    }
   }
 
   async function renderMyMeetings() {
@@ -317,33 +432,19 @@
         }
       } catch (_) {}
       let row = null;
-      if (isMeetingLink || /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(candidate)) {
+      if (isMeetingLink || /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate)) {
         const lookup = await db.rpc('joint_enter_meeting', { p_meeting_id: candidate, p_invite_code: '' });
         if (lookup.error) throw lookup.error;
         row = lookup.data;
         if (typeof row === 'string') { try { row = JSON.parse(row); } catch (_) {} }
         if (row?.meeting) row = row.meeting;
       }
-      // A plain invitation code can also be used to find its meeting.
-      if (!row && !isMeetingLink) {
-        const codeResult = await db.from('joint_meetings').select('id,visibility,status,host_id,invite_code').eq('invite_code', raw).maybeSingle();
-        if (codeResult.error) throw codeResult.error;
-        row = codeResult.data;
-        suppliedCode = raw; // A code typed directly into this field is explicit.
-      }
-      if (!row) throw new Error('No meeting matched that link, meeting ID, or invitation code. Check it and try again.');
+      if (!row) throw new Error('No public meeting matched that invitation link.');
+      if (row.visibility !== 'public') throw new Error('This search accepts public meeting links only. Open your private invitation and verify its code inside the meeting room.');
       if (['ended','cancelled'].includes(row.status)) throw new Error('This meeting has ended or was cancelled.');
-      // Private meetings always require the host's code. An invitation alone is not an access credential.
-      if (row.visibility === 'private' && row.host_id !== user.id && suppliedCode) {
-        const verified = await db.rpc('joint_enter_meeting', { p_meeting_id: row.id, p_invite_code: suppliedCode });
-        if (verified.error || !verified.data || verified.data.code_required) throw verified.error || new Error('That private meeting code is incorrect. Check it with the host and try again.');
-      }
       const query = new URLSearchParams({ meeting: row.id });
       // Do not carry a code in a URL. A link-only entry always opens the
       // in-room code form; a code typed directly above is accepted once.
-      if (row.visibility === 'private' && row.host_id !== user.id && suppliedCode) {
-        sessionStorage.setItem('joint-private-meeting-code:' + row.id, suppliedCode);
-      }
       location.href = 'meeting-room.html?' + query.toString();
     }
     const attach = (form, input) => form?.addEventListener('submit', async event => {
@@ -363,7 +464,7 @@
   async function setupRoom() {
     const title = $('room-title');
     if (!requestedMeetingId) { show(title, 'Meeting link is missing.', true); show($('room-subtitle'), 'Return to Meetings and open a meeting link.'); return; }
-    const cachedCode = sessionStorage.getItem('joint-private-meeting-code:' + requestedMeetingId) || '';
+    const cachedCode = localStorage.getItem('joint-private-meeting-code:' + user.id + ':' + requestedMeetingId) || '';
     const accessResult = await db.rpc('joint_enter_meeting', { p_meeting_id: requestedMeetingId, p_invite_code: cachedCode });
     if (accessResult.error || !accessResult.data) { console.error('Meeting room lookup failed:', accessResult.error); show(title, 'Meeting unavailable', true); show($('room-subtitle'), accessResult.error ? friendlyError(accessResult.error) : 'This meeting was not found or your account does not have access.'); return; }
     let row = accessResult.data;
@@ -380,7 +481,7 @@
           try {
             const verified = await db.rpc('joint_enter_meeting', { p_meeting_id: requestedMeetingId, p_invite_code: entered });
             if (verified.error || !verified.data || verified.data.code_required) throw verified.error || new Error('That invitation code is incorrect.');
-            sessionStorage.setItem('joint-private-meeting-code:' + requestedMeetingId, entered);
+            localStorage.setItem('joint-private-meeting-code:' + user.id + ':' + requestedMeetingId, entered);
             const next = new URL(location.href); next.searchParams.delete('code'); location.replace(next.toString());
           } catch (e) { show($('private-meeting-code-error'), e.message || 'That invitation code is incorrect. Please check with the host.', true); if (button) button.disabled = false; }
         });
@@ -390,6 +491,37 @@
       return;
     }
     if (row.meeting) row = row.meeting;
+
+    // Opening an invitation and successfully passing any private-meeting code check
+    // is the member's acceptance action. Update only that member's own pending row.
+    if (!isHost) {
+      const ownInvite = await db.from('joint_meeting_invitations')
+        .select('id,status')
+        .eq('meeting_id', row.id)
+        .eq('invitee_id', user.id)
+        .in('status', ['pending','accepted'])
+        .maybeSingle();
+      if (ownInvite.error) {
+        console.error('Could not verify this member invitation:', ownInvite.error);
+        show($('room-message'), 'Could not verify your meeting invitation. Please return to Meetings and try again.', true);
+        return;
+      }
+      if (ownInvite.data?.status === 'pending') {
+        const accepted = await db.from('joint_meeting_invitations')
+          .update({status:'accepted', responded_at:new Date().toISOString()})
+          .eq('id', ownInvite.data.id)
+          .eq('invitee_id', user.id)
+          .eq('status', 'pending')
+          .select('id')
+          .maybeSingle();
+        if (accepted.error || !accepted.data) {
+          console.error('Could not accept meeting invitation:', accepted.error);
+          show($('room-message'), 'You could not be added to Joined meetings because your invitation acceptance was not saved. Please try again.', true);
+          return;
+        }
+      }
+    }
+
     currentMeeting = row;
     title.textContent = row.title || 'Meeting room';
     $('room-subtitle').textContent = row.status === 'active' ? 'Active meeting' : row.status === 'scheduled' ? 'Scheduled meeting' : row.status === 'ended' ? 'Meeting ended' : 'Meeting cancelled';
@@ -400,12 +532,10 @@
       if ($('host-controls')) $('host-controls').hidden = false;
       const inviteDetails=$('host-invitation-details');
       if(inviteDetails){inviteDetails.hidden=false;const meetingLink=new URL('meeting-room.html?meeting='+encodeURIComponent(row.id),location.href).href;const linkInput=$('host-meeting-link');if(linkInput)linkInput.value=meetingLink;const codeWrap=$('host-meeting-code-wrap');if(codeWrap)codeWrap.hidden=row.visibility!=='private';const codeInput=$('host-meeting-code');if(codeInput)codeInput.value=row.visibility==='private'?(row.invite_code||''):'';const copyLink=$('copy-host-meeting-link');if(copyLink)copyLink.onclick=async()=>{try{await navigator.clipboard.writeText(meetingLink);show($('host-invitation-status'),'Meeting link copied.');}catch(_){window.prompt('Copy meeting link',meetingLink);}};const copyCode=$('copy-host-meeting-code');if(copyCode)copyCode.onclick=async()=>{const code=row.invite_code||'';if(!code)return;try{await navigator.clipboard.writeText(code);show($('host-invitation-status'),'Private invitation code copied.');}catch(_){window.prompt('Copy private invitation code',code);}};}
-      if ($('end-room')) $('end-room').hidden = row.status !== 'active';
-      if ($('delete-room')) $('delete-room').hidden = false;
+      if ($('end-delete-room')) $('end-delete-room').hidden = false;
       if ($('host-status')) $('host-status').textContent = 'You are the host.';
       await loadInviteMembers();
-      if ($('end-room')) $('end-room').onclick = endMeeting;
-      if ($('delete-room')) $('delete-room').onclick = deleteMeeting;
+      if ($('end-delete-room')) $('end-delete-room').onclick = endAndDeleteMeeting;
       if (row.status === 'scheduled' && $('room-controls') && !$('start-room')) {
         const start = document.createElement('button'); start.id = 'start-room'; start.type = 'button'; start.textContent = 'Start meeting';
         start.onclick = async () => { start.disabled = true; const result = await db.from('joint_meetings').update({status:'active'}).eq('id', row.id).eq('host_id', user.id); if (result.error) { window.jointAlert('Could not start meeting: ' + friendlyError(result.error)); start.disabled = false; return; } location.reload(); };
@@ -422,17 +552,26 @@
     if (row.tools && $('room-tools')) $('room-tools').innerHTML = Object.entries(row.tools).filter(([,enabled]) => enabled).map(([key]) => `<span class="tool-state">${esc(({chat:'Chat',materials:'Shared materials',qa:'Q&A',screen:'Screen sharing',hand:'Raise hand'})[key] || key)}</span>`).join('');
   }
 
-  async function endMeeting() {
-    if (!currentMeeting || !(await window.jointConfirm('End this meeting for everyone?'))) return;
-    const { error } = await db.from('joint_meetings').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',currentMeeting.id).eq('host_id',user.id);
-    if (error) { window.jointAlert('Could not end the meeting: ' + friendlyError(error)); return; }
-    location.href = 'meetings.html';
-  }
-  async function deleteMeeting() {
-    if (!currentMeeting || !(await window.jointConfirm('Delete this meeting? This cannot be undone.'))) return;
-    const { error } = await db.from('joint_meetings').delete().eq('id',currentMeeting.id).eq('host_id',user.id);
-    if (error) { window.jointAlert('Could not delete the meeting: ' + friendlyError(error)); return; }
-    location.href = 'meetings.html';
+  async function endAndDeleteMeeting() {
+    if (!currentMeeting || !(await window.jointConfirm('End this meeting for everyone and permanently delete it? This cannot be undone.'))) return;
+    const button = $('end-delete-room');
+    if (button) { button.disabled = true; button.textContent = 'Ending and deleting…'; }
+    try {
+      if (!['ended','cancelled'].includes(currentMeeting.status)) {
+        const ended = await db.from('joint_meetings')
+          .update({status:'ended', ended_at:new Date().toISOString()})
+          .eq('id', currentMeeting.id).eq('host_id', user.id);
+        if (ended.error) throw ended.error;
+      }
+      const removed = await db.from('joint_meetings').delete()
+        .eq('id', currentMeeting.id).eq('host_id', user.id);
+      if (removed.error) throw removed.error;
+      location.replace('meetings.html');
+    } catch (error) {
+      console.error('End/delete meeting failed:', error);
+      window.jointAlert('The meeting could not be fully ended and deleted: ' + friendlyError(error));
+      if (button) { button.disabled = false; button.textContent = 'End and delete meeting'; }
+    }
   }
   async function loadInviteMembers() {
     const search = $('invite-search'), target = $('invite-members');
@@ -458,12 +597,13 @@
       profileCache=data||[];
       const {data:existingInvites,error:inviteLoadError}=await db.from('joint_meeting_invitations').select('invitee_id,status').eq('meeting_id',currentMeeting.id);
       if(inviteLoadError) throw inviteLoadError;
-      const invitedIds=new Set((existingInvites||[]).filter(x=>['pending','accepted'].includes(String(x.status||'').toLowerCase())).map(x=>x.invitee_id));
+      invitedMemberIds=new Set((existingInvites||[]).filter(x=>['pending','accepted'].includes(String(x.status||'').toLowerCase())).map(x=>x.invitee_id));
       const render=()=>{
         const query=(search?.value||'').trim().toLowerCase();
         const rows=profileCache.filter(p=>!query||[p.display_name,p.username].some(v=>String(v||'').toLowerCase().includes(query)));
-        target.innerHTML=rows.map(p=>{const name=p.display_name||p.username||'JOINT member',avatar=p.avatar_url||'',invited=invitedIds.has(p.id);return `<div class="invite-member-row"><a class="invite-member-identity" href="${profileHref(p.id)}" target="_blank" rel="noopener"><span class="invite-member-avatar">${avatar?`<img src="${esc(avatar)}" alt="${esc(name)} profile picture" loading="lazy">`:`${esc(initials(name))}`}</span><span><span class="invite-member-name">${esc(name)}</span>${p.username?`<span class="invite-member-username">@${esc(p.username)}</span>`:''}</span></a><button type="button" data-invite="${esc(p.id)}" ${invited?'disabled aria-disabled="true"':''}>${invited?'Invited':'Invite'}</button></div>`;}).join('')||'<p>No connected members match your search.</p>';
-        target.querySelectorAll('[data-invite]:not(:disabled)').forEach(button=>button.addEventListener('click',()=>inviteMember(button.dataset.invite,button)));
+        target.innerHTML=rows.map(p=>{const name=p.display_name||p.username||'JOINT member',avatar=p.avatar_url||'',invited=invitedMemberIds.has(p.id);return `<div class="invite-member-row"><a class="invite-member-identity" href="${profileHref(p.id)}" target="_blank" rel="noopener"><span class="invite-member-avatar">${avatar?`<img src="${esc(avatar)}" alt="${esc(name)} profile picture" loading="lazy">`:`${esc(initials(name))}`}</span><span><span class="invite-member-name">${esc(name)}</span>${p.username?`<span class="invite-member-username">@${esc(p.username)}</span>`:''}</span></a><button type="button" ${invited?`data-remove="${esc(p.id)}"`:`data-invite="${esc(p.id)}"`}>${invited?'Remove':'Invite'}</button></div>`;}).join('')||'<p>No connected members match your search.</p>';
+        target.querySelectorAll('[data-invite]').forEach(button=>button.onclick=()=>inviteMember(button.dataset.invite,button));
+        target.querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>removeMeetingMember(button.dataset.remove,button));
       };
       search?.addEventListener('input',render);render();
     } catch(error){console.error('Invite friends load failed:',error);target.textContent='Connected members could not be loaded: '+friendlyError(error);}
@@ -471,10 +611,49 @@
   async function inviteMember(profileId, button) {
     button.disabled = true;
     try {
-      const { error } = await db.from('joint_meeting_invitations').upsert({meeting_id:currentMeeting.id,inviter_id:user.id,invitee_id:profileId,status:'pending'},{onConflict:'meeting_id,invitee_id'});
+      const { data, error } = await db.rpc('joint_host_invite_meeting_member', {
+        p_meeting_id: currentMeeting.id,
+        p_member_id: profileId
+      });
       if (error) throw error;
-      show($('invite-status'), 'Meeting invitation sent.'); button.textContent = 'Invited'; button.disabled = true; button.setAttribute('aria-disabled','true');
-    } catch (error) { console.error('Meeting invitation failed:', error); show($('invite-status'), 'Could not invite this member: ' + friendlyError(error), true); button.disabled = false; }
+      if (!data?.ok) throw new Error('The invitation could not be created.');
+      invitedMemberIds.add(profileId);
+      show($('invite-status'), 'Meeting invitation sent.'); 
+      button.textContent = 'Remove';
+      button.removeAttribute('data-invite');
+      button.dataset.remove = profileId;
+      button.onclick = () => removeMeetingMember(profileId, button);
+    } catch (error) {
+      console.error('Meeting invitation failed:', error);
+      show($('invite-status'), 'Could not invite this member: ' + friendlyError(error), true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+  async function removeMeetingMember(profileId, button) {
+    const member = profileCache.find(p => p.id === profileId);
+    const memberName = member?.display_name || member?.username || 'this member';
+    if (!(await window.jointConfirm(`Remove ${memberName} from this meeting? They will lose access and the meeting will disappear from their Joined meetings. You can invite them again later.`))) return;
+    button.disabled = true;
+    try {
+      const { data, error } = await db.rpc('joint_host_remove_meeting_member', {
+        p_meeting_id: currentMeeting.id,
+        p_member_id: profileId
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error('The member could not be removed.');
+      invitedMemberIds.delete(profileId);
+      show($('invite-status'), `${memberName} was removed from the meeting.`);
+      button.textContent = 'Invite';
+      button.removeAttribute('data-remove');
+      button.dataset.invite = profileId;
+      button.onclick = () => inviteMember(profileId, button);
+    } catch (error) {
+      console.error('Meeting member removal failed:', error);
+      show($('invite-status'), 'Could not remove this member: ' + friendlyError(error), true);
+    } finally {
+      button.disabled = false;
+    }
   }
   document.addEventListener('DOMContentLoaded', boot);
 })();

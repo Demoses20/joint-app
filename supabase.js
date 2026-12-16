@@ -905,6 +905,16 @@ window.jointSupabaseConnection = jointSupabaseReady
   });
 
 
+/* Load the universal profile-avatar decorator wherever JOINT's shared client is used. */
+(function loadJointAvatarHelper() {
+  if (window.JointAvatar || document.querySelector('script[data-joint-avatar-helper]')) return;
+  const script = document.createElement('script');
+  script.src = 'joint-avatar.js?v=20261216-universal1';
+  script.async = true;
+  script.dataset.jointAvatarHelper = 'true';
+  (document.head || document.documentElement).appendChild(script);
+})();
+
 /* Fallback attachment for pages that initialize the shared client asynchronously. */
 if (window.JOINTOffline && window.jointSupabaseConnection &&
     typeof window.JOINTOffline.attachAuth === 'function') {

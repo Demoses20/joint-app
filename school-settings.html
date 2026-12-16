@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#6938d1">
-<title>School settings — JOINT</title>
+<title>Space settings — JOINT</title>
 <link rel="stylesheet" href="style.css">
 <style>
 .page{max-width:900px;margin:auto;padding:22px 14px 110px}
@@ -38,35 +38,35 @@ button:disabled{opacity:.65;cursor:wait}
 <a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Classes</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a>
 </nav>
 <main class="page">
-<section class="hero"><h1>School / Institute Settings</h1><p>Manage your public information, visibility, and hosting entity.</p></section>
+<section class="hero"><h1>Space Settings</h1><p>Manage your space’s public information, visibility, and details.</p></section>
 <div id="status" class="status" role="status" aria-live="polite">Loading settings…</div>
 <section id="edit-panel" class="panel hidden">
 <h2>Edit public information</h2>
 <p class="muted">Approved identity details and verification documents are locked. You can update the address, city/region, description, logo, and banner only.</p>
 <form id="settings-form">
 <div class="grid">
-<div class="field"><label for="school-name">Approved school / institute name (locked)</label><input id="school-name" readonly disabled></div>
+<div class="field"><label for="school-name">Approved space name (locked)</label><input id="school-name" readonly disabled></div>
 <div class="field"><label for="school-category">Approved category (locked)</label><input id="school-category" readonly disabled></div>
 <div class="field"><label for="school-address">Address</label><input id="school-address" maxlength="300"></div>
 <div class="field"><label for="school-city">City / town</label><input id="school-city" maxlength="120"></div>
 <div class="field"><label for="school-region">State / province / region</label><input id="school-region" maxlength="120"></div>
 <div class="field" style="grid-column:1/-1"><label for="school-description">Public description</label><textarea id="school-description" maxlength="2000"></textarea></div>
-<div class="field"><label for="school-logo">Change logo (image)</label><input id="school-logo" type="file" accept="image/png,image/jpeg,image/webp"><img id="logo-preview" class="preview hidden" alt="Current school logo"></div>
-<div class="field"><label for="school-banner">Change banner (image)</label><input id="school-banner" type="file" accept="image/png,image/jpeg,image/webp"><img id="banner-preview" class="preview hidden" alt="Current school banner"></div>
+<div class="field"><label for="school-logo">Change logo (image)</label><input id="school-logo" type="file" accept="image/png,image/jpeg,image/webp"><img id="logo-preview" class="preview hidden" alt="Current space logo"></div>
+<div class="field"><label for="school-banner">Change banner (image)</label><input id="school-banner" type="file" accept="image/png,image/jpeg,image/webp"><img id="banner-preview" class="preview hidden" alt="Current space banner"></div>
 </div>
 <div class="actions"><button class="btn" type="submit" id="save-settings">Save changes</button><a class="btn secondary" id="return-dashboard" href="school-dashboard.html">Cancel</a></div>
 </form></section>
 <section id="visibility-panel" class="panel hidden">
-<h2>School visibility</h2>
-<p id="visibility-copy" class="muted">Published schools can be discovered by learners. Unpublishing hides the school from public discovery while preserving its content.</p>
-<div class="actions"><button id="visibility-button" class="btn" type="button">Unpublish school / institute</button></div>
-<p class="muted">Unpublishing does not delete classes, courses, subjects, practicals, or lessons. Public pages and search must check this visibility setting.</p>
+<h2>Space visibility</h2>
+<p id="visibility-copy" class="muted">Published spaces can be discovered by learners. Unpublishing hides the space from public discovery while preserving its content.</p>
+<div class="actions"><button id="visibility-button" class="btn" type="button">Unpublish space</button></div>
+<p class="muted">Unpublishing does not delete activities. Public pages and search must respect this visibility setting.</p>
 </section>
 <section class="panel danger-zone">
-<h2>Delete school / institute permanently</h2>
-<p class="warning"><strong>Warning:</strong> Permanent deletion removes this hosting entity and related learning content. It does not delete your JOINT login account. This action cannot be undone.</p>
-<div class="field"><label for="confirm-delete">Type <strong id="confirm-school-name">the school name</strong> to confirm</label><input id="confirm-delete" autocomplete="off" placeholder="Enter the exact school / institute name"></div>
-<div class="actions"><button id="delete-school" class="btn danger" type="button">Permanently delete school / institute</button></div>
+<h2>Delete space permanently</h2>
+<p class="warning"><strong>Warning:</strong> Permanent deletion removes this space and its related activities. It does not delete your JOINT login account. This action cannot be undone.</p>
+<div class="field"><label for="confirm-delete">Type <strong id="confirm-school-name">the space name</strong> to confirm</label><input id="confirm-delete" autocomplete="off" placeholder="Enter the exact space name"></div>
+<div class="actions"><button id="delete-school" class="btn danger" type="button">Permanently delete space</button></div>
 </section>
 </main>
 <footer class="footer">JOINT · Learn, connect, and grow together</footer>
@@ -93,8 +93,8 @@ async function upload(file,kind){
 }
 function publishedFrom(row){return row?.application_data?.joint_school_is_published!==false;}
 function renderVisibility(isPublished){
- $('visibility-button').textContent=isPublished?'Unpublish school / institute':'Publish school / institute';
- $('visibility-copy').textContent=isPublished?'This school is currently marked as published.':'This school is currently marked as unpublished.';
+ $('visibility-button').textContent=isPublished?'Unpublish space':'Publish space';
+ $('visibility-copy').textContent=isPublished?'This space is currently marked as published.':'This space is currently marked as unpublished.';
 }
 async function boot(){
  try{
@@ -107,11 +107,11 @@ async function boot(){
   if(appId)q=q.eq('id',appId);
   const r=await q.order('updated_at',{ascending:false}).limit(1);
   if(r.error)throw r.error;
-  app=r.data?.[0];if(!app)throw new Error('No approved school / institute was found for this account.');
+  app=r.data?.[0];if(!app)throw new Error('No approved space was found for this account.');
   $('school-name').value=app.school_name||'';$('school-category').value=app.category||'';
   $('school-address').value=app.address||'';$('school-city').value=app.city||'';
   $('school-region').value=app.state_region||'';$('school-description').value=app.description||'';
-  $('confirm-school-name').textContent=app.school_name||'the school name';
+  $('confirm-school-name').textContent=app.school_name||'the space name';
   await Promise.all([signed(app.logo_path,$('logo-preview')),signed(app.banner_path,$('banner-preview'))]);
   renderVisibility(publishedFrom(app));
   $('edit-panel').classList.remove('hidden');$('visibility-panel').classList.remove('hidden');
@@ -140,7 +140,7 @@ $('settings-form').addEventListener('submit',async e=>{
   if(readError)throw readError;
   app=saved;
   await Promise.all([signed(app.logo_path,$('logo-preview')),signed(app.banner_path,$('banner-preview'))]);
-  say('School information saved. Approved identity details were not changed.');
+  say('Space information saved. Approved identity details were not changed.');
  }catch(err){console.error(err);say('Could not save settings: '+(err.message||String(err)),true);}
  finally{b.disabled=false;b.textContent='Save changes';}
 });
@@ -163,13 +163,13 @@ $('visibility-button').addEventListener('click',async()=>{
   const confirmed=publishedFrom(saved);
   if(confirmed!==next)throw new Error('Supabase did not save the requested visibility state. Please retry.');
   app={...app,...saved};renderVisibility(confirmed);
-  say(confirmed?'School marked as published. Existing content was kept.':'School marked as unpublished. Existing content was kept.');
+  say(confirmed?'Space marked as published. Existing content was kept.':'Space marked as unpublished. Existing content was kept.');
  }catch(err){console.error('Visibility update failed:',err);b.textContent=oldLabel;say('Could not confirm the visibility change: '+(err.message||String(err)),true);}
  finally{b.disabled=false;}
 });
 $('delete-school').addEventListener('click',async()=>{
  if(!app)return;
- if($('confirm-delete').value.trim()!==app.school_name){say('Type the exact approved school / institute name to confirm deletion.',true);$('confirm-delete').focus();return;}
+ if($('confirm-delete').value.trim()!==app.school_name){say('Type the exact approved space name to confirm deletion.',true);$('confirm-delete').focus();return;}
  if(!(await window.jointConfirm('FINAL WARNING: Permanently delete '+app.school_name+' and its related learning content? Your JOINT login account will remain. This cannot be undone.')))return;
  const b=$('delete-school');b.disabled=true;b.textContent='Deleting…';
  try{
@@ -183,13 +183,12 @@ $('delete-school').addEventListener('click',async()=>{
    location.replace('host-school.html?deleted=1');return;
   }
   throw new Error(result?.message||'Supabase did not confirm deletion. Ensure the joint_delete_school_hosting_entity SQL function has been installed.');
- }catch(err){console.error(err);say('Could not delete hosting entity: '+(err.message||String(err)),true);b.disabled=false;b.textContent='Permanently delete school / institute';}
+ }catch(err){console.error(err);say('Could not delete hosting entity: '+(err.message||String(err)),true);b.disabled=false;b.textContent='Permanently delete space';}
 });
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 </script>
 <script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
-<script src="host-category-language.js?v=20261215-hostfix1" defer></script>
 </body>
 </html>
