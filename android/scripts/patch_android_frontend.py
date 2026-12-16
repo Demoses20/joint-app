@@ -1633,83 +1633,101 @@ def patch_android_social_video_loading(assets: Path) -> None:
 
 
 
-ANDROID_PROFILE_POSTS_V19_MARKER = "/* JOINT_ANDROID_PROFILE_POSTS_AND_THUMBNAILS_V19 */"
+ANDROID_PROFILE_AND_ACTIVITY_POSTER_V20 = "/* JOINT_ANDROID_PROFILE_AND_ACTIVITY_POSTER_V20 */"
 
-def patch_android_profile_posts_and_thumbnails(assets: Path) -> None:
-    """Android-only: keep personal-profile post text fully visible and prepaint feed video posters."""
+def patch_android_profile_and_activity_poster(assets: Path) -> None:
+    """Android-only fix: repair profile script injection and give lesson videos an initial frame."""
     social = assets / "social.js"
     profile = assets / "profile.html"
-    if not social.is_file() or not profile.is_file():
-        raise SystemExit("Android personal profile post/thumbnail patch: social.js or profile.html is missing.")
+    learning = assets / "classes-learning-backend.js"
+    for path in (social, profile, learning):
+        if not path.is_file():
+            raise SystemExit(f"Android profile/activity poster patch: required asset {path.name} is missing.")
 
     js = social.read_text(encoding="utf-8")
-    if ANDROID_PROFILE_POSTS_V19_MARKER not in js:
-        addition = r'''/* JOINT_ANDROID_PROFILE_POSTS_AND_THUMBNAILS_V19 */
+    old_marker = "/* JOINT_ANDROID_PROFILE_POSTS_AND_THUMBNAILS_V19 */"
+    if old_marker in js:
+        start = js.find(old_marker)
+        end = js.find("})();", start)
+        if end >= 0:
+            js = js[:start] + js[end + 4:]
+            js = re.sub(r"\\n;?\s*$", "", js)
+        social.write_text(js, encoding="utf-8")
+
+    html = profile.read_text(encoding="utf-8")
+    html = html.replace("\\n", "", 1) if html.startswith("\\n") else html
+    prior_style = re.compile(r"<style id=['\"]joint-android-personal-post-full-text-v19['\"]>.*?</style>", re.I | re.S)
+    html = prior_style.sub("", html)
+    if html.startswith("\\n"):
+        html = html[2:]
+    if ANDROID_PROFILE_AND_ACTIVITY_POSTER_V20 not in html:
+        css = """<style id="joint-android-profile-post-full-text-v20">
+#joint-own-posts,.joint-own-media-stage{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+#joint-own-posts .joint-user-post{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important}
+#joint-own-posts .joint-user-post>p{display:block!important;visibility:visible!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;max-height:none!important;height:auto!important}
+</style>
+"""
+        if "</head>" not in html:
+            raise SystemExit("Android profile full-text patch: profile.html has no </head> anchor.")
+        html = html.replace("</head>", css + "</head>", 1)
+    profile.write_text(html, encoding="utf-8")
+
+    if ANDROID_PROFILE_AND_ACTIVITY_POSTER_V20 not in js:
+        js_addition = r'''/* JOINT_ANDROID_PROFILE_AND_ACTIVITY_POSTER_V20 */
 (()=>{'use strict';
- if(window.__jointAndroidProfilePostsAndThumbnailsV19)return;
- window.__jointAndroidProfilePostsAndThumbnailsV19=true;
+ if(window.__jointAndroidProfileAndActivityPosterV20)return;
+ window.__jointAndroidProfileAndActivityPosterV20=true;
  const style=document.createElement('style');
- style.id='joint-android-personal-post-full-text-v19';
- style.textContent=`
- #joint-own-posts,.joint-own-media-stage{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
- #joint-own-posts .joint-user-post{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important}
- #joint-own-posts .joint-user-post>p{display:block!important;visibility:visible!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;max-height:none!important;height:auto!important}
- #joint-own-posts .joint-own-media-stage video{display:block!important;width:100%!important;max-width:100%!important;object-fit:contain!important;background:#09070d!important}
- `;
+ style.id='joint-android-profile-post-full-text-v20';
+ style.textContent='#joint-own-posts .joint-user-post>p{white-space:pre-wrap!important;overflow-wrap:anywhere!important;max-height:none!important;height:auto!important;display:block!important;-webkit-line-clamp:unset!important;line-clamp:unset!important}';
  document.head.appendChild(style);
- const selector='.home-media-stage video,.mp-own-media-stage video,.joint-own-media-stage video,.novus-content-card video,.novus-card video';
- const pending=new WeakSet();
- function poster(video){
-   if(!(video instanceof HTMLVideoElement)||video.poster||pending.has(video))return;
-   pending.add(video);
-   const supplied=video.dataset.thumbnailUrl||video.dataset.poster||video.getAttribute('data-thumbnail');
-   if(supplied){video.poster=supplied;return;}
+})();
+'''
+        social.write_text(js + "\n" + js_addition, encoding="utf-8")
+
+    backend = learning.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_AND_ACTIVITY_POSTER_V20 not in backend:
+        poster_addition = r'''/* JOINT_ANDROID_PROFILE_AND_ACTIVITY_POSTER_V20 */
+(()=>{'use strict';
+ if(window.__jointAndroidLessonVideoPosterV20)return;
+ window.__jointAndroidLessonVideoPosterV20=true;
+ const seen=new WeakSet();
+ function enhance(video){
+   if(!(video instanceof HTMLVideoElement)||seen.has(video))return;
+   const wrap=video.closest('.joint-lesson-video-player');
+   if(!wrap)return;
+   seen.add(video);
+   if(video.poster)return;
+   video.preload='auto';
    const capture=()=>{
      if(video.poster||!video.videoWidth||!video.videoHeight)return;
      try{
-       const scale=Math.min(1,640/video.videoWidth,360/video.videoHeight);
        const canvas=document.createElement('canvas');
+       const scale=Math.min(1,720/video.videoWidth,405/video.videoHeight);
        canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
        canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
        const ctx=canvas.getContext('2d');if(!ctx)return;
        ctx.drawImage(video,0,0,canvas.width,canvas.height);
-       video.poster=canvas.toDataURL('image/jpeg',.78);
+       video.poster=canvas.toDataURL('image/jpeg',.82);
        video.dataset.jointAndroidPosterReady='1';
-     }catch(_){}
+       video.style.backgroundImage='none';
+     }catch(error){console.warn('JOINT Android lesson thumbnail frame capture failed:',error);}
    };
    video.addEventListener('loadeddata',capture,{once:true});
    video.addEventListener('seeked',capture,{once:true});
    video.addEventListener('loadedmetadata',()=>{
      if(video.poster||!Number.isFinite(video.duration)||video.duration<=0)return;
-     try{video.currentTime=Math.min(.15,video.duration/30);}catch(_){}
+     try{video.currentTime=Math.min(.12,video.duration/25);}catch(_){}
    },{once:true});
-   try{video.preload='metadata';video.load();}catch(_){}
+   if(video.readyState>=2)capture();
  }
- function scan(root){
-   if(root instanceof HTMLVideoElement&&root.matches(selector))poster(root);
-   root.querySelectorAll?.(selector).forEach(poster);
- }
+ function scan(root){if(root instanceof HTMLVideoElement)enhance(root);root.querySelectorAll?.('.joint-lesson-video-player video').forEach(enhance);}
  scan(document);
- new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node)})))
-   .observe(document.documentElement,{childList:true,subtree:true});
+ new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node)}))).observe(document.documentElement,{childList:true,subtree:true});
 })();
 '''
-        js += "\\n" + addition
-        social.write_text(js, encoding="utf-8")
-
-    html = profile.read_text(encoding="utf-8")
-    style_id = 'joint-android-personal-post-full-text-v19'
-    if style_id not in html:
-        css = r'''<style id="joint-android-personal-post-full-text-v19">
-#joint-own-posts,.joint-own-media-stage{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
-#joint-own-posts .joint-user-post{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important}
-#joint-own-posts .joint-user-post>p{display:block!important;visibility:visible!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;max-height:none!important;height:auto!important}
-</style>
-'''
-        if "</head>" not in html:
-            raise SystemExit("Android personal profile post patch: profile.html has no </head> anchor.")
-        html = html.replace("</head>", css + "\\n</head>", 1)
-        profile.write_text(html, encoding="utf-8")
+        backend += "\n" + poster_addition
+        learning.write_text(backend, encoding="utf-8")
 
 
 def main():
@@ -1723,7 +1741,7 @@ def main():
     restore_website_social_video_layout(assets)
     patch_android_home_member_control_spacing(assets)
     patch_android_social_video_loading(assets)
-    patch_android_profile_posts_and_thumbnails(assets)
+    patch_android_profile_and_activity_poster(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -1733,7 +1751,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only personal-profile full post display and Novus/home/profile video thumbnail preloading, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, repaired social.js injection, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
