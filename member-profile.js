@@ -418,7 +418,7 @@ async function renderPosts(posts) {
       parseMedia(post.media_urls).forEach(item => {
         const url = mediaUrl(item); if (!url) return;
         let media;
-        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.muted = false; media.loop = true; media.playsInline = true; media.preload = 'metadata'; media.classList.add('joint-autoplay-video'); media.setAttribute('webkit-playsinline','true'); }
+        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.muted = false; media.defaultMuted = false; media.autoplay = true; media.loop = true; media.playsInline = true; media.preload = 'auto'; media.classList.add('joint-autoplay-video'); media.setAttribute('autoplay',''); media.setAttribute('playsinline',''); media.setAttribute('webkit-playsinline','true'); }
         else { media = document.createElement('img'); media.loading = 'lazy'; media.alt = 'Photo shared in this post'; }
         media.className = 'mp-media'; media.src = url;
         media.onerror = () => { const err = document.createElement('p'); err.className = 'mp-media-error'; err.textContent = 'This media could not be displayed. It may be private or unavailable.'; media.replaceWith(err); };

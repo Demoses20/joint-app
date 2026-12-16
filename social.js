@@ -830,8 +830,8 @@ async function renderOwnPosts(target, profile) {
           const isVideo = mediaType.startsWith('video') || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(mediaUrl);
           if (isVideo) {
             const video = document.createElement('video');
-            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = false; video.loop = true; video.playsInline = true;
-            video.preload = 'metadata'; video.src = mediaUrl; video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
+            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = false; video.defaultMuted = false; video.autoplay = true; video.loop = true; video.playsInline = true;
+            video.preload = 'auto'; video.src = mediaUrl; video.setAttribute('autoplay',''); video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
             video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
             mediaStage.appendChild(video);
           } else {

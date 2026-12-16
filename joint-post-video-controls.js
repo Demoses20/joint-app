@@ -33,10 +33,10 @@
  ['pointerdown','touchstart','keydown'].forEach(type=>document.addEventListener(type,unlockAudiblePlayback,{capture:true,passive:true}));
  function setup(v){
   if(!(v instanceof HTMLVideoElement)||v.dataset.jointVideoUi==='ready')return;
-  v.dataset.jointVideoUi='ready';v.controls=false;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
+  v.dataset.jointVideoUi='ready';v.controls=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.defaultMuted=false;v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
   // Prefer audible autoplay. Browsers may block sound until the first user gesture;
   // in that case autoplay continues muted, then sound is enabled after normal interaction.
-  v.muted=false;
+  v.muted=false;v.removeAttribute('muted');
   let player=v.closest('.joint-video-player');if(!player){player=document.createElement('div');player.className='joint-video-player';v.parentNode?.insertBefore(player,v);player.appendChild(v)}
   const fitUploadedAspect=()=>{if(v.videoWidth>0&&v.videoHeight>0){const ratio=v.videoWidth+'/'+v.videoHeight;if(player.style.aspectRatio!==ratio)player.style.aspectRatio=ratio;player.dataset.jointVideoRatio=ratio;}};
   v.addEventListener('loadedmetadata',fitUploadedAspect);v.addEventListener('resize',fitUploadedAspect);fitUploadedAspect();
@@ -64,7 +64,7 @@
  }
  function scan(root=document){if(root instanceof HTMLVideoElement)setup(root);root.querySelectorAll?.('video').forEach(setup)}
  function start(){scan();new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
-  if('IntersectionObserver'in window){const io=new IntersectionObserver(entries=>entries.forEach(e=>{const v=e.target;if(e.isIntersecting&&e.intersectionRatio>=.6){document.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause()});if(v.dataset.jointUserMuted!=='1'&&audioUnlocked())v.muted=false;v.play().catch(()=>{if(!v.isConnected)return;v.muted=true;v.play().catch(()=>{})})}else if(v.isConnected){v.pause();const player=v.closest('.joint-video-player');if(player)player.classList.remove('joint-controls-visible')}}),{threshold:[0,.6,1]});const observe=()=>document.querySelectorAll('video').forEach(v=>{if(v.dataset.jointVideoObserved!=='1'){v.dataset.jointVideoObserved='1';io.observe(v)}});observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true})}
+  if('IntersectionObserver'in window){const io=new IntersectionObserver(entries=>entries.forEach(e=>{const v=e.target;if(e.isIntersecting&&e.intersectionRatio>=.6){document.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause()});if(v.dataset.jointUserMuted!=='1'&&audioUnlocked())v.muted=false;v.play().catch(()=>{if(!v.isConnected)return;if(v.dataset.jointUserMuted!=='1'){v.muted=true;const muteButton=v.closest('.joint-video-player')?.querySelector('.joint-video-controls button:last-child');if(muteButton){muteButton.textContent='🔇';muteButton.setAttribute('aria-label','Unmute video')}}v.play().catch(()=>{})})}else if(v.isConnected){v.pause();const player=v.closest('.joint-video-player');if(player)player.classList.remove('joint-controls-visible')}}),{threshold:[0,.6,1]});const observe=()=>document.querySelectorAll('video').forEach(v=>{if(v.dataset.jointVideoObserved!=='1'){v.dataset.jointVideoObserved='1';io.observe(v)}});observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true})}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
