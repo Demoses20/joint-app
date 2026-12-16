@@ -859,7 +859,7 @@ async function renderOwnPosts(target, profile) {
         });
         const hasOwnMedia=mediaStage.children.length>0;
         if(hasOwnMedia){
-          body.hidden=true;
+          body.hidden=false;
           const top=document.createElement('div');top.className='joint-own-media-top';
           const captionToggle=document.createElement('button');captionToggle.type='button';captionToggle.className='joint-own-media-caption-toggle';captionToggle.textContent='<> ';captionToggle.setAttribute('aria-label','Show post caption');
           const caption=document.createElement('div');caption.className='joint-own-media-caption';caption.hidden=true;caption.textContent=post.content||'No caption';
