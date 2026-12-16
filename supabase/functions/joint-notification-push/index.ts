@@ -330,6 +330,11 @@ Deno.serve(async (req) => {
   const hasSticker = !!sticker.media_url || messageBody.includes("JOINT_CHAT_STICKER::");
   let notificationBody = cleanMessageBody(String(notification.body || messageBody || "You have a new notification on JOINT."), hasSticker);
   let notificationTitle = String(notification.title || "JOINT notification");
+  if (/diamond|payment|transaction/.test(String(notification.event_type || notification.notification_type || "").toLowerCase())) {
+    // Diamond transactions for Novus are not course purchases; use the current product name.
+    notificationTitle = notificationTitle.replace(/\\bcourse\\b/ig, "Novus").replace(/\\bclass\\b/ig, "Novus");
+    notificationBody = notificationBody.replace(/\\bcourse\\b/ig, "Novus").replace(/\\bclass\\b/ig, "Novus");
+  }
   if (isCourseScheduleNotification && scheduledCourseCategory) {
     const categoryPhrase = `${scheduledCourseCategory} content`;
     notificationTitle = notificationTitle.replace(/\bcourse\b/ig, categoryPhrase).replace(/\bclass\b/ig, categoryPhrase);
