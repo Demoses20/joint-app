@@ -598,7 +598,7 @@
       if (followers.error) throw followers.error;
       if (following.error) throw following.error;
       stats.querySelector('[data-follow-list="followers"] strong').textContent = compactJointCount(followers.count || 0);
-      const profilePhoto=document.querySelector('#joint-profile-summary .joint-profile-photo');if(profilePhoto){profilePhoto.querySelector('.joint-verified-avatar-tick')?.remove();if(Number(followers.count||0)>=100000){const tick=document.createElement('span');tick.className='joint-verified-avatar-tick';tick.textContent='✓';tick.title='Verified · 100k+ followers';tick.setAttribute('aria-label','Verified account');profilePhoto.append(tick);profilePhoto.classList.add('joint-avatar-verified')}}
+      const profilePhoto=document.querySelector('#joint-profile-summary .joint-profile-photo');if(profilePhoto){profilePhoto.dataset.userId=String(currentUser.id);if(window.JointAvatar)window.JointAvatar.decorate(profilePhoto,currentUser.id,Number(followers.count||0));}
       stats.querySelector('[data-follow-list="following"] strong').textContent = compactJointCount(following.count || 0);
       stats.querySelectorAll('[data-follow-list]').forEach(button => {
         button.disabled = false;
