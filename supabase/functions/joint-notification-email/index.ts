@@ -165,10 +165,10 @@ Deno.serve(async (req) => {
     if (postId) {
       title = title.replace(/\bcourse\b/ig, postCategory || "post").replace(/\bclass\b/ig, postCategory || "post");
       body = body.replace(/\bcourse\b/ig, postCategory || "post").replace(/\bclass\b/ig, postCategory || "post");
-    } else if (/diamond|payment|transaction/.test(eventType.toLowerCase())) {
+    } else if (/diamond|payment|transaction/.test(eventType.toLowerCase()) || /diamond transaction|diamond payment|payment\s+for\s+course|course earnings after joint commission/i.test(`${title} ${body}`)) {
       // Diamond transactions for Novus are not course purchases; use the current product name.
-      title = title.replace(/\\bcourse\\b/ig, "Novus").replace(/\\bclass\\b/ig, "Novus");
-      body = body.replace(/\\bcourse\\b/ig, "Novus").replace(/\\bclass\\b/ig, "Novus");
+      title = title.replace(/\bcourse\b/ig, "Novus").replace(/\bclass\b/ig, "Novus");
+      body = body.replace(/\bcourse\b/ig, "Novus").replace(/\bclass\b/ig, "Novus");
     } else if (isCourseScheduleNotification && courseCategory) {
       const categoryPhrase = `${courseCategory} content`;
       title = title.replace(/\bcourse\b/ig, categoryPhrase).replace(/\bclass\b/ig, categoryPhrase);
