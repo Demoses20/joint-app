@@ -214,15 +214,15 @@
 .home-media-bottom .actions .action:disabled{opacity:1!important}
 .home-media-stage>.joint-video-player .joint-video-controls{
  position:absolute!important;left:0!important;right:0!important;bottom:62px!important;z-index:38!important;
- display:flex!important;justify-content:center!important;gap:10px!important;padding:4px 10px!important;
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;grid-template-rows:auto auto!important;align-items:center!important;gap:7px 9px!important;padding:18px 10px 8px!important;
  background:transparent!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;
  box-shadow:none!important;
 }
 .home-media-stage>.joint-video-player.joint-controls-visible .joint-video-controls{
  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
 }
-.home-media-stage>.joint-video-player .joint-video-controls input[type=range],
-.home-media-stage>.joint-video-player .joint-video-controls .joint-video-time{display:none!important}
+.home-media-stage>.joint-video-player .joint-video-controls input[type=range]{grid-column:1/-1!important;grid-row:1!important;display:block!important;width:100%!important;min-width:0!important;height:20px!important;accent-color:#a982ff!important}
+.home-media-stage>.joint-video-player .joint-video-controls .joint-video-time{grid-column:1!important;grid-row:2!important;display:block!important;font-size:11px!important}
 .home-media-stage>.joint-video-player .joint-video-controls button{
  min-width:38px!important;width:38px!important;height:38px!important;padding:0!important;
  border:0!important;border-radius:50%!important;background:rgba(0,0,0,.32)!important;
@@ -1281,7 +1281,7 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 <script src="auto-linkify.js" defer></script>
 <script src="joint-install-push.js" defer></script>
 
-<script src="joint-post-video-controls.js?v=20261112d" defer></script>
+<script src="joint-post-video-controls.js?v=20261216-seekbar1" defer></script>
 <script src="joint-media-menu-download.js?v=20261028g" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
 <script src="joint-comment-ui.js?v=20261209-compact1"></script>
