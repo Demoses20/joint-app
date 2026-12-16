@@ -101,7 +101,7 @@
     #joint-profile-summary .joint-profile-photo.joint-avatar-verified{overflow:visible!important}
     #joint-profile-summary .joint-profile-photo:focus-visible{outline:3px solid #9b75ed;outline-offset:5px}
     #joint-profile-summary .joint-profile-photo:active{transform:scale(.98)}
-    #joint-profile-summary .joint-profile-photo img{display:block;width:100%;height:100%;object-fit:cover;border:2px solid #fff;border-radius:50%;box-sizing:border-box}
+    #joint-profile-summary .joint-profile-photo img{position:absolute!important;inset:4px!important;display:block!important;width:calc(100% - 8px)!important;height:calc(100% - 8px)!important;min-width:calc(100% - 8px)!important;min-height:calc(100% - 8px)!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center!important;overflow:hidden!important;clip-path:circle(50%)!important;border:2px solid #fff!important;border-radius:50%!important;box-sizing:border-box!important}
     #joint-profile-summary .joint-profile-details{grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
     #joint-profile-summary .joint-profile-details h2{margin:0;color:#211a2b;font-size:1.18rem;line-height:1.2;overflow-wrap:anywhere}
     #joint-profile-summary .joint-profile-details>p{margin:0;line-height:1.4;overflow-wrap:anywhere}
