@@ -1951,54 +1951,49 @@ def patch_android_profile_comment_composer_and_controls(assets: Path) -> None:
     social.write_text(text, encoding="utf-8")
 
 
-ANDROID_HOME_MEMBER_COMMENT_COMPOSER_V30 = "joint-android-home-member-comment-composer-v30"
+ANDROID_HOME_MEMBER_COMMENT_COMPOSER_V29 = "joint-android-home-member-comment-composer-v29"
 
 def patch_android_home_member_comment_composer(assets: Path) -> None:
-    """Android-only: lower Home and Members post comment composers further, without moving cards."""
-    patches = {
-        "index.html": r"""<style id="joint-android-home-member-comment-composer-v30">
-/* Android WebView: move Home post comment composer further down; cards stay in place. */
-.comments.open>.comment-form,
-#feed .comments.open>.comment-form {
-  transform: translateY(22px) !important;
-  margin-bottom: -22px !important;
+    """Android-only: lower Home and Members post comment composers without resizing cards."""
+    styles = {
+        "index.html": """<style id=\"joint-android-home-member-comment-composer-v29\">
+/* Android WebView only: move Home comment input down; keep comment cards unchanged. */
+#feed .comments.open>.comment-form,
+.comments.open>.comment-form {
+  transform: translateY(12px) !important;
+  margin-bottom: -12px !important;
 }
-/* Allow additional scroll space so more comments remain visible above composer. */
-.comments.open>.comment-list,
-#feed .comments.open>.comment-list {
-  max-height: calc(52vh + 22px) !important;
+#feed .comments.open>.comment-list,
+.comments.open>.comment-list {
+  max-height: calc(52vh + 12px) !important;
 }
 </style>""",
-        "member-profile.html": r"""<style id="joint-android-home-member-comment-composer-v30">
-/* Android WebView: move Members profile post composer further down; cards stay in place. */
+        "member-profile.html": """<style id=\"joint-android-home-member-comment-composer-v29\">
+/* Android WebView only: move Members comment input down; keep comment cards unchanged. */
 .mp-comment-panel .mp-comment-form {
-  transform: translateY(22px) !important;
-  margin-bottom: -22px !important;
+  transform: translateY(12px) !important;
+  margin-bottom: -12px !important;
 }
-/* Allow additional scroll space for comments above composer. */
 .mp-comment-panel .mp-comment-list {
-  max-height: calc(66vh + 22px) !important;
+  max-height: calc(66vh + 12px) !important;
 }
 </style>"""
     }
-    for filename, style in patches.items():
-        path = assets / filename
+    for name, style in styles.items():
+        path = assets / name
         if not path.is_file():
-            raise SystemExit(f"Home/member composer V30: required asset {filename} is missing.")
+            raise SystemExit(f"Home/member comment composer V29: required asset {name} is missing.")
         text = path.read_text(encoding="utf-8")
-        marker = f'id="{ANDROID_HOME_MEMBER_COMMENT_COMPOSER_V30}"'
+        marker = f'id=\"{ANDROID_HOME_MEMBER_COMMENT_COMPOSER_V29}\"'
         if marker in text:
-            pattern = re.compile(
-                r'<style[^>]*joint-android-home-member-comment-composer-v30[^>]*>.*?</style>',
-                re.I | re.S
-            )
+            pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-home-member-comment-composer-v29['\"])[^>]*>.*?</style>", re.I | re.S)
             text, count = pattern.subn(style, text, count=1)
             if count != 1:
-                raise SystemExit(f"Home/member composer V30: could not safely update {filename}.")
+                raise SystemExit(f"Home/member comment composer V29: could not safely update {name}.")
         else:
             if "</body>" not in text:
-                raise SystemExit(f"Home/member composer V30: no </body> anchor in {filename}.")
-            text = text.replace("</body>", style + "\\n</body>", 1)
+                raise SystemExit(f"Home/member comment composer V29: {name} has no </body> anchor.")
+            text = text.replace("</body>", style + "\n</body>", 1)
         path.write_text(text, encoding="utf-8")
 
 
