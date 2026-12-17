@@ -299,6 +299,31 @@ body.jconv-media-viewer-open{overflow:hidden}
 #jconv-active-users .jchat-active-person i{position:absolute;right:4px;top:32px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#22b66e}
 #jconv-active-users .jchat-empty{font-size:12px;color:var(--muted,#777);padding:10px 2px}
 </style>
+
+<style id="joint-private-chat-sticker-100px-square-fix">
+/* Private conversation animated stickers only: stable 100px square, no black letterbox. */
+.jconv-bubble .jconv-sticker-message,
+.jconv-bubble video.jconv-sticker-message,
+.jconv-bubble img.jconv-sticker-message {
+  display: block !important;
+  width: 100px !important;
+  height: 100px !important;
+  min-width: 100px !important;
+  min-height: 100px !important;
+  max-width: 100px !important;
+  max-height: 100px !important;
+  aspect-ratio: 1 / 1 !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  background: transparent !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+}
+.jconv-bubble video.jconv-sticker-message {
+  controls: none;
+  outline: none !important;
+}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
