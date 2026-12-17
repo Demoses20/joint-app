@@ -238,7 +238,7 @@
       link.className = 'link-card';
       link.textContent = urls.length > 1 ? 'Open link ' + (index + 1) + ' →' : 'Open link →';
       link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;align-self:start;padding:10px 15px;border-radius:999px;background:#6938d1;color:#fff;font-weight:800;text-decoration:none';
+      link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;align-self:start;padding:10px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);backdrop-filter:blur(10px);color:#fff;font-weight:800;text-decoration:none';
       link.addEventListener('click', () => { void trackProfileBoostEvent(postId, 'click', 'member_profile_link'); });
       box.appendChild(link);
     });
