@@ -1840,84 +1840,51 @@ def patch_android_profile_post_render(assets: Path) -> None:
         profile.write_text(html, encoding="utf-8")
 
 
-ANDROID_PROFILE_VIDEO_CONTENT_V24 = "/* JOINT_ANDROID_PROFILE_VIDEO_CONTENT_V24 */"
+ANDROID_PROFILE_HOME_MEDIA_RENDER_V25 = "/* JOINT_ANDROID_PROFILE_HOME_MEDIA_RENDER_V25 */"
 
-def patch_android_profile_video_content_v24(assets: Path) -> None:
-    'Android-only: normalize personal-post media and prevent profile video blanking while awaiting autoplay.'
+def patch_android_profile_home_media_render(assets: Path) -> None:
+    # Android-only parity fix: use Home's data-field normalization in profile posts.
     social = assets / "social.js"
     if not social.is_file():
-        raise SystemExit("Android profile video V24: social.js is missing.")
+        raise SystemExit("Android profile Home-media V25: social.js is missing.")
     js = social.read_text(encoding="utf-8")
-    if ANDROID_PROFILE_VIDEO_CONTENT_V24 in js:
+    if ANDROID_PROFILE_HOME_MEDIA_RENDER_V25 in js:
         return
-    normalizer = r'''/* JOINT_ANDROID_PROFILE_VIDEO_CONTENT_V24 */
-function jointAndroidNormalizeOwnPostMedia(post){
-  const source=post||{};
-  let raw=source.media_urls??source.media??source.attachments??source.media_items??source.mediaItems??[];
-  if(typeof raw==='string'){
-    const trimmed=raw.trim();
-    if(trimmed){try{raw=JSON.parse(trimmed);}catch(_){raw=[trimmed];}}
-    else raw=[];
-  }
-  if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
-    if(Array.isArray(raw.items))raw=raw.items;
-    else if(Array.isArray(raw.media))raw=raw.media;
-    else raw=[raw];
-  }
-  if(!Array.isArray(raw))raw=[];
-  const direct=[source.video_url,source.videoUrl,source.media_url,source.mediaUrl,source.attachment_url,source.attachmentUrl]
-    .filter(value=>typeof value==='string'&&value.trim()).map(url=>({url:url.trim(),type:'video'}));
-  const normalized=raw.map(item=>{
-    if(typeof item==='string')return {url:item.trim(),type:/\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(item)?'video':'image'};
-    if(!item||typeof item!=='object')return null;
-    const url=item.url||item.src||item.path||item.publicUrl||item.public_url||item.media_url||item.file_url||item.video_url||item.image_url||'';
-    const type=item.type||item.mime_type||item.content_type||item.media_type||item.kind||'';
-    return {...item,url:String(url||'').trim(),type:String(type||'').toLowerCase()};
-  }).filter(item=>item&&item.url);
-  direct.forEach(item=>{if(!normalized.some(existing=>existing.url===item.url))normalized.push(item);});
-  return normalized;
-}
-'''
-    if js.count('async function renderOwnPosts(target, profile)') != 1:
-        raise SystemExit("Android profile video V24: could not uniquely find renderOwnPosts.")
-    js=js.replace('async function renderOwnPosts(target, profile) {',normalizer+'\nasync function renderOwnPosts(target, profile) {',1)
-    old_loop='(Array.isArray(post.media_urls) ? post.media_urls : []).forEach(media => {'
-    if js.count(old_loop)!=1:
-        raise SystemExit(f"Android profile video V24: expected one media loop, found {js.count(old_loop)}.")
-    js=js.replace(old_loop,'jointAndroidNormalizeOwnPostMedia(post).forEach(media => {',1)
-    old_type="String(media.type || media.mime_type || media.content_type || '').toLowerCase()"
-    if old_type not in js:
-        raise SystemExit("Android profile video V24: media type expression not found.")
-    js=js.replace(old_type,"String(media.type || media.mime_type || media.content_type || media.media_type || media.kind || '').toLowerCase()",1)
-    old_hold='jointHoldVideoStageUntilReady(mediaStage,mediaStage.querySelectorAll("video"));'
-    safe_hold=r'''mediaStage.querySelectorAll('video').forEach(video=>{
-            video.controls=true;video.autoplay=false;video.loop=false;video.muted=true;video.defaultMuted=true;
-            video.preload='metadata';video.playsInline=true;
-            video.style.setProperty('display','block','important');video.style.setProperty('width','100%','important');
-            video.style.setProperty('height','auto','important');video.style.setProperty('max-height','none','important');
-            video.style.setProperty('object-fit','contain','important');video.style.setProperty('background','#09070d','important');
-            const mediaRecord=jointAndroidNormalizeOwnPostMedia(post).find(item=>item&&item.url===video.src);
-            const poster=mediaRecord&&(mediaRecord.thumbnail_url||mediaRecord.poster_url||mediaRecord.poster||mediaRecord.thumbnail||mediaRecord.thumb_url);
-            if(poster)video.poster=String(poster);
-            video.addEventListener('error',()=>{video.dataset.jointAndroidVideoError='1';console.warn('JOINT Android personal profile video failed to load:',video.currentSrc||video.src);},{once:true});
-          });'''
-    if js.count(old_hold)!=1:
-        raise SystemExit(f"Android profile video V24: expected one video hold call, found {js.count(old_hold)}.")
-    js=js.replace(old_hold,safe_hold,1)
-    js += r'''
+    pattern = r"        const body = document.createElement.*?        const hasOwnMedia=mediaStage.children.length>0;"
+    replacement = "        const body = document.createElement('p');\n        const ownPostText = [post.title || '', post.description || '',\n          Array.isArray(post.tags) ? post.tags.join(' ') : (post.tags || ''),\n          Array.isArray(post.hashtags) ? post.hashtags.join(' ') : (post.hashtags || ''),\n          post.content || post.body || post.text || post.caption || ''].filter(Boolean).join('\\\\n\\\\n');\n        body.textContent = ownPostText;\n        card.append(body);\n        appendPostLinkButtons(card, ownPostText);\n        const mediaStage=document.createElement('div');mediaStage.className='joint-own-media-stage';\n        const rawMedia = Array.isArray(post.media_urls) ? post.media_urls :\n          Array.isArray(post.media_items) ? post.media_items :\n          Array.isArray(post.mediaItems) ? post.mediaItems :\n          Array.isArray(post.attachments) ? post.attachments : Array.isArray(post.files) ? post.files : [];\n        const getMediaUrl = item => typeof item === 'string' ? item :\n          (item && typeof item === 'object' ? String(item.url || item.src || item.path || item.publicUrl || item.public_url || item.media_url || item.video_url || item.download_url || '') : '');\n        const getMediaType = item => item && typeof item === 'object' ? String(item.type || item.mime_type || item.content_type || item.media_type || item.file_type || '').toLowerCase() : '';\n        const mediaItems = rawMedia.map(item => typeof item === 'string' ? {url:item,type:/\\\\.(mp4|webm|mov|m4v|ogv|mpeg|mpg|avi)(?:[?#]|$)/i.test(item)?'video':'image'} : item).filter(item => item && getMediaUrl(item));\n        const directUrls = [post.media_url,post.mediaUrl,post.image_url,post.video_url,post.videoUrl,post.content_url,post.contentUrl,post.media && post.media.url,post.media && post.media.src,post.media && post.media.video_url,post.media && post.media.video && post.media.video.url].filter(url => typeof url === 'string' && /^https?:\\\\/\\\\//i.test(url));\n        if (!mediaItems.length && directUrls.length) mediaItems.push({url:directUrls[0],type:String(post.media_type||post.mediaType||(post.video_url||post.videoUrl?'video':'')).toLowerCase()||(/\\\\.(mp4|webm|mov|m4v|ogv|mpeg|mpg|avi)(?:[?#]|$)/i.test(directUrls[0])?'video':'image'),thumbnail_url:post.thumbnail_url||post.poster_url||''});\n        mediaItems.forEach(media => {\n          const mediaUrl=getMediaUrl(media); if(!mediaUrl)return;\n          const mediaType=getMediaType(media);\n          const isVideo=mediaType.startsWith('video/')||mediaType==='video'||/\\\\.(mp4|webm|mov|m4v|ogv|mpeg|mpg|avi)(?:$|[?#])/i.test(mediaUrl)||/\\\\/(?:video|videos|stream)(?:\\\\/|[?#])/i.test(mediaUrl);\n          if(isVideo){\n            const video=document.createElement('video');video.className='joint-post-media joint-autoplay-video';\n            video.controls=false;video.muted=false;video.defaultMuted=false;video.autoplay=true;video.loop=true;video.playsInline=true;video.preload='auto';video.src=mediaUrl;\n            const poster=media.thumbnail_url||media.thumbnailUrl||media.poster_url||media.poster||'';if(poster)video.poster=String(poster);\n            video.setAttribute('autoplay','');video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','true');video.setAttribute('aria-label','Video post');\n            video.addEventListener('click',()=>{if(video.paused)video.play().catch(()=>{});},{passive:true});mediaStage.appendChild(video);\n          }else{const image=document.createElement('img');image.className='joint-post-media';image.loading='lazy';image.alt='Image shared in this post';image.src=mediaUrl;mediaStage.appendChild(image);}\n        });\n        const hasOwnMedia=mediaStage.children.length>0;"
+    js, count = re.subn(pattern, replacement, js, count=1, flags=re.S)
+    if count != 1:
+        raise SystemExit(f"Android profile Home-media V25: expected one profile media renderer, found {count}.")
+    js += "\n" + ANDROID_PROFILE_HOME_MEDIA_RENDER_V25 + "\n"
+    social.write_text(js, encoding="utf-8")
+
+
+
+ANDROID_PROFILE_VIDEO_VISIBILITY_V25B = "/* JOINT_ANDROID_PROFILE_VIDEO_VISIBILITY_V25B */"
+
+def patch_android_profile_video_visibility(assets: Path) -> None:
+    # Android-only: override the profile-specific waiting rule that can hide media indefinitely.
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Android profile video visibility V25B: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_VIDEO_VISIBILITY_V25B in js:
+        return
+    js += r'''/* JOINT_ANDROID_PROFILE_VIDEO_VISIBILITY_V25B */
 (()=>{'use strict';
- if(window.__jointAndroidProfileVideoContentV24)return;
- window.__jointAndroidProfileVideoContentV24=true;
- const style=document.createElement('style');style.id='joint-android-profile-video-content-v24';
+ if(window.__jointAndroidProfileVideoVisibilityV25B)return;
+ window.__jointAndroidProfileVideoVisibilityV25B=true;
+ const style=document.createElement('style');
+ style.id='joint-android-profile-video-visibility-v25b';
  style.textContent=`
- #joint-own-posts .joint-own-media-stage{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important;overflow:visible!important;background:transparent!important}
- #joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;object-fit:contain!important;background:#09070d!important}
- #joint-own-posts .joint-own-media-stage video{min-height:180px!important;aspect-ratio:9/16!important}
- #joint-own-posts .joint-user-post{height:auto!important;max-height:none!important;overflow:visible!important}
- `;document.head.appendChild(style);
+ #joint-own-posts .joint-media-waiting>:not(.joint-media-wait-dot){visibility:visible!important;opacity:1!important}
+ #joint-own-posts .joint-own-media-stage.joint-media-waiting .joint-post-media{visibility:visible!important;opacity:1!important;display:block!important}
+ #joint-own-posts .joint-own-media-stage .joint-post-media{visibility:visible!important;opacity:1!important;display:block!important}
+ `;
+ document.head.appendChild(style);
 })();
 '''
-    social.write_text(js,encoding='utf-8')
+    social.write_text(js, encoding="utf-8")
 
 
 def main():
@@ -1933,7 +1900,8 @@ def main():
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
-    patch_android_profile_video_content_v24(assets)
+    patch_android_profile_home_media_render(assets)
+    patch_android_profile_video_visibility(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -1943,7 +1911,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, repaired social.js injection, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile Home-feed media normalization and profile-video visibility, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
