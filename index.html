@@ -668,15 +668,35 @@ function removePostBoostBadge(postId){
 function syncPostBoostBadge(post){
  if(!post)return;
  const key=String(post.id),end=Number(post.boostEndsAt||0);
+ // Keep the advertisement badge and its CTA in lockstep with the live boost.
  if(!post.activeBoost||!post.hasVideoMedia||(end&&end<=Date.now())){removePostBoostBadge(key);return}
  const card=document.querySelector('.post[data-post-id="'+CSS.escape(key)+'"]');
- const top=card?.querySelector('.home-media-top');
- if(top&&!top.querySelector('.joint-video-ad-badge')){const badge=el('span','AD','joint-video-ad-badge');badge.title='Boosted post advertisement';badge.setAttribute('aria-label','Advertisement · boosted post');top.append(badge)}
- const actions=card?.querySelector('.home-media-bottom');
+ if(!card)return;
+ const top=card.querySelector('.home-media-top');
+ if(top&&!top.querySelector('.joint-video-ad-badge')){
+  const badge=el('span','AD','joint-video-ad-badge');
+  badge.title='Boosted post advertisement';
+  badge.setAttribute('aria-label','Advertisement · boosted post');
+  top.append(badge);
+ }
+ const actions=card.querySelector('.home-media-bottom');
  if(actions&&!actions.querySelector('.joint-boost-open-link')){
-  const urls=[...String(post.text||post.caption||'').matchAll(/(?:https?:\/\/|www\.)[^\s<>()]+/ig)].map(m=>m[0].replace(/[.,!?;:]+$/,''));
-  const raw=urls[0];let href='';try{href=new URL(raw&&raw.startsWith('www.')?'https://'+raw:raw).href}catch(_){}
-  if(href){const link=el('a','Open link →','joint-boost-open-link');link.href=href;link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='display:flex;align-items:center;justify-content:center;width:calc(100% - 20px);box-sizing:border-box;margin:0 10px 8px;padding:9px 14px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:transparent;color:#fff;font-weight:800;text-decoration:none';actions.insertBefore(link,actions.firstChild);link.addEventListener('click',()=>trackPostBoostEvent(post.id,'click','home'))}
+  // Use the post's advertised destination first, then any URL in its caption/body.
+  const candidates=[post.adUrl,post.targetUrl,post.linkUrl,post.websiteUrl,post.callToActionUrl,post.text,post.caption,post.description,post.mediaUrl].filter(Boolean);
+  let href='';
+  for(const candidate of candidates){
+   const urls=[...String(candidate).matchAll(/(?:https?:\\/\\/|www\\.)[^\\s<>()]+/ig)].map(m=>m[0].replace(/[.,!?;:]+$/,''));
+   const raw=urls[0]||( /^https?:\\/\\//i.test(String(candidate).trim())?String(candidate).trim():'');
+   try{if(raw){href=new URL(raw.startsWith('www.')?'https://'+raw:raw).href;break}}catch(_){}
+  }
+  if(href){
+   const link=el('a','Open link →','joint-boost-open-link');
+   link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+   link.setAttribute('aria-label','Open boosted advertisement link');
+   link.style.cssText='display:flex!important;visibility:visible!important;opacity:1!important;position:relative;z-index:50;align-items:center;justify-content:center;width:calc(100% - 20px);box-sizing:border-box;margin:0 10px 8px;padding:9px 14px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:transparent;color:#fff;font-weight:800;text-decoration:none;pointer-events:auto';
+   actions.insertBefore(link,actions.firstChild);
+   link.addEventListener('click',()=>trackPostBoostEvent(post.id,'click','home'));
+  }
  }
  const old=postBoostExpiryTimers.get(key);if(old)clearTimeout(old);postBoostExpiryTimers.delete(key);
  if(end){const delay=end-Date.now();if(delay<=0){removePostBoostBadge(key);return}postBoostExpiryTimers.set(key,setTimeout(()=>syncPostBoostBadge(post),Math.min(delay,2147483000)))}
