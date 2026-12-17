@@ -713,9 +713,26 @@ async function renderPosts(posts) {
    media.decoding='async';
  }
  media.style.cssText='display:block!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;box-sizing:border-box!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:8px!important;padding:0!important;margin:2px 0!important;flex:0 0 100px!important;background:transparent!important;cursor:zoom-in;touch-action:manipulation';
+ if(stickerIsVideo){
+   // Mobile browsers can miss autoplay when the source is assigned before the
+   // media node is attached. Register readiness handlers first, then load and
+   // retry muted inline playback after insertion and whenever data is ready.
+   const tryPlayCommentSticker=()=>{
+     if(!media.isConnected)return;
+     media.muted=true;media.defaultMuted=true;media.playsInline=true;media.loop=true;
+     if(media.readyState>=2||!media.paused)media.play().catch(()=>{});
+     else media.play().catch(()=>{});
+   };
+   media.addEventListener('loadedmetadata',tryPlayCommentSticker);
+   media.addEventListener('loadeddata',tryPlayCommentSticker);
+   media.addEventListener('canplay',tryPlayCommentSticker);
+   media.addEventListener('playing',()=>{media.dataset.jointStickerPlaying='1'});
+   media.addEventListener('pause',()=>{if(media.isConnected&&!media.ended)tryPlayCommentSticker()});
+   media.addEventListener('error',()=>{media.dataset.jointStickerPlaybackError='1'});
+ }
  media.src=stickerUrl;
  giftWrap.appendChild(media);
- if(stickerIsVideo){media.addEventListener('loadedmetadata',()=>media.play().catch(()=>{}),{once:true});media.addEventListener('canplay',()=>{if(media.paused)media.play().catch(()=>{})});}
+ if(stickerIsVideo){media.load();try{media.play().catch(()=>{})}catch(e){}}
 }text=giftWrap}else{text=document.createElement('p');text.textContent=rawComment;text.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0'} item.append(head, text); const reactionWrap=document.createElement('div');reactionWrap.className='joint-comment-reaction-row';reactionWrap.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0';
               const addReact=document.createElement('button');addReact.type='button';addReact.textContent='+';addReact.setAttribute('aria-label','React to comment');addReact.style.cssText='border:0;background:#f0e8ff;color:#5424b5;border-radius:50%;width:38px;height:38px;font-weight:900;font-size:1.25rem;cursor:pointer';
               const picker=document.createElement('div');picker.className='joint-comment-reaction-picker';picker.hidden=true;picker.style.cssText='display:none;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;width:max-content;max-width:calc(100vw - 20px);padding:4px 6px;margin:2px 0;background:#fff;border:1px solid #e4d8f5;border-radius:999px;box-shadow:0 3px 12px rgba(48,28,82,.12)';
