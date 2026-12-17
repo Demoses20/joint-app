@@ -1858,6 +1858,58 @@ def patch_android_profile_media_normalize(assets: Path) -> None:
     social.write_text(text, encoding="utf-8")
 
 
+
+ANDROID_PROFILE_VIDEO_STAGE_FIX_V27 = "/* JOINT_ANDROID_PROFILE_VIDEO_STAGE_FIX_V27 */"
+
+def patch_android_profile_video_stage_fix(assets: Path) -> None:
+    """Android-only: restore intrinsic height for the profile video player."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Android profile video stage V27: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_VIDEO_STAGE_FIX_V27 in text:
+        return
+    addition = r'''
+(()=>{'use strict';
+ if(window.__jointAndroidProfileVideoStageFixV27)return;
+ window.__jointAndroidProfileVideoStageFixV27=true;
+ const style=document.createElement('style');
+ style.id='joint-android-profile-video-stage-fix-v27';
+ style.textContent=`
+ /* The shared video-controls patch positions its player absolutely. Give the
+    profile stage a real 9:16 box so it cannot collapse to zero height. */
+ #joint-own-posts .joint-own-media-stage{
+   position:relative!important;display:block!important;
+   width:100vw!important;max-width:100vw!important;min-width:100vw!important;
+   height:auto!important;min-height:0!important;aspect-ratio:9/16!important;
+   margin:10px 0 0 calc(50% - 50vw)!important;padding:0!important;
+   overflow:hidden!important;box-sizing:border-box!important;
+   background:transparent!important;border:0!important;border-radius:0!important;
+ }
+ #joint-own-posts .joint-own-media-stage>.joint-video-player{
+   position:absolute!important;inset:0!important;
+   display:block!important;width:100%!important;max-width:100%!important;
+   height:100%!important;min-height:0!important;aspect-ratio:auto!important;
+   margin:0!important;padding:0!important;overflow:hidden!important;
+   border:0!important;border-radius:0!important;background:transparent!important;
+ }
+ #joint-own-posts .joint-own-media-stage>.joint-video-player>video{
+   display:block!important;width:100%!important;height:100%!important;
+   max-width:100%!important;max-height:100%!important;min-height:0!important;
+   aspect-ratio:auto!important;object-fit:contain!important;object-position:center!important;
+   margin:0!important;padding:0!important;background:#09070d!important;
+ }
+ #joint-own-posts .joint-own-media-stage>.joint-video-player>.joint-video-controls{
+   position:absolute!important;left:0!important;right:0!important;bottom:0!important;
+   z-index:8!important;width:100%!important;box-sizing:border-box!important;
+ }
+ `;
+ document.head.appendChild(style);
+})();
+'''
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -1872,6 +1924,7 @@ def main():
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
     patch_android_profile_media_normalize(assets)
+    patch_android_profile_video_stage_fix(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -1881,7 +1934,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
