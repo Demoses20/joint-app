@@ -131,7 +131,7 @@
     #joint-own-posts .joint-own-media-top .joint-post-head small{display:none}
     #joint-own-posts .joint-own-media-top .joint-post-menu-wrap{margin-left:auto;flex:0 0 auto}
     #joint-own-posts .joint-own-media-top .joint-post-menu{width:38px;height:38px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(12px);color:#fff;font-size:24px}
-    #joint-own-posts .joint-own-media-caption-toggle{flex:0 0 auto;width:36px;height:36px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(12px);color:#fff;font-weight:900}
+    #joint-own-posts .joint-own-media-caption-toggle{flex:0 0 auto;width:36px;height:36px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);color:#fff;font-weight:900;border:0;box-shadow:none}
     #joint-own-posts .joint-own-media-caption{position:absolute;z-index:6;top:58px;left:10px;right:10px;max-height:34%;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(15,12,20,.48);backdrop-filter:blur(14px);color:#fff;white-space:pre-wrap;line-height:1.45;font-size:.93rem}
     #joint-own-posts .joint-own-media-bottom{position:absolute;z-index:5;left:0;right:0;bottom:0;padding:28px 6px 8px;background:linear-gradient(0deg,rgba(0,0,0,.58),rgba(0,0,0,0));}
     #joint-own-posts .joint-own-media-bottom .joint-profile-interactions{margin:0!important;padding:0!important;border:0!important}
@@ -685,7 +685,7 @@
       link.className = 'link-card';
       link.textContent = urls.length > 1 ? 'Open link ' + (index + 1) + ' →' : 'Open link →';
       link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;align-self:start;padding:10px 15px;border-radius:999px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.45);font-weight:800;text-decoration:none';
+      link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;align-self:start;padding:10px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);backdrop-filter:blur(10px);color:#fff;font-weight:800;text-decoration:none';
       box.appendChild(link);
     });
     container.appendChild(box);
@@ -750,25 +750,6 @@ function jointHoldVideoStageUntilReady(stage, videos) {
       failed.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:#fff;background:#09070d;';
       stage.appendChild(failed);
     }
-  });
-}
-
-function jointEditPostDialog(initialText) {
-  return new Promise(resolve => {
-    const overlay=document.createElement('div');overlay.className='joint-edit-post-overlay';
-    overlay.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(18,12,30,.62);box-sizing:border-box';
-    const panel=document.createElement('section');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Edit post');
-    panel.style.cssText='width:min(560px,100%);max-height:85vh;overflow:auto;box-sizing:border-box;background:#fff;color:#211b2c;border:1px solid #e7dcf8;border-radius:20px;padding:20px;box-shadow:0 18px 55px rgba(0,0,0,.28)';
-    const title=document.createElement('h2');title.textContent='Edit post';title.style.cssText='margin:0 0 12px;color:#5424b5;font-size:20px';
-    const hint=document.createElement('p');hint.textContent='Edit your shared post text';hint.style.cssText='margin:0 0 10px;color:#716a7d';
-    const input=document.createElement('textarea');input.value=initialText;input.rows=6;input.setAttribute('aria-label','Post caption');input.style.cssText='display:block;width:100%;min-height:130px;box-sizing:border-box;border:1px solid #d9c9f1;border-radius:12px;padding:12px;font:inherit;resize:vertical;background:#fff;color:#211b2c';
-    const actions=document.createElement('div');actions.style.cssText='display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap';
-    const makeButton=(label,primary)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='border:1px solid '+(primary?'#6938d1':'#ddd5e9')+';border-radius:999px;padding:10px 20px;background:'+(primary?'#6938d1':'#fff')+';color:'+(primary?'#fff':'#5424b5')+';font-weight:800;cursor:pointer';return b};
-    const cancel=makeButton('Cancel',false),save=makeButton('Save changes',true);
-    const finish=value=>{overlay.remove();document.removeEventListener('keydown',onKey);resolve(value)};
-    const onKey=e=>{if(e.key==='Escape')finish(null);if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();finish(input.value)}};
-    cancel.onclick=()=>finish(null);save.onclick=()=>finish(input.value);overlay.addEventListener('click',e=>{if(e.target===overlay)finish(null)});
-    actions.append(cancel,save);panel.append(title,hint,input,actions);overlay.appendChild(panel);document.body.appendChild(overlay);document.addEventListener('keydown',onKey);input.focus();
   });
 }
 
@@ -854,17 +835,10 @@ async function renderOwnPosts(target, profile) {
         const date = document.createElement('small');
         date.textContent = post.created_at ? new Date(post.created_at).toLocaleString() : '';
         date.style.cssText = 'color:#777486'; identity.append(author, date); head.append(avatarLink, identity);
-        const captionToggle=document.createElement('button');
-        captionToggle.type='button'; captionToggle.className='joint-post-caption-toggle';
-        captionToggle.textContent='<> '; captionToggle.setAttribute('aria-label','Show post caption and links');
-        captionToggle.style.cssText='display:inline-flex;align-items:center;border:0;background:transparent;color:#5424b5;padding:5px 8px;font-weight:800;cursor:pointer';
-        const captionPanel=document.createElement('div');captionPanel.className='joint-post-caption-panel';captionPanel.hidden=true;
-        captionPanel.style.cssText='padding:10px 12px;margin:6px 0;border-radius:12px;background:rgba(30,20,45,.12);color:inherit;overflow-wrap:anywhere';
         const body = document.createElement('p');
-        body.textContent = post.content || ''; body.style.margin='0 0 8px';
-        captionPanel.append(body); appendPostLinkButtons(captionPanel, post.content || '');
-        captionToggle.onclick=()=>{captionPanel.hidden=!captionPanel.hidden;captionToggle.setAttribute('aria-expanded',String(!captionPanel.hidden));};
-        card.append(captionToggle,captionPanel);
+        body.textContent = post.content || '';
+        card.append(body);
+        appendPostLinkButtons(card, post.content || '');
         const mediaStage=document.createElement('div');mediaStage.className='joint-own-media-stage';
         (Array.isArray(post.media_urls) ? post.media_urls : []).forEach(media => {
           if (!media || !media.url) return;
@@ -887,7 +861,11 @@ async function renderOwnPosts(target, profile) {
         if(hasOwnMedia){
           body.hidden=false;
           const top=document.createElement('div');top.className='joint-own-media-top';
-          top.append(head,captionToggle);mediaStage.append(top);card.appendChild(mediaStage);jointHoldVideoStageUntilReady(mediaStage,mediaStage.querySelectorAll("video"));
+          const captionToggle=document.createElement('button');captionToggle.type='button';captionToggle.className='joint-own-media-caption-toggle';captionToggle.textContent='<> ';captionToggle.setAttribute('aria-label','Show post caption');captionToggle.setAttribute('aria-expanded','false');
+          const caption=document.createElement('div');caption.className='joint-own-media-caption';caption.hidden=true;caption.textContent=post.content||'No caption';
+          const postLinks=card.querySelector('.post-link-buttons');if(postLinks){caption.appendChild(postLinks);if(postLinks.parentNode===card)postLinks.remove();}
+          captionToggle.onclick=()=>{caption.hidden=!caption.hidden;captionToggle.setAttribute('aria-expanded',String(!caption.hidden));};
+          top.append(head,captionToggle);mediaStage.append(top,caption);card.appendChild(mediaStage);jointHoldVideoStageUntilReady(mediaStage,mediaStage.querySelectorAll("video"));
         } else {card.insertBefore(head,body);}
         const viewCount = Number(metrics.views[post.id] || 0);
 
@@ -1288,7 +1266,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       target.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', async () => {
         const selectedPost = (items || []).find(item => String(item.id) === String(button.dataset.edit));
         if (!selectedPost) { window.jointAlert('Could not find this post. Refresh and try again.'); return; }
-        const text = await jointEditPostDialog(selectedPost.content || '');
+        const text = prompt('Edit your shared post text:', selectedPost.content || '');
         if (text === null) return;
         if (!text.trim()) { window.jointAlert('Post text cannot be empty.'); return; }
         button.disabled = true;
