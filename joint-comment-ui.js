@@ -102,6 +102,34 @@
   font-size:21px!important;
 }
 .joint-comment-tools-panel button{font-size:13px!important;}
+
+/* Animated comment stickers: fill their square preview with cover cropping,
+   and keep the media/wrapper transparent so letterboxed black sides never show. */
+.comment img.comment-sticker,.comment video.comment-sticker,
+.comment img.joint-comment-sticker-media,.comment video.joint-comment-sticker-media,
+.mp-comment img.comment-sticker,.mp-comment video.comment-sticker,
+.mp-comment img.joint-comment-sticker-media,.mp-comment video.joint-comment-sticker-media,
+.mp-comment-reply img.comment-sticker,.mp-comment-reply video.comment-sticker,
+.mp-comment-reply img.joint-comment-sticker-media,.mp-comment-reply video.joint-comment-sticker-media,
+[data-jointCommentId] img.comment-sticker,[data-jointCommentId] video.comment-sticker,
+[data-jointCommentId] img.joint-comment-sticker-media,[data-jointCommentId] video.joint-comment-sticker-media{
+  display:block!important;width:56px!important;height:56px!important;
+  min-width:56px!important;min-height:56px!important;
+  max-width:56px!important;max-height:56px!important;
+  aspect-ratio:1/1!important;box-sizing:border-box!important;
+  object-fit:cover!important;object-position:center center!important;
+  background:transparent!important;border:0!important;border-radius:7px!important;
+  padding:0!important;margin:2px 0!important;flex:0 0 56px!important;
+}
+.comment .joint-gift-comment-card video,.comment .joint-gift-comment-card img,
+.mp-comment .joint-gift-comment-card video,.mp-comment .joint-gift-comment-card img,
+[data-jointCommentId] .joint-gift-comment-card video,[data-jointCommentId] .joint-gift-comment-card img{
+  background:transparent!important;object-fit:cover!important;object-position:center!important;
+}
+.comment .joint-gift-comment-card,.mp-comment .joint-gift-comment-card,
+[data-jointCommentId] .joint-gift-comment-card{
+  background:transparent!important;
+}
 `;
   document.head.appendChild(style);
 })();
