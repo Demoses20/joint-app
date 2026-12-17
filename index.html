@@ -685,8 +685,8 @@ function syncPostBoostBadge(post){
   const candidates=[post.adUrl,post.targetUrl,post.linkUrl,post.websiteUrl,post.callToActionUrl,post.text,post.caption,post.description,post.mediaUrl].filter(Boolean);
   let href='';
   for(const candidate of candidates){
-   const urls=[...String(candidate).matchAll(/(?:https?:\\/\\/|www\\.)[^\\s<>()]+/ig)].map(m=>m[0].replace(/[.,!?;:]+$/,''));
-   const raw=urls[0]||( /^https?:\\/\\//i.test(String(candidate).trim())?String(candidate).trim():'');
+   const urls=[...String(candidate).matchAll(/(?:https?:\/\/|www\.)[^\s<>()]+/ig)].map(m=>m[0].replace(/[.,!?;:]+$/,''));
+   const raw=urls[0]||( /^https?:\/\//i.test(String(candidate).trim())?String(candidate).trim():'');
    try{if(raw){href=new URL(raw.startsWith('www.')?'https://'+raw:raw).href;break}}catch(_){}
   }
   if(href){
