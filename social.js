@@ -1265,10 +1265,47 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           button.disabled = false;
         }
       }));
+
+  // JOINT compact post editor (replaces the browser-native prompt dialog).
+  // Returns edited text, or null when cancelled/closed.
+  function showJointPostEditDialog(initialText) {
+    return new Promise(resolve => {
+      document.querySelector('.joint-post-edit-overlay')?.remove();
+      const overlay = document.createElement('div');
+      overlay.className = 'joint-post-edit-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;background:rgba(20,14,31,.58);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);';
+      const dialog = document.createElement('section');
+      dialog.setAttribute('role','dialog'); dialog.setAttribute('aria-modal','true'); dialog.setAttribute('aria-labelledby','joint-post-edit-title');
+      dialog.style.cssText = 'width:min(100%,440px);max-height:calc(100dvh - 36px);overflow:auto;box-sizing:border-box;padding:20px;border:1px solid #e6dcf4;border-radius:20px;background:linear-gradient(145deg,#fff 0%,#fcfaff 100%);color:#241b30;box-shadow:0 22px 70px rgba(12,5,25,.32);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;';
+      const headingRow=document.createElement('div'); headingRow.style.cssText='display:flex;align-items:center;gap:12px;margin:0 0 7px;';
+      const mark=document.createElement('span'); mark.textContent='J'; mark.style.cssText='display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#5422b8,#8b5be5);color:#fff;font-weight:850;font-size:18px;';
+      const heading=document.createElement('h2'); heading.id='joint-post-edit-title'; heading.textContent='Edit post'; heading.style.cssText='margin:0;font-size:19px;line-height:1.25;font-weight:850;color:#241b30;';
+      headingRow.append(mark,heading);
+      const subtitle=document.createElement('p'); subtitle.textContent='Update the text shared with your community.'; subtitle.style.cssText='margin:0 0 14px;color:#777184;font-size:13px;line-height:1.45;';
+      const label=document.createElement('label'); label.textContent='Post text'; label.style.cssText='display:block;margin:0 0 7px;font-size:13px;font-weight:750;color:#443653;';
+      const textarea=document.createElement('textarea'); textarea.value=String(initialText||''); textarea.maxLength=3000; textarea.rows=5; textarea.setAttribute('aria-label','Post text');
+      textarea.style.cssText='display:block;width:100%;min-height:120px;max-height:42vh;resize:vertical;box-sizing:border-box;padding:12px 13px;border:1px solid #dcd1eb;border-radius:13px;background:#fff;color:#241b30;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;outline:none;';
+      textarea.addEventListener('focus',()=>{textarea.style.borderColor='#8b5be5';textarea.style.boxShadow='0 0 0 3px rgba(113,56,211,.13)';});
+      textarea.addEventListener('blur',()=>{textarea.style.borderColor='#dcd1eb';textarea.style.boxShadow='none';});
+      const count=document.createElement('div'); count.style.cssText='margin:6px 2px 0;text-align:right;color:#8a8295;font-size:11px;';
+      const updateCount=()=>{count.textContent=`${textarea.value.length}/3000`;}; textarea.addEventListener('input',updateCount); updateCount();
+      const actions=document.createElement('div'); actions.style.cssText='display:flex;justify-content:flex-end;gap:9px;margin-top:17px;';
+      const makeButton=(text,primary)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText=`min-width:88px;padding:10px 16px;border:1px solid ${primary?'#7138d3':'#e2d9ed'};border-radius:12px;background:${primary?'linear-gradient(135deg,#7138d3,#5422b8)':'#fff'};color:${primary?'#fff':'#5f536d'};font:750 14px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;`;return b;};
+      const cancel=makeButton('Cancel',false), save=makeButton('Save changes',true); save.style.minWidth='112px'; actions.append(cancel,save);
+      label.appendChild(textarea); dialog.append(headingRow,subtitle,label,count,actions); overlay.appendChild(dialog); document.body.appendChild(overlay);
+      const previousOverflow=document.body.style.overflow; document.body.style.overflow='hidden'; let finished=false;
+      const finish=value=>{if(finished)return;finished=true;document.removeEventListener('keydown',onKeydown);overlay.remove();document.body.style.overflow=previousOverflow;resolve(value);};
+      const onKeydown=event=>{if(event.key==='Escape'){event.preventDefault();finish(null);}if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();finish(textarea.value);}};
+      cancel.addEventListener('click',()=>finish(null)); save.addEventListener('click',()=>finish(textarea.value));
+      overlay.addEventListener('click',event=>{if(event.target===overlay)finish(null);}); document.addEventListener('keydown',onKeydown);
+      requestAnimationFrame(()=>{textarea.focus();textarea.setSelectionRange(textarea.value.length,textarea.value.length);});
+    });
+  }
+
       target.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', async () => {
         const selectedPost = (items || []).find(item => String(item.id) === String(button.dataset.edit));
         if (!selectedPost) { window.jointAlert('Could not find this post. Refresh and try again.'); return; }
-        const text = prompt('Edit your shared post text:', selectedPost.content || '');
+        const text = await showJointPostEditDialog(selectedPost.content || '');
         if (text === null) return;
         if (!text.trim()) { window.jointAlert('Post text cannot be empty.'); return; }
         button.disabled = true;
