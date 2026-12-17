@@ -1950,6 +1950,53 @@ def patch_android_profile_comment_composer_and_controls(assets: Path) -> None:
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
+
+ANDROID_HOME_MEMBER_COMMENT_COMPOSER_V29 = "joint-android-home-member-comment-composer-v29"
+
+def patch_android_home_member_comment_composer(assets: Path) -> None:
+    """Android-only: lower Home and Members post comment composers without resizing cards."""
+    styles = {
+        "index.html": """<style id=\"joint-android-home-member-comment-composer-v29\">
+/* Android WebView only: move Home comment input down; keep comment cards unchanged. */
+#feed .comments.open>.comment-form,
+.comments.open>.comment-form {
+  transform: translateY(12px) !important;
+  margin-bottom: -12px !important;
+}
+#feed .comments.open>.comment-list,
+.comments.open>.comment-list {
+  max-height: calc(52vh + 12px) !important;
+}
+</style>""",
+        "member-profile.html": """<style id=\"joint-android-home-member-comment-composer-v29\">
+/* Android WebView only: move Members comment input down; keep comment cards unchanged. */
+.mp-comment-panel .mp-comment-form {
+  transform: translateY(12px) !important;
+  margin-bottom: -12px !important;
+}
+.mp-comment-panel .mp-comment-list {
+  max-height: calc(66vh + 12px) !important;
+}
+</style>"""
+    }
+    for name, style in styles.items():
+        path = assets / name
+        if not path.is_file():
+            raise SystemExit(f"Home/member comment composer V29: required asset {name} is missing.")
+        text = path.read_text(encoding="utf-8")
+        marker = f'id=\"{ANDROID_HOME_MEMBER_COMMENT_COMPOSER_V29}\"'
+        if marker in text:
+            pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-home-member-comment-composer-v29['\"])[^>]*>.*?</style>", re.I | re.S)
+            text, count = pattern.subn(style, text, count=1)
+            if count != 1:
+                raise SystemExit(f"Home/member comment composer V29: could not safely update {name}.")
+        else:
+            if "</body>" not in text:
+                raise SystemExit(f"Home/member comment composer V29: {name} has no </body> anchor.")
+            text = text.replace("</body>", style + "\n</body>", 1)
+        path.write_text(text, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -1966,6 +2013,7 @@ def main():
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
+    patch_android_home_member_comment_composer(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
