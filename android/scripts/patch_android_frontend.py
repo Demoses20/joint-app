@@ -1839,63 +1839,85 @@ def patch_android_profile_post_render(assets: Path) -> None:
         html = html.replace("</head>", css + "</head>", 1)
         profile.write_text(html, encoding="utf-8")
 
- 
-ANDROID_PROFILE_MEDIA_V23 = "/* JOINT_ANDROID_PROFILE_MEDIA_NORMALIZE_V23 */"
 
-def patch_android_profile_media_normalize(assets: Path) -> None:
-    """Android-only: normalize personal-profile post media whether stored as URL strings or objects."""
-    path = assets / "social.js"
-    if not path.is_file():
-        raise SystemExit("Android profile media V23: social.js is missing.")
-    text = path.read_text(encoding="utf-8")
-    if ANDROID_PROFILE_MEDIA_V23 in text:
+ANDROID_PROFILE_VIDEO_CONTENT_V24 = "/* JOINT_ANDROID_PROFILE_VIDEO_CONTENT_V24 */"
+
+def patch_android_profile_video_content_v24(assets: Path) -> None:
+    'Android-only: normalize personal-post media and prevent profile video blanking while awaiting autoplay.'
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Android profile video V24: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_VIDEO_CONTENT_V24 in js:
         return
-    old = """        (Array.isArray(post.media_urls) ? post.media_urls : []).forEach(media => {
-          if (!media || !media.url) return;
-          const mediaUrl = String(media.url || '');
-          const mediaType = String(media.type || media.mime_type || media.content_type || '').toLowerCase();
-          const isVideo = mediaType.startsWith('video') || /\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(mediaUrl);
-          if (isVideo) {
-            const video = document.createElement('video');
-            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = false; video.defaultMuted = false; video.autoplay = true; video.loop = true; video.playsInline = true;
-            video.preload = 'auto'; video.src = mediaUrl; video.setAttribute('autoplay',''); video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
-            video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
-            mediaStage.appendChild(video);
-          } else {
-            const image = document.createElement('img');
-            image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
-            image.src = media.url; mediaStage.appendChild(image);
-          }
-        });"""
-    new = r"""        const ownMediaItems = Array.isArray(post.media_urls) ? post.media_urls :
-          (typeof post.media_urls === 'string' ? (()=>{try{const parsed=JSON.parse(post.media_urls);return Array.isArray(parsed)?parsed:[parsed];}catch(_){return post.media_urls.trim()?[post.media_urls.trim()]:[];}})() : []);
-        ownMediaItems.forEach(media => {
-          const mediaObject = typeof media === 'string' ? {url:media} : (media && typeof media === 'object' ? media : {});
-          const mediaUrl = String(mediaObject.url || mediaObject.src || mediaObject.media_url || mediaObject.file_url || mediaObject.path || mediaObject.storage_path || '').trim();
-          if (!mediaUrl) return;
-          const mediaType = String(mediaObject.type || mediaObject.mime_type || mediaObject.content_type || mediaObject.media_type || '').toLowerCase();
-          const isVideo = mediaType.startsWith('video') || /\\.(mp4|webm|mov|m4v|ogv|m3u8)(?:$|[?#])/i.test(mediaUrl);
-          if (isVideo) {
-            const video = document.createElement('video');
-            video.className = 'joint-post-media joint-autoplay-video';
-            video.controls = true; video.muted = true; video.defaultMuted = true; video.autoplay = false; video.loop = false; video.playsInline = true;
-            video.preload = 'metadata'; video.src = mediaUrl;
-            const posterUrl = String(mediaObject.thumbnail_url || mediaObject.thumbnail || mediaObject.poster_url || mediaObject.poster || '').trim();
-            if (posterUrl) video.poster = posterUrl;
-            video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
-            video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
-            mediaStage.appendChild(video);
-          } else {
-            const image = document.createElement('img');
-            image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
-            image.src = mediaUrl; mediaStage.appendChild(image);
-          }
-        });"""
-    if text.count(old) != 1:
-        raise SystemExit(f"Android profile media V23: expected one exact profile media renderer, found {text.count(old)}.")
-    text = text.replace(old, new, 1)
-    text += "" + "\\n" + ANDROID_PROFILE_MEDIA_V23 + "\\n"
-    path.write_text(text, encoding="utf-8")
+    normalizer = r'''/* JOINT_ANDROID_PROFILE_VIDEO_CONTENT_V24 */
+function jointAndroidNormalizeOwnPostMedia(post){
+  const source=post||{};
+  let raw=source.media_urls??source.media??source.attachments??source.media_items??source.mediaItems??[];
+  if(typeof raw==='string'){
+    const trimmed=raw.trim();
+    if(trimmed){try{raw=JSON.parse(trimmed);}catch(_){raw=[trimmed];}}
+    else raw=[];
+  }
+  if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
+    if(Array.isArray(raw.items))raw=raw.items;
+    else if(Array.isArray(raw.media))raw=raw.media;
+    else raw=[raw];
+  }
+  if(!Array.isArray(raw))raw=[];
+  const direct=[source.video_url,source.videoUrl,source.media_url,source.mediaUrl,source.attachment_url,source.attachmentUrl]
+    .filter(value=>typeof value==='string'&&value.trim()).map(url=>({url:url.trim(),type:'video'}));
+  const normalized=raw.map(item=>{
+    if(typeof item==='string')return {url:item.trim(),type:/\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(item)?'video':'image'};
+    if(!item||typeof item!=='object')return null;
+    const url=item.url||item.src||item.path||item.publicUrl||item.public_url||item.media_url||item.file_url||item.video_url||item.image_url||'';
+    const type=item.type||item.mime_type||item.content_type||item.media_type||item.kind||'';
+    return {...item,url:String(url||'').trim(),type:String(type||'').toLowerCase()};
+  }).filter(item=>item&&item.url);
+  direct.forEach(item=>{if(!normalized.some(existing=>existing.url===item.url))normalized.push(item);});
+  return normalized;
+}
+'''
+    if js.count('async function renderOwnPosts(target, profile)') != 1:
+        raise SystemExit("Android profile video V24: could not uniquely find renderOwnPosts.")
+    js=js.replace('async function renderOwnPosts(target, profile) {',normalizer+'\nasync function renderOwnPosts(target, profile) {',1)
+    old_loop='(Array.isArray(post.media_urls) ? post.media_urls : []).forEach(media => {'
+    if js.count(old_loop)!=1:
+        raise SystemExit(f"Android profile video V24: expected one media loop, found {js.count(old_loop)}.")
+    js=js.replace(old_loop,'jointAndroidNormalizeOwnPostMedia(post).forEach(media => {',1)
+    old_type="String(media.type || media.mime_type || media.content_type || '').toLowerCase()"
+    if old_type not in js:
+        raise SystemExit("Android profile video V24: media type expression not found.")
+    js=js.replace(old_type,"String(media.type || media.mime_type || media.content_type || media.media_type || media.kind || '').toLowerCase()",1)
+    old_hold='jointHoldVideoStageUntilReady(mediaStage,mediaStage.querySelectorAll("video"));'
+    safe_hold=r'''mediaStage.querySelectorAll('video').forEach(video=>{
+            video.controls=true;video.autoplay=false;video.loop=false;video.muted=true;video.defaultMuted=true;
+            video.preload='metadata';video.playsInline=true;
+            video.style.setProperty('display','block','important');video.style.setProperty('width','100%','important');
+            video.style.setProperty('height','auto','important');video.style.setProperty('max-height','none','important');
+            video.style.setProperty('object-fit','contain','important');video.style.setProperty('background','#09070d','important');
+            const mediaRecord=jointAndroidNormalizeOwnPostMedia(post).find(item=>item&&item.url===video.src);
+            const poster=mediaRecord&&(mediaRecord.thumbnail_url||mediaRecord.poster_url||mediaRecord.poster||mediaRecord.thumbnail||mediaRecord.thumb_url);
+            if(poster)video.poster=String(poster);
+            video.addEventListener('error',()=>{video.dataset.jointAndroidVideoError='1';console.warn('JOINT Android personal profile video failed to load:',video.currentSrc||video.src);},{once:true});
+          });'''
+    if js.count(old_hold)!=1:
+        raise SystemExit(f"Android profile video V24: expected one video hold call, found {js.count(old_hold)}.")
+    js=js.replace(old_hold,safe_hold,1)
+    js += r'''
+(()=>{'use strict';
+ if(window.__jointAndroidProfileVideoContentV24)return;
+ window.__jointAndroidProfileVideoContentV24=true;
+ const style=document.createElement('style');style.id='joint-android-profile-video-content-v24';
+ style.textContent=`
+ #joint-own-posts .joint-own-media-stage{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important;overflow:visible!important;background:transparent!important}
+ #joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;object-fit:contain!important;background:#09070d!important}
+ #joint-own-posts .joint-own-media-stage video{min-height:180px!important;aspect-ratio:9/16!important}
+ #joint-own-posts .joint-user-post{height:auto!important;max-height:none!important;overflow:visible!important}
+ `;document.head.appendChild(style);
+})();
+'''
+    social.write_text(js,encoding='utf-8')
 
 
 def main():
@@ -1911,6 +1933,7 @@ def main():
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
+    patch_android_profile_video_content_v24(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
