@@ -145,6 +145,28 @@
 @media(max-width:600px){.room-pending-thumb{width:72px;height:66px;flex-basis:72px}#room-chat-form .room-controls{gap:7px}}
 </style>
 
+
+
+<style id="joint-meeting-live-chat-sticker-square-100px">
+/* Meeting live-room chat stickers only: fixed square thumbnail, no letterbox bars. */
+#room-chat-log img.room-sticker-message,
+#room-chat-log video.room-sticker-message {
+  display:block !important;
+  width:100px !important;
+  min-width:100px !important;
+  max-width:100px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  aspect-ratio:1 / 1 !important;
+  object-fit:cover !important;
+  object-position:center center !important;
+  background:transparent !important;
+  border-radius:12px !important;
+  margin:8px 0 !important;
+  box-sizing:border-box !important;
+}
+</style>
 </body></html><style id="joint-live-chat-horizontal-fix">
 /* Keep each live-room message card and its content in a normal horizontal flow. */
 #room-chat-log{width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;}
