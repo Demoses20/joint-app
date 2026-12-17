@@ -9,9 +9,9 @@
     @keyframes jointCommentStickerMotion{0%,100%{transform:translateY(0) rotate(-4deg) scale(1)}50%{transform:translateY(-5px) rotate(4deg) scale(1.12)}}.joint-comment-animated-emoji{display:inline-block;transform-origin:center;animation:jointCommentStickerMotion 1.15s ease-in-out infinite;will-change:transform;}
     @keyframes jointCommentPostedOnce{0%{opacity:.72;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
     .joint-comment-posted-once{animation:jointCommentPostedOnce .38s ease-out 1 both;}
-    .comment-sticker,.joint-comment-sticker-media,.jconv-sticker-message,.room-sticker-message{display:block!important;width:70px!important;height:70px!important;min-width:70px!important;min-height:70px!important;max-width:70px!important;max-height:70px!important;aspect-ratio:1/1!important;object-fit:contain!important;object-position:center center!important;box-sizing:border-box!important;border:0!important;border-radius:8px!important;padding:0!important;margin:2px 0!important;flex:0 0 70px!important;}
+    .comment-sticker,.joint-comment-sticker-media,.jconv-sticker-message,.room-sticker-message{display:block!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;box-sizing:border-box!important;border:0!important;border-radius:8px!important;padding:0!important;margin:2px 0!important;flex:0 0 100px!important;}
     .joint-gift-comment-card .joint-comment-sticker-media,.joint-gift-comment-card .joint-comment-animated-emoji{cursor:zoom-in!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
-    .joint-gift-comment-card .joint-comment-sticker-media{width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:contain!important;object-position:center center!important;flex:0 0 100px!important;}
+    .joint-gift-comment-card .joint-comment-sticker-media{width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;flex:0 0 100px!important;}
     
     
     
@@ -1152,7 +1152,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
      media.style.setProperty('max-width','100px','important');
      media.style.setProperty('max-height','100px','important');
      media.style.setProperty('aspect-ratio','1 / 1','important');
-     media.style.setProperty('object-fit','contain','important');
+     media.style.setProperty('object-fit','cover','important');
      media.style.setProperty('object-position','center','important');
      media.style.setProperty('background','transparent','important');
      media.style.setProperty('border','0','important');
