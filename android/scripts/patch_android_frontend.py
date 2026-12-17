@@ -1783,6 +1783,46 @@ def patch_android_profile_post_render(assets: Path) -> None:
 '''
         social.write_text(js, encoding="utf-8")
 
+    # Add the full-bleed card layout after the existing profile-render CSS.
+    # This only runs in Android's asset patcher; website source stays unchanged.
+    full_width_marker = "/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */"
+    if full_width_marker not in js:
+        full_width_css_js = r'''/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfilePostFullWidthV22)return;
+ window.__jointAndroidProfilePostFullWidthV22=true;
+ const style=document.createElement('style');
+ style.id='joint-android-profile-post-full-width-v22';
+ style.textContent=`
+ #joint-own-posts{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+ #joint-own-posts>article.joint-user-post{
+   display:block!important;box-sizing:border-box!important;
+   width:100vw!important;max-width:100vw!important;min-width:100vw!important;
+   margin-top:0!important;margin-right:0!important;margin-bottom:16px!important;
+   margin-left:calc(50% - 50vw)!important;padding:0!important;
+   border-radius:0!important;overflow:visible!important;
+ }
+ #joint-own-posts .joint-own-media-stage{
+   display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+   margin:0!important;padding:0!important;border-radius:0!important;overflow:visible!important;
+   aspect-ratio:auto!important;height:auto!important;
+ }
+ #joint-own-posts .joint-own-media-stage video,
+ #joint-own-posts .joint-own-media-stage img{
+   display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+   height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;
+   object-fit:contain!important;background:#100d18!important;
+ }
+ #joint-own-posts .joint-own-media-top{width:100%!important;box-sizing:border-box!important;padding:10px 16px!important}
+ #joint-own-posts .joint-user-post>p{width:100%!important;box-sizing:border-box!important;padding:12px 16px!important}
+ #joint-own-posts .joint-profile-interactions{width:100%!important;box-sizing:border-box!important;padding:12px 16px 14px!important;margin:0!important}
+ `;
+ document.head.appendChild(style);
+})();
+'''
+        js += "\n" + full_width_css_js
+        social.write_text(js, encoding="utf-8")
+
     html = profile.read_text(encoding="utf-8")
     if 'joint-android-profile-post-render-v21' not in html:
         css = '''<style id="joint-android-profile-post-render-v21">
