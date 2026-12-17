@@ -1261,7 +1261,14 @@ function render(){
   return (new Date(b.createdAt||0).getTime()||0)-(new Date(a.createdAt||0).getTime()||0);
  }).filter(p=>!savedOnly||isSaved(p.id));
  const shown=found.slice(0,count);
- shown.forEach(p=>root.appendChild(renderOne(p)));
+ shown.forEach(p=>{
+  const card=renderOne(p);
+  root.appendChild(card);
+  // Run boost badge/CTA sync after the card is attached to the document.
+  // Previously it ran against detached markup, so the CTA only appeared after
+  // a dropdown-triggered rerender made the post discoverable in the DOM.
+  if(p.activeBoost&&p.hasVideoMedia)requestAnimationFrame(()=>syncPostBoostBadge(p));
+ });
  // Swap newly-created video placeholders for the existing player nodes by post/media index.
  root.querySelectorAll('.post').forEach(card=>{
   const postId=String(card.dataset.postId||'');
