@@ -732,7 +732,48 @@ async function renderPosts(posts) {
  }
  media.src=stickerUrl;
  giftWrap.appendChild(media);
- if(stickerIsVideo){media.load();try{media.play().catch(()=>{})}catch(e){}}
+ if(stickerIsVideo){
+   // Match the working social.js sticker behavior: prevent shared video controls
+   // from wrapping comment stickers in a landscape player and keep inline playback.
+   const normalizeMemberCommentSticker=()=>{
+     if(!media.isConnected)return;
+     const player=media.closest('.joint-video-player');
+     if(player&&player.parentNode){player.parentNode.insertBefore(media,player);player.remove();}
+     media.controls=false;media.removeAttribute('controls');
+     media.muted=true;media.defaultMuted=true;media.loop=true;media.playsInline=true;
+     media.setAttribute('muted','');media.setAttribute('autoplay','');media.setAttribute('loop','');
+     media.setAttribute('playsinline','');media.setAttribute('webkit-playsinline','');
+     media.style.setProperty('display','block','important');
+     media.style.setProperty('position','static','important');
+     media.style.setProperty('width','100px','important');media.style.setProperty('height','100px','important');
+     media.style.setProperty('min-width','100px','important');media.style.setProperty('min-height','100px','important');
+     media.style.setProperty('max-width','100px','important');media.style.setProperty('max-height','100px','important');
+     media.style.setProperty('aspect-ratio','1 / 1','important');
+     media.style.setProperty('object-fit','cover','important');media.style.setProperty('object-position','center','important');
+     media.style.setProperty('background','transparent','important');media.style.setProperty('border','0','important');
+     media.style.setProperty('border-radius','8px','important');media.style.setProperty('margin','2px 0','important');
+     media.style.setProperty('padding','0','important');media.style.setProperty('flex','0 0 100px','important');
+     media.style.setProperty('transform','none','important');
+   };
+   normalizeMemberCommentSticker();
+   // The shared video controls script may initialize after this comment is rendered.
+   // Watch this sticker's wrapper only, undo the wrapper if added, and retry autoplay.
+   const stickerObserver=new MutationObserver(()=>{
+     if(!media.isConnected){stickerObserver.disconnect();return;}
+     normalizeMemberCommentSticker();
+   });
+   stickerObserver.observe(giftWrap,{childList:true,subtree:true});
+   const retryMemberStickerPlayback=()=>{
+     normalizeMemberCommentSticker();
+     if(media.isConnected&&media.paused)media.play().catch(()=>{});
+   };
+   media.addEventListener('loadedmetadata',retryMemberStickerPlayback);
+   media.addEventListener('loadeddata',retryMemberStickerPlayback);
+   media.addEventListener('canplay',retryMemberStickerPlayback);
+   media.addEventListener('playing',normalizeMemberCommentSticker);
+   media.addEventListener('emptied',normalizeMemberCommentSticker);
+   try{media.load();media.play().catch(()=>{});}catch(e){}
+ }
 }text=giftWrap}else{text=document.createElement('p');text.textContent=rawComment;text.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0'} item.append(head, text); const reactionWrap=document.createElement('div');reactionWrap.className='joint-comment-reaction-row';reactionWrap.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0';
               const addReact=document.createElement('button');addReact.type='button';addReact.textContent='+';addReact.setAttribute('aria-label','React to comment');addReact.style.cssText='border:0;background:#f0e8ff;color:#5424b5;border-radius:50%;width:38px;height:38px;font-weight:900;font-size:1.25rem;cursor:pointer';
               const picker=document.createElement('div');picker.className='joint-comment-reaction-picker';picker.hidden=true;picker.style.cssText='display:none;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;width:max-content;max-width:calc(100vw - 20px);padding:4px 6px;margin:2px 0;background:#fff;border:1px solid #e4d8f5;border-radius:999px;box-shadow:0 3px 12px rgba(48,28,82,.12)';
