@@ -1910,6 +1910,46 @@ def patch_android_profile_video_stage_fix(assets: Path) -> None:
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
+
+
+ANDROID_PROFILE_COMMENT_COMPOSER_AND_CONTROLS_V28 = "/* JOINT_ANDROID_PROFILE_COMMENT_COMPOSER_AND_CONTROLS_V28 */"
+
+def patch_android_profile_comment_composer_and_controls(assets: Path) -> None:
+    """Android-only: lower the profile comment composer and lift playback controls."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Android profile composer/control patch V28: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_COMMENT_COMPOSER_AND_CONTROLS_V28 in text:
+        return
+    addition = r''' 
+/* JOINT_ANDROID_PROFILE_COMMENT_COMPOSER_AND_CONTROLS_V28 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfileCommentComposerAndControlsV28)return;
+ window.__jointAndroidProfileCommentComposerAndControlsV28=true;
+ const style=document.createElement('style');
+ style.id='joint-android-profile-comment-composer-controls-v28';
+ style.textContent=`
+ /* Android app only: move the input bar lower, preserving the comment cards. */
+ #joint-own-posts .joint-comment-form{
+   transform:translateY(12px)!important;
+   margin-bottom:-12px!important;
+   padding-bottom:0!important;
+ }
+ #joint-own-posts .joint-own-comment-list{
+   max-height:calc(52vh + 12px)!important;
+ }
+ /* Lift play/pause and mute controls clear of the bookmark/view action row. */
+ #joint-own-posts .joint-own-media-stage>.joint-video-player>.joint-video-controls{
+   bottom:58px!important;
+ }
+ `;
+ document.head.appendChild(style);
+})();
+'''
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -1925,6 +1965,7 @@ def main():
     patch_android_profile_post_render(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
+    patch_android_profile_comment_composer_and_controls(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
