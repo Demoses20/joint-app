@@ -10,6 +10,27 @@
     .joint-gift-comment-card .joint-video-player>video,.joint-gift-comment-card video.comment-sticker,.joint-gift-comment-card video.joint-comment-sticker-media{display:block!important;position:static!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center!important;background:transparent!important;border:0!important;border-radius:8px!important;margin:0!important;padding:0!important;transform:none!important;box-shadow:none!important}
     .joint-gift-comment-card .joint-video-controls{display:none!important}
 
+    /* Member-profile post-comment animated stickers: enforce the same fixed 100px square as social.js/index.html. */
+    .mp-comment-list .joint-gift-comment-card img.comment-sticker,
+    .mp-comment-list .joint-gift-comment-card img.joint-comment-sticker-media,
+    .mp-comment-list .joint-gift-comment-card video.comment-sticker,
+    .mp-comment-list .joint-gift-comment-card video.joint-comment-sticker-media,
+    .mp-comment-list .joint-gift-comment-card video.jconv-sticker-message,
+    .mp-comment-list .joint-gift-comment-card video.room-sticker-message,
+    .mp-comment-list .joint-gift-comment-card .joint-video-player,
+    .mp-comment-list .joint-gift-comment-card .joint-video-player>video{
+      display:block!important;width:100px!important;height:100px!important;
+      min-width:100px!important;min-height:100px!important;
+      max-width:100px!important;max-height:100px!important;
+      aspect-ratio:1/1!important;object-fit:cover!important;
+      object-position:center center!important;box-sizing:border-box!important;
+      flex:0 0 100px!important;overflow:hidden!important;
+      background:transparent!important;border:0!important;
+      border-radius:8px!important;margin:2px 0!important;padding:0!important;
+    }
+    .mp-comment-list .joint-gift-comment-card .joint-video-player{position:relative!important}
+
+
     
     .mp-comment 
     
@@ -691,7 +712,7 @@ async function renderPosts(posts) {
    media.loading='lazy';
    media.decoding='async';
  }
- media.style.cssText='display:block;width:100px;height:100px;min-width:100px;min-height:100px;max-width:100px;max-height:100px;aspect-ratio:1/1;box-sizing:border-box;object-fit:cover;object-position:center center;border:0;border-radius:8px;padding:0;margin:2px 0;flex:0 0 100px;background:transparent;cursor:zoom-in;touch-action:manipulation';
+ media.style.cssText='display:block!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;box-sizing:border-box!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:8px!important;padding:0!important;margin:2px 0!important;flex:0 0 100px!important;background:transparent!important;cursor:zoom-in;touch-action:manipulation';
  media.src=stickerUrl;
  giftWrap.appendChild(media);
  if(stickerIsVideo){media.addEventListener('loadedmetadata',()=>media.play().catch(()=>{}),{once:true});media.addEventListener('canplay',()=>{if(media.paused)media.play().catch(()=>{})});}
