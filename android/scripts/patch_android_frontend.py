@@ -1937,7 +1937,17 @@ def patch_android_profile_comment_composer_and_controls(assets: Path) -> None:
    padding-bottom:0!important;
  }
  #joint-own-posts .joint-own-comment-list{
-   max-height:calc(52vh + 12px)!important;
+   max-height:60vh!important;
+ }
+ #joint-own-posts .joint-comment-form input,
+ #joint-own-posts .joint-comment-form textarea{
+   min-height:34px!important;height:34px!important;padding:6px 9px!important;
+   border:1px solid #ded9e5!important;border-radius:22px!important;
+   box-shadow:none!important;line-height:20px!important;
+ }
+ #joint-own-posts .joint-comment-form button{
+   min-height:32px!important;padding:5px 9px!important;
+   border:0!important;border-radius:18px!important;
  }
  /* Lift play/pause and mute controls clear of the bookmark/view action row. */
  #joint-own-posts .joint-own-media-stage>.joint-video-player>.joint-video-controls{
@@ -1960,22 +1970,35 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 /* Android WebView only: move Home comment input down; keep comment cards unchanged. */
 #feed .comments.open>.comment-form,
 .comments.open>.comment-form {
-  transform: translateY(12px) !important;
-  margin-bottom: -12px !important;
+  transform: none !important;
+  margin: 0 !important;\n  gap: 5px !important;\n  padding: 4px 0 1px !important;\n  border-top: 1px solid #eee9f3 !important;
+}
+#feed .comments.open>.comment-form input,
+.comments.open>.comment-form input,
+#feed .comments.open>.comment-form textarea,
+.comments.open>.comment-form textarea {
+  min-height:34px !important; height:34px !important; padding:6px 9px !important;
+  border:1px solid #ded9e5 !important; border-radius:22px !important;
+  box-shadow:none !important; line-height:20px !important;
+}
+#feed .comments.open>.comment-form button,
+.comments.open>.comment-form button {
+  min-height:32px !important; padding:5px 9px !important;
+  border:0 !important; border-radius:18px !important;
 }
 #feed .comments.open>.comment-list,
 .comments.open>.comment-list {
-  max-height: calc(52vh + 12px) !important;
+  max-height: 60vh !important;
 }
 </style>""",
         "member-profile.html": """<style id=\"joint-android-home-member-comment-composer-v29\">
 /* Android WebView only: move Members comment input down; keep comment cards unchanged. */
 .mp-comment-panel .mp-comment-form {
-  transform: translateY(12px) !important;
-  margin-bottom: -12px !important;
+  transform: none !important;
+  margin: 0 !important;\n  gap: 5px !important;\n  padding: 4px 0 1px !important;\n  border-top: 1px solid #eee9f3 !important;
 }
 .mp-comment-panel .mp-comment-list {
-  max-height: calc(66vh + 12px) !important;
+  max-height: 70vh !important;
 }
 </style>"""
     }
