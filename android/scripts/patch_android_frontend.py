@@ -1730,6 +1730,75 @@ def patch_android_profile_and_activity_poster(assets: Path) -> None:
         learning.write_text(backend, encoding="utf-8")
 
 
+
+ANDROID_PROFILE_POST_RENDER_V21 = "/* JOINT_ANDROID_PROFILE_POST_RENDER_V21 */"
+
+def patch_android_profile_post_render(assets: Path) -> None:
+    """Android-only: make own-post fetch/render resilient and force profile post cards visible."""
+    social = assets / "social.js"
+    profile = assets / "profile.html"
+    if not social.is_file() or not profile.is_file():
+        raise SystemExit("Android profile post render V21: social.js or profile.html is missing.")
+
+    js = social.read_text(encoding="utf-8")
+    query_old = """const { data: items, error } = await client.from('joint_posts')
+        .select('id, author_id, content, media_urls, created_at, updated_at')
+        .eq('author_id', currentUser.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;"""
+    query_new = """let ownPostsQuery = await client.from('joint_posts')
+        .select('*')
+        .eq('author_id', String(currentUser.id))
+        .order('created_at', { ascending: false });
+      if (ownPostsQuery.error) {
+        console.warn('JOINT Android profile posts: retrying a simpler own-post query.', ownPostsQuery.error);
+        ownPostsQuery = await client.from('joint_posts')
+          .select('*')
+          .eq('author_id', String(currentUser.id));
+      }
+      if (ownPostsQuery.error) throw ownPostsQuery.error;
+      const items = ownPostsQuery.data || [];"""
+    if ANDROID_PROFILE_POST_RENDER_V21 not in js:
+        if js.count(query_old) != 1:
+            raise SystemExit(f"Android profile post render V21: expected one own-post query, found {js.count(query_old)}.")
+        js = js.replace(query_old, query_new, 1)
+        js += r'''/* JOINT_ANDROID_PROFILE_POST_RENDER_V21 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfilePostRenderV21)return;
+ window.__jointAndroidProfilePostRenderV21=true;
+ const css=document.createElement('style');
+ css.id='joint-android-profile-post-render-v21';
+ css.textContent=`
+ #joint-own-posts{display:flex!important;flex-direction:column!important;gap:16px!important;width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important}
+ #joint-own-posts>article.joint-user-post{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:120px!important;max-height:none!important;overflow:visible!important;padding:16px!important;margin:0 0 16px!important;border:1px solid #e6e0ef!important;border-radius:18px!important;background:#fff!important;color:#201b2a!important}
+ #joint-own-posts .joint-post-head{display:flex!important;visibility:visible!important;opacity:1!important;align-items:center!important;gap:10px!important;width:100%!important;height:auto!important;min-height:48px!important;overflow:visible!important}
+ #joint-own-posts .joint-user-post>p{display:block!important;visibility:visible!important;opacity:1!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;max-height:none!important;height:auto!important;margin:12px 0!important;color:inherit!important}
+ #joint-own-posts .joint-own-media-stage{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;aspect-ratio:9/16!important;overflow:hidden!important;border-radius:16px!important;background:#100d18!important}
+ #joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain!important;background:#100d18!important}
+ #joint-own-posts .joint-own-media-stage video{aspect-ratio:9/16!important}
+ #joint-own-posts .joint-profile-interactions{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;min-height:0!important;overflow:visible!important}
+ `;
+ document.head.appendChild(css);
+})();
+'''
+        social.write_text(js, encoding="utf-8")
+
+    html = profile.read_text(encoding="utf-8")
+    if 'joint-android-profile-post-render-v21' not in html:
+        css = '''<style id="joint-android-profile-post-render-v21">
+#joint-own-posts{display:flex!important;flex-direction:column!important;gap:16px!important;width:100%!important;height:auto!important;overflow:visible!important}
+#joint-own-posts>article.joint-user-post{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;height:auto!important;min-height:120px!important;max-height:none!important;overflow:visible!important;margin:0 0 16px!important;padding:16px!important;background:#fff!important;border:1px solid #e6e0ef!important;border-radius:18px!important}
+#joint-own-posts .joint-post-head{display:flex!important;visibility:visible!important;opacity:1!important;min-height:48px!important;overflow:visible!important}
+#joint-own-posts .joint-user-post>p{display:block!important;visibility:visible!important;opacity:1!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important;max-height:none!important;height:auto!important}
+#joint-own-posts .joint-own-media-stage{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;height:auto!important;min-height:0!important;aspect-ratio:9/16!important;overflow:hidden!important}
+#joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;height:100%!important;object-fit:contain!important}
+</style>
+'''
+        if "</head>" not in html:
+            raise SystemExit("Android profile post render V21: profile.html has no </head> anchor.")
+        html = html.replace("</head>", css + "</head>", 1)
+        profile.write_text(html, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -1742,6 +1811,7 @@ def main():
     patch_android_home_member_control_spacing(assets)
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
+    patch_android_profile_post_render(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
