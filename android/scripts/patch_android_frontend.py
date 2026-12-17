@@ -1839,6 +1839,65 @@ def patch_android_profile_post_render(assets: Path) -> None:
         html = html.replace("</head>", css + "</head>", 1)
         profile.write_text(html, encoding="utf-8")
 
+ 
+ANDROID_PROFILE_MEDIA_V23 = "/* JOINT_ANDROID_PROFILE_MEDIA_NORMALIZE_V23 */"
+
+def patch_android_profile_media_normalize(assets: Path) -> None:
+    """Android-only: normalize personal-profile post media whether stored as URL strings or objects."""
+    path = assets / "social.js"
+    if not path.is_file():
+        raise SystemExit("Android profile media V23: social.js is missing.")
+    text = path.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_MEDIA_V23 in text:
+        return
+    old = """        (Array.isArray(post.media_urls) ? post.media_urls : []).forEach(media => {
+          if (!media || !media.url) return;
+          const mediaUrl = String(media.url || '');
+          const mediaType = String(media.type || media.mime_type || media.content_type || '').toLowerCase();
+          const isVideo = mediaType.startsWith('video') || /\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(mediaUrl);
+          if (isVideo) {
+            const video = document.createElement('video');
+            video.className = 'joint-post-media joint-autoplay-video'; video.controls = false; video.muted = false; video.defaultMuted = false; video.autoplay = true; video.loop = true; video.playsInline = true;
+            video.preload = 'auto'; video.src = mediaUrl; video.setAttribute('autoplay',''); video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
+            video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
+            mediaStage.appendChild(video);
+          } else {
+            const image = document.createElement('img');
+            image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
+            image.src = media.url; mediaStage.appendChild(image);
+          }
+        });"""
+    new = r"""        const ownMediaItems = Array.isArray(post.media_urls) ? post.media_urls :
+          (typeof post.media_urls === 'string' ? (()=>{try{const parsed=JSON.parse(post.media_urls);return Array.isArray(parsed)?parsed:[parsed];}catch(_){return post.media_urls.trim()?[post.media_urls.trim()]:[];}})() : []);
+        ownMediaItems.forEach(media => {
+          const mediaObject = typeof media === 'string' ? {url:media} : (media && typeof media === 'object' ? media : {});
+          const mediaUrl = String(mediaObject.url || mediaObject.src || mediaObject.media_url || mediaObject.file_url || mediaObject.path || mediaObject.storage_path || '').trim();
+          if (!mediaUrl) return;
+          const mediaType = String(mediaObject.type || mediaObject.mime_type || mediaObject.content_type || mediaObject.media_type || '').toLowerCase();
+          const isVideo = mediaType.startsWith('video') || /\\.(mp4|webm|mov|m4v|ogv|m3u8)(?:$|[?#])/i.test(mediaUrl);
+          if (isVideo) {
+            const video = document.createElement('video');
+            video.className = 'joint-post-media joint-autoplay-video';
+            video.controls = true; video.muted = true; video.defaultMuted = true; video.autoplay = false; video.loop = false; video.playsInline = true;
+            video.preload = 'metadata'; video.src = mediaUrl;
+            const posterUrl = String(mediaObject.thumbnail_url || mediaObject.thumbnail || mediaObject.poster_url || mediaObject.poster || '').trim();
+            if (posterUrl) video.poster = posterUrl;
+            video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','true'); video.setAttribute('aria-label','Video post');
+            video.addEventListener('click', () => { if (video.paused) video.play().catch(()=>{}); }, {passive:true});
+            mediaStage.appendChild(video);
+          } else {
+            const image = document.createElement('img');
+            image.className = 'joint-post-media'; image.loading = 'lazy'; image.alt = 'Image shared in this post';
+            image.src = mediaUrl; mediaStage.appendChild(image);
+          }
+        });"""
+    if text.count(old) != 1:
+        raise SystemExit(f"Android profile media V23: expected one exact profile media renderer, found {text.count(old)}.")
+    text = text.replace(old, new, 1)
+    text += "" + "\\n" + ANDROID_PROFILE_MEDIA_V23 + "\\n"
+    path.write_text(text, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
