@@ -1540,10 +1540,9 @@
 
     // Start with live events already received in this browser, then refresh from
     // the current session so the list also includes gifts sent before opening it.
-    const byId=new Map();
-    (state.eventCache||[]).filter(e=>e.kind==='gift').forEach((event,index)=>{
-      byId.set(event.id||event._liveLocalKey||('local-'+index),{...event});
-    });
+    const liveEvents=(state.eventCache||[]).filter(e=>e.kind==='gift').map(e=>({...e}));
+    const persistedEvents=[];
+    let historyLoaded=false;
     if(state.db&&state.session?.id){
       try{
         const {data,error}=await state.db.from('joint_live_events')
@@ -1551,14 +1550,39 @@
           .eq('session_id',state.session.id).eq('kind','gift')
           .order('created_at',{ascending:false}).limit(200);
         if(error)throw error;
-        (data||[]).forEach(event=>{
-          const existing=byId.get(event.id)||{};
-          byId.set(event.id,{...existing,...event,emoji:existing.emoji||event.gift_emoji});
-        });
+        persistedEvents.push(...(data||[]));
+        historyLoaded=true;
       }catch(error){console.warn('Could not refresh live gift history:',error);}
     }
 
-    const gifts=[...byId.values()].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+    // Realtime/local event-cache entries can represent the same gift as a
+    // persisted row. Prefer the database record and consume matches one-to-one,
+    // rather than counting the local copy and DB copy as two gifts. One-to-one
+    // matching preserves two genuinely separate gifts of the same type.
+    const unmatchedLive=[...liveEvents];
+    const gifts=[...persistedEvents];
+    const giftSignature=e=>[
+      e.user_id||e.from||e.username||e.sender||'unknown',
+      String(e.gift_name||'Gift').trim(),
+      String(e.emoji||e.gift_emoji||'🎁'),
+      Number(e.diamond_value||0),
+      e.recipient_user_id||''
+    ].join('|');
+    persistedEvents.forEach(saved=>{
+      const savedTime=Date.parse(saved.created_at||'')||0;
+      const matchIndex=unmatchedLive.findIndex(local=>{
+        if(giftSignature(local)!==giftSignature(saved))return false;
+        const localTime=Date.parse(local.created_at||'')||0;
+        // If either timestamp is unavailable, signature matching is the
+        // fallback; otherwise only match the same near-simultaneous event.
+        return !savedTime||!localTime||Math.abs(savedTime-localTime)<=15000;
+      });
+      if(matchIndex>=0)unmatchedLive.splice(matchIndex,1);
+    });
+    // Keep live events not yet written to the database, but never append
+    // local duplicates already represented by persisted history.
+    gifts.push(...unmatchedLive.filter(local=>!historyLoaded||!persistedEvents.length));
+    const giftsSorted=gifts.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     // Show one profile row per gifter/gift type, while preserving each saved event.
     const groupedGifts=new Map();
     gifts.forEach(item=>{
