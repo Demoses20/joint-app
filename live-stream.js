@@ -1587,7 +1587,10 @@
       const empty=document.createElement('p');empty.className='live-gifters-empty';
       empty.textContent='No gifts received yet.';list.append(empty);return;
     }
-    gifts.forEach(item=>{
+    // Render the grouped records, not the raw event list. The raw list can
+    // contain repeated entries for the same gifter/gift type; groupedGifts
+    // already preserves the true number of matching saved events in count.
+    displayGifts.forEach(item=>{
       const profile=profiles.get(item.user_id||item.from)||{};
       const username=String(profile.username||item.username||'').trim();
       const displayName=String(profile.display_name||item.sender||'JOINT member').trim();
