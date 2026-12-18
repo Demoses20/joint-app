@@ -1881,74 +1881,56 @@
   });
 
 
-  // JOINT crown face-tracking overlay (live stream only).
-  // MediaPipe FaceLandmarker works in modern browsers and WebView-based mobile apps;
-  // load its runtime lazily so the rest of live streaming remains unaffected if unavailable.
+  // JOINT live crown overlay: always render on each video tile; use FaceDetector
+  // when available for precise placement, otherwise keep it anchored above the
+  // video face area so unsupported browsers/WebViews still show the crown.
   function initJointLiveCrown(){
     const grid=$('live-video-grid');if(!grid||grid.dataset.jointCrownInit==='1')return;
     grid.dataset.jointCrownInit='1';
+    let detector=null;
+    if('FaceDetector' in window){try{detector=new FaceDetector({fastMode:true,maxDetectedFaces:1});}catch(_){detector=null;}}
     const crownUrl='./joint-crown-overlay.png';
-    const cycleMs=26000,visibleMs=15000;
-    let landmarker=null,loading=false,failed=false;
-    const busy=new WeakSet();
+    const cycleMs=26000, visibleMs=15000;
     function ensureOverlay(tile){
       let img=tile.querySelector('.joint-live-crown-overlay');
-      if(!img){img=document.createElement('img');img.className='joint-live-crown-overlay';img.src=crownUrl;img.alt='';img.draggable=false;
-        img.style.cssText='position:absolute;z-index:8;pointer-events:none;display:none;object-fit:contain;max-width:none;transform-origin:center bottom;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28));';
+      if(!img){img=document.createElement('img');img.className='joint-live-crown-overlay';img.src=crownUrl;img.alt='Joint crown';img.draggable=false;
+        img.style.cssText='position:absolute;z-index:30;pointer-events:none;display:block;object-fit:contain;max-width:none;width:34%;height:auto;left:33%;top:5%;transform-origin:center bottom;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28));';
         if(getComputedStyle(tile).position==='static')tile.style.position='relative';
-        tile.appendChild(img);
+        tile.style.overflow='hidden';tile.appendChild(img);
+        img.onerror=()=>{img.style.display='none';console.warn('[Joint crown] crown image failed to load:',crownUrl);};
       }
       return img;
     }
-    async function loadTracker(){
-      if(landmarker||loading||failed)return;
-      loading=true;
-      try{
-        const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm');
-        const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');
-        landmarker=await vision.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numFaces:1,minFaceDetectionConfidence:.45,minFacePresenceConfidence:.45,minTrackingConfidence:.45});
-      }catch(err){
-        // GPU may not be available in a mobile WebView; retry once with CPU.
-        try{
-          const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm');
-          const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');
-          landmarker=await vision.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numFaces:1,minFaceDetectionConfidence:.45,minFacePresenceConfidence:.45,minTrackingConfidence:.45});
-        }catch(e){failed=true;console.warn('[JOINT crown] Face tracking could not load:',e);}
-      }finally{loading=false;}
-    }
     async function scan(tile){
-      if(!landmarker||busy.has(tile))return;
-      const video=tile.querySelector('video');if(!video||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
+      const video=tile.querySelector('video');if(!video)return;
       const img=ensureOverlay(tile);
       const phase=(Date.now()-(tile.dataset.jointCrownOffset?Number(tile.dataset.jointCrownOffset):0))%cycleMs;
-      if(phase>=visibleMs){img.style.display='none';return;}
-      busy.add(tile);
+      if(phase>=visibleMs){img.style.visibility='hidden';return;}
+      // Fallback placement makes crown visible even when FaceDetector is absent,
+      // camera is still warming up, or a WebView doesn't expose detector APIs.
+      img.style.visibility='visible';
+      const vw=video.videoWidth||video.clientWidth||tile.clientWidth;
+      const vh=video.videoHeight||video.clientHeight||tile.clientHeight;
+      const width=Math.max(70,Math.min(tile.clientWidth*.48,(video.clientWidth||tile.clientWidth)*.42));
+      img.style.width=width+'px';img.style.height=(width*1024/1536)+'px';
+      img.style.left=Math.max(0,(tile.clientWidth-width)/2)+'px';
+      img.style.top=Math.max(0,(video.offsetTop||0)+(video.clientHeight||tile.clientHeight)*.03)+'px';
+      if(!detector||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
       try{
-        const result=landmarker.detectForVideo(video,performance.now());
-        const pts=result.faceLandmarks?.[0];if(!pts||pts.length<300){img.style.display='none';return;}
-        const xs=pts.map(p=>p.x*video.videoWidth),ys=pts.map(p=>p.y*video.videoHeight);
-        const minX=Math.min(...xs),maxX=Math.max(...xs),faceW=maxX-minX;
-        // Landmark 10 is the upper forehead/hairline area; extend crown upward from it.
-        const topY=pts[10].y*video.videoHeight;
-        const rect=video.getBoundingClientRect(),tileRect=tile.getBoundingClientRect();
+        const faces=await detector.detect(video);if(!faces.length)return;
+        const box=faces[0].boundingBox,rect=video.getBoundingClientRect(),tileRect=tile.getBoundingClientRect();
         const sx=rect.width/video.videoWidth,sy=rect.height/video.videoHeight;
-        const w=Math.max(72,faceW*sx*1.62),h=w*(1024/1536);
-        const centerX=(minX+maxX)/2*sx+rect.left-tileRect.left;
-        let x=centerX-w/2,y=topY*sy+rect.top-tileRect.top-h*.78;
+        let w=Math.max(70,Math.min(tile.clientWidth*.6,box.width*sx*1.34)),h=w*(1024/1536);
+        let x=rect.left-tileRect.left+(box.x+box.width/2)*sx-w/2;
+        let y=rect.top-tileRect.top+box.y*sy-h*.78;
         x=Math.max(0,Math.min(tile.clientWidth-w,x));y=Math.max(0,Math.min(tile.clientHeight-h,y));
-        img.style.width=w+'px';img.style.height=h+'px';img.style.left=x+'px';img.style.top=y+'px';img.style.display='block';
-      }catch(e){img.style.display='none';}
-      finally{busy.delete(tile);}
+        img.style.width=w+'px';img.style.height=h+'px';img.style.left=x+'px';img.style.top=y+'px';
+      }catch(err){console.debug('[Joint crown] face tracking fallback active',err);}
     }
-    function loop(){
-      grid.querySelectorAll('.live-video-tile').forEach(tile=>{if(!tile.dataset.jointCrownOffset)tile.dataset.jointCrownOffset=String(Math.floor(Math.random()*cycleMs));scan(tile);});
-    }
-    loadTracker().then(()=>{if(landmarker){loop();setInterval(loop,180);}});
-    const observer=new MutationObserver(()=>{if(landmarker)loop();});observer.observe(grid,{childList:true,subtree:true});
+    let busy=false;function loop(){if(busy)return;busy=true;Promise.all([...grid.querySelectorAll('.live-video-tile')].map(scan)).finally(()=>busy=false);}
+    loop();setInterval(loop,650);
+    const observer=new MutationObserver(loop);observer.observe(grid,{childList:true,subtree:true});
     window.addEventListener('resize',loop,{passive:true});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&landmarker)loop();});
   }
-  // Wait for host/guest video tiles to exist; initialization is idempotent.
-  const crownInitTimer=setInterval(()=>{if($('live-video-grid')?.querySelector('.live-video-tile')){clearInterval(crownInitTimer);initJointLiveCrown();}},900);
-
+  const crownInitTimer=setInterval(()=>{if($('live-video-grid')?.querySelector('.live-video-tile')){clearInterval(crownInitTimer);initJointLiveCrown();}},700);
 })();
