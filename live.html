@@ -278,6 +278,29 @@
  #live-video-grid.live-two-participants .live-video-tile,#live-video-grid.viewer-two-streams .live-video-tile,#live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote) .live-video-tile{border-radius:13px!important;max-height:64vw!important}
 }
 
+
+/* Consistent vertical split for host, guest and viewer: two portrait panes side-by-side. */
+#live-video-grid.live-two-participants,
+#live-video-grid.viewer-two-streams{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch!important;width:100%!important;box-sizing:border-box!important;
+}
+#live-video-grid.live-two-participants .live-video-tile,
+#live-video-grid.viewer-two-streams .live-video-tile{
+  width:100%!important;min-width:0!important;min-height:0!important;height:auto!important;
+  aspect-ratio:9/16!important;max-height:none!important;overflow:hidden!important;
+}
+#live-video-grid.live-two-participants .live-video-tile video,
+#live-video-grid.viewer-two-streams .live-video-tile video{
+  width:100%!important;height:100%!important;object-fit:cover!important;
+}
+@media(max-width:520px){
+  #live-video-grid.live-two-participants,#live-video-grid.viewer-two-streams{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;padding:6px!important;
+  }
+  #live-video-grid.live-two-participants .live-video-tile,
+  #live-video-grid.viewer-two-streams .live-video-tile{aspect-ratio:9/16!important;max-height:none!important}
+}
 </style>
 <script defer src="./joint-error-handler.js"></script>
 
