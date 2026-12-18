@@ -279,8 +279,9 @@
     const grid=$('live-video-grid');if(!grid)return;
     const tiles=[...grid.querySelectorAll('.live-video-tile')];
     const two=tiles.length>1;
-    grid.classList.toggle('viewer-two-streams',state.role==='viewer'&&two);
-    grid.classList.toggle('live-two-participants',state.role!=='viewer'&&two);
+    // Keep the same split-stage classes and layout on host, guest and viewer devices.
+    grid.classList.toggle('viewer-two-streams',two);
+    grid.classList.toggle('live-two-participants',two);
   }
   function updateStreamerOverlays(){
     const grid=$('live-video-grid');if(!grid)return;
@@ -1558,7 +1559,19 @@
     }
 
     const gifts=[...byId.values()].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
-    const userIds=[...new Set(gifts.map(item=>item.user_id||item.from).filter(Boolean))];
+    // Show one profile row per gifter/gift type, while preserving each saved event.
+    const groupedGifts=new Map();
+    gifts.forEach(item=>{
+      const senderId=item.user_id||item.from||item.username||item.sender||'unknown';
+      const giftName=String(item.gift_name||'Gift').trim();
+      const emoji=String(item.emoji||item.gift_emoji||'🎁');
+      const key=[senderId,giftName,emoji,Number(item.diamond_value||0),item.recipient_user_id||''].join('|');
+      const group=groupedGifts.get(key);
+      if(group)group.count++;
+      else groupedGifts.set(key,{...item,count:1});
+    });
+    const displayGifts=[...groupedGifts.values()];
+    const userIds=[...new Set(displayGifts.map(item=>item.user_id||item.from).filter(Boolean))];
     const profiles=new Map();
     if(state.db&&userIds.length){
       try{
@@ -1590,7 +1603,7 @@
         display.textContent=displayName;copy.append(name,display);
       }else copy.append(name);
       const gift=document.createElement('small');
-      gift.textContent=(item.emoji||item.gift_emoji||'🎁')+' '+(item.gift_name||'Gift');
+      gift.textContent=(item.emoji||item.gift_emoji||'🎁')+' '+(item.gift_name||'Gift')+(item.count>1?' × '+item.count:'');
       copy.append(gift);row.append(avatar,copy);list.append(row);
     });
   }
