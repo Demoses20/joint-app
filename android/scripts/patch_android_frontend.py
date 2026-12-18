@@ -1815,6 +1815,8 @@ def patch_android_profile_post_render(assets: Path) -> None:
  }
  #joint-own-posts .joint-own-media-top{width:100%!important;box-sizing:border-box!important;padding:10px 16px!important}
  #joint-own-posts .joint-user-post>p{width:100%!important;box-sizing:border-box!important;padding:12px 16px!important}
+ /* Personal profile only: captions/text/URLs stay inside the existing <> dropdown for media posts. */
+ #joint-own-posts>article.joint-user-post:has(.joint-own-media-stage)>p{display:none!important}
  #joint-own-posts .joint-profile-interactions{width:100%!important;box-sizing:border-box!important;padding:12px 16px 14px!important;margin:0!important}
  `;
  document.head.appendChild(style);
