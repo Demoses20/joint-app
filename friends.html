@@ -40,7 +40,7 @@
 <div class="people-tools"><input id="people-search" class="search" type="search" placeholder="Find people, creators and spaces…" aria-label="Search people and keywords"></div>
 <div class="people-tabs" role="tablist"><button type="button" class="active" data-view="discover">Discover</button><button type="button" data-view="following">Following <span id="following-count">0</span></button><button type="button" data-view="followers">Followers <span id="followers-count">0</span></button></div>
 <div id="people-grid" class="people-grid"><div class="card muted">Loading members…</div></div>
-</main>
+</main><footer class="footer">JOINT · Learn, connect, and grow together</footer>
 <script src="navigation.js"></script><script src="supabase.js"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);let client,user,profiles=[],followRows=[],view='discover',busy=new Set(),myLocation={country:'',state_region:''};const status=(msg,bad=false)=>{const n=$('people-status');n.textContent=msg;n.style.background=bad?'#fff0f0':'#f5f0ff';n.style.color=bad?'#922':'#55476c'};const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const followsId=id=>followRows.some(r=>r.follower_id===user.id&&r.followed_user_id===id);const initials=name=>String(name||'J').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'J';const compactCount=n=>{n=Math.max(0,Number(n)||0);if(n>=1e9)return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))};
