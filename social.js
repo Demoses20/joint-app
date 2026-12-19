@@ -595,6 +595,24 @@
         root.appendChild(interestSection);
       }
     }
+    const savedToggle = document.createElement('button');
+    savedToggle.type = 'button';
+    savedToggle.className = 'joint-profile-saved-toggle';
+    savedToggle.textContent = '🔖';
+    savedToggle.title = 'Show saved posts';
+    savedToggle.setAttribute('aria-label', 'Switch between your posts and saved posts');
+    savedToggle.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:5px 9px;background:transparent;border:1px solid #d9c9f2;border-radius:10px;color:#5424a7;font-size:1rem;cursor:pointer';
+    savedToggle.dataset.showSaved = 'false';
+    savedToggle.addEventListener('click', async () => {
+      const showSaved = savedToggle.dataset.showSaved !== 'true';
+      savedToggle.dataset.showSaved = String(showSaved);
+      savedToggle.title = showSaved ? 'Show your posts' : 'Show saved posts';
+      savedToggle.setAttribute('aria-label', savedToggle.title);
+      const heading = document.querySelector('#joint-own-posts')?.parentElement?.querySelector('.section-title h2');
+      if (heading) heading.textContent = showSaved ? 'Saved posts' : 'Your posts';
+      await renderOwnPosts(document.getElementById('joint-own-posts'), profile, showSaved);
+    });
+    root.appendChild(savedToggle);
     refreshFollowStats();
   }
 
@@ -753,17 +771,32 @@ function jointHoldVideoStageUntilReady(stage, videos) {
   });
 }
 
-async function renderOwnPosts(target, profile) {
+async function renderOwnPosts(target, profile, showSaved = false) {
     if (!target) return;
     const previousY = window.scrollY;
     const hadContent = target.children.length > 0;
     if (!hadContent) target.innerHTML = '<div class="card muted">Loading your posts…</div>';
     try {
       const client = await getClient();
-      const { data: items, error } = await client.from('joint_posts')
-        .select('id, author_id, content, media_urls, created_at, updated_at')
-        .eq('author_id', currentUser.id)
-        .order('created_at', { ascending: false });
+      let items, error;
+      if (showSaved) {
+        const savedResult = await client.from('joint_saves').select('post_id, created_at')
+          .eq('user_id', currentUser.id).order('created_at', { ascending: false });
+        if (savedResult.error) throw savedResult.error;
+        const savedPostIds = [...new Set((savedResult.data || []).map(row => row.post_id).filter(Boolean))];
+        if (savedPostIds.length) {
+          const postsResult = await client.from('joint_posts')
+            .select('id, author_id, content, media_urls, created_at, updated_at').in('id', savedPostIds);
+          if (postsResult.error) throw postsResult.error;
+          const byId = new Map((postsResult.data || []).map(post => [post.id, post]));
+          items = savedPostIds.map(id => byId.get(id)).filter(Boolean);
+        } else items = [];
+      } else {
+        const postsResult = await client.from('joint_posts')
+          .select('id, author_id, content, media_urls, created_at, updated_at')
+          .eq('author_id', currentUser.id).order('created_at', { ascending: false });
+        items = postsResult.data; error = postsResult.error;
+      }
       if (error) throw error;
       updateProfilePostCount((items || []).length);
       const postIds = (items || []).map(item => item.id).filter(Boolean);
