@@ -238,6 +238,22 @@
     catch(error){state.initPromise=null;throw error;}
   }
   function syncRemoveGuestVisibility(){const button=$('live-remove-guest');if(button)button.hidden=state.role!=='host';}
+  function openRemoveGuestPicker(){
+    const grid=$('live-video-grid');if(!grid)return;
+    let modal=$('live-remove-guest-picker');
+    if(!modal){modal=document.createElement('div');modal.id='live-remove-guest-picker';modal.className='live-guest-picker';modal.innerHTML='<div class="live-guest-picker-card" role="dialog" aria-modal="true" aria-label="Remove guest"><button type="button" class="live-guest-picker-close" aria-label="Close">×</button><strong>Remove a guest</strong><div class="live-guest-picker-list"></div></div>';document.body.append(modal);modal.querySelector('.live-guest-picker-close').addEventListener('click',()=>modal.remove());}
+    const list=modal.querySelector('.live-guest-picker-list');list.replaceChildren();
+    const guests=[...grid.querySelectorAll('.live-video-tile.remote')].filter(tile=>tile.dataset.userId);
+    if(!guests.length){const empty=document.createElement('p');empty.textContent='No guests are currently on screen.';list.append(empty);}
+    guests.forEach(async(tile,index)=>{
+      const row=document.createElement('button');row.type='button';row.className='live-guest-picker-row';
+      let name=tile.querySelector('.live-video-label')?.textContent||('Guest '+(index+1)),avatarUrl=tile.dataset.avatarUrl||tile.dataset.profilePicture||'';
+      try{if(state.db&&tile.dataset.userId){const profile=await state.db.from('joint_profiles').select('username,display_name,avatar_url').eq('id',tile.dataset.userId).maybeSingle();if(profile.data){name=profile.data.display_name||profile.data.username||name;avatarUrl=profile.data.avatar_url||avatarUrl;}}}catch(_){}
+      const avatar=document.createElement('img');avatar.alt='';avatar.src=avatarUrl;avatar.onerror=()=>{avatar.style.display='none';};
+      const label=document.createElement('span');label.innerHTML='<small>Guest '+(index+1)+'</small><strong>'+escapeHtml(name.replace(/^@/,''))+'</strong>';
+      row.append(avatar,label);row.addEventListener('click',async()=>{row.disabled=true;try{await removeLiveGuest(tile.dataset.userId);modal.remove();}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not remove guest.'),true);row.disabled=false;}});list.append(row);
+    });modal.hidden=false;
+  }
   function openCall(){ syncRemoveGuestVisibility();$('live-call-panel').hidden=false; $('live-call-panel').scrollIntoView({behavior:'smooth',block:'start'}); }
   function setAwayOverlay(show,message){
     const overlay=$('live-away-overlay');if(!overlay)return;
@@ -282,6 +298,8 @@
     // Keep the same split-stage classes and layout on host, guest and viewer devices.
     grid.classList.toggle('viewer-two-streams',two);
     grid.classList.toggle('live-two-participants',two);
+    grid.classList.toggle('live-stage-three',tiles.length===3);
+    grid.classList.toggle('live-stage-four',tiles.length>=4);
   }
   function updateStreamerOverlays(){
     const grid=$('live-video-grid');if(!grid)return;
@@ -1315,8 +1333,8 @@
     $('live-call-panel').classList.toggle('viewer-mode',state.role==='viewer');
     if(state.role==='viewer'){await setupEngagementChannel();await subscribeToSfuPublishers();openCall();await loadHostEngagementStats();updateStreamerOverlays();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setStatus('Watching live.');return;}
     const existing=await state.db.from('joint_live_participants').select('id,user_id,role,status').eq('session_id',session.id).eq('status','connected');if(existing.error)throw existing.error;
-    const otherConnected=(existing.data||[]).filter(p=>p.user_id!==state.user.id);
-    if(otherConnected.length>=2)throw new Error('This live stream already has two connected on-screen participants.');
+    const connectedGuests=(existing.data||[]).filter(p=>p.role==='guest'&&p.user_id!==state.user.id);
+    if(connectedGuests.length>=3)throw new Error('This live stream already has three guests on screen (four people total).');
     state.participant=await claimLiveParticipant(session.id,'guest');state.lastGuestUserId=state.user.id;await setupEngagementChannel();await startMedia();await publishToSfu();await subscribeToSfuPublishers([session.host_user_id]);await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});await loadHostEngagementStats();openCall();$('live-room-code-display').textContent=session.room_code;$('live-room-share').hidden=true;$('live-end-button').hidden=false;$('live-end-button').textContent='End live (guest)';$('live-remove-guest').hidden=true;setStatus('Joined on screen. Live video is connected.');
   }
   // Prevent rapid/double taps from creating multiple viewer sessions or duplicate tiles.
@@ -1341,15 +1359,19 @@
     }
     finally { joinInFlight = null; }
   }
-  async function removeLiveGuest(){
+  async function removeLiveGuest(targetGuestId=null){
     if(state.role!=='host'||!state.session||!state.user||state.session.host_user_id!==state.user.id)return;
     const guest=state.channel?.presenceState?.()||{};
-    const guestEntry=Object.values(guest).flat().find(entry=>entry?.role==='guest'&&entry.user_id!==state.user.id);
-    const result=await state.db.functions.invoke('joint-live-sfu',{body:{action:'remove-guest',live_session_id:state.session.id,guest_user_id:guestEntry?.user_id||null}});
+    const guestEntry=Object.values(guest).flat().find(entry=>entry?.role==='guest'&&entry.user_id!==state.user.id&&(!targetGuestId||entry.user_id===targetGuestId));
+    const removedUserId=targetGuestId||guestEntry?.user_id||state.lastGuestUserId||null;
+    const result=await state.db.functions.invoke('joint-live-sfu',{body:{action:'remove-guest',live_session_id:state.session.id,guest_user_id:removedUserId}});
     if(result.error)throw new Error(result.data?.error||result.error.message||'Could not remove the guest.');
     if(result.data?.room_code){state.session.room_code=result.data.room_code;$('live-room-code-display').textContent=result.data.room_code;}
-    if(state.channel)await state.channel.send({type:'broadcast',event:'live-guest-removed',payload:{from:state.user.id,user_id:guestEntry?.user_id||state.lastGuestUserId||null}});
-    state.guestWasPresent=false;state.lastGuestUserId=null;restoreHostSingleScreen();$('live-room-code-wrap').hidden=false;
+    if(state.channel)await state.channel.send({type:'broadcast',event:'live-guest-removed',payload:{from:state.user.id,user_id:removedUserId}});
+    state.guestWasPresent=false;state.lastGuestUserId=null;
+    const grid=$('live-video-grid');grid?.querySelectorAll('.live-video-tile.remote').forEach(tile=>{if(tile.dataset.userId===removedUserId){tile.querySelector('video')?.srcObject?.getTracks?.().forEach(track=>track.stop());tile.remove();}});
+    grid?.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===removedUserId){audio.pause();audio.srcObject?.getTracks?.().forEach(track=>track.stop());audio.remove();}});
+    state.sfuSubscribedPublishers?.delete(removedUserId);state.sfuSubscribePending?.delete(removedUserId);updateStageLayout();$('live-room-code-wrap').hidden=false;
     show('live-engagement-notice','Guest removed. The previous invitation code is no longer valid. Share the new code to invite someone else.');
 }
   async function leaveLivePageAndHoldPlace(){
@@ -1398,7 +1420,7 @@
       await cleanup(false);
     }
   });
-  $('live-remove-guest')?.addEventListener('click',async()=>{if(state.role!=='host')return;if(!(await window.jointConfirm('Remove the current guest and invalidate the existing invitation code?')))return;const b=$('live-remove-guest');b.disabled=true;try{await removeLiveGuest();}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not remove guest.'),true);}finally{b.disabled=false;}});
+  $('live-remove-guest')?.addEventListener('click',()=>{if(state.role!=='host')return;openRemoveGuestPicker();});
   $('live-leave-button').addEventListener('click',()=>{if(state.role==='host'||state.role==='guest')leaveLivePageAndHoldPlace();else if(state.role==='viewer')cleanup(false);});
   $('live-viewer-count')?.addEventListener('click',()=>{
     if(state.role==='host'||state.role==='guest')switchLiveCamera();
@@ -1703,8 +1725,8 @@
   }
   async function loadGiftRecipients(){
     if(!giftRecipient||!state.session)return;const sessionId=state.session.id,hostId=state.session.host_user_id;giftRecipients=[{id:hostId,label:'Host streamer'}];
-    try{const {data,error}=await state.db.from('joint_live_participants').select('user_id,role,status').eq('session_id',sessionId).eq('status','connected');if(error)throw error;const guest=(data||[]).find(p=>p.user_id!==hostId&&p.role==='guest');if(guest)giftRecipients.push({id:guest.user_id,label:'Guest streamer'});}catch(err){console.warn('Could not load live gift recipients',err);}
-    giftRecipient.replaceChildren();giftRecipients.forEach(person=>{const option=document.createElement('option');option.value=person.id;option.textContent=person.label;giftRecipient.append(option);});if(giftRecipients.length>1){const both=document.createElement('option');both.value='both';both.textContent='Both streamers (split this gift)';giftRecipient.append(both);}
+    try{const {data,error}=await state.db.from('joint_live_participants').select('user_id,role,status').eq('session_id',sessionId).eq('status','connected');if(error)throw error;const guests=(data||[]).filter(p=>p.user_id!==hostId&&p.role==='guest');guests.forEach((guest,index)=>giftRecipients.push({id:guest.user_id,label:'Guest '+(index+1)}));}catch(err){console.warn('Could not load live gift recipients',err);}
+    giftRecipient.replaceChildren();giftRecipients.forEach(person=>{const option=document.createElement('option');option.value=person.id;option.textContent=person.label;giftRecipient.append(option);});if(giftRecipients.length>1){const both=document.createElement('option');both.value='both';both.textContent='All streamers (split this gift)';giftRecipient.append(both);}
   }
   document.getElementById('open-live-gifts')?.addEventListener('click',async()=>{if(!state.session){show('live-engagement-notice','Join a live session before sending gifts.',true);return;}await loadLiveGiftCatalog();giftModal.hidden=false;syncLiveGiftScrollLock();});
   document.getElementById('close-live-gifts')?.addEventListener('click',()=>{giftModal.hidden=true;syncLiveGiftScrollLock();});
@@ -1724,7 +1746,7 @@
     ev.preventDefault();if(!state.selectedGift||!state.session)return;const gift={...state.selectedGift},pin=$('live-gift-pin').value;
     if(!/^\d{6}$/.test(pin)){giftSelected.textContent='Enter your six-digit Diamond Wallet PIN.';return;}
     const recipientValue=giftRecipient?.value||state.session.host_user_id;let targets;
-    if(recipientValue==='both'){const people=giftRecipients.filter(p=>p.id!==state.user?.id);if(people.length<2){giftSelected.textContent='Both streamers are not available to receive this gift.';return;}const firstAmount=Math.ceil(gift.value/2),secondAmount=gift.value-firstAmount;targets=[{...people[0],amount:firstAmount},{...people[1],amount:secondAmount}].filter(p=>p.amount>0);}
+    if(recipientValue==='both'){const people=giftRecipients.filter(p=>p.id!==state.user?.id);if(people.length<2){giftSelected.textContent='At least two streamers are not available to receive this gift.';return;}const baseAmount=Math.floor(gift.value/people.length),remainder=gift.value%people.length;targets=people.map((person,index)=>({...person,amount:baseAmount+(index<remainder?1:0)})).filter(p=>p.amount>0);}
     else{const person=giftRecipients.find(p=>p.id===recipientValue);if(!person){giftSelected.textContent='Please choose a valid streamer.';return;}if(person.id===state.user?.id){giftSelected.textContent='You cannot send a gift to yourself.';return;}targets=[{...person,amount:gift.value}];}
     giftConfirm.disabled=true;giftSelected.textContent='Verifying your PIN and processing gift securely…';let completed=[];
     try{
@@ -1928,7 +1950,7 @@
     const grid=$('live-video-grid');if(!grid||grid.dataset.jointCrownInit==='1')return;
     grid.dataset.jointCrownInit='1';
     const crownUrl='./joint-crown-overlay.png';
-    const cycleMs=26000,visibleMs=15000;
+    const cycleMs=270000,visibleMs=30000;
     let faceMeshReady=null;
     function loadFaceMesh(){
       if(faceMeshReady)return faceMeshReady;
