@@ -549,6 +549,27 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 </style>
 
+
+<style id="joint-tiktok-home-feed-refinement">
+@media (max-width: 600px) {
+  .home-media-bottom .actions { grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:0!important; }
+  .home-media-bottom .actions .action { min-width:0!important;padding:1px 0!important;gap:1px!important; }
+  .home-media-bottom .actions .action .action-icon { font-size:clamp(22px,6vw,29px)!important;line-height:1!important; }
+  .home-media-bottom .actions .action .action-icon svg { width:clamp(22px,6vw,29px)!important;height:clamp(22px,6vw,29px)!important; }
+  .home-media-bottom .actions .action .action-count { font-size:clamp(10px,2.8vw,12px)!important;line-height:1.05!important;white-space:nowrap!important; }
+  .home-media-stage .avatar-post { border:2px solid #8b45ed!important;box-shadow:0 0 0 1px #fff8,0 2px 7px #0008!important; }
+  .home-media-stage .avatar-post img { border-radius:50%!important; }
+  .home-media-stage>.home-media-top { gap:7px!important;padding:10px 12px!important; }
+  .home-media-stage .author-name { flex:1 1 auto!important;min-width:0!important;max-width:calc(100% - 100px)!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font-size:clamp(14px,4vw,17px)!important; }
+  .home-media-stage .post-menu-wrap { flex:0 0 28px!important;width:28px!important;min-width:28px!important;margin-left:0!important; }
+  .home-media-stage .menu { width:28px!important;min-width:28px!important;font-size:24px!important; }
+  .home-media-stage .meta { display:block!important;position:absolute!important;left:53px!important;top:33px!important;right:43px!important;margin:0!important;padding:0!important;color:#fff!important;font-size:11px!important;line-height:1.2!important;font-weight:650!important;text-shadow:0 2px 6px #000!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important; }
+  .home-media-stage .home-media-top { min-height:54px!important; }
+  html { scroll-snap-type:y proximity!important; }
+  #feed>.post, #feed>.learning-feed-card, #feed .post:has(.home-media-stage) { scroll-snap-align:start!important;scroll-snap-stop:always!important; }
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
