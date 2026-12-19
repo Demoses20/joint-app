@@ -1178,7 +1178,7 @@ item.appendChild(giftCard)}else{const text=el("p",c.text||"");text.style.cssText
  item.addEventListener("pointermove",ev=>{if(pressTimer&&Math.hypot(ev.clientX-startX,ev.clientY-startY)>14){clearTimeout(pressTimer);pressTimer=null}},{passive:true});
  ["pointerup","pointercancel","pointerleave"].forEach(ev=>item.addEventListener(ev,()=>{if(pressTimer)clearTimeout(pressTimer);pressTimer=null},{passive:true}));
  item.appendChild(reactionWrap);loadCommentReactions("post",p.id,c.id,reactionWrap,picker)
-}if(p.remote&&c.id){const reply=el("button","Reply");reply.type="button";reply.style.cssText="border:0;background:transparent;color:#5424b5;font-weight:800;padding:6px 0;cursor:pointer";reply.onclick=()=>{form.dataset.replyParent=String(c.id);const handle=String(c.username||c.author||"member").trim();const mention="@"+handle.replace(/\\s+/g,"");form.dataset.replyMention=mention;input.value=mention+" ";input.placeholder="Reply to "+handle+"…";if(giftTab){giftTab.disabled=false;giftTab.style.opacity='1';}input.focus();input.scrollIntoView({behavior:"smooth",block:"nearest"})};reply.style.display="none";let sx=0,sy=0;item.addEventListener("touchstart",e=>{const t=e.touches&&e.touches[0];if(t){sx=t.clientX;sy=t.clientY}},{passive:true});item.addEventListener("touchend",e=>{const t=e.changedTouches&&e.changedTouches[0];if(t&&t.clientX-sx>55&&Math.abs(t.clientY-sy)<45&&e.target.closest("[data-comment-id]")===item){e.stopPropagation();reply.click()}},{passive:true});item.appendChild(reply)}return item}
+}if(p.remote&&c.id){const reply=el("button","Reply");reply.type="button";reply.style.cssText="border:0;background:transparent;color:#5424b5;font-weight:800;padding:6px 0;cursor:pointer";reply.onclick=()=>{form.dataset.replyParent=String(c.id);const handle=String(c.username||c.author||"member").trim();const mention="@"+handle.replace(/\s+/g,"");form.dataset.replyMention=mention;input.value=mention+" ";input.placeholder="Reply to "+handle+"…";if(giftTab){giftTab.disabled=false;giftTab.style.opacity='1';}input.focus();input.scrollIntoView({behavior:"smooth",block:"nearest"})};reply.style.display="none";let sx=0,sy=0;item.addEventListener("touchstart",e=>{const t=e.touches&&e.touches[0];if(t){sx=t.clientX;sy=t.clientY}},{passive:true});item.addEventListener("touchend",e=>{const t=e.changedTouches&&e.changedTouches[0];if(t&&t.clientX-sx>55&&Math.abs(t.clientY-sy)<45&&e.target.closest("[data-comment-id]")===item){e.stopPropagation();reply.click()}},{passive:true});item.appendChild(reply)}return item}
 const allComments=postComments(p),byParent=new Map();for(const c of allComments){const key=c.parentCommentId||null;if(!byParent.has(key))byParent.set(key,[]);byParent.get(key).push(c)}const rankComments=list=>list.sort((a,b)=>(Date.parse(a.createdAt||0)||0)-(Date.parse(b.createdAt||0)||0));for(const list of byParent.values())rankComments(list);
 function renderCommentThread(c,depth,container){
  const node=makeCommentNode(c,depth,c.id);container.appendChild(node);if(depth>0)return;
@@ -1325,33 +1325,41 @@ function render(){
   });
  }
 }
-async function loadSharedFeed(){try{
- // Prevent the Home feed from remaining on its loading indicator forever if
- // Supabase initialization or a posts request stalls on a mobile connection.
- const withFeedTimeout=(promise,label,ms=15000)=>Promise.race([Promise.resolve(promise),new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out. Please check your connection and refresh.")),ms))]);
- client=await withFeedTimeout(window.jointSupabaseConnection,"JOINT database connection",20000);const authResult=await withFeedTimeout(client.auth.getUser(),"JOINT sign-in check",12000);const {data:userResult}=authResult;if(!userResult?.user){const note=document.querySelector(".notice");if(note)note.textContent="Please sign in to load community posts and use social interactions.";return}currentUser=userResult.user;
- let followedRows={data:[],error:null};try{followedRows=await withFeedTimeout(client.from('joint_follows').select('followed_user_id').eq('follower_id',currentUser.id),'JOINT follow list query',10000)}catch(followLookupError){console.warn('JOINT follow list unavailable; continuing with the main community feed:',followLookupError)}if(followedRows.error)console.warn('JOINT follow list unavailable; continuing with the main community feed:',followedRows.error);
- const followedAuthorIds=(followedRows.data||[]).map(x=>x.followed_user_id).filter(Boolean);
- const me=await withFeedTimeout(client.from("joint_profiles").select("interests").eq("id",currentUser.id).maybeSingle(),"JOINT member interests query",10000);if(!me.error&&me.data?.interests)currentInterests=String(me.data.interests).split(/[,;|]/).map(x=>x.trim()).filter(Boolean);let rows=null;let feedError=null;{const result=await withFeedTimeout(client.from("joint_posts").select("*").order("created_at",{ascending:false}).limit(100),"JOINT community posts query");rows=result.data;feedError=result.error;}if(feedError){console.warn("JOINT ordered posts query failed; retrying a simpler feed query:",feedError);const retry=await withFeedTimeout(client.from("joint_posts").select("id,author_id,content,media_urls,created_at,updated_at").limit(100),"JOINT fallback posts query");if(retry.error){console.error("JOINT posts query failed after retry:",retry.error);throw retry.error;}rows=retry.data||[];}
- if(followedAuthorIds.length){let followedPosts={data:[],error:null};try{followedPosts=await withFeedTimeout(client.from('joint_posts').select('*').in('author_id',followedAuthorIds).order('created_at',{ascending:false}).limit(100),'JOINT followed posts query')}catch(followedFeedError){console.warn('JOINT followed posts query timed out; keeping the main feed:',followedFeedError)}if(!followedPosts.error){const seen=new Set((rows||[]).map(r=>String(r.id)));rows=[...(rows||[]),...(followedPosts.data||[]).filter(r=>!seen.has(String(r.id)))];}}
- const ids=[...new Set((rows||[]).map(r=>r.author_id||r.user_id).filter(Boolean))];let profiles=[];if(ids.length){try{const result=await withFeedTimeout(client.from("joint_profiles").select("id,display_name,avatar_url,account_type,interests").in("id",ids),"JOINT author profiles query",12000);if(!result.error)profiles=result.data||[];else console.warn("JOINT author profile lookup failed; showing posts with fallback author details:",result.error)}catch(profileLookupError){console.warn("JOINT author profile lookup failed; showing posts with fallback author details:",profileLookupError)}}const byId=new Map(profiles.map(p=>[p.id,p]));
- const postIds=(rows||[]).map(r=>r.id).filter(Boolean);const activeBoostByPost=new Set();
- // Do not read joint_promotions directly from the browser: its owner-only RLS policy
- // hides campaigns from other viewers. This narrowly scoped SECURITY DEFINER RPC
- // returns only post IDs whose paid campaigns are currently running.
- if(postIds.length){try{const boostResult=await withFeedTimeout(client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:postIds}),"JOINT post boost lookup",8000);if(boostResult.error)throw boostResult.error;for(const item of boostResult.data||[]){const postKey=String(item.post_id||item);if(postKey)activeBoostByPost.add(postKey)}}catch(e){console.warn('Shared boost badge status could not be loaded. Apply joint-active-boost-badge.sql:',e.message)}}
- remotePosts=(rows||[]).filter(r=>!r.visibility||!["private","deleted","hidden"].includes(String(r.visibility).toLowerCase())).map(r=>{const profile=byId.get(r.author_id||r.user_id)||{};const name=profile.display_name||"JOINT member";const initials=name.trim().split(/\\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";const rawMedia=Array.isArray(r.media_urls)?r.media_urls:(Array.isArray(r.media_items)?r.media_items:[]);const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):item).filter(item=>item&&item.url);const mediaUrl=r.media_url||r.image_url||r.video_url||"";const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");const boost=activeBoostByPost.has(String(r.id));return{id:r.id,authorId:r.author_id||r.user_id,author:name,initials,avatarUrl:profile.avatar_url||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(' '):(r.tags||''),Array.isArray(r.hashtags)?r.hashtags.join(' '):(r.hashtags||''),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||"",createdAt:r.created_at||"",activeBoost:!!boost,boostEndsAt:0,hasVideoMedia:mediaItems.some(item=>String(item.type||item.media_type||'').toLowerCase().startsWith('video'))||String(mediaType||'').toLowerCase().startsWith('video')||!!r.video_url,remote:true}});preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));render();try{await withFeedTimeout(loadSocialState(remotePosts.map(x=>x.id)),"JOINT post interaction state",12000);render()}catch(socialStateError){console.warn("JOINT posts are visible, but interaction totals/state could not be refreshed:",socialStateError);render();}
- // Keep video badges synchronized with campaign status and budget exhaustion.
- const refreshSharedBoostBadges=async()=>{const ids=remotePosts.filter(post=>post.hasVideoMedia).map(post=>post.id);if(!ids.length)return;try{const result=await client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:ids});if(result.error)throw result.error;const active=new Set((result.data||[]).map(item=>String(item.post_id||item)));remotePosts.forEach(post=>{if(!post.hasVideoMedia)return;post.activeBoost=active.has(String(post.id));post.boostEndsAt=0;if(post.activeBoost)syncPostBoostBadge(post);else removePostBoostBadge(post.id)})}catch(error){console.warn('Could not refresh shared boost badges:',error.message)}};
- if(!window.__jointHomeBoostRefreshBound){window.__jointHomeBoostRefreshBound=true;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&client)refreshSharedBoostBadges()});window.addEventListener('focus',()=>{if(client)refreshSharedBoostBadges()});window.__jointHomeBoostRefreshTimer=setInterval(()=>{if(!document.hidden&&client)refreshSharedBoostBadges()},30000)}
- if(!window.__jointHomeBoostRealtime&&client.channel){window.__jointHomeBoostRealtime=client.channel('joint-home-post-boosts').on('postgres_changes',{event:'*',schema:'public',table:'joint_promotions'},()=>refreshSharedBoostBadges()).subscribe()}
-if(homeRestore){
- const snapshot=homeRestore;homeRestore=null;
- const restoreMedia=()=>{(snapshot.videos||[]).forEach(item=>{const card=[...document.querySelectorAll("#feed .post")].find(node=>String(node.dataset.postId)===String(item.postId));if(!card)return;const videos=[...card.querySelectorAll("video")].filter(v=>v.dataset.jointCommentSticker!=="1"&&!v.classList.contains("comment-sticker")&&!v.classList.contains("joint-comment-sticker-media"));const video=videos[Number(item.index)||0];if(!video)return;try{video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;video.playbackRate=Number(item.playbackRate)||1;const seek=()=>{try{if(Number.isFinite(item.currentTime)&&item.currentTime>=0)video.currentTime=Math.min(item.currentTime,Number.isFinite(video.duration)?video.duration:item.currentTime);if(!item.paused)video.play().catch(()=>{});}catch(_){}};if(video.readyState>=1)seek();else video.addEventListener("loadedmetadata",seek,{once:true});}catch(_){}});};
- const restorePosition=()=>{if(Number.isFinite(snapshot.scrollY))window.scrollTo({top:snapshot.scrollY,left:0,behavior:"instant"});restoreMedia();};
- requestAnimationFrame(()=>requestAnimationFrame(restorePosition));setTimeout(restorePosition,350);
+async function loadSharedFeed(){
+ const withFeedTimeout=(promise,label,ms=12000)=>Promise.race([Promise.resolve(promise),new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out")),ms))]);
+ try{
+  client=await withFeedTimeout(window.jointSupabaseConnection,"JOINT database connection",18000);
+  // Auth and profile/social lookups are supplementary: never let them block public posts.
+  try{const auth=await withFeedTimeout(client.auth.getUser(),"JOINT session lookup",8000);currentUser=auth?.data?.user||null;}catch(authError){console.warn("JOINT session lookup unavailable; attempting public feed:",authError)}
+  let followedAuthorIds=[];
+  if(currentUser){try{const f=await withFeedTimeout(client.from("joint_follows").select("followed_user_id").eq("follower_id",currentUser.id),"JOINT follow lookup",7000);if(!f.error)followedAuthorIds=(f.data||[]).map(x=>x.followed_user_id).filter(Boolean);else console.warn("JOINT follow lookup failed:",f.error)}catch(e){console.warn("JOINT follow lookup skipped:",e)}}
+  // Fetch posts first and immediately render using fallback author/media fields.
+  let result;
+  try{result=await withFeedTimeout(client.from("joint_posts").select("*").order("created_at",{ascending:false}).limit(100),"JOINT posts query",15000)}
+  catch(queryTimeout){console.warn("JOINT ordered feed query failed; retrying without ordering:",queryTimeout);result=await withFeedTimeout(client.from("joint_posts").select("*").limit(100),"JOINT fallback posts query",15000)}
+  if(result.error){console.warn("JOINT ordered posts query returned an error; trying basic query:",result.error);result=await withFeedTimeout(client.from("joint_posts").select("*").limit(100),"JOINT basic posts query",15000)}
+  if(result.error)throw result.error;
+  let rows=Array.isArray(result.data)?result.data:[];
+  rows=rows.filter(r=>!r.visibility||!["private","deleted","hidden"].includes(String(r.visibility).toLowerCase()));
+  // Show the feed immediately, even if later profile/social RPCs fail.
+  const makePost=(r,profile={})=>{const authorId=r.author_id||r.user_id||r.profile_id||r.creator_id||null;const name=profile.display_name||profile.username||r.author_name||r.username||r.display_name||"JOINT member";const initials=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";const rawMedia=Array.isArray(r.media_urls)?r.media_urls:Array.isArray(r.media_items)?r.media_items:Array.isArray(r.attachments)?r.attachments:[];const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):({url:item?.url||item?.src||item?.path||item?.media_url||item?.file_url||"",type:item?.type||item?.media_type||item?.mime_type||""})).filter(item=>item.url);const mediaUrl=r.media_url||r.image_url||r.video_url||r.media?.url||"";const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");return{id:r.id,authorId,author:name,initials,avatarUrl:profile.avatar_url||r.avatar_url||r.author_avatar||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(" "):(r.tags||""),Array.isArray(r.hashtags)?r.hashtags.join(" "):(r.hashtags||""),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||r.author_interests||"",createdAt:r.created_at||r.createdAt||"",activeBoost:false,boostEndsAt:0,hasVideoMedia:mediaItems.some(item=>String(item.type||item.media_type||"").toLowerCase().startsWith("video"))||String(mediaType||"").toLowerCase().startsWith("video")||!!r.video_url,remote:true}};
+  remotePosts=rows.map(r=>makePost(r));preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));render();
+  if(!rows.length){console.info("JOINT feed query succeeded but returned zero visible posts.")}
+  // Optional author profiles are loaded after the feed is already visible.
+  const ids=[...new Set(rows.map(r=>r.author_id||r.user_id||r.profile_id||r.creator_id).filter(Boolean))];let profiles=[];
+  if(ids.length){try{const pr=await withFeedTimeout(client.from("joint_profiles").select("id,display_name,username,avatar_url,account_type,interests").in("id",ids),"JOINT author profiles",10000);if(!pr.error)profiles=pr.data||[];else console.warn("JOINT author profiles unavailable:",pr.error)}catch(e){console.warn("JOINT author profile lookup skipped:",e)}}
+  const byId=new Map(profiles.map(p=>[String(p.id),p]));remotePosts=rows.map(r=>makePost(r,byId.get(String(r.author_id||r.user_id||r.profile_id||r.creator_id||""))||{}));
+  if(currentUser){try{const me=await withFeedTimeout(client.from("joint_profiles").select("interests").eq("id",currentUser.id).maybeSingle(),"JOINT member interests",6000);if(!me.error&&me.data?.interests)currentInterests=String(me.data.interests).split(/[,;|]/).map(x=>x.trim()).filter(Boolean)}catch(e){console.warn("JOINT interests lookup skipped:",e)}}
+  // Followed posts are optional; merge only when the query succeeds.
+  if(followedAuthorIds.length){try{const fr=await withFeedTimeout(client.from("joint_posts").select("*").in("author_id",followedAuthorIds).order("created_at",{ascending:false}).limit(100),"JOINT followed posts",10000);if(!fr.error){const seen=new Set(remotePosts.map(r=>String(r.id)));const extra=(fr.data||[]).filter(r=>!seen.has(String(r.id))).map(r=>makePost(r,byId.get(String(r.author_id||r.user_id||""))||{}));remotePosts=[...remotePosts,...extra]}}catch(e){console.warn("JOINT followed posts skipped:",e)}}
+  // Boost badges are also optional and cannot hold up feed display.
+  const postIds=rows.map(r=>r.id).filter(Boolean);if(postIds.length){try{const br=await withFeedTimeout(client.rpc("joint_get_active_boosted_post_ids",{p_post_ids:postIds}),"JOINT boost status",8000);if(!br.error){const active=new Set((br.data||[]).map(item=>String(item.post_id||item)));remotePosts.forEach(post=>post.activeBoost=active.has(String(post.id)))}}catch(e){console.warn("JOINT boost status skipped:",e)}}
+  render();
+  try{await withFeedTimeout(loadSocialState(remotePosts.map(x=>x.id)),"JOINT social state",12000);render()}catch(e){console.warn("JOINT posts visible; social state deferred:",e);render()}
+  const requested=new URLSearchParams(location.search).get("post");if(requested){const target=[...document.querySelectorAll(".post")].find(card=>card.dataset.postId===requested);if(target)target.scrollIntoView({behavior:"smooth",block:"center"})}
+ }catch(error){console.error("JOINT shared feed load failed:",error);const empty=$("empty");if(empty){const heading=empty.querySelector("h3"),message=empty.querySelector("p");if(heading)heading.textContent="Community posts could not load";if(message)message.textContent="The feed request failed. Check the connection and Supabase access policy, then refresh."}if(!remotePosts.length)render();}
+ finally{feedLoading=false;render()}
 }
-const requested=new URLSearchParams(location.search).get("post");if(requested){const target=[...document.querySelectorAll(".post")].find(card=>card.dataset.postId===requested);if(target)target.scrollIntoView({behavior:"smooth",block:"center"})}}catch(error){console.error("JOINT shared feed load failed:",error);const note=document.querySelector(".notice");if(note)note.title="Shared feed could not load: "+error.message;if(!remotePosts.length){const heading=$("empty").querySelector("h3"),message=$("empty").querySelector("p");if(heading)heading.textContent="Posts could not load";if(message)message.textContent="Check your connection and refresh the page to try loading the community feed again.";}}finally{feedLoading=false;render()}}
 
 async function recordShareRemote(post,method){
  if(!post||!post.remote){const totals=read(SK,{});totals[post.id]=Number(totals[post.id]||0)+1;save(SK,totals);render();return}
@@ -1581,21 +1589,25 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 }
 </style>
 
-
-<style id="joint-compact-navigation-feed-space">
-/* Compact fixed navigation on mobile so more of each post is visible. */
-@media (max-width: 700px) {
-  .topbar { padding-top: 4px !important; padding-bottom: 4px !important; }
-  .topbar-inner { min-height: 48px !important; padding: 5px 10px !important; gap: 8px !important; }
-  .brand-mark { width: 42px !important; height: 42px !important; min-width: 42px !important; }
-  .brand { font-size: 1.12rem !important; gap: 7px !important; }
-  .main-nav { min-height: 36px !important; padding: 4px 8px !important; gap: 10px !important; }
-  .main-nav a { padding: 5px 7px !important; font-size: .88rem !important; }
-  .bottom-nav { min-height: 54px !important; padding: 4px 2px !important; }
-  .bottom-nav a { padding: 3px 2px !important; gap: 2px !important; font-size: .72rem !important; }
-  .bottom-nav a span { font-size: 1.1rem !important; line-height: 1.1 !important; }
-}
-</style>
-
 </body>
 </html>
+
+
+<style id="joint-home-feed-compact-header-final">
+@media(max-width:600px){
+ .topbar{padding:5px 8px!important;min-height:46px!important;height:auto!important}
+ .topbar-inner{min-height:42px!important;padding:0!important;gap:7px!important}
+ .brand-mark,.topbar .logo-mark{width:38px!important;height:38px!important;min-width:38px!important;font-size:22px!important;border-radius:11px!important}
+ .brand-name,.topbar .brand-name{font-size:20px!important;line-height:1!important}
+ .top-actions{gap:7px!important}
+ .top-actions .live-btn,.topbar .live-btn{padding:7px 11px!important;min-height:34px!important;font-size:12px!important}
+ .top-actions .avatar,.topbar .avatar{width:34px!important;height:34px!important;min-width:34px!important}
+ .top-actions .signout,.topbar .signout{padding:7px 10px!important;min-height:34px!important;font-size:12px!important}
+ .top-tabs,.header-nav,.topbar nav{min-height:34px!important;height:34px!important;padding:0 4px!important;gap:0!important}
+ .top-tabs a,.header-nav a,.topbar nav a{padding:7px 8px!important;font-size:12px!important;line-height:1.15!important;white-space:nowrap!important}
+ .bottom-nav{height:58px!important;min-height:58px!important;padding:3px 0 calc(3px + env(safe-area-inset-bottom))!important}
+ .bottom-nav a,.bottom-nav button{gap:1px!important;padding:3px 2px!important;font-size:11px!important;line-height:1.1!important}
+ .bottom-nav svg,.bottom-nav .nav-icon{width:19px!important;height:19px!important}
+ .feed-page{padding:8px 8px calc(68px + env(safe-area-inset-bottom))!important}
+}
+</style>
