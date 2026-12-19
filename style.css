@@ -230,3 +230,8 @@ html {
 .profile-saved-toggle-wrap{display:flex;align-items:center;gap:9px;margin:14px 0 4px;padding:8px 0}
 .profile-saved-toggle{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e5d9f7;border-radius:50%;background:#fff;color:#5424a7;font-size:21px;box-shadow:none;cursor:pointer}
 .profile-saved-toggle.active{background:#f1e9ff;border-color:#bda3ff}
+
+/* Feed cards scroll as full-width single items and remain clear of the sticky JOINT header. */
+html{scroll-padding-top:160px!important;scroll-snap-type:y proximity!important}
+#feed>.post,#feed>.learning-feed-card,#feed .post:has(.home-media-stage){scroll-margin-top:160px!important;scroll-snap-align:start!important;scroll-snap-stop:normal!important}
+@media(max-width:700px){.home-media-stage{height:auto!important;min-height:0!important;max-height:none!important}.home-media-stage>.media,.home-media-stage>.video,.home-media-stage>.joint-video-player>video{height:auto!important;max-height:calc(100dvh - 180px)!important;object-fit:contain!important}.feed-page{padding-bottom:calc(70px + env(safe-area-inset-bottom))!important}}
