@@ -35,7 +35,7 @@
 .comment-sticker,.joint-comment-sticker-media,.jconv-sticker-message,.room-sticker-message{display:block!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;box-sizing:border-box!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:0!important;border-top-left-radius:0!important;border-top-right-radius:0!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;padding:0!important;margin:0!important;transform:none!important;clip-path:inset(0)!important;-webkit-clip-path:inset(0)!important;mask:none!important;-webkit-mask:none!important;box-shadow:none!important;vertical-align:top!important;flex:0 0 100px!important;}.comment{background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:8px;line-height:1.6;overflow-wrap:anywhere}.comment strong{display:block;font-size:.9rem;margin-bottom:3px}.joint-comment-reaction-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0}.joint-comment-react-add{border:0!important;background:#f0e8ff!important;color:#5424b5!important;border-radius:50%!important;width:38px;height:38px;font-weight:900;font-size:1.25rem}.joint-comment-emoji-picker{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 0}.joint-comment-emoji-picker[hidden]{display:none!important}.joint-comment-emoji-picker:not([hidden]){display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;visibility:visible;gap:8px;position:relative;z-index:2}.joint-comment-emoji-picker button,.joint-comment-reaction{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:3px!important;color:inherit;display:inline-flex;align-items:center;gap:4px;font-size:1.15rem}.joint-comment-emoji-picker button{font-size:1.5rem}.joint-comment-reaction-count{font-size:.78rem;font-weight:800;color:#655b70}.comments.open{display:flex;flex-direction:column;max-height:360px;overflow:hidden}.comments.open .comment-list{max-height:245px;min-height:50px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.comment{padding:7px 9px;margin-bottom:5px;line-height:1.35}.comment-person{font-size:.88rem}.comment p{margin:4px 0!important}.comment .meta{font-size:.72rem;margin-top:3px}.comment-replies{max-height:150px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.comment-form{gap:5px;padding-top:6px}.comment-form input{padding:8px 10px}.comment-form button{padding:8px 12px}.comment-list{min-height:70px;max-height:300px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 5px 2px 0;scrollbar-gutter:stable;flex:1 1 auto}.comment-form{display:flex;gap:8px;flex:0 0 auto;position:sticky;bottom:0;background:#fff;padding:9px 0 2px;border-top:1px solid #f0ebf6}.comment-form input{flex:1;min-width:0;border:1px solid var(--bd);border-radius:10px;padding:11px}.comment-form button{flex:0 0 auto;border:0;border-radius:10px;padding:10px 15px;background:var(--p);color:#fff;font-weight:700;white-space:nowrap}.comment-list:empty{min-height:0;max-height:0;padding:0}
 .promo{border-radius:14px;padding:23px;color:#fff;background:linear-gradient(135deg,#382075,#6938d1,#a278f4);margin:13px 0}.promo h3{color:#fff;font-size:clamp(21px,5vw,29px);line-height:1.35;margin:10px 0}.promo p{line-height:1.7}.promo-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}.promo .org-logo{background:#fff}.promo a{display:inline-flex;background:#fff;color:var(--pd);text-decoration:none;margin-top:8px;padding:11px 15px;border-radius:10px;font-weight:700}
 .meeting{background:#f7f3ff;border:1px solid var(--bd);border-radius:13px;padding:15px;margin:12px 0}.meeting p{line-height:1.7}.panel{background:#fff;border:1px solid var(--bd);border-radius:18px;padding:18px;margin-bottom:18px}.sidebar-link{display:block;text-decoration:none;color:var(--tx);padding:12px 0;border-bottom:1px solid #f0ebf6;line-height:1.5}.sidebar-link strong{display:block;color:var(--pd)}.sidebar-link small{color:var(--muted)}.tag{display:inline-flex;padding:8px 11px;border-radius:999px;background:#f1eaff;color:var(--pd);margin:4px;font-size:.85rem}
-.empty{background:#fff;text-align:center;border:1px dashed var(--bd);border-radius:15px;padding:28px 18px;color:var(--muted);line-height:1.8}.empty[hidden],.more[hidden]{display:none!important}.more{width:100%;padding:14px;background:#fff;color:var(--p);border:1px solid var(--bd);border-radius:12px;font-weight:800;margin:15px 0 25px}
+.empty{background:transparent!important;text-align:center;border:0!important;border-radius:0!important;padding:12px 8px!important;color:var(--muted);line-height:1.6;box-shadow:none!important}.empty[hidden],.more[hidden]{display:none!important}.more{width:100%;padding:14px;background:#fff;color:var(--p);border:1px solid var(--bd);border-radius:12px;font-weight:800;margin:15px 0 25px}
 
 .verified-tick{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;font-size:12px;font-weight:900;line-height:1;vertical-align:middle;margin-left:5px}
 .verified-tick.organization{background:#16834a;color:#fff}
@@ -1327,40 +1327,57 @@ function render(){
 }
 async function loadSharedFeed(){
  const withFeedTimeout=(promise,label,ms=12000)=>Promise.race([Promise.resolve(promise),new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out")),ms))]);
+ const makePost=(r,profile={})=>{
+  const authorId=r.author_id||r.user_id||r.profile_id||r.creator_id||null;
+  const name=String(profile.display_name||profile.username||r.author_name||r.username||r.display_name||"JOINT member");
+  const initials=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";
+  const rawMedia=Array.isArray(r.media_urls)?r.media_urls:Array.isArray(r.media_items)?r.media_items:Array.isArray(r.attachments)?r.attachments:[];
+  const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):({url:item?.url||item?.src||item?.path||item?.media_url||item?.file_url||"",type:item?.type||item?.media_type||item?.mime_type||""})).filter(item=>item.url);
+  const mediaUrl=r.media_url||r.image_url||r.video_url||r.media?.url||"";
+  const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");
+  return{id:r.id,authorId,author:name,initials,avatarUrl:profile.avatar_url||r.avatar_url||r.author_avatar||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(" "):(r.tags||""),Array.isArray(r.hashtags)?r.hashtags.join(" "):(r.hashtags||""),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||r.author_interests||"",createdAt:r.created_at||r.createdAt||"",activeBoost:false,boostEndsAt:0,hasVideoMedia:mediaItems.some(item=>String(item.type||item.media_type||"").toLowerCase().startsWith("video"))||String(mediaType||"").toLowerCase().startsWith("video")||!!r.video_url,remote:true};
+ };
  try{
   client=await withFeedTimeout(window.jointSupabaseConnection,"JOINT database connection",18000);
-  // Auth and profile/social lookups are supplementary: never let them block public posts.
-  try{const auth=await withFeedTimeout(client.auth.getUser(),"JOINT session lookup",8000);currentUser=auth?.data?.user||null;}catch(authError){console.warn("JOINT session lookup unavailable; attempting public feed:",authError)}
-  let followedAuthorIds=[];
-  if(currentUser){try{const f=await withFeedTimeout(client.from("joint_follows").select("followed_user_id").eq("follower_id",currentUser.id),"JOINT follow lookup",7000);if(!f.error)followedAuthorIds=(f.data||[]).map(x=>x.followed_user_id).filter(Boolean);else console.warn("JOINT follow lookup failed:",f.error)}catch(e){console.warn("JOINT follow lookup skipped:",e)}}
-  // Fetch posts first and immediately render using fallback author/media fields.
+  // Fetch the posts table first. Authentication, follows, author profiles and
+  // social counts are enrichments and must never keep the main feed hidden.
   let result;
-  try{result=await withFeedTimeout(client.from("joint_posts").select("*").order("created_at",{ascending:false}).limit(100),"JOINT posts query",15000)}
-  catch(queryTimeout){console.warn("JOINT ordered feed query failed; retrying without ordering:",queryTimeout);result=await withFeedTimeout(client.from("joint_posts").select("*").limit(100),"JOINT fallback posts query",15000)}
-  if(result.error){console.warn("JOINT ordered posts query returned an error; trying basic query:",result.error);result=await withFeedTimeout(client.from("joint_posts").select("*").limit(100),"JOINT basic posts query",15000)}
+  try{result=await withFeedTimeout(client.from("joint_posts").select("*").limit(100),"JOINT basic posts query",15000)}
+  catch(firstError){console.warn("JOINT basic feed request failed; retrying ordered posts:",firstError);result=await withFeedTimeout(client.from("joint_posts").select("*").order("created_at",{ascending:false}).limit(100),"JOINT ordered posts query",15000)}
+  if(result.error){console.warn("JOINT posts query failed; retrying without sort:",result.error);result=await withFeedTimeout(client.from("joint_posts").select("*").limit(100),"JOINT posts retry",15000)}
   if(result.error)throw result.error;
-  let rows=Array.isArray(result.data)?result.data:[];
+  let rows=Array.isArray(result.data)?result.data.filter(r=>r&&r.id):[];
   rows=rows.filter(r=>!r.visibility||!["private","deleted","hidden"].includes(String(r.visibility).toLowerCase()));
-  // Show the feed immediately, even if later profile/social RPCs fail.
-  const makePost=(r,profile={})=>{const authorId=r.author_id||r.user_id||r.profile_id||r.creator_id||null;const name=String(profile.display_name||profile.username||r.author_name||r.username||r.display_name||"JOINT member");const initials=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";const rawMedia=Array.isArray(r.media_urls)?r.media_urls:Array.isArray(r.media_items)?r.media_items:Array.isArray(r.attachments)?r.attachments:[];const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):({url:item?.url||item?.src||item?.path||item?.media_url||item?.file_url||"",type:item?.type||item?.media_type||item?.mime_type||""})).filter(item=>item.url);const mediaUrl=r.media_url||r.image_url||r.video_url||r.media?.url||"";const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");return{id:r.id,authorId,author:name,initials,avatarUrl:profile.avatar_url||r.avatar_url||r.author_avatar||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(" "):(r.tags||""),Array.isArray(r.hashtags)?r.hashtags.join(" "):(r.hashtags||""),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||r.author_interests||"",createdAt:r.created_at||r.createdAt||"",activeBoost:false,boostEndsAt:0,hasVideoMedia:mediaItems.some(item=>String(item.type||item.media_type||"").toLowerCase().startsWith("video"))||String(mediaType||"").toLowerCase().startsWith("video")||!!r.video_url,remote:true}};
-  remotePosts=rows.map(r=>makePost(r));preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));render();
-  if(!rows.length){console.info("JOINT feed query succeeded but returned zero visible posts.")}
-  // Optional author profiles are loaded after the feed is already visible.
-  const ids=[...new Set(rows.map(r=>r.author_id||r.user_id||r.profile_id||r.creator_id).filter(Boolean))];let profiles=[];
-  if(ids.length){try{const pr=await withFeedTimeout(client.from("joint_profiles").select("id,display_name,username,avatar_url,account_type,interests").in("id",ids),"JOINT author profiles",10000);if(!pr.error)profiles=pr.data||[];else console.warn("JOINT author profiles unavailable:",pr.error)}catch(e){console.warn("JOINT author profile lookup skipped:",e)}}
-  const byId=new Map(profiles.map(p=>[String(p.id),p]));remotePosts=rows.map(r=>makePost(r,byId.get(String(r.author_id||r.user_id||r.profile_id||r.creator_id||""))||{}));
-  if(currentUser){try{const me=await withFeedTimeout(client.from("joint_profiles").select("interests").eq("id",currentUser.id).maybeSingle(),"JOINT member interests",6000);if(!me.error&&me.data?.interests)currentInterests=String(me.data.interests).split(/[,;|]/).map(x=>x.trim()).filter(Boolean)}catch(e){console.warn("JOINT interests lookup skipped:",e)}}
-  // Followed posts are optional; merge only when the query succeeds.
-  if(followedAuthorIds.length){try{const fr=await withFeedTimeout(client.from("joint_posts").select("*").in("author_id",followedAuthorIds).order("created_at",{ascending:false}).limit(100),"JOINT followed posts",10000);if(!fr.error){const seen=new Set(remotePosts.map(r=>String(r.id)));const extra=(fr.data||[]).filter(r=>!seen.has(String(r.id))).map(r=>makePost(r,byId.get(String(r.author_id||r.user_id||""))||{}));remotePosts=[...remotePosts,...extra]}}catch(e){console.warn("JOINT followed posts skipped:",e)}}
-  // Boost badges are also optional and cannot hold up feed display.
-  const postIds=rows.map(r=>r.id).filter(Boolean);if(postIds.length){try{const br=await withFeedTimeout(client.rpc("joint_get_active_boosted_post_ids",{p_post_ids:postIds}),"JOINT boost status",8000);if(!br.error){const active=new Set((br.data||[]).map(item=>String(item.post_id||item)));remotePosts.forEach(post=>post.activeBoost=active.has(String(post.id)))}}catch(e){console.warn("JOINT boost status skipped:",e)}}
-  render();
-  try{await withFeedTimeout(loadSocialState(remotePosts.map(x=>x.id)),"JOINT social state",12000);render()}catch(e){console.warn("JOINT posts visible; social state deferred:",e);render()}
-  const requested=new URLSearchParams(location.search).get("post");if(requested){const target=[...document.querySelectorAll(".post")].find(card=>card.dataset.postId===requested);if(target)target.scrollIntoView({behavior:"smooth",block:"center"})}
- }catch(error){console.error("JOINT shared feed load failed:",error);const empty=$("empty");if(empty){const heading=empty.querySelector("h3"),message=empty.querySelector("p");if(heading)heading.textContent="Community posts could not load";if(message)message.textContent="The feed request failed. Check the connection and Supabase access policy, then refresh."}if(!remotePosts.length)render();}
- finally{feedLoading=false;render()}
-}
+  remotePosts=rows.map(r=>makePost(r));
+  count=Math.max(PAGE,Math.min(count,remotePosts.length||PAGE));
+  preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));
+  // Hide the loader and show the actual posts immediately, even if every
+  // subsequent profile/follow/social request is slow or unavailable.
+  feedLoading=false;render();
+  if(!rows.length)console.info("JOINT posts query succeeded but returned no visible rows.");
 
+  // Authentication is optional for displaying public community posts.
+  try{const auth=await withFeedTimeout(client.auth.getUser(),"JOINT session lookup",7000);currentUser=auth?.data?.user||null;}catch(e){console.warn("JOINT session lookup skipped; public posts remain visible:",e)}
+  let followedAuthorIds=[];
+  if(currentUser){try{const f=await withFeedTimeout(client.from("joint_follows").select("followed_user_id").eq("follower_id",currentUser.id),"JOINT follow lookup",7000);if(!f.error)followedAuthorIds=(f.data||[]).map(x=>x.followed_user_id).filter(Boolean)}catch(e){console.warn("JOINT follow lookup skipped:",e)}}
+
+  const ids=[...new Set(rows.map(r=>r.author_id||r.user_id||r.profile_id||r.creator_id).filter(Boolean))];let profiles=[];
+  if(ids.length){try{const pr=await withFeedTimeout(client.from("joint_profiles").select("id,display_name,avatar_url,account_type,interests").in("id",ids),"JOINT author profiles",10000);if(!pr.error)profiles=pr.data||[];else console.warn("JOINT author profiles unavailable:",pr.error)}catch(e){console.warn("JOINT author profile lookup skipped:",e)}}
+  const byId=new Map(profiles.map(p=>[String(p.id),p]));
+  remotePosts=rows.map(r=>makePost(r,byId.get(String(r.author_id||r.user_id||r.profile_id||r.creator_id||""))||{}));
+  if(currentUser){try{const me=await withFeedTimeout(client.from("joint_profiles").select("interests").eq("id",currentUser.id).maybeSingle(),"JOINT member interests",6000);if(!me.error&&me.data?.interests)currentInterests=String(me.data.interests).split(/[,;|]/).map(x=>x.trim()).filter(Boolean)}catch(e){console.warn("JOINT interests lookup skipped:",e)}}
+  if(followedAuthorIds.length){try{const fr=await withFeedTimeout(client.from("joint_posts").select("*").in("author_id",followedAuthorIds).limit(100),"JOINT followed posts",10000);if(!fr.error){const seen=new Set(remotePosts.map(r=>String(r.id)));const extra=(fr.data||[]).filter(r=>r&&r.id&&!seen.has(String(r.id))).map(r=>makePost(r,byId.get(String(r.author_id||r.user_id||""))||{}));remotePosts=[...remotePosts,...extra]}}catch(e){console.warn("JOINT followed posts skipped:",e)}}
+  const postIds=remotePosts.map(r=>r.id).filter(Boolean);if(postIds.length){try{const br=await withFeedTimeout(client.rpc("joint_get_active_boosted_post_ids",{p_post_ids:postIds}),"JOINT boost status",8000);if(!br.error){const active=new Set((br.data||[]).map(item=>String(item.post_id||item)));remotePosts.forEach(post=>post.activeBoost=active.has(String(post.id)))}}catch(e){console.warn("JOINT boost status skipped:",e)}}
+  render();
+  try{await withFeedTimeout(loadSocialState(remotePosts.map(x=>x.id)),"JOINT social state",12000);render()}catch(e){console.warn("JOINT posts visible; social state deferred:",e)}
+  const requested=new URLSearchParams(location.search).get("post");if(requested){const target=[...document.querySelectorAll(".post")].find(card=>card.dataset.postId===requested);if(target)target.scrollIntoView({behavior:"smooth",block:"center"})}
+ }catch(error){
+  console.error("JOINT shared feed load failed:",error);
+  feedLoading=false;
+  const empty=$("empty");if(empty){const heading=empty.querySelector("h3"),message=empty.querySelector("p");if(heading)heading.textContent="Community posts could not load";if(message)message.textContent="The feed could not retrieve posts. Check connection and Supabase table access, then refresh."}
+  render();
+ }finally{feedLoading=false;render()}
+}
 async function recordShareRemote(post,method){
  if(!post||!post.remote){const totals=read(SK,{});totals[post.id]=Number(totals[post.id]||0)+1;save(SK,totals);render();return}
  try{await requireAuth();const {error}=await client.from("joint_post_shares").insert({post_id:post.id,user_id:currentUser.id,share_method:method});if(error)throw error;shareCountsRemote[post.id]=Number(shareCountsRemote[post.id]||0)+1;render()}catch(error){showError(error)}
@@ -1615,3 +1632,5 @@ if(!window.__jointHomeFeedRecoveryBound){window.__jointHomeFeedRecoveryBound=tru
  .feed-page{padding:8px 8px calc(68px + env(safe-area-inset-bottom))!important}
 }
 </style>
+
+<style id="joint-feed-empty-panel-cleanup">#feed-page,#feed-layout,#feed-main,.feed-page,.feed-layout,.feed-main{background:transparent!important}#empty{box-shadow:none!important} .feed-loading[hidden]{display:none!important}</style>
