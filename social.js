@@ -753,17 +753,27 @@ function jointHoldVideoStageUntilReady(stage, videos) {
   });
 }
 
-async function renderOwnPosts(target, profile) {
+async function renderOwnPosts(target, profile, savedOnly = false) {
     if (!target) return;
     const previousY = window.scrollY;
     const hadContent = target.children.length > 0;
     if (!hadContent) target.innerHTML = '<div class="card muted">Loading your posts…</div>';
     try {
       const client = await getClient();
-      const { data: items, error } = await client.from('joint_posts')
-        .select('id, author_id, content, media_urls, created_at, updated_at')
-        .eq('author_id', currentUser.id)
-        .order('created_at', { ascending: false });
+      let items, error;
+      if (savedOnly) {
+        const savedResult = await client.from('joint_saves').select('post_id').eq('user_id', currentUser.id);
+        if (savedResult.error) throw savedResult.error;
+        const savedIds = (savedResult.data || []).map(row => row.post_id).filter(Boolean);
+        if (!savedIds.length) items = [];
+        else {
+          const postsResult = await client.from('joint_posts').select('id, author_id, content, media_urls, created_at, updated_at').in('id', savedIds).order('created_at', { ascending: false });
+          items = postsResult.data; error = postsResult.error;
+        }
+      } else {
+        const postsResult = await client.from('joint_posts').select('id, author_id, content, media_urls, created_at, updated_at').eq('author_id', currentUser.id).order('created_at', { ascending: false });
+        items = postsResult.data; error = postsResult.error;
+      }
       if (error) throw error;
       updateProfilePostCount((items || []).length);
       const postIds = (items || []).map(item => item.id).filter(Boolean);
@@ -1444,6 +1454,18 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       profile = await loadProfile();
       profileCard(profile);
       renderOwnPosts(postsTarget, profile);
+      const savedToggle = document.getElementById('profile-saved-toggle');
+      if (savedToggle) savedToggle.addEventListener('click', async () => {
+        const savedMode = savedToggle.getAttribute('aria-pressed') !== 'true';
+        savedToggle.setAttribute('aria-pressed', String(savedMode));
+        savedToggle.classList.toggle('active', savedMode);
+        savedToggle.title = savedMode ? 'Return to your posts' : 'Show saved posts';
+        const heading = document.getElementById('profile-posts-heading');
+        const modeLabel = document.getElementById('profile-posts-mode');
+        if (heading) heading.textContent = savedMode ? 'Saved posts' : 'Your posts';
+        if (modeLabel) modeLabel.textContent = savedMode ? 'Saved posts' : 'Your posts';
+        await renderOwnPosts(postsTarget, profile, savedMode);
+      });
     } catch (error) {
       console.error('JOINT profile load failed:', error);
       const status = document.getElementById('profile-success');
