@@ -613,6 +613,24 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 </style>
 
+
+<style id="joint-tiktok-home-feed-paging">
+@media (max-width: 600px) {
+  html, body { height:100%; min-height:100%; overflow:hidden!important; }
+  body { display:flex!important; flex-direction:column!important; min-height:0!important; }
+  .topbar, .bottom-nav { flex:0 0 auto!important; }
+  .feed-page { flex:1 1 auto!important; min-height:0!important; height:0!important; padding:0!important; margin:0!important; overflow:hidden!important; }
+  .feed-layout, .feed-main { display:block!important; width:100%!important; height:100%!important; min-height:0!important; margin:0!important; padding:0!important; overflow:hidden!important; }
+  .feed-sidebar, #feed-loading, #empty, #feed-load-sentinel { display:none!important; }
+  #feed { width:100%!important; height:100%!important; min-height:0!important; max-height:100%!important; margin:0!important; padding:0!important; overflow-x:hidden!important; overflow-y:auto!important; overscroll-behavior-y:contain!important; -webkit-overflow-scrolling:touch!important; scroll-snap-type:y mandatory!important; scroll-behavior:smooth!important; }
+  #feed > .post { position:relative!important; display:flex!important; flex-direction:column!important; width:100%!important; height:100%!important; min-height:100%!important; max-height:100%!important; margin:0!important; padding:0!important; box-sizing:border-box!important; overflow:hidden!important; border-radius:0!important; scroll-snap-align:start!important; scroll-snap-stop:always!important; }
+  #feed > .learning-feed-card, #feed > [data-paid-promotion], #feed .learning-feed-card, #feed [data-paid-promotion] { display:none!important; }
+  #feed .home-media-stage { position:relative!important; display:flex!important; flex:1 1 auto!important; width:100%!important; height:100%!important; min-height:0!important; max-height:100%!important; margin:0!important; border-radius:0!important; overflow:hidden!important; }
+  #feed .home-media-stage > img, #feed .home-media-stage > video, #feed .home-media-stage .post-media, #feed .home-media-stage .media, #feed .home-media-stage .joint-video-player { max-height:100%!important; }
+  #feed .post:not(:has(.home-media-stage)) { overflow-y:auto!important; scroll-snap-align:start!important; }
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
