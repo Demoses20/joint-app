@@ -1405,30 +1405,12 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
 
   async function uploadProfileBanner(client, file) {
     if (!file) return remoteProfile?.banner_url || null;
-
-    // Match the existing joint-avatars bucket configuration exactly:
-    // 3 MiB max and only these image MIME types are permitted.
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
-    if (!allowedTypes.includes(String(file.type || '').toLowerCase())) {
-      throw new Error('Banner must be a JPEG, PNG, WebP, GIF, or AVIF image.');
-    }
-    if (file.size > 3 * 1024 * 1024) {
-      throw new Error('Choose a horizontal image smaller than 3 MB. The JOINT avatar bucket limit is 3 MB.');
-    }
-
-    const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-    // Unique filenames avoid accidentally overwriting an avatar or an earlier banner.
-    const path = `${currentUser.id}/profile-banner-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
-    const { error } = await client.storage.from('joint-avatars').upload(path, file, {
-      upsert: false,
-      contentType: file.type,
-      cacheControl: '3600'
-    });
-    if (error) throw new Error(`Banner upload failed: ${error.message}`);
-
-    const { data } = client.storage.from('joint-avatars').getPublicUrl(path);
-    if (!data?.publicUrl) throw new Error('Banner uploaded, but Supabase did not return a public image URL.');
-    return data.publicUrl;
+    if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Choose a horizontal image smaller than 5 MB.');
+    const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const path=`${currentUser.id}/${Date.now()}.${extension}`;
+    const {error}=await client.storage.from('joint-avatars').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
+    if(error)throw error;
+    return client.storage.from('joint-avatars').getPublicUrl(path).data.publicUrl;
   }
 
   async function validateJointProfileVideo(file) {
@@ -1680,7 +1662,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       const bannerPreview=document.getElementById('profile-banner-preview');
       if(bannerPreview&&profile.banner_url){bannerPreview.src=profile.banner_url;bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}
       let selectedBannerFile=null;
-      if(bannerInput)bannerInput.addEventListener('change',()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;if(!/^image\//.test(selectedBannerFile.type)||selectedBannerFile.size>3*1024*1024){window.jointAlert('Choose a horizontal image smaller than 3 MB. The JOINT avatar bucket limit is 3 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(bannerPreview){bannerPreview.src=URL.createObjectURL(selectedBannerFile);bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}});
+      if(bannerInput)bannerInput.addEventListener('change',()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;if(!/^image\//.test(selectedBannerFile.type)||selectedBannerFile.size>5*1024*1024){window.jointAlert('Choose a horizontal image smaller than 5 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(bannerPreview){bannerPreview.src=URL.createObjectURL(selectedBannerFile);bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}});
       const picture = document.getElementById('profile-picture');
       if (picture) picture.addEventListener('change', () => {
         selectedAvatarFile = picture.files?.[0] || null;
@@ -1706,11 +1688,35 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         const button = form.querySelector('button[type="submit"]');
         const status = document.getElementById('profile-success');
         if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+        const showSaveStage = message => {
+          if (status) {
+            status.className = 'settings-status';
+            status.textContent = message;
+            status.style.display = 'block';
+          }
+        };
         if (status) { status.className = 'success'; status.textContent = ''; status.style.display = ''; }
         try {
+          // Validate the form before starting any file uploads. This avoids uploading
+          // a banner/avatar and then failing on a profile-field validation error.
+          const displayName = document.getElementById('profile-name').value.trim();
+          const dob = document.getElementById('profile-dob')?.value || null;
+          const gender = document.getElementById('profile-gender')?.value || null;
+          const age = dob ? Math.floor((Date.now() - new Date(dob + 'T00:00:00').getTime()) / 31557600000) : null;
+          if (!displayName) throw new Error('Please enter a display name.');
+          if (!dob) throw new Error('Please select your date of birth.');
+          if (Number.isNaN(new Date(dob).getTime()) || new Date(dob) >= new Date()) throw new Error('Please select a valid date of birth.');
+          if (!age || age < 13 || age > 120) throw new Error('You must be between 13 and 120 years old.');
+          if (!['male','female'].includes(gender)) throw new Error('Please select Male or Female.');
+          if (!Array.isArray(chosenInterests) || chosenInterests.length < 1) throw new Error('Please select at least one interest.');
+
+          showSaveStage('Connecting to JOINT…');
           const client = await getClient();
+          showSaveStage(selectedAvatarFile ? 'Uploading profile photo…' : 'Preparing profile photo…');
           const avatarUrl = await uploadAvatar(client, selectedAvatarFile);
+          showSaveStage(selectedBannerFile ? 'Uploading cover photo…' : 'Preparing cover photo…');
           const bannerUrl = await uploadProfileBanner(client, selectedBannerFile);
+          showSaveStage('Saving profile details and cover photo…');
           const updates = {
             display_name: document.getElementById('profile-name').value.trim(),
             bio: document.getElementById('profile-bio').value.trim(),
@@ -1724,15 +1730,12 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             banner_url: bannerUrl,
             updated_at: new Date().toISOString()
           };
-          if (!updates.display_name) throw new Error('Please enter a display name.');
-          if (!updates.date_of_birth) throw new Error('Please select your date of birth.');
-          if (Number.isNaN(new Date(updates.date_of_birth).getTime()) || new Date(updates.date_of_birth) >= new Date()) throw new Error('Please select a valid date of birth.');
-          if (!updates.age || updates.age < 13 || updates.age > 120) throw new Error('You must be between 13 and 120 years old.');
-          if (!['male','female'].includes(updates.gender)) throw new Error('Please select Male or Female.');
-          if (!Array.isArray(updates.interests) || updates.interests.length < 1) throw new Error('Please select at least one interest.');
           const { data, error } = await client.from('joint_profiles')
             .update(updates).eq('id', currentUser.id).select('*').single();
           if (error) throw error;
+          if (!data?.banner_url && bannerUrl) {
+            throw new Error('Profile update completed, but Supabase did not return the saved banner_url. Check that joint_profiles has a banner_url column and that the update is allowed by RLS.');
+          }
           remoteProfile = data;
           syncLocationToLocal();
           profile = fallbackProfile();
@@ -1751,7 +1754,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           }
           if (status) {
             status.className = 'success';
-            status.textContent = 'Profile saved to your JOINT account. It will load when you sign in on another device.';
+            status.textContent = 'Profile saved successfully to your JOINT account, including your cover photo.';
             status.style.display = 'block';
           }
           document.dispatchEvent(new CustomEvent('joint-profile-updated', { detail: profile }));
@@ -1761,7 +1764,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           console.error('JOINT profile save failed:', error);
           if (status) {
             status.className = 'settings-status error';
-            status.textContent = `Could not save your profile: ${error.message}`;
+            status.textContent = `Save failed: ${error?.message || error?.details || error?.hint || JSON.stringify(error) || 'Unknown error. Please try again.'}`;
             status.style.display = 'block';
           } else window.jointAlert(`Could not save your profile: ${error.message}`);
         } finally {
