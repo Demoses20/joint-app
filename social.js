@@ -95,6 +95,16 @@
   const jointProfileUiStyle = document.createElement('style');
   jointProfileUiStyle.id = 'joint-profile-compact-styles';
   jointProfileUiStyle.textContent = `
+    #joint-profile-summary.joint-profile-card-cover-layout{display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:120px auto auto auto;align-items:center;column-gap:15px;row-gap:15px}
+    #joint-profile-summary .joint-profile-cover{grid-column:1/-1;grid-row:1;position:relative;width:100%;height:120px;box-sizing:border-box;border:4px solid transparent;border-radius:17px;background:linear-gradient(135deg,#5422b8,#e5d5ff,#7541db,#fff) border-box;overflow:hidden;box-shadow:0 0 0 2px #fff,0 5px 16px #7541db30}
+    #joint-profile-summary .joint-profile-cover:before{content:"";position:absolute;inset:4px;border-radius:10px;background:linear-gradient(125deg,#25143f,#5a2bb3 50%,#d8c5ff)}
+    #joint-profile-summary .joint-profile-cover img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;border-radius:10px}
+    #joint-profile-summary .joint-profile-cover span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:900;letter-spacing:.12em;text-shadow:0 2px 8px #0008}
+    #joint-profile-summary .joint-profile-photo{grid-row:2!important;margin-top:-50px!important;z-index:2}
+    #joint-profile-summary .joint-profile-details{grid-row:2!important}
+    #joint-profile-summary .joint-follow-stats{grid-row:3!important}
+    #joint-profile-summary .joint-profile-interest-section{grid-row:4!important}
+    @media(max-width:480px){#joint-profile-summary .joint-profile-cover{height:100px}#joint-profile-summary .joint-profile-photo{margin-top:-42px!important}}
     /* Profile summary layout: identity beside avatar, full-width stats and interests below. */
     #joint-profile-summary{display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:center;column-gap:15px;row-gap:15px;padding:16px!important;border:1px solid #e7def4;border-radius:20px;background:linear-gradient(145deg,#fff 0%,#fcfaff 58%,#f8f3ff 100%);box-shadow:0 10px 28px rgba(57,31,94,.075),inset 0 1px 0 rgba(255,255,255,.95);box-sizing:border-box;width:100%;min-width:0}
     #joint-profile-summary .joint-profile-photo{position:relative!important;overflow:visible!important;appearance:none;-webkit-appearance:none;grid-column:1;grid-row:1;display:grid;place-items:center;width:92px;height:92px;min-width:92px;padding:4px;border:0;border-radius:50%;overflow:hidden;background:conic-gradient(from 210deg,#5422b8,#a879ff 24%,#e5d5ff 43%,#7541db 64%,#49209e 82%,#5422b8);color:#fff;font-family:inherit;font-size:25px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 0 0 3px #fff,0 0 0 5px rgba(128,83,218,.22),0 8px 20px rgba(75,40,145,.2);touch-action:manipulation;transition:box-shadow .2s ease,transform .2s ease}
@@ -1377,6 +1387,16 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
     return data.publicUrl;
   }
 
+  async function uploadProfileBanner(client, file) {
+    if (!file) return remoteProfile?.banner_url || null;
+    if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Choose a horizontal image smaller than 5 MB.');
+    const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const path=`${currentUser.id}/${Date.now()}.${extension}`;
+    const {error}=await client.storage.from('joint-banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
+    if(error)throw error;
+    return client.storage.from('joint-banners').getPublicUrl(path).data.publicUrl;
+  }
+
   async function validateJointProfileVideo(file) {
     if (!file || !/^video\//i.test(file.type)) {
       throw new Error('Only video files are accepted for profile posts.');
@@ -1622,6 +1642,11 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         const placeholder = document.getElementById('profile-avatar-placeholder');
         if (placeholder) placeholder.style.display = 'none';
       }
+      const bannerInput=document.getElementById('profile-banner');
+      const bannerPreview=document.getElementById('profile-banner-preview');
+      if(bannerPreview&&profile.banner_url){bannerPreview.src=profile.banner_url;bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}
+      let selectedBannerFile=null;
+      if(bannerInput)bannerInput.addEventListener('change',()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;if(!/^image\//.test(selectedBannerFile.type)||selectedBannerFile.size>5*1024*1024){window.jointAlert('Choose a horizontal image smaller than 5 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(bannerPreview){bannerPreview.src=URL.createObjectURL(selectedBannerFile);bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}});
       const picture = document.getElementById('profile-picture');
       if (picture) picture.addEventListener('change', () => {
         selectedAvatarFile = picture.files?.[0] || null;
@@ -1651,6 +1676,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         try {
           const client = await getClient();
           const avatarUrl = await uploadAvatar(client, selectedAvatarFile);
+          const bannerUrl = await uploadProfileBanner(client, selectedBannerFile);
           const updates = {
             display_name: document.getElementById('profile-name').value.trim(),
             bio: document.getElementById('profile-bio').value.trim(),
