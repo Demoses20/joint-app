@@ -1727,54 +1727,104 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 </style>
 
 
-<style id="joint-post-comment-video-crop">
-#feed .post.joint-comment-video-active .joint-video-player,
-#feed .post.joint-comment-video-active .joint-video-player video{
-  max-height:var(--joint-comment-video-max-height,none)!important;
+<style id="joint-comment-sheet-video-viewport-fix">
+/* Keep the active post's media stage in its original feed position. The sheet
+   masks the lower part of the stage; dragging the sheet reveals it smoothly. */
+#feed .post.joint-comment-viewport-active .home-media-stage{
+  height:var(--joint-comment-visible-media-height)!important;
+  max-height:none!important;overflow:hidden!important;position:relative!important;
+  transition:none!important;
 }
-#feed .post.joint-comment-video-active .joint-video-player{
-  overflow:hidden!important;transition:max-height .08s linear!important;
+#feed .post.joint-comment-viewport-active .home-media-stage>.media,
+#feed .post.joint-comment-viewport-active .home-media-stage>.video,
+#feed .post.joint-comment-viewport-active .home-media-stage>.joint-video-player{
+  max-height:none!important;height:auto!important;overflow:visible!important;
+}
+#feed .post.joint-comment-viewport-active .home-media-stage>.joint-video-player>video{
+  max-height:none!important;height:auto!important;object-position:top center!important;
 }
 #feed .comments.open.joint-comment-sheet-dragging{transition:none!important}
+#feed .comments.open>.home-comment-sheet-handle{touch-action:none!important;cursor:grabbing!important}
 </style>
-<script id="joint-post-comment-video-crop-behavior">
-(()=> {
- if(window.__jointPostCommentVideoCropInstalled)return;
- window.__jointPostCommentVideoCropInstalled=true;
+<script id="joint-comment-sheet-video-viewport-fix-script">
+(()=>{
+ if(window.__jointCommentSheetViewportFix)return;
+ window.__jointCommentSheetViewportFix=true;
  const feed=document.getElementById('feed');if(!feed)return;
- let activeCard=null,dragStartY=0,dragDelta=0,dragging=false;
- const sheet=()=>activeCard?.querySelector('.comments.open');
- const player=()=>activeCard?.querySelector('.joint-video-player');
- function updateCrop(){
-  const sh=sheet(),pl=player();if(!sh||!pl||!activeCard)return;
-  const sheetTop=Math.max(0,sh.getBoundingClientRect().top);
-  const cardTop=activeCard.getBoundingClientRect().top;
-  const available=Math.max(80,sheetTop-Math.max(0,cardTop));
-  activeCard.style.setProperty('--joint-comment-video-max-height',available+'px');
-  activeCard.classList.add('joint-comment-video-active');
-  pl.style.setProperty('max-height',available+'px','important');
-  const video=pl.querySelector('video');if(video)video.style.setProperty('max-height',available+'px','important');
+ let activeCard=null,dragStartY=0,dragDelta=0,dragging=false,pointerId=null;
+ const getSheet=()=>activeCard&&activeCard.querySelector('.comments.open');
+ const getStage=()=>activeCard&&activeCard.querySelector('.home-media-stage');
+ function applyViewport(){
+  const sh=getSheet(),stage=getStage();
+  if(!sh||!stage||!activeCard)return;
+  const sheetTop=sh.getBoundingClientRect().top;
+  const stageTop=stage.getBoundingClientRect().top;
+  const visible=Math.max(0,Math.min(stage.scrollHeight||stage.getBoundingClientRect().height,sheetTop-stageTop));
+  activeCard.style.setProperty('--joint-comment-visible-media-height',visible+'px');
+  activeCard.classList.add('joint-comment-viewport-active');
  }
- function resetCrop(card){
-  if(!card)return;card.classList.remove('joint-comment-video-active');
-  card.style.removeProperty('--joint-comment-video-max-height');
-  card.querySelectorAll('.joint-video-player, .joint-video-player video').forEach(n=>n.style.removeProperty('max-height'));
+ function restore(card){
+  if(!card)return;
+  card.classList.remove('joint-comment-viewport-active');
+  card.style.removeProperty('--joint-comment-visible-media-height');
  }
  function sync(){
-  const opened=[...feed.querySelectorAll('.post')].find(c=>c.querySelector('.comments.open'));
-  if(activeCard&&activeCard!==opened)resetCrop(activeCard);
-  activeCard=opened||null;if(activeCard)requestAnimationFrame(updateCrop);
+  const opened=[...feed.querySelectorAll('.post')].find(card=>card.querySelector('.comments.open'))||null;
+  if(activeCard&&activeCard!==opened)restore(activeCard);
+  activeCard=opened;
+  if(activeCard)requestAnimationFrame(applyViewport);
  }
- feed.addEventListener('click',e=>{if(e.target.closest('button[aria-label="Show comments"],button[aria-label="Hide comments"]'))setTimeout(sync,30)});
- window.addEventListener('resize',()=>{if(activeCard)updateCrop()});
- const start=e=>{const sh=sheet();if(!sh)return;dragging=true;dragStartY=e.clientY??e.touches?.[0]?.clientY??0;dragDelta=0;sh.classList.add('joint-comment-sheet-dragging');};
- const move=e=>{if(!dragging)return;const y=e.clientY??e.touches?.[0]?.clientY;if(y==null)return;dragDelta=Math.max(0,y-dragStartY);const sh=sheet();if(sh){sh.style.transform='translateY('+dragDelta+'px)';updateCrop()}};
- const end=()=>{if(!dragging)return;dragging=false;const sh=sheet();if(sh){sh.classList.remove('joint-comment-sheet-dragging');sh.style.removeProperty('transform');if(dragDelta>Math.min(130,window.innerHeight*.18)){const btn=activeCard?.querySelector('button[aria-label="Hide comments"]');if(btn)btn.click();else{sh.classList.remove('open');resetCrop(activeCard)}}else updateCrop()}};
- const bind=()=>{const handle=feed.querySelector('.comments.open>.home-comment-sheet-handle');if(handle&&!handle.dataset.cropDragBound){handle.dataset.cropDragBound='1';handle.addEventListener('pointerdown',start);window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);}};
- new MutationObserver(()=>{sync();bind()}).observe(feed,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
- bind();sync();
+ function bindHandle(){
+  const handle=feed.querySelector('.comments.open>.home-comment-sheet-handle');
+  if(handle&&!handle.dataset.jointViewportDragBound){
+   handle.dataset.jointViewportDragBound='1';
+   handle.addEventListener('pointerdown',startDrag);
+  }
+ }
+ function startDrag(e){
+  if(e.button!==undefined&&e.button!==0)return;
+  const sh=getSheet();if(!sh)return;
+  dragging=true;pointerId=e.pointerId;dragStartY=e.clientY;dragDelta=0;
+  sh.classList.add('joint-comment-sheet-dragging');
+  sh.style.transition='none';
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}
+  e.preventDefault();
+ }
+ function moveDrag(e){
+  if(!dragging||(pointerId!==null&&e.pointerId!==pointerId))return;
+  const sh=getSheet();if(!sh)return;
+  dragDelta=Math.max(0,e.clientY-dragStartY);
+  sh.style.transform='translateY('+dragDelta+'px)';
+  applyViewport();
+  e.preventDefault();
+ }
+ function endDrag(e){
+  if(!dragging||(e&&pointerId!==null&&e.pointerId!==pointerId))return;
+  dragging=false;pointerId=null;
+  const sh=getSheet();if(!sh)return;
+  sh.classList.remove('joint-comment-sheet-dragging');
+  if(dragDelta>Math.min(140,window.innerHeight*.20)){
+   const close=activeCard&&activeCard.querySelector('button[aria-label="Hide comments"]');
+   if(close)close.click();else{sh.classList.remove('open');restore(activeCard);sync()}
+   return;
+  }
+  sh.style.transition='transform .18s ease-out';
+  sh.style.transform='translateY(0px)';
+  requestAnimationFrame(applyViewport);
+  setTimeout(()=>{if(sh.isConnected&&sh.classList.contains('open')){sh.style.removeProperty('transform');sh.style.removeProperty('transition');applyViewport()}},200);
+ }
+ feed.addEventListener('click',e=>{
+  if(e.target.closest('button[aria-label="Show comments"],button[aria-label="Hide comments"]'))setTimeout(sync,40);
+ });
+ window.addEventListener('pointermove',moveDrag,{passive:false});
+ window.addEventListener('pointerup',endDrag);
+ window.addEventListener('pointercancel',endDrag);
+ window.addEventListener('resize',()=>{if(activeCard)applyViewport()});
+ new MutationObserver(()=>{sync();bindHandle()}).observe(feed,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ bindHandle();sync();
 })();
 </script>
+
 </body>
 </html>
 
