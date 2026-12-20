@@ -419,6 +419,30 @@ function jointHoldVideoStageUntilReady(stage, videos) {
 
 async function renderPosts(posts) {
     const root = $('mp-posts'); root.replaceChildren();
+    // On the member profile, show a compact media tile gallery only. The dedicated
+    // member-posts page renders the complete feed cards and all post actions.
+    if (!document.body.classList.contains('mp-post-only-page')) {
+      root.classList.add('mp-profile-post-tiles');
+      if (!posts.length) { root.innerHTML = '<div class="mp-empty"><strong>No posts yet</strong><p>When this member shares an update, it will appear here.</p></div>'; return; }
+      posts.forEach(post => {
+        const tile=document.createElement('button');tile.type='button';tile.className='mp-profile-post-tile';tile.dataset.postId=post.id;
+        tile.setAttribute('aria-label','Open this member post');
+        const mediaList=parseMedia(post.media_urls);const item=mediaList[0];const url=item?mediaUrl(item):'';
+        if(url){
+          const thumb=document.createElement('img');thumb.className='mp-profile-post-tile-image';thumb.alt='Post thumbnail';thumb.loading='lazy';thumb.decoding='async';
+          const supplied=item.thumbnailUrl&&/^(https?:|data:image\/|blob:|\/\/)/i.test(item.thumbnailUrl)?item.thumbnailUrl:'';
+          thumb.src=supplied||url;tile.append(thumb);
+        }else{
+          const preview=document.createElement('span');preview.className='mp-profile-post-tile-text';preview.textContent=post.content||'Post';tile.append(preview);
+        }
+        const count=document.createElement('span');count.className='mp-profile-post-tile-count';count.textContent=mediaList.length>1?'+'+(mediaList.length-1):'';tile.append(count);
+        const go=()=>{window.location.href='member-posts.html?id='+encodeURIComponent(profile.id)+'&post='+encodeURIComponent(String(post.id));};
+        tile.addEventListener('click',go);tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});
+        root.append(tile);
+      });
+      return;
+    }
+    root.classList.remove('mp-profile-post-tiles');
     if (!posts.length) { root.innerHTML = '<div class="mp-empty"><strong>No posts yet</strong><p>When this member shares an update, it will appear here.</p></div>'; return; }
     for (const post of posts) {
       const card = document.createElement('article'); card.className = 'mp-post'; card.dataset.postId = post.id;
@@ -451,10 +475,12 @@ async function renderPosts(posts) {
         const url = mediaUrl(item); if (!url) return;
         let media;
         const videoMedia = isVideo(item, url);
-        // Profile grid always uses an image element, never a video/player node.
-        media = document.createElement('img');
-        media.loading = 'lazy'; media.decoding = 'async';
-        media.alt = videoMedia ? 'Video post thumbnail' : 'Photo shared in this post';
+        if (document.body.classList.contains('mp-post-only-page') && videoMedia) {
+          media=document.createElement('video');media.src=url;media.controls=true;media.playsInline=true;media.setAttribute('playsinline','');media.preload='metadata';media.muted=false;
+        } else {
+          media=document.createElement('img');media.loading='lazy';media.decoding='async';
+        }
+        media.alt = videoMedia ? 'Video post' : 'Photo shared in this post';
         media.className = 'mp-media'; media.dataset.originalMediaUrl = url; media.dataset.isVideoPostMedia = String(videoMedia);
         const suppliedThumb = item.thumbnailUrl && /^(https?:|data:image\/|blob:|\/\/)/i.test(item.thumbnailUrl) ? item.thumbnailUrl : '';
         if (suppliedThumb) media.src = suppliedThumb;
@@ -640,7 +666,12 @@ async function renderPosts(posts) {
           document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
         };
         postMediaNodes.forEach(node=>{
-          const collectionOnly = node.closest('#mp-posts') && window.matchMedia('(max-width: 600px)').matches && !document.body.classList.contains('mp-post-only-page');
+          if(document.body.classList.contains('mp-post-only-page')){
+            node.style.cursor='default';
+            node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
+            return;
+          }
+          const collectionOnly = node.closest('#mp-posts') && window.matchMedia('(max-width: 600px)').matches;
           if(collectionOnly){
             node.style.cursor='pointer';
             node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','View this member’s posts full screen');
