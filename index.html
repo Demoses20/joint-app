@@ -1865,3 +1865,75 @@ const homePreloadCache=new Set(),homePreloadElements=[];
   }
 }
 </style>
+
+
+<style id="joint-home-feed-independent-snap-posts">
+/* Home feed: one independent, full-screen post per scroll stop.
+   Each next/previous post takes the same viewport position instead of
+   appearing as a small card in a continuously moving stack. */
+html{
+  scroll-snap-type:y proximity;
+  scroll-padding-top:0;
+}
+#feed{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+}
+#feed>.post{
+  scroll-snap-align:start!important;
+  scroll-snap-stop:always!important;
+  margin:0!important;
+  width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+#feed>.post:has(.home-media-stage){
+  height:100svh!important;
+  min-height:100svh!important;
+  max-height:100svh!important;
+  overflow:hidden!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#000!important;
+}
+#feed>.post:has(.home-media-stage)>.home-media-stage{
+  position:relative!important;
+  width:100%!important;
+  height:100svh!important;
+  min-height:100svh!important;
+  max-height:100svh!important;
+  margin:0!important;
+  overflow:hidden!important;
+}
+#feed>.post:has(.home-media-stage)>.home-media-stage>.media,
+#feed>.post:has(.home-media-stage)>.home-media-stage>.video,
+#feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player,
+#feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player>video{
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  margin:0!important;
+}
+@supports(height:100dvh){
+  #feed>.post:has(.home-media-stage),
+  #feed>.post:has(.home-media-stage)>.home-media-stage{
+    height:100dvh!important;
+    min-height:100dvh!important;
+    max-height:100dvh!important;
+  }
+}
+@media(max-width:700px){
+  #feed>.post:has(.home-media-stage)>.home-media-stage{
+    width:100vw!important;
+    max-width:100vw!important;
+    min-width:100vw!important;
+    left:50%!important;
+    transform:translateX(-50%)!important;
+  }
+}
+</style>
