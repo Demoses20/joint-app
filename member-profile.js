@@ -133,7 +133,7 @@
     .mp-interests{margin:8px 0 7px!important;gap:7px!important}
     .mp-interest-chip{padding:6px 10px!important;font-size:.82rem!important}
     .mp-actions{margin-top:8px!important;gap:8px!important}
-    .mp-actions .mp-button{min-height:40px!important;padding:9px 13px!important;border-radius:11px!important;font-size:.9rem!important}.mp-actions .mp-compact-action{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:9px!important;flex:0 1 auto!important;white-space:nowrap!important}.mp-compact-action svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mp-follow-toggle{cursor:pointer!important}.mp-follow-toggle:disabled{opacity:.7}
+    .mp-actions .mp-button{min-height:40px!important;padding:9px 13px!important;border-radius:11px!important;font-size:.9rem!important}
     @media(max-width:520px){
       .mp-wrap>.card{padding:13px!important}
       .mp-identity{gap:13px!important}
@@ -320,7 +320,7 @@
       });
       interestNode.append(label, chips);
     }
-    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message mp-compact-action" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3A7.5 7.5 0 1 1 20 11.5Z"/></svg><span>Message</span></a><button type="button" class="mp-button mp-primary mp-compact-action mp-follow-toggle" id="mp-follow-toggle"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span>Follow</span></button>';
+    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button>';
   }
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
@@ -334,12 +334,33 @@
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();
-      if(me.id!==memberId){
-        const followButton=$('mp-follow-toggle'),followText=followButton?.querySelector('span');
-        let following=false;
-        const refreshFollow=async()=>{const {data,error}=await client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',memberId).maybeSingle();if(error)throw error;following=!!data;if(followText)followText.textContent=following?'Following':'Follow';followButton?.setAttribute('aria-pressed',String(following));};
-        await refreshFollow();
-        followButton?.addEventListener('click',async()=>{if(followButton.disabled)return;followButton.disabled=true;try{if(following){const {error}=await client.from('joint_follows').delete().eq('follower_id',me.id).eq('followed_user_id',memberId);if(error)throw error;following=false;}else{const {error}=await client.from('joint_follows').insert({follower_id:me.id,followed_user_id:memberId});if(error&&error.code!=='23505')throw error;following=true;}if(followText)followText.textContent=following?'Following':'Follow';followButton.setAttribute('aria-pressed',String(following));}catch(e){window.jointAlert('Could not update follow status: '+(e.message||e));}finally{followButton.disabled=false;}});
+      if (p.id !== me.id) {
+        const profileFollowBtn = document.getElementById('mp-profile-follow');
+        const profileFollowLabel = profileFollowBtn?.querySelector('.mp-contact-label');
+        let profileIsFollowing = false;
+        const followState = await client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',p.id).maybeSingle();
+        if (followState.error) console.warn('Could not load profile follow state:',followState.error.message);
+        profileIsFollowing = !!followState.data;
+        const updateProfileFollowUI = () => { if(profileFollowLabel)profileFollowLabel.textContent=profileIsFollowing?'Following':'Follow'; if(profileFollowBtn){profileFollowBtn.setAttribute('aria-pressed',String(profileIsFollowing));profileFollowBtn.title=profileIsFollowing?'Unfollow member':'Follow member';} };
+        updateProfileFollowUI();
+        profileFollowBtn?.addEventListener('click',async()=>{
+          if(profileFollowBtn.dataset.pending==='1')return;
+          profileFollowBtn.dataset.pending='1';profileFollowBtn.disabled=true;
+          const previous=profileIsFollowing;profileIsFollowing=!previous;updateProfileFollowUI();
+          try{
+            if(previous){
+              const result=await client.from('joint_follows').delete().eq('follower_id',me.id).eq('followed_user_id',p.id);
+              if(result.error)throw result.error;
+            }else{
+              const result=await client.from('joint_follows').insert({follower_id:me.id,followed_user_id:p.id});
+              if(result.error&&result.error.code!=='23505')throw result.error;
+            }
+            const followerCountNode=$('mp-stats')?.querySelector('[data-follow-list="followers"] strong');
+            if(followerCountNode){const current=Number(String(followerCountNode.textContent).replace(/[^0-9]/g,''))||0;followerCountNode.textContent=compactJointCount(Math.max(0,current+(previous?-1:1)));}
+            document.querySelectorAll('.mp-post-actions .action[data-action="follow"]').forEach(button=>{button.classList.toggle('selected',profileIsFollowing);const count=button.querySelector('.action-count');if(count)count.textContent=profileIsFollowing?'On':'Follow';button.title=profileIsFollowing?'Unfollow creator':'Follow creator';});
+          }catch(e){profileIsFollowing=previous;updateProfileFollowUI();window.jointAlert('Could not update follow: '+e.message);}
+          finally{delete profileFollowBtn.dataset.pending;profileFollowBtn.disabled=false;}
+        });
       }
       const [followers, following, posts] = await Promise.all([
         client.from('joint_follows').select('follower_id', { count: 'exact', head: true }).eq('followed_user_id', memberId),
