@@ -466,7 +466,22 @@ html,body.mp-post-only-page{margin:0!important;padding:0!important;background:#0
 .mp-post-only-page #mp-posts .mp-post-actions{display:flex!important;position:relative!important;width:100%!important;padding:6px 10px!important;background:#08070b!important;color:#fff!important}
 .mp-post-only-page #mp-posts .mp-post-actions .action{color:#fff!important}
 .mp-post-only-page .mp-profile-video-viewer{display:none!important}
-</style></head><body class="mp-post-only-page">
+</style>
+<style id="joint-member-post-feed-layout-fix">
+.mp-post-only-page #mp-posts{height:calc(100dvh - 76px - env(safe-area-inset-bottom))!important;overflow-y:auto!important;scroll-snap-type:none!important;padding:0!important;background:#08070b!important}
+.mp-post-only-page #mp-posts .mp-post{display:block!important;position:relative!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0 0 16px!important;padding:12px!important;border-radius:0!important;overflow:visible!important;scroll-snap-align:none!important;background:#fff!important;color:#211d2b!important;box-sizing:border-box!important}
+.mp-post-only-page #mp-posts .mp-post-head{display:flex!important;align-items:center!important;width:100%!important;gap:10px!important}
+.mp-post-only-page #mp-posts .mp-post-text{display:block!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+.mp-post-only-page #mp-posts .mp-media{display:block!important;width:100%!important;height:auto!important;max-width:100%!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important;background:#000!important;margin:8px 0!important}
+.mp-post-only-page #mp-posts video.mp-media{width:100%!important;max-height:75vh!important;object-fit:contain!important}
+.mp-post-only-page #mp-posts .mp-post-actions{position:relative!important;display:flex!important;flex-direction:row!important;justify-content:space-around!important;width:100%!important;background:#fff!important;color:#211d2b!important}
+.mp-post-only-page #mp-posts .mp-post-actions .action{color:#211d2b!important}
+.mp-post-only-page #mp-posts .mp-own-media-stage{display:none!important}
+.mp-post-only-page #mp-posts .mp-post .mp-comment-panel{width:100%!important}
+.mp-profile-post-tile-image{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;background:#100d16!important}
+.mp-profile-post-tile video{pointer-events:none!important}
+</style>
+</head><body class="mp-post-only-page">
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
 <main class="page mp-wrap mp-post-only-wrap"><a href="javascript:history.back()" class="mp-back" aria-label="Go back">← <span>Back</span></a><section class="card"><div id="mp-hero" class="mp-hero"><div class="mp-status">Loading member profile…</div></div><div id="mp-stats" class="mp-stats"></div><p id="mp-bio" class="mp-bio"></p><p id="mp-interests" class="mp-interests"></p><div id="mp-actions" class="mp-actions"></div></section><section style="margin-top:24px"><div class="section-title"><h2 id="mp-post-heading">Posts and content</h2></div><div id="mp-posts"><p class="mp-status">Loading posts…</p></div></section><p id="mp-status" class="mp-status" role="status"></p></main><script src="navigation.js"></script><script src="supabase.js"></script><script src="member-profile.js?v=20261220-post-only-view"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>

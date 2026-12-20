@@ -429,9 +429,11 @@ async function renderPosts(posts) {
         tile.setAttribute('aria-label','Open this member post');
         const mediaList=parseMedia(post.media_urls);const item=mediaList[0];const url=item?mediaUrl(item):'';
         if(url){
-          const thumb=document.createElement('img');thumb.className='mp-profile-post-tile-image';thumb.alt='Post thumbnail';thumb.loading='lazy';thumb.decoding='async';
           const supplied=item.thumbnailUrl&&/^(https?:|data:image\/|blob:|\/\/)/i.test(item.thumbnailUrl)?item.thumbnailUrl:'';
-          thumb.src=supplied||url;tile.append(thumb);
+          if(isVideo(item,url)&&!supplied){
+            const thumb=document.createElement('video');thumb.className='mp-profile-post-tile-image';thumb.alt='Video post thumbnail';thumb.muted=true;thumb.defaultMuted=true;thumb.playsInline=true;thumb.setAttribute('playsinline','');thumb.preload='metadata';thumb.src=url;thumb.addEventListener('loadedmetadata',()=>{try{thumb.currentTime=Math.min(0.15,Math.max(0,(thumb.duration||1)*0.05));}catch(_){}},{once:true});thumb.addEventListener('error',()=>{tile.classList.add('mp-profile-post-tile-fallback');tile.textContent=post.content||'Video post';},{once:true});
+          }else{const thumb=document.createElement('img');thumb.className='mp-profile-post-tile-image';thumb.alt='Post thumbnail';thumb.loading='lazy';thumb.decoding='async';thumb.src=supplied||url;}
+          tile.append(thumb);
         }else{
           const preview=document.createElement('span');preview.className='mp-profile-post-tile-text';preview.textContent=post.content||'Post';tile.append(preview);
         }
