@@ -1726,6 +1726,55 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 }
 </style>
 
+
+<style id="joint-post-comment-video-crop">
+#feed .post.joint-comment-video-active .joint-video-player,
+#feed .post.joint-comment-video-active .joint-video-player video{
+  max-height:var(--joint-comment-video-max-height,none)!important;
+}
+#feed .post.joint-comment-video-active .joint-video-player{
+  overflow:hidden!important;transition:max-height .08s linear!important;
+}
+#feed .comments.open.joint-comment-sheet-dragging{transition:none!important}
+</style>
+<script id="joint-post-comment-video-crop-behavior">
+(()=> {
+ if(window.__jointPostCommentVideoCropInstalled)return;
+ window.__jointPostCommentVideoCropInstalled=true;
+ const feed=document.getElementById('feed');if(!feed)return;
+ let activeCard=null,dragStartY=0,dragDelta=0,dragging=false;
+ const sheet=()=>activeCard?.querySelector('.comments.open');
+ const player=()=>activeCard?.querySelector('.joint-video-player');
+ function updateCrop(){
+  const sh=sheet(),pl=player();if(!sh||!pl||!activeCard)return;
+  const sheetTop=Math.max(0,sh.getBoundingClientRect().top);
+  const cardTop=activeCard.getBoundingClientRect().top;
+  const available=Math.max(80,sheetTop-Math.max(0,cardTop));
+  activeCard.style.setProperty('--joint-comment-video-max-height',available+'px');
+  activeCard.classList.add('joint-comment-video-active');
+  pl.style.setProperty('max-height',available+'px','important');
+  const video=pl.querySelector('video');if(video)video.style.setProperty('max-height',available+'px','important');
+ }
+ function resetCrop(card){
+  if(!card)return;card.classList.remove('joint-comment-video-active');
+  card.style.removeProperty('--joint-comment-video-max-height');
+  card.querySelectorAll('.joint-video-player, .joint-video-player video').forEach(n=>n.style.removeProperty('max-height'));
+ }
+ function sync(){
+  const opened=[...feed.querySelectorAll('.post')].find(c=>c.querySelector('.comments.open'));
+  if(activeCard&&activeCard!==opened)resetCrop(activeCard);
+  activeCard=opened||null;if(activeCard)requestAnimationFrame(updateCrop);
+ }
+ feed.addEventListener('click',e=>{if(e.target.closest('button[aria-label="Show comments"],button[aria-label="Hide comments"]'))setTimeout(sync,30)});
+ window.addEventListener('resize',()=>{if(activeCard)updateCrop()});
+ const start=e=>{const sh=sheet();if(!sh)return;dragging=true;dragStartY=e.clientY??e.touches?.[0]?.clientY??0;dragDelta=0;sh.classList.add('joint-comment-sheet-dragging');};
+ const move=e=>{if(!dragging)return;const y=e.clientY??e.touches?.[0]?.clientY;if(y==null)return;dragDelta=Math.max(0,y-dragStartY);const sh=sheet();if(sh){sh.style.transform='translateY('+dragDelta+'px)';updateCrop()}};
+ const end=()=>{if(!dragging)return;dragging=false;const sh=sheet();if(sh){sh.classList.remove('joint-comment-sheet-dragging');sh.style.removeProperty('transform');if(dragDelta>Math.min(130,window.innerHeight*.18)){const btn=activeCard?.querySelector('button[aria-label="Hide comments"]');if(btn)btn.click();else{sh.classList.remove('open');resetCrop(activeCard)}}else updateCrop()}};
+ const bind=()=>{const handle=feed.querySelector('.comments.open>.home-comment-sheet-handle');if(handle&&!handle.dataset.cropDragBound){handle.dataset.cropDragBound='1';handle.addEventListener('pointerdown',start);window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);}};
+ new MutationObserver(()=>{sync();bind()}).observe(feed,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ bind();sync();
+})();
+</script>
 </body>
 </html>
 
