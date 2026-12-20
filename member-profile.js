@@ -147,17 +147,35 @@
       outline-offset:2px!important;
       box-shadow:0 0 0 1px rgba(205,181,245,.22)!important;
     }
-    .mp-own-media-stage .mp-own-media-caption-toggle,
-    .mp-own-media-stage .mp-post-menu-simple,
+    /* Force the two media-overlay controls to render as text/icons only,
+       overriding site-wide button styles (including pseudo-element effects). */
+    .mp-own-media-stage button.mp-own-media-caption-toggle,
+    .mp-own-media-stage button.mp-post-menu-simple,
     .mp-own-media-stage .mp-post-report-wrap>button{
+      -webkit-appearance:none!important;
+      appearance:none!important;
       border:0!important;
       outline:0!important;
       background:transparent!important;
+      background-color:transparent!important;
       box-shadow:none!important;
+      filter:none!important;
+      backdrop-filter:none!important;
+      -webkit-backdrop-filter:none!important;
       text-shadow:none!important;
-    }
-    .mp-own-media-stage .mp-own-media-caption-toggle{
       border-radius:0!important;
+    }
+    .mp-own-media-stage button.mp-own-media-caption-toggle::before,
+    .mp-own-media-stage button.mp-own-media-caption-toggle::after,
+    .mp-own-media-stage button.mp-post-menu-simple::before,
+    .mp-own-media-stage button.mp-post-menu-simple::after,
+    .mp-own-media-stage .mp-post-report-wrap>button::before,
+    .mp-own-media-stage .mp-post-report-wrap>button::after{
+      content:none!important;
+      display:none!important;
+      border:0!important;
+      background:transparent!important;
+      box-shadow:none!important;
     }
   `;
   document.head.appendChild(mpProfilePolish);
@@ -530,6 +548,7 @@ async function renderPosts(posts) {
         captionToggle.textContent = '<>';
         captionToggle.setAttribute('aria-label', 'Show post caption');
         captionToggle.setAttribute('aria-expanded', 'false');
+        captionToggle.style.cssText = 'appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;border:0!important;outline:0!important;background:transparent!important;background-color:transparent!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;padding:0;margin:0;text-shadow:none;cursor:pointer';
 
         const caption = document.createElement('div');
         caption.className = 'mp-own-media-caption';
