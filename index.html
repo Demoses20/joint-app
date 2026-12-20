@@ -572,9 +572,9 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
     min-width: 100vw !important;
     left: 50% !important;
     transform: translateX(-50%) !important;
-    height: calc(100dvh - 370px) !important;
+    height: min(calc(72dvh + 160px), calc(100dvh - 170px)) !important;
     min-height: 0 !important;
-    max-height: calc(100dvh - 370px) !important;
+    max-height: calc(100dvh - 140px) !important;
     aspect-ratio: auto !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -647,7 +647,7 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
     bottom: 0 !important;
     width: 100% !important;
     box-sizing: border-box !important;
-    padding: 7px 8px 8px !important;
+    padding: 7px 8px max(8px, env(safe-area-inset-bottom)) !important;
   }
   #feed .home-media-bottom .actions {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
@@ -666,7 +666,7 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 @media (max-width: 380px) {
   #feed .home-media-stage {
-    height: calc(100dvh - 370px) !important;
+    height: min(calc(68dvh + 160px), calc(100dvh - 170px)) !important;
   }
 }
 </style>
@@ -687,37 +687,11 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
     -webkit-overflow-scrolling: touch;
   }
   #feed > .post {
-    /* Let the post end at its real content height; don't create a blank
-       white/light horizontal panel below the media that can cover actions. */
-    min-height: 0 !important;
-    height: auto !important;
-    align-self: start !important;
+    min-height: 100%;
     box-sizing: border-box;
     scroll-snap-align: start;
     scroll-snap-stop: always;
     margin-bottom: 0 !important;
-    background: transparent !important;
-    background-color: transparent !important;
-  }
-  #feed, .feed-page, .feed-layout, .feed-main {
-    background: transparent !important;
-    background-color: transparent !important;
-  }
-  #feed .home-media-bottom {
-    position: absolute !important;
-    z-index: 60 !important;
-    bottom: 0 !important;
-    overflow: visible !important;
-    background: transparent !important;
-    background-color: transparent !important;
-  }
-  #feed .home-media-bottom .actions,
-  #feed .actions {
-    position: relative !important;
-    z-index: 61 !important;
-    overflow: visible !important;
-    background: transparent !important;
-    background-color: transparent !important;
   }
 }
 </style>
