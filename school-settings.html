@@ -9,7 +9,7 @@
 <style>
 .page{max-width:900px;margin:auto;padding:22px 14px 110px}
 .hero{padding:22px;border-radius:20px;color:#fff;background:linear-gradient(135deg,#5424b5,#6938d1,#9869f1);margin-bottom:18px}
-.hero h1{color:#fff;margin:0 0 8px}
+.hero h1{color:#fff;margin:0 0 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.hero-dashboard-arrow{color:#ff3030;text-decoration:none;border:0;background:transparent;font-size:1.05em;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;box-shadow:none;outline-offset:4px}.hero-dashboard-arrow:hover,.hero-dashboard-arrow:focus{color:#ff3030;opacity:.82}
 .panel{background:#fff;border:1px solid #e7e0f1;border-radius:17px;padding:18px;margin:16px 0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .field{min-width:0}.field label{display:block;font-weight:800;margin-bottom:6px}
@@ -38,7 +38,7 @@ button:disabled{opacity:.65;cursor:wait}
 <a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Classes</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a>
 </nav>
 <main class="page">
-<section class="hero"><h1>Space Settings</h1><p>Manage your space’s public information, visibility, and details.</p></section>
+<section class="hero"><h1>Space Settings <a class="hero-dashboard-arrow" href="school-dashboard.html" aria-label="Return to host dashboard" title="Return to host dashboard">←</a></h1><p>Manage your space’s public information, visibility, and details.</p></section>
 <div id="status" class="status" role="status" aria-live="polite">Loading settings…</div>
 <section id="edit-panel" class="panel hidden">
 <h2>Edit public information</h2>
