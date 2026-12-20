@@ -250,7 +250,7 @@
     return value.map(item => {
       if (typeof item === 'string') return { url: item, type: '' };
       if (!item || typeof item !== 'object') return null;
-      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || '', type: String(item.type || item.mime_type || item.contentType || item.mimetype || ''), name: String(item.name || item.filename || '') };
+      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || '', type: String(item.type || item.mime_type || item.contentType || item.mimetype || ''), name: String(item.name || item.filename || ''), thumbnailUrl: String(item.thumbnail_url || item.thumbnailUrl || item.thumb_url || item.poster || item.preview_url || item.preview || '') };
     }).filter(item => item && item.url);
   }
   function mediaUrl(item) {
@@ -445,10 +445,35 @@ async function renderPosts(posts) {
       parseMedia(post.media_urls).forEach(item => {
         const url = mediaUrl(item); if (!url) return;
         let media;
-        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.muted = true; media.defaultMuted = true; media.autoplay = false; media.loop = false; media.playsInline = true; media.preload = 'metadata'; media.setAttribute('playsinline',''); media.setAttribute('webkit-playsinline','true'); media.setAttribute('aria-label','Video thumbnail; tap to open post'); }
-        else { media = document.createElement('img'); media.loading = 'lazy'; media.alt = 'Photo shared in this post'; }
-        media.className = 'mp-media'; media.src = url;
-        media.onerror = () => { const err = document.createElement('p'); err.className = 'mp-media-error'; err.textContent = 'This media could not be displayed. It may be private or unavailable.'; media.replaceWith(err); };
+        const videoMedia = isVideo(item, url);
+        // Profile grid always uses an image element, never a video/player node.
+        media = document.createElement('img');
+        media.loading = 'lazy'; media.decoding = 'async';
+        media.alt = videoMedia ? 'Video post thumbnail' : 'Photo shared in this post';
+        media.className = 'mp-media'; media.dataset.originalMediaUrl = url; media.dataset.isVideoPostMedia = String(videoMedia);
+        const suppliedThumb = item.thumbnailUrl && /^(https?:|data:image\/|blob:|\/\/)/i.test(item.thumbnailUrl) ? item.thumbnailUrl : '';
+        if (suppliedThumb) media.src = suppliedThumb;
+        else if (!videoMedia) media.src = url;
+        else {
+          // Grab a still frame from the source without inserting/playing it in the card.
+          media.style.background = '#100d16';
+          const frameVideo = document.createElement('video');
+          frameVideo.muted = true; frameVideo.defaultMuted = true; frameVideo.playsInline = true;
+          frameVideo.preload = 'auto'; frameVideo.crossOrigin = 'anonymous'; frameVideo.src = url;
+          frameVideo.addEventListener('loadeddata', () => {
+            try {
+              if (!frameVideo.videoWidth || !frameVideo.videoHeight) return;
+              const canvas = document.createElement('canvas'); canvas.width = frameVideo.videoWidth; canvas.height = frameVideo.videoHeight;
+              const ctx = canvas.getContext('2d'); if (!ctx) return;
+              ctx.drawImage(frameVideo, 0, 0, canvas.width, canvas.height);
+              media.src = canvas.toDataURL('image/jpeg', .86); media.style.background = 'transparent';
+            } catch (frameError) { console.warn('Could not extract profile video thumbnail frame:', frameError); }
+            frameVideo.pause(); frameVideo.removeAttribute('src'); frameVideo.load();
+          }, { once: true });
+          frameVideo.addEventListener('error', () => { frameVideo.removeAttribute('src'); frameVideo.load(); }, { once: true });
+          frameVideo.load();
+        }
+        media.onerror = () => { media.style.background = '#100d16'; media.removeAttribute('src'); };
         postMediaNodes.push(media);
         card.append(media);
       });
@@ -563,7 +588,41 @@ async function renderPosts(posts) {
       const commentForm = document.createElement('form'); commentForm.className = 'mp-comment-form'; commentForm.style.cssText = 'position:relative;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex:0 0 auto;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid #eee7f5';
       const input = document.createElement('textarea'); commentForm.addEventListener('input',()=>{const mention=commentForm.dataset.replyMention;if(commentForm.dataset.replyParent&&mention&&!input.value.includes(mention)){delete commentForm.dataset.replyParent;delete commentForm.dataset.replyMention;input.placeholder='Write a comment…';}}); input.rows = 1; input.maxLength = 1000; input.placeholder = 'Write a comment…'; input.setAttribute('aria-label', 'Write a comment'); input.required = false; input.style.cssText = 'display:block;width:100%;min-width:0;min-height:30px;max-height:58px;box-sizing:border-box;padding:4px 4px;border:0;outline:0;resize:none;overflow-y:auto;background:transparent;font:inherit;color:inherit';
       const send = document.createElement('button'); send.type = 'submit'; send.textContent = '↑'; send.setAttribute('aria-label','Post comment'); send.style.cssText='flex:0 0 34px;width:34px;height:34px;border:0;background:transparent;color:#5424b5;font-size:25px;font-weight:900;line-height:1;cursor:pointer;padding:0'; commentPanel.append(sheetTitle,sheetHandle,commentList,commentForm); card.append(commentPanel); root.append(card);
-      if(postMediaNodes.length){const tileCount=document.createElement('span');tileCount.className='mp-tile-views';tileCount.textContent='';card.append(tileCount);const tilePlay=document.createElement('span');tilePlay.className='mp-tile-play';tilePlay.textContent='▶';tilePlay.setAttribute('aria-hidden','true');card.append(tilePlay);const openFullMedia=()=>{closeMemberCommentSheet();const overlay=document.createElement('div');overlay.className='mp-profile-video-viewer';const placeholder=document.createComment('member-profile-post-placeholder');card.parentNode.insertBefore(placeholder,card);const closeViewer=()=>{if(placeholder.parentNode){placeholder.parentNode.insertBefore(card,placeholder);placeholder.remove()}postMediaNodes.forEach(node=>{if(node.tagName==='VIDEO'){node.pause();node.controls=false;node.autoplay=false;node.loop=false;node.muted=true;node.defaultMuted=true;node.preload='metadata';}});overlay.remove();document.body.style.overflow='';document.body.classList.remove('mp-profile-video-open')};const close=document.createElement('button');close.type='button';close.className='mp-profile-video-back';close.textContent='‹';close.setAttribute('aria-label','Back to profile');close.onclick=closeViewer;const identityLink=document.createElement('a');identityLink.href=profileUrl(profile.id);identityLink.className='mp-profile-video-identity';identityLink.textContent=(profile.display_name||'JOINT member')+'  @'+(profile.username||'');identityLink.onclick=e=>{e.preventDefault();closeViewer();location.href=profileUrl(profile.id)};overlay.append(close,identityLink);card.classList.add('mp-profile-video-viewer-card');postMediaNodes.forEach(node=>{if(node.tagName==='VIDEO'){node.pause();node.controls=true;node.autoplay=false;node.loop=false;node.muted=false;node.defaultMuted=false;node.preload='auto';node.removeAttribute('autoplay');}});overlay.append(card);document.body.append(overlay);document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');overlay.addEventListener('click',e=>{if(e.target===overlay)closeViewer()});};postMediaNodes.forEach(node=>{node.style.cursor='pointer';node.addEventListener('click',e=>{e.preventDefault();openFullMedia()})});}
+      if(postMediaNodes.length){
+        // Open the existing profile post card in a full-screen presentation. Keep the
+        // original card (actions, comments, post data) rather than cloning a second post.
+        let postViewer=null, postPlaceholder=null, originalMedia=[];
+        const closePostViewer=()=>{
+          if(!postViewer)return;
+          postMediaNodes.forEach((node,i)=>{
+            const active=node._mpViewerVideo;
+            if(active){active.pause();active.removeAttribute('src');active.load();active.replaceWith(node);node._mpViewerVideo=null;}
+            node.style.cursor='';node.classList.remove('mp-profile-video-full-media');node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
+          });
+          if(postPlaceholder&&postPlaceholder.parentNode){postPlaceholder.parentNode.insertBefore(card,postPlaceholder);postPlaceholder.remove();}
+          postViewer.remove();postViewer=null;postPlaceholder=null;card.classList.remove('mp-profile-video-viewer-card');
+          document.body.style.overflow='';document.body.classList.remove('mp-profile-video-open');
+        };
+        const openPostViewer=()=>{
+          if(postViewer)return;
+          postViewer=document.createElement('div');postViewer.className='mp-profile-video-viewer';
+          postPlaceholder=document.createComment('member-profile-post-placeholder');
+          card.parentNode.insertBefore(postPlaceholder,card);
+          const close=document.createElement('button');close.type='button';close.className='mp-profile-video-back';close.textContent='‹';close.setAttribute('aria-label','Back to profile');close.onclick=closePostViewer;
+          postViewer.append(close,card);document.body.appendChild(postViewer);
+          card.classList.add('mp-profile-video-viewer-card');
+          commentPanel.hidden=true;commentPanel.style.display='none';closeMemberCommentSheet?.();
+          postMediaNodes.forEach(node=>{
+            if(node.dataset.isVideoPostMedia==='true'){
+              const player=document.createElement('video');player.className='mp-profile-video-full-media';player.src=node.dataset.originalMediaUrl||'';player.controls=true;player.playsInline=true;player.setAttribute('playsinline','');player.preload='auto';player.autoplay=false;player.style.cssText='display:block;width:100%;height:calc(100dvh - 60px);object-fit:contain;background:#000';
+              node._mpViewerVideo=player;node.replaceWith(player);
+            }else{node.classList.add('mp-profile-video-full-media');}
+          });
+          document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
+        };
+        postMediaNodes.forEach(node=>{node.style.cursor='pointer';node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','Open post full screen');node.addEventListener('click',e=>{e.preventDefault();openPostViewer()});node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPostViewer()}})});
+        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&postViewer)closePostViewer()});
+      }
 
       let commentBackdrop=null;
       const closeMemberCommentSheet=()=>{commentPanel.hidden=true;commentPanel.style.display='none';commentPanel.classList.remove('mp-comment-sheet-open');commentBackdrop?.remove();commentBackdrop=null;document.body.classList.remove('mp-comment-sheet-lock');document.documentElement.classList.remove('mp-comment-sheet-lock');};
