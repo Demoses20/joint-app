@@ -3,4 +3,28 @@
 async function boot(){try{db=await window.jointSupabaseConnection;const a=await db.auth.getUser();if(a.error||!a.data.user){location.replace('auth.html?next='+encodeURIComponent('school-analytics.html'+location.search));return}user=a.data.user;const cr=await db.from('joint_courses').select('id').eq('owner_id',user.id);if(!cr.error&&cr.data?.length){const er=await db.from('joint_course_enrollments').select('course_id,status,created_at').in('course_id',cr.data.map(x=>x.id)).order('created_at',{ascending:false}).limit(10000);if(!er.error)enrollments=er.data||[]}const r=await db.from('joint_promotions').select('*').eq('owner_id',user.id).order('created_at',{ascending:false});if(r.error)throw r.error;rows=r.data||[];$('campaign').innerHTML='<option value="all">All campaigns</option>'+rows.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name||c.id)+'</option>').join('');const e=await db.from('joint_promotion_events').select('*').in('promotion_id',rows.map(x=>x.id).length?rows.map(x=>x.id):['00000000-0000-0000-0000-000000000000']).order('created_at',{ascending:false}).limit(10000);if(!e.error)events=e.data||[];else if(e.error.code!=='42P01')console.warn(e.error);const now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1);$('from').value=month.toISOString().slice(0,10);$('to').value=now.toISOString().slice(0,10);$('refresh').onclick=render;$('campaign').onchange=render;$('from').onchange=render;$('to').onchange=render;render()}catch(e){console.error(e);say('Could not load analytics: '+(e.message||String(e))+' — run the included SQL migration and confirm your database permissions.')}}document.addEventListener('DOMContentLoaded',boot)})();
 </script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
+
+<script>
+(function () {
+  var actions = document.querySelector('.top-actions');
+  if (!actions) return;
+  var back = document.getElementById('back-page') || document.getElementById('back-dashboard');
+  if (!back) {
+    back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'host-return-arrow';
+    back.setAttribute('aria-label', 'Return to previous page');
+    back.title = 'Back';
+    actions.insertBefore(back, actions.firstChild);
+    back.addEventListener('click', function () {
+      if (history.length > 1) history.back();
+      else location.href = 'school-dashboard.html';
+    });
+  }
+  back.classList.add('host-return-arrow');
+  back.textContent = '←';
+  back.setAttribute('aria-label', 'Return to previous page');
+  back.title = 'Back';
+})();
+</script>
 </body></html>

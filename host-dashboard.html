@@ -70,4 +70,28 @@
 </script>
 <script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
+
+<script>
+(function () {
+  var actions = document.querySelector('.top-actions');
+  if (!actions) return;
+  var back = document.getElementById('back-page') || document.getElementById('back-dashboard');
+  if (!back) {
+    back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'host-return-arrow';
+    back.setAttribute('aria-label', 'Return to previous page');
+    back.title = 'Back';
+    actions.insertBefore(back, actions.firstChild);
+    back.addEventListener('click', function () {
+      if (history.length > 1) history.back();
+      else location.href = 'index.html';
+    });
+  }
+  back.classList.add('host-return-arrow');
+  back.textContent = '←';
+  back.setAttribute('aria-label', 'Return to previous page');
+  back.title = 'Back';
+})();
+</script>
 </body></html>

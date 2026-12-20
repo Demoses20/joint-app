@@ -55,4 +55,28 @@ async function createCampaign(){const target=items();if(!target.length){say('Cho
 async function boot(){try{db=await window.jointSupabaseConnection;const a=await db.auth.getUser();if(a.error||!a.data.user){location.replace('auth.html?next='+encodeURIComponent('school-promotions.html'+location.search));return}user=a.data.user;let q=db.from('joint_school_host_applications').select('id,school_name,country,state_region,owner_type').eq('owner_id',user.id).eq('status','approved');const appId=new URLSearchParams(location.search).get('application');if(appId)q=q.eq('id',appId);const ar=await q.order('updated_at',{ascending:false});if(ar.error)throw ar.error;apps=ar.data||[];const cr=await db.from('joint_courses').select('id,application_id,title,status').eq('owner_id',user.id).eq('status','published').order('title');if(!cr.error)courses=cr.data||[];await loadPromotionRates();if(!apps.length&&!courses.length)say('No approved hosted spaces or published content were found. Set up a hosted space or publish content before promoting.',true);else say('Loaded '+apps.length+' approved hosted space(s) and '+courses.length+' published content item(s).');populateCountries();addOptions();await loadCurrencyPreferences();await loadCampaigns();['budget','countries','states'].forEach(id=>{ $(id).addEventListener('input',updateEstimate); $(id).addEventListener('change',updateEstimate); });if(db.channel){try{rateChannel=db.channel('joint-school-promotion-rates-live').on('postgres_changes',{event:'*',schema:'public',table:'joint_promotion_rates'},async()=>{await loadPromotionRates();await loadCurrencyPreferences();await updateEstimate()}).subscribe()}catch(e){console.warn('Live promotion rate subscription unavailable:',e)}}window.addEventListener('focus',async()=>{if(await loadPromotionRates()){await loadCurrencyPreferences();await updateEstimate()}});document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&await loadPromotionRates()){await loadCurrencyPreferences();await updateEstimate()}});$('campaign-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('proceed');b.disabled=true;b.textContent='Processing Diamonds…';try{await createCampaign('awaiting_payment')}catch(err){console.error(err);say('Could not complete Diamond payment: '+(err.message||String(err)),true)}finally{b.disabled=false;b.textContent='Pay with Diamonds'}});$('refresh-promotion').addEventListener('click',()=>{const b=$('refresh-promotion');b.disabled=true;b.textContent='Refreshing…';location.reload()});updateEstimate()}catch(e){console.error(e);say('Could not load promotion workspace: '+(e.message||String(e)),true)}}document.addEventListener('DOMContentLoaded',boot)})();
 </script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
+
+<script>
+(function () {
+  var actions = document.querySelector('.top-actions');
+  if (!actions) return;
+  var back = document.getElementById('back-page') || document.getElementById('back-dashboard');
+  if (!back) {
+    back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'host-return-arrow';
+    back.setAttribute('aria-label', 'Return to previous page');
+    back.title = 'Back';
+    actions.insertBefore(back, actions.firstChild);
+    back.addEventListener('click', function () {
+      if (history.length > 1) history.back();
+      else location.href = 'school-dashboard.html';
+    });
+  }
+  back.classList.add('host-return-arrow');
+  back.textContent = '←';
+  back.setAttribute('aria-label', 'Return to previous page');
+  back.title = 'Back';
+})();
+</script>
 </body></html>

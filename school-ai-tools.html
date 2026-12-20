@@ -30,4 +30,28 @@ async function saveActive(){const button=$('save-wallet-status');button.disabled
 async function loadHistory(){const box=$('points-history');box.textContent='Loading '+(historyTab==='usage'?'usage':'purchase')+' history…';const r=await db.from('joint_ai_point_ledger').select('entry_type,points,balance_after,amount_minor,currency,description,source,created_at').eq('owner_id',school.owner_id).order('created_at',{ascending:false}).limit(200);if(r.error){box.textContent='Could not load AI Points history. Check the existing ledger read policy.';return}const rows=(r.data||[]).filter(x=>{const haystack=[x.entry_type,x.source,x.description].join(' ').toLowerCase();const isUsage=String(x.source||'').toLowerCase()==='ai_lesson'||/ai lesson|ai usage|lesson usage|ai feature usage|ai feature/.test(haystack);return historyTab==='usage'?isUsage:!isUsage});if(!rows.length){box.textContent=historyTab==='usage'?'No AI feature usage has been recorded yet.':'No AI Points purchases or wallet adjustments have been recorded yet.';return}box.innerHTML=rows.map(x=>{const description=String(x.description||x.source||'AI Points activity');const isPurchase=x.amount_minor!=null||/purchase|top.?up|diamond|refund|adjustment|credit/i.test([x.entry_type,x.source,description].join(' '));const badge=historyTab==='purchases'&&isPurchase?'<span class="badge" style="display:inline-block;margin:8px 0;background:#e9f9ef;color:#176534;border:1px solid #9bd7ad">WALLET TRANSACTION</span>':'<span class="badge" style="display:inline-block;margin:8px 0">AI USAGE</span>';return '<article class="activity"><strong>'+esc(description)+'</strong><br>'+badge+'<p>'+esc(x.points??'')+' point(s) · '+esc(x.entry_type||'recorded')+' · Balance after: '+esc(x.balance_after??'—')+'</p><small>'+(x.amount_minor!=null?esc(money(x.amount_minor,x.currency||'NGN'))+' · ':'')+esc(x.created_at?new Date(x.created_at).toLocaleString():'')+'</small></article>'}).join('')}
 $('sign-out').addEventListener('click',async()=>{try{if(db)await db.auth.signOut()}finally{location.replace('auth.html')}});$('back-page').addEventListener('click',()=>{if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1)history.back();else location.href='school-dashboard.html'+location.search});
 })();
-</script><script src="operation-loading-bar.js" defer></script><script src="auto-linkify.js" defer></script></body></html>
+</script><script src="operation-loading-bar.js" defer></script><script src="auto-linkify.js" defer></script>
+<script>
+(function () {
+  var actions = document.querySelector('.top-actions');
+  if (!actions) return;
+  var back = document.getElementById('back-page') || document.getElementById('back-dashboard');
+  if (!back) {
+    back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'host-return-arrow';
+    back.setAttribute('aria-label', 'Return to previous page');
+    back.title = 'Back';
+    actions.insertBefore(back, actions.firstChild);
+    back.addEventListener('click', function () {
+      if (history.length > 1) history.back();
+      else location.href = 'school-dashboard.html';
+    });
+  }
+  back.classList.add('host-return-arrow');
+  back.textContent = '←';
+  back.setAttribute('aria-label', 'Return to previous page');
+  back.title = 'Back';
+})();
+</script>
+</body></html>
