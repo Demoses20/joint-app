@@ -695,6 +695,39 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
   }
 }
 </style>
+
+<style id="joint-home-feed-remove-all-post-backdrops">
+/* Remove feed/card backing panels so media, author details and action controls
+   remain fully exposed instead of sitting behind white strips or side gutters. */
+@media (max-width: 767px) {
+  .feed-page, .feed-layout, .feed-main, #feed {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+  .feed-page { padding-left: 0 !important; padding-right: 0 !important; }
+  #feed { margin: 0 !important; padding: 0 !important; }
+  #feed > .post, #feed .post:has(.home-media-stage) {
+    width: 100% !important; max-width: 100% !important;
+    margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important;
+    background: transparent !important; background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  #feed .home-media-stage, #feed .home-media-top, #feed .home-media-bottom,
+  #feed .home-media-bottom .actions, #feed .actions {
+    background: transparent !important; background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  #feed .home-media-bottom .actions, #feed .actions {
+    border-top-color: transparent !important;
+  }
+  #feed .home-media-bottom .action, #feed .actions .action {
+    background: transparent !important; background-color: transparent !important;
+    border-color: transparent !important; box-shadow: none !important;
+  }
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
