@@ -728,6 +728,25 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 </style>
 
+
+<style id="joint-home-post-height-plus-40">
+/* Increase the visible vertical height of Home feed photo/video posts by 40px. */
+.home-media-stage>.media,
+.home-media-stage>.video,
+.home-media-stage>.joint-video-player,
+.home-media-stage>.joint-video-player>video{
+  max-height:calc(82vh + 40px)!important;
+}
+@media(max-width:700px){
+  .home-media-stage>.media,
+  .home-media-stage>.video,
+  .home-media-stage>.joint-video-player,
+  .home-media-stage>.joint-video-player>video{
+    max-height:calc(82vh + 40px)!important;
+  }
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
