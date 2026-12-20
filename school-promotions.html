@@ -55,76 +55,55 @@ async function createCampaign(){const target=items();if(!target.length){say('Cho
 async function boot(){try{db=await window.jointSupabaseConnection;const a=await db.auth.getUser();if(a.error||!a.data.user){location.replace('auth.html?next='+encodeURIComponent('school-promotions.html'+location.search));return}user=a.data.user;let q=db.from('joint_school_host_applications').select('id,school_name,country,state_region,owner_type').eq('owner_id',user.id).eq('status','approved');const appId=new URLSearchParams(location.search).get('application');if(appId)q=q.eq('id',appId);const ar=await q.order('updated_at',{ascending:false});if(ar.error)throw ar.error;apps=ar.data||[];const cr=await db.from('joint_courses').select('id,application_id,title,status').eq('owner_id',user.id).eq('status','published').order('title');if(!cr.error)courses=cr.data||[];await loadPromotionRates();if(!apps.length&&!courses.length)say('No approved hosted spaces or published content were found. Set up a hosted space or publish content before promoting.',true);else say('Loaded '+apps.length+' approved hosted space(s) and '+courses.length+' published content item(s).');populateCountries();addOptions();await loadCurrencyPreferences();await loadCampaigns();['budget','countries','states'].forEach(id=>{ $(id).addEventListener('input',updateEstimate); $(id).addEventListener('change',updateEstimate); });if(db.channel){try{rateChannel=db.channel('joint-school-promotion-rates-live').on('postgres_changes',{event:'*',schema:'public',table:'joint_promotion_rates'},async()=>{await loadPromotionRates();await loadCurrencyPreferences();await updateEstimate()}).subscribe()}catch(e){console.warn('Live promotion rate subscription unavailable:',e)}}window.addEventListener('focus',async()=>{if(await loadPromotionRates()){await loadCurrencyPreferences();await updateEstimate()}});document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&await loadPromotionRates()){await loadCurrencyPreferences();await updateEstimate()}});$('campaign-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('proceed');b.disabled=true;b.textContent='Processing Diamonds…';try{await createCampaign('awaiting_payment')}catch(err){console.error(err);say('Could not complete Diamond payment: '+(err.message||String(err)),true)}finally{b.disabled=false;b.textContent='Pay with Diamonds'}});$('refresh-promotion').addEventListener('click',()=>{const b=$('refresh-promotion');b.disabled=true;b.textContent='Refreshing…';location.reload()});updateEstimate()}catch(e){console.error(e);say('Could not load promotion workspace: '+(e.message||String(e)),true)}}document.addEventListener('DOMContentLoaded',boot)})();
 </script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
-
-<script>
+<script id="joint-host-return-arrow-script">
 (function () {
-  var actions = document.querySelector('.top-actions');
-  if (!actions) return;
-  var back = document.getElementById('back-page') || document.getElementById('back-dashboard');
-  if (!back) {
-    back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'host-return-arrow';
-    back.setAttribute('aria-label', 'Return to previous page');
-    back.title = 'Back';
-    actions.insertBefore(back, actions.firstChild);
-    back.addEventListener('click', function () {
-      if (history.length > 1) history.back();
-      else location.href = 'school-dashboard.html';
-    });
+  'use strict';
+  function isVisible(el) {
+    if (!el) return false;
+    var s = window.getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && el.getBoundingClientRect().height > 0;
   }
-  back.classList.add('host-return-arrow');
-  back.textContent = '←';
-  back.setAttribute('aria-label', 'Return to previous page');
-  back.title = 'Back';
+  function headerColor(el) {
+    var s = window.getComputedStyle(el), bg = s.backgroundColor || '', image = s.backgroundImage || '';
+    if (/purple|indigo|violet/i.test(bg + ' ' + image)) return '#ffffff';
+    var m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+    if (m) {
+      var r = +m[1], g = +m[2], b = +m[3];
+      if (b > 75 && r > 45 && b >= r * 0.85 && b >= g * 0.75 && (r + b) > 170) return '#ffffff';
+      if (r < 90 && g < 90 && b < 110) return '#ffffff';
+    }
+    if (/linear-gradient|radial-gradient/i.test(image) && /#[4-9a-f][0-9a-f]{5}/i.test(image)) return '#ffffff';
+    return '#5e2cc4';
+  }
+  function install() {
+    // Prefer the visible hosted-space identity header; some pages have only a hidden legacy topbar.
+    var header = Array.prototype.find.call(document.querySelectorAll('.school-identity, header:not(.topbar), .host-header, .page-header'), isVisible);
+    var bodyFallback = !header;
+    if (!header) header = document.body;
+    var arrow = document.getElementById('joint-host-return-arrow');
+    if (!arrow) {
+      arrow = document.createElement('button');
+      arrow.id = 'joint-host-return-arrow';
+      arrow.type = 'button';
+      arrow.className = 'joint-host-return-arrow';
+      arrow.textContent = '←';
+      arrow.setAttribute('aria-label', 'Back to previous page');
+      arrow.setAttribute('title', 'Back');
+      arrow.addEventListener('click', function () {
+        if (window.history.length > 1) window.history.back();
+        else window.location.href = 'host-dashboard.html';
+      });
+    }
+    if (arrow.parentElement !== header) header.appendChild(arrow);
+    arrow.style.color = bodyFallback ? '#5e2cc4' : headerColor(header);
+    document.body.classList.toggle('joint-host-arrow-body-fallback', bodyFallback);
+    if (!bodyFallback) header.classList.add('joint-host-arrow-header');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
+  else install();
+  // Re-check if a host identity header is rendered asynchronously after page load.
+  var observer = new MutationObserver(install);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
 </script>
-
-<script>
-(function () {
-  function installHostReturnArrow() {
-    var existing = document.querySelector('.host-return-arrow');
-    var hostHeader = document.querySelector('.school-identity');
-    if (existing) {
-      existing.textContent = '←';
-      existing.style.color = '#6d35d4';
-      existing.style.background = 'transparent';
-      existing.style.border = '0';
-      existing.style.boxShadow = 'none';
-      if (hostHeader && existing.parentElement !== hostHeader) {
-        hostHeader.appendChild(existing);
-        existing.style.marginLeft = 'auto';
-      }
-      return;
-    }
-    var actions = hostHeader || document.querySelector('.top-actions') || document.querySelector('.topbar-inner') || document.querySelector('header');
-    if (!actions) return;
-    var back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'host-return-arrow';
-    back.textContent = '←';
-    back.setAttribute('aria-label', 'Return to previous page');
-    back.title = 'Back';
-    back.style.cssText = 'color:#6d35d4;background:transparent;border:0;box-shadow:none;outline:0;font-size:24px;font-weight:700;line-height:1;padding:3px 6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;visibility:visible;opacity:1;';
-    if (hostHeader) {
-      back.style.marginLeft = 'auto';
-      hostHeader.appendChild(back);
-    } else {
-      actions.appendChild(back);
-    }
-    back.addEventListener('click', function () {
-      if (window.history.length > 1) window.history.back();
-      else window.location.href = document.querySelector('.school-identity') ? 'school-dashboard.html' : 'host-dashboard.html';
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installHostReturnArrow);
-  else installHostReturnArrow();
-  var observer = new MutationObserver(function () {
-    if (!document.querySelector('.host-return-arrow')) installHostReturnArrow();
-  });
-  if (document.documentElement) observer.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(function () { observer.disconnect(); }, 5000);
-})();
-</script>
-
 </body></html>

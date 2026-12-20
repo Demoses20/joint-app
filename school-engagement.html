@@ -8,76 +8,55 @@ body{background:#f8f5fc}.page{max-width:980px;margin:auto;padding:22px 15px 110p
 </script><script>(function(){var b=document.getElementById('back-page');if(b){b.addEventListener('click',function(){if(document.referrer && new URL(document.referrer).origin===location.origin && history.length>1){history.back();}else if(location.pathname.endsWith('course-builder.html')){location.href='school-courses.html';}else if(location.pathname.endsWith('school-classes.html')||location.pathname.endsWith('school-courses.html')){location.href='school-dashboard.html';}else{location.href='school-dashboard.html';}});}var all=document.querySelectorAll('#sign-out');all.forEach(function(el,i){if(i>0)el.remove();});})();</script><script id="school-header-fix-js">(function(){'use strict';function clean(){var top=document.querySelector('.topbar');if(!top)return;var actions=top.querySelector('.top-actions');if(actions){var backs=actions.querySelectorAll('#back-page, [aria-label="Go back"], .back-btn');backs.forEach(function(b,i){if(i>0)b.remove()});var outs=actions.querySelectorAll('button');var seen=false;outs.forEach(function(b){if(/sign\s*out/i.test(b.textContent)){if(seen)b.remove();else{seen=true;b.id='sign-out';}}});if(!actions.querySelector('#back-page')){var back=document.createElement('button');back.type='button';back.id='back-page';back.className='btn ghost';back.textContent='← Back';back.setAttribute('aria-label','Go back');actions.prepend(back)}}var all=document.querySelectorAll('button');var seenOut=false;all.forEach(function(b){if(/sign\s*out/i.test(b.textContent)){if(seenOut)b.remove();else{seenOut=true;b.id='sign-out'}}});var b=document.getElementById('back-page');if(b&&!b.dataset.fixed){b.dataset.fixed='1';b.addEventListener('click',function(){if(history.length>1){history.back()}else{location.href='school-dashboard.html'+location.search}})}var s=document.getElementById('sign-out');if(s&&!s.dataset.fixed){s.dataset.fixed='1';s.addEventListener('click',async function(){try{var db=await window.jointSupabaseConnection;if(db)await db.auth.signOut()}catch(e){}location.replace('auth.html')})}}function addSchoolIdentity(){if(document.querySelector('.school-identity'))return;var bar=document.createElement('div');bar.className='school-identity';bar.innerHTML='<img id="school-page-logo" alt="Hosted space logo" hidden><strong id="school-page-name">Hosted space</strong><span class="spacer"></span>';var top=document.querySelector('.topbar');if(top)top.insertAdjacentElement('afterend',bar);var old=document.querySelector('#school-header, .school-head');if(old)old.remove();(async function(){try{var db=await window.jointSupabaseConnection;if(!db)return;var u=await db.auth.getUser();if(!u.data.user)return;var q=db.from('joint_school_host_applications').select('*').eq('owner_id',u.data.user.id).eq('status','approved').order('updated_at',{ascending:false}).limit(1);var appId=new URLSearchParams(location.search).get('application');if(appId)q=q.eq('id',appId);var r=await q;var app=r.data&&r.data[0];if(!app)return;var name=document.getElementById('school-page-name');if(name)name.textContent=app.school_name||'Hosted space';var img=document.getElementById('school-page-logo');if(img&&app.logo_path){var signed=await db.storage.from('joint-host-verification').createSignedUrl(app.logo_path,300);if(signed.data&&signed.data.signedUrl){img.src=signed.data.signedUrl;img.hidden=false}}}catch(e){console.warn('School identity could not load',e)}})()}function init(){clean();addSchoolIdentity();var obs=new MutationObserver(function(){clean()});obs.observe(document.body,{childList:true,subtree:true});setTimeout(function(){obs.disconnect();clean()},2500)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()})();</script><script src="school-engagement-dashboard.js?v=20261215-1"></script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
-
-<script>
+<script id="joint-host-return-arrow-script">
 (function () {
-  var actions = document.querySelector('.top-actions');
-  if (!actions) return;
-  var back = document.getElementById('back-page') || document.getElementById('back-dashboard');
-  if (!back) {
-    back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'host-return-arrow';
-    back.setAttribute('aria-label', 'Return to previous page');
-    back.title = 'Back';
-    actions.insertBefore(back, actions.firstChild);
-    back.addEventListener('click', function () {
-      if (history.length > 1) history.back();
-      else location.href = 'school-dashboard.html';
-    });
+  'use strict';
+  function isVisible(el) {
+    if (!el) return false;
+    var s = window.getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && el.getBoundingClientRect().height > 0;
   }
-  back.classList.add('host-return-arrow');
-  back.textContent = '←';
-  back.setAttribute('aria-label', 'Return to previous page');
-  back.title = 'Back';
+  function headerColor(el) {
+    var s = window.getComputedStyle(el), bg = s.backgroundColor || '', image = s.backgroundImage || '';
+    if (/purple|indigo|violet/i.test(bg + ' ' + image)) return '#ffffff';
+    var m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+    if (m) {
+      var r = +m[1], g = +m[2], b = +m[3];
+      if (b > 75 && r > 45 && b >= r * 0.85 && b >= g * 0.75 && (r + b) > 170) return '#ffffff';
+      if (r < 90 && g < 90 && b < 110) return '#ffffff';
+    }
+    if (/linear-gradient|radial-gradient/i.test(image) && /#[4-9a-f][0-9a-f]{5}/i.test(image)) return '#ffffff';
+    return '#5e2cc4';
+  }
+  function install() {
+    // Prefer the visible hosted-space identity header; some pages have only a hidden legacy topbar.
+    var header = Array.prototype.find.call(document.querySelectorAll('.school-identity, header:not(.topbar), .host-header, .page-header'), isVisible);
+    var bodyFallback = !header;
+    if (!header) header = document.body;
+    var arrow = document.getElementById('joint-host-return-arrow');
+    if (!arrow) {
+      arrow = document.createElement('button');
+      arrow.id = 'joint-host-return-arrow';
+      arrow.type = 'button';
+      arrow.className = 'joint-host-return-arrow';
+      arrow.textContent = '←';
+      arrow.setAttribute('aria-label', 'Back to previous page');
+      arrow.setAttribute('title', 'Back');
+      arrow.addEventListener('click', function () {
+        if (window.history.length > 1) window.history.back();
+        else window.location.href = 'host-dashboard.html';
+      });
+    }
+    if (arrow.parentElement !== header) header.appendChild(arrow);
+    arrow.style.color = bodyFallback ? '#5e2cc4' : headerColor(header);
+    document.body.classList.toggle('joint-host-arrow-body-fallback', bodyFallback);
+    if (!bodyFallback) header.classList.add('joint-host-arrow-header');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
+  else install();
+  // Re-check if a host identity header is rendered asynchronously after page load.
+  var observer = new MutationObserver(install);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
 </script>
-
-<script>
-(function () {
-  function installHostReturnArrow() {
-    var existing = document.querySelector('.host-return-arrow');
-    var hostHeader = document.querySelector('.school-identity');
-    if (existing) {
-      existing.textContent = '←';
-      existing.style.color = '#6d35d4';
-      existing.style.background = 'transparent';
-      existing.style.border = '0';
-      existing.style.boxShadow = 'none';
-      if (hostHeader && existing.parentElement !== hostHeader) {
-        hostHeader.appendChild(existing);
-        existing.style.marginLeft = 'auto';
-      }
-      return;
-    }
-    var actions = hostHeader || document.querySelector('.top-actions') || document.querySelector('.topbar-inner') || document.querySelector('header');
-    if (!actions) return;
-    var back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'host-return-arrow';
-    back.textContent = '←';
-    back.setAttribute('aria-label', 'Return to previous page');
-    back.title = 'Back';
-    back.style.cssText = 'color:#6d35d4;background:transparent;border:0;box-shadow:none;outline:0;font-size:24px;font-weight:700;line-height:1;padding:3px 6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;visibility:visible;opacity:1;';
-    if (hostHeader) {
-      back.style.marginLeft = 'auto';
-      hostHeader.appendChild(back);
-    } else {
-      actions.appendChild(back);
-    }
-    back.addEventListener('click', function () {
-      if (window.history.length > 1) window.history.back();
-      else window.location.href = document.querySelector('.school-identity') ? 'school-dashboard.html' : 'host-dashboard.html';
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installHostReturnArrow);
-  else installHostReturnArrow();
-  var observer = new MutationObserver(function () {
-    if (!document.querySelector('.host-return-arrow')) installHostReturnArrow();
-  });
-  if (document.documentElement) observer.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(function () { observer.disconnect(); }, 5000);
-})();
-</script>
-
 </body></html>

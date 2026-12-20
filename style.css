@@ -245,58 +245,8 @@ html {
   .home-media-stage .author-name{font-size:1rem!important}
 }
 
-
-/* Minimal host-control return arrow: transparent, borderless, compact. */
-.host-return-arrow,
-#back-page,
-#back-dashboard {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  outline: none !important;
-  padding: 4px 8px !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  border-radius: 0 !important;
-  color: var(--accent, #673ab7) !important;
-  font-size: 22px !important;
-  font-weight: 600 !important;
-  line-height: 1 !important;
-  text-decoration: none !important;
-  cursor: pointer !important;
-}
-.host-return-arrow:focus-visible,
-#back-page:focus-visible,
-#back-dashboard:focus-visible {
-  outline: 2px solid currentColor !important;
-  outline-offset: 3px !important;
-}
-
-/* Visible purple host-page back arrow: transparent, borderless, aligned to the right of the host identity header. */
-.host-return-arrow {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex: 0 0 auto !important;
-  margin-left: auto !important;
-  padding: 3px 6px !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  color: #6d35d4 !important;
-  background: transparent !important;
-  border: 0 !important;
-  outline: 0 !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-  font-size: 24px !important;
-  font-weight: 700 !important;
-  line-height: 1 !important;
-  cursor: pointer !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-.school-identity .host-return-arrow { margin-left: auto !important; }
+/* Minimal transparent back arrow on every host-control page. */
+.joint-host-arrow-header{position:relative!important;padding-right:42px!important}
+.joint-host-return-arrow{position:absolute!important;top:50%!important;right:12px!important;transform:translateY(-50%)!important;z-index:9999!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:25px!important;font-weight:800!important;line-height:1!important;cursor:pointer!important;-webkit-tap-highlight-color:transparent!important}
+.joint-host-return-arrow:hover,.joint-host-return-arrow:focus,.joint-host-return-arrow:active{background:transparent!important;box-shadow:none!important;outline:none!important;filter:brightness(.88)}
+.joint-host-arrow-body-fallback #joint-host-return-arrow{position:fixed!important;top:8px!important;right:12px!important;transform:none!important}
