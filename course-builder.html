@@ -35,6 +35,10 @@ body{background:#f8f5ff}
 .pill{display:inline-block;padding:5px 10px;border-radius:999px;background:#eee7ff;color:#5424b5;font-weight:700;font-size:.9rem}
 hr{border:0;border-top:1px solid #eee6f6;margin:22px 0}
 @media(max-width:600px){.builder{padding:16px 12px 110px}.panel{padding:15px}.grid{grid-template-columns:minmax(0,1fr)}.actions{flex-direction:column}.actions .btn{width:100%}}
+/* Dashboard shortcut on the content information heading (course-builder only). */
+.builder .content-information-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.builder .content-information-dashboard{color:#e11d48;text-decoration:none;border:0;background:transparent;padding:0;margin-left:auto;font-size:1.35em;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.builder .content-information-dashboard:focus-visible{outline:2px solid #e11d48;outline-offset:4px;border-radius:4px}
 </style>
 <style id="school-header-fix-css">.school-identity{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#fff;border-bottom:1px solid #e6dfef;min-height:58px}.school-identity img{width:44px;height:44px;object-fit:contain;border-radius:10px;background:#fff}.school-identity strong{color:#5e2cc4;font-weight:900;font-size:1.05rem;overflow-wrap:anywhere}.school-identity .spacer{flex:1}.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.school-identity[hidden]{display:none!important}@media(max-width:600px){.topbar-inner{flex-wrap:wrap}.top-actions{margin-left:auto}.school-identity{padding:8px 12px}}</style><style>
 /* Compact course discussion cards without changing course access or publishing logic */
@@ -52,7 +56,7 @@ hr{border:0;border-top:1px solid #eee6f6;margin:22px 0}
 
 <main class="builder">
 <section class="panel">
-    <h2>1. Content information</h2>
+    <h2 class="content-information-heading">1. Content information <a class="content-information-dashboard" href="school-dashboard.html" aria-label="Return to host dashboard" title="Return to dashboard">←</a></h2>
     <div class="field"><label for="course-title">Content title</label><input id="course-title" maxlength="120" placeholder="Enter a title for your content" required></div>
     <div class="grid">
       <div class="field"><label for="course-category" id="course-category-label">Category</label><select id="course-category" data-joint-card-select data-joint-title="Choose a category">
