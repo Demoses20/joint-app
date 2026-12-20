@@ -605,19 +605,27 @@ async function renderPosts(posts) {
         // Open the existing profile post card in a full-screen presentation. Keep the
         // original card (actions, comments, post data) rather than cloning a second post.
         let postViewer=null, postPlaceholder=null, originalMedia=[];
+        let viewerSelectedMedia=null, viewerHiddenMedia=[];
         const closePostViewer=()=>{
           if(!postViewer)return;
-          postMediaNodes.forEach((node,i)=>{
+          postMediaNodes.forEach(node=>{
             const active=node._mpViewerVideo;
             if(active){active.pause();active.removeAttribute('src');active.load();active.replaceWith(node);node._mpViewerVideo=null;}
-            node.style.cursor='';node.classList.remove('mp-profile-video-full-media');node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
+            node.style.display='';
+            node.classList.remove('mp-profile-video-full-media');
+            node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
           });
+          viewerHiddenMedia.forEach(([node,display])=>node.style.display=display);
+          viewerHiddenMedia=[];viewerSelectedMedia=null;
           if(postPlaceholder&&postPlaceholder.parentNode){postPlaceholder.parentNode.insertBefore(card,postPlaceholder);postPlaceholder.remove();}
           postViewer.remove();postViewer=null;postPlaceholder=null;card.classList.remove('mp-profile-video-viewer-card');
           document.body.style.overflow='';document.body.classList.remove('mp-profile-video-open');
         };
-        const openPostViewer=()=>{
+        const openPostViewer=(selectedMedia)=>{
           if(postViewer)return;
+          viewerSelectedMedia=selectedMedia||postMediaNodes[0];
+          viewerHiddenMedia=postMediaNodes.filter(node=>node!==viewerSelectedMedia).map(node=>[node,node.style.display]);
+          viewerHiddenMedia.forEach(([node])=>node.style.display='none');
           postViewer=document.createElement('div');postViewer.className='mp-profile-video-viewer';
           postPlaceholder=document.createComment('member-profile-post-placeholder');
           card.parentNode.insertBefore(postPlaceholder,card);
@@ -625,7 +633,13 @@ async function renderPosts(posts) {
           postViewer.append(close,card);document.body.appendChild(postViewer);
           card.classList.add('mp-profile-video-viewer-card');
           commentPanel.hidden=true;commentPanel.style.display='none';closeMemberCommentSheet?.();
-          postMediaNodes.forEach(node=>{
+          if(viewerSelectedMedia?.dataset.isVideoPostMedia==='true'){
+            const player=document.createElement('video');player.className='mp-profile-video-full-media';player.src=viewerSelectedMedia.dataset.originalMediaUrl||'';player.controls=true;player.playsInline=true;player.setAttribute('playsinline','');player.preload='auto';player.autoplay=false;player.style.cssText='display:block;width:100%;height:100%;max-height:calc(100dvh - 150px);object-fit:contain;background:#000';
+            viewerSelectedMedia._mpViewerVideo=player;viewerSelectedMedia.replaceWith(player);
+          }else if(viewerSelectedMedia){viewerSelectedMedia.classList.add('mp-profile-video-full-media');}
+          document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
+        };
+        postMediaNodes.forEach(node=>{
             if(node.dataset.isVideoPostMedia==='true'){
               const player=document.createElement('video');player.className='mp-profile-video-full-media';player.src=node.dataset.originalMediaUrl||'';player.controls=true;player.playsInline=true;player.setAttribute('playsinline','');player.preload='auto';player.autoplay=false;player.style.cssText='display:block;width:100%;height:calc(100dvh - 60px);object-fit:contain;background:#000';
               node._mpViewerVideo=player;node.replaceWith(player);
@@ -643,8 +657,8 @@ async function renderPosts(posts) {
             node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMemberPostsPage();}});
           }else{
             node.style.cursor='pointer';node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','Open post full screen');
-            node.addEventListener('click',e=>{e.preventDefault();openPostViewer()});
-            node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPostViewer()}});
+            node.addEventListener('click',e=>{e.preventDefault();openPostViewer(node)});
+            node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPostViewer(node)}});
           }
         });
         document.addEventListener('keydown',e=>{if(e.key==='Escape'&&postViewer)closePostViewer()});
