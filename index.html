@@ -672,35 +672,26 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 </style>
 
 <style id="joint-home-feed-independent-posts">
-/* Keep feed content in normal document flow so posts render and the feed's
-   infinite-load sentinel remains reachable. Snap each post as the page scrolls. */
-#feed {
-  display: block !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: visible !important;
-  overflow-x: clip !important;
-  background: transparent !important;
-}
-html, body { scroll-snap-type: y proximity; }
-#feed > .post, #feed > .learning-feed-card {
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  margin-bottom: 0 !important;
-}
+/* Mobile home feed: each post occupies one feed panel and vertical scrolling
+   snaps to the next post, instead of showing a continuous long page. */
 @media (max-width: 767px) {
-  #feed > .post:has(.home-media-stage) {
-    min-height: calc(100dvh - 30px) !important;
-    min-height: calc(100svh - 30px) !important;
+  #feed {
+    height: calc(100dvh - 370px);
+    min-height: 420px;
+    max-height: calc(100dvh - 290px);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior-y: contain;
+    scroll-snap-type: y mandatory;
+    scroll-padding-top: 0;
+    -webkit-overflow-scrolling: touch;
   }
-  #feed > .post:has(.home-media-stage) > .home-media-stage {
-    min-height: calc(100dvh - 150px) !important;
-    min-height: calc(100svh - 150px) !important;
-  }
-  #feed > .post:not(:has(.home-media-stage)),
-  #feed > .learning-feed-card {
-    min-height: calc(100dvh - 30px) !important;
+  #feed > .post {
+    min-height: 100%;
+    box-sizing: border-box;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    margin-bottom: 0 !important;
   }
 }
 </style>
@@ -734,50 +725,6 @@ html, body { scroll-snap-type: y proximity; }
     background: transparent !important; background-color: transparent !important;
     border-color: transparent !important; box-shadow: none !important;
   }
-}
-</style>
-
-
-<style id="joint-independent-fullscreen-feed">
-/* Independent, clean feed posts: no card surface and vertical one-post-at-a-time scrolling. */
-html{scroll-snap-type:y proximity;scroll-padding-top:0}
-#feed{display:block;min-width:0}
-#feed>.post,
-#feed>.learning-feed-card{
-  background:transparent!important;
-  background-color:transparent!important;
-  border:0!important;
-  border-radius:0!important;
-  box-shadow:none!important;
-  padding:0!important;
-  margin:0!important;
-  min-width:0!important;
-  overflow:visible!important;
-  scroll-snap-align:start!important;
-  scroll-snap-stop:always!important;
-}
-#feed>.post:hover{box-shadow:none!important}
-#feed>.post:has(.home-media-stage){
-  min-height:calc(100svh - 30px)!important;
-  min-height:calc(100vh - 30px)!important;
-  display:flex!important;
-  flex-direction:column!important;
-  justify-content:flex-start!important;
-}
-#feed>.post:has(.home-media-stage)>.home-media-stage{
-  flex:1 1 auto!important;
-  min-height:calc(100svh - 150px)!important;
-  min-height:calc(100svh - 150px)!important;
-}
-#feed>.post:not(:has(.home-media-stage)){
-  padding:16px 0!important;
-  min-height:100svh!important;
-  min-height:100dvh!important;
-}
-#feed>.learning-feed-card{padding:16px 0!important;min-height:100svh!important}
-@media(max-width:700px){
-  #feed>.post:has(.home-media-stage){width:100%!important;max-width:100%!important}
-  #feed>.post:has(.home-media-stage)>.home-media-stage{min-height:calc(100svh - 130px)!important}
 }
 </style>
 
@@ -1779,15 +1726,6 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 }
 </style>
 
-
-<style id="joint-post-extra-height-2px">
-.post::after{
-  content:"";
-  display:block;
-  height:2px;
-}
-</style>
-
 </body>
 </html>
 
@@ -1825,40 +1763,6 @@ const homePreloadCache=new Set(),homePreloadElements=[];
     min-height: 0 !important;
     height: auto !important;
     background: transparent !important;
-  }
-}
-</style>
-
-<style id="joint-feed-30px-shorter-one-post-at-a-time">
-/* Keep the feed viewport fixed; each independent post is 30px shorter and
-   scroll snapping advances one post per swipe/scroll without moving cards together. */
-html, body { scroll-snap-type: y proximity; }
-@media (max-width: 767px) {
-  #feed {
-    height: calc(100dvh - 370px) !important;
-    min-height: 390px !important;
-    max-height: calc(100dvh - 290px) !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    scroll-snap-type: y mandatory !important;
-    scroll-behavior: smooth;
-    -webkit-overflow-scrolling: touch;
-  }
-  #feed > .post, #feed > .learning-feed-card {
-    height: calc(100% - 30px) !important;
-    min-height: calc(100% - 30px) !important;
-    max-height: calc(100% - 30px) !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-    scroll-snap-align: start !important;
-    scroll-snap-stop: always !important;
-    margin: 0 !important;
-  }
-  #feed > .post:has(.home-media-stage) > .home-media-stage {
-    height: calc(100% - 30px) !important;
-    min-height: calc(100% - 30px) !important;
-    max-height: calc(100% - 30px) !important;
-    flex: 0 0 calc(100% - 30px) !important;
   }
 }
 </style>
