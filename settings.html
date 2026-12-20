@@ -317,6 +317,60 @@
 .joint-settings-account-links a{padding:7px 9px;border-radius:9px;background:#f1eaff;color:#6938d1;font-size:12px;font-weight:750;white-space:nowrap}
 @media(min-width:600px){.joint-settings-account-links{min-width:0;border-top:0;padding-top:0;margin-left:auto}.joint-settings-account-card{flex-wrap:nowrap}}
 
+
+/* Compact, polished settings layout: reduce excess vertical spacing without changing controls or behavior. */
+.settings-page { padding: 18px 14px 96px; }
+.settings-intro { margin-bottom: 16px; }
+.settings-intro h1 { margin-bottom: 12px; }
+.settings-intro p { margin-top: 0; line-height: 1.45; }
+.settings-grid { gap: 14px; }
+.settings-card {
+  padding: 16px 18px;
+  border-radius: 17px;
+  box-shadow: 0 4px 16px rgba(50, 30, 90, .035);
+}
+.settings-card h2 { margin-bottom: 10px; font-size: 19px; line-height: 1.25; }
+.settings-card p { margin: 8px 0; line-height: 1.45; }
+.setting-field { margin-top: 13px; }
+.setting-field label { margin-bottom: 6px; }
+.setting-field input, .setting-field select {
+  min-height: 42px;
+  padding: 9px 11px;
+  border-radius: 10px;
+}
+.setting-help { margin-top: 5px; line-height: 1.4; }
+.settings-actions { gap: 8px; margin-top: 16px; }
+.settings-button {
+  min-height: 42px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  line-height: 1.2;
+}
+.settings-status { margin-top: 12px; padding: 11px 12px; line-height: 1.45; }
+.settings-notice { margin-top: 13px; padding: 11px 12px; border-radius: 11px; line-height: 1.45; }
+.settings-check { gap: 8px; margin-top: 13px; line-height: 1.45; }
+.preference-summary { gap: 8px; margin-top: 12px; }
+.summary-row { padding: 10px 11px; border-radius: 10px; }
+.summary-row strong { margin-bottom: 3px; }
+.settings-notification-actions { gap: 7px; margin: 10px 0; }
+.settings-notification-item { padding: 10px 0; }
+.settings-notification-item.is-unread { padding-left: 9px; }
+.settings-notification-item p { margin: 5px 0; line-height: 1.4; }
+.settings-unread-badge { padding: 5px 9px; }
+.joint-settings-account-card { gap: 8px; margin-bottom: 12px; padding: 10px 12px; border-radius: 14px; }
+.joint-settings-account-links { gap: 5px; padding-top: 6px; }
+.joint-settings-account-links a { padding: 6px 8px; border-radius: 8px; }
+@media (max-width: 700px) {
+  .settings-page { padding: 14px 12px 90px; }
+  .settings-grid { gap: 12px; }
+  .settings-card { padding: 14px; border-radius: 16px; }
+  .settings-card h2 { font-size: 18px; }
+  .settings-actions { gap: 7px; margin-top: 13px; }
+  .settings-button { min-height: 40px; padding: 9px 12px; }
+  .settings-intro { margin-bottom: 14px; }
+  .settings-intro p { font-size: 15px; }
+}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
