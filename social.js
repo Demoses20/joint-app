@@ -281,7 +281,7 @@
     #joint-own-posts .joint-own-media-top .joint-own-post-avatar{
       width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
       max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
-      padding:1px!important;box-sizing:border-box!important;border:1px solid #d9c8f5!important;
+      padding:1px!important;box-sizing:border-box!important;border:1.5px solid #a98be0!important;
       border-radius:50%!important;clip-path:circle(50%)!important;background:#eee5ff!important;
       overflow:hidden!important;box-shadow:0 1px 4px rgba(75,40,145,.12)!important;
     }
@@ -292,8 +292,8 @@
       border:0!important;border-radius:50%!important;clip-path:circle(50%)!important;object-fit:cover!important;
     }
     @media(max-width:700px){
-      #joint-own-posts{width:100vw!important;max-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;box-sizing:border-box!important;}
-      #joint-own-posts>.joint-user-post{width:100%!important;max-width:100vw!important;margin:0!important;padding:0!important;
+      #joint-own-posts{width:100vw!important;max-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding:0!important;box-sizing:border-box!important;background:transparent!important;border:0!important;box-shadow:none!important;}
+      #joint-own-posts>.joint-user-post{display:block!important;width:100vw!important;max-width:100vw!important;margin:0 0 12px!important;padding:0!important;
         border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;box-sizing:border-box!important;overflow:visible!important;}
       #joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;margin:0!important;
         left:0!important;transform:none!important;border-radius:0!important;background:transparent!important;}
@@ -904,7 +904,7 @@ async function renderOwnPosts(target, profile, showSaved = false) {
         avatarLink.className = 'joint-own-post-avatar';
         avatarLink.href = 'profile.html';
         avatarLink.setAttribute('aria-label', 'Open your profile');
-        avatarLink.style.cssText = 'display:block;position:relative;width:40px;height:40px;min-width:40px;min-height:40px;max-width:40px;max-height:40px;flex:0 0 40px;flex-shrink:0;aspect-ratio:1/1;box-sizing:border-box;border:1px solid #d9c8f5;padding:1px;border-radius:50%;overflow:hidden;clip-path:circle(50%);background:#eee5ff;color:#5424b5;font-weight:800;text-decoration:none';
+        avatarLink.style.cssText = 'display:block;position:relative;width:40px;height:40px;min-width:40px;min-height:40px;max-width:40px;max-height:40px;flex:0 0 40px;flex-shrink:0;aspect-ratio:1/1;box-sizing:border-box;border:1.5px solid #a98be0;padding:1px;border-radius:50%;overflow:hidden;clip-path:circle(50%);background:#eee5ff;color:#5424b5;font-weight:800;text-decoration:none';
         const ownName = profile.display_name || 'JOINT Learner';
         const ownInitials = ownName.trim().split(/\s+/).slice(0,2).map(part => part.charAt(0)).join('').toUpperCase() || 'J';
         if (profile.avatar_url) {
