@@ -228,37 +228,17 @@
  border:0!important;border-radius:50%!important;background:rgba(0,0,0,.32)!important;
  color:#fff!important;font-size:17px!important;box-shadow:none!important;
 }
-/* Mobile feed media uses a fixed, viewport-bounded stage like profile posts.
-   The player fills the space between the JOINT header and bottom navigation;
-   the source frame stays intact (contain), while header/actions overlay it. */
 @media(max-width:700px){
- .post:has(.home-media-stage){width:100%!important;max-width:100%!important;}
- .home-media-stage{
-  position:relative!important;left:auto!important;transform:none!important;
-  width:100%!important;max-width:100%!important;min-width:0!important;
-  height:min(80dvh,calc(100dvh - 285px))!important;
-  min-height:420px!important;max-height:calc(100dvh - 245px)!important;
-  margin:0!important;overflow:hidden!important;background:#09070d!important;
- }
- .home-media-stage>.media,.home-media-stage>.video,
- .home-media-stage>.joint-video-player{
-  position:absolute!important;inset:0!important;display:block!important;
-  width:100%!important;height:100%!important;max-width:100%!important;
-  max-height:100%!important;min-height:0!important;margin:0!important;
-  object-fit:contain!important;object-position:center center!important;
-  background:#09070d!important;
- }
+ .home-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;
+  position:relative!important;left:50%!important;transform:translateX(-50%)!important;
+  margin:10px 0 0!important;border-radius:0!important;background:transparent!important}
+ .home-media-stage>.media,.home-media-stage>.video,.home-media-stage>.joint-video-player,
  .home-media-stage>.joint-video-player>video{
-  display:block!important;width:100%!important;height:100%!important;
-  max-width:100%!important;max-height:100%!important;min-height:0!important;
-  object-fit:contain!important;object-position:center center!important;
-  background:#09070d!important;
- }
- .home-media-stage>.home-media-top{padding:10px 12px!important}
+  width:100vw!important;max-width:100vw!important;max-height:82vh!important;min-height:0!important;
+  object-fit:contain!important;background:transparent!important}
  .home-media-stage>.home-media-bottom{padding-left:7px!important;padding-right:7px!important}
  .home-media-bottom .actions{gap:2px!important}
 }
-@media(max-width:380px){.home-media-stage{height:min(76dvh,calc(100dvh - 285px))!important;min-height:360px!important}}
 
 
 /* Home-feed comments use the same compact bottom-sheet presentation as profiles. */
@@ -570,42 +550,110 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 </style>
 
 
-
-<style id="joint-home-feed-viewport-and-avatar-polish">
-/* Fit the actual media within the usable mobile viewport; preserve full video/image
-   proportions and reserve room for the fixed header, post controls and bottom nav. */
+<style id="joint-mobile-feed-media-fit-final">
+/* Unified mobile home-feed media stage:
+   edge-to-edge media, no narrow centered video, and a viewport-limited height
+   that stays clear of the site header and fixed bottom navigation. */
 @media (max-width: 767px) {
-  .home-media-stage {
+  #feed .post:has(.home-media-stage) {
     width: 100% !important;
     max-width: 100% !important;
-    overflow: hidden !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    margin: 10px 0 16px !important;
+    overflow: visible !important;
   }
-  .home-media-stage > .media,
-  .home-media-stage > .video,
-  .home-media-stage > .joint-video-player > video {
+  #feed .home-media-stage {
+    position: relative !important;
+    display: block !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    height: min(72dvh, calc(100dvh - 330px)) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 300px) !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    background: #09070d !important;
+  }
+  #feed .home-media-stage > .joint-video-player {
+    position: absolute !important;
+    inset: 0 !important;
     display: block !important;
     width: 100% !important;
-    height: auto !important;
+    height: 100% !important;
     max-width: 100% !important;
-    max-height: min(70dvh, calc(100dvh - 330px)) !important;
+    max-height: 100% !important;
+    min-width: 0 !important;
     min-height: 0 !important;
-    object-fit: contain !important;
-    object-position: center center !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-  }
-  .home-media-stage > .joint-video-player {
-    width: 100% !important;
-    height: auto !important;
-    max-width: 100% !important;
-    max-height: min(70dvh, calc(100dvh - 330px)) !important;
+    margin: 0 !important;
+    padding: 0 !important;
     overflow: hidden !important;
+    box-sizing: border-box !important;
+    background: #09070d !important;
   }
-  .home-media-stage > .home-media-top {
-    padding: 8px 10px !important;
-    gap: 8px !important;
+  #feed .home-media-stage > .joint-video-player > video {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    aspect-ratio: auto !important;
+    background: #09070d !important;
   }
-  .home-media-stage .avatar-post {
+  #feed .home-media-stage > .media,
+  #feed .home-media-stage > .video {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    background: #09070d !important;
+  }
+  #feed .home-media-stage > .home-media-top {
+    position: absolute !important;
+    z-index: 40 !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 10px 12px !important;
+  }
+  #feed .home-media-stage > .home-media-bottom {
+    position: absolute !important;
+    z-index: 45 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 7px 8px max(8px, env(safe-area-inset-bottom)) !important;
+  }
+  #feed .home-media-bottom .actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  #feed .home-media-stage .avatar-post {
     box-sizing: border-box !important;
     border: 1.5px solid #c9a8ff !important;
     box-shadow: 0 2px 7px #0008, 0 0 0 1px #9c75ed66 !important;
@@ -616,48 +664,12 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
     box-shadow: 0 0 0 1px #9c75ed66, 0 2px 8px #30204a22 !important;
   }
 }
-/* Novus discovery cards and paid Novus promotions are loaded only on the Novus
-   destination page; Home continues to use its regular community-feed renderer. */
-</style>
-<style id="joint-mobile-feed-video-final-fix">
-/* Full-width mobile media frame. Keep the entire video inside the visible feed
-   area instead of allowing intrinsic portrait sizing to shrink the player. */
-@media (max-width: 767px) {
-  #feed .post:has(.home-media-stage) {
-    width: 100% !important; max-width: 100% !important; min-width: 0 !important;
-    box-sizing: border-box !important; overflow: visible !important;
-  }
+@media (max-width: 380px) {
   #feed .home-media-stage {
-    position: relative !important; left: 50% !important; transform: translateX(-50%) !important;
-    display: block !important; width: 100vw !important; max-width: 100vw !important;
-    min-width: 100vw !important; box-sizing: border-box !important; overflow: hidden !important;
-    margin: 10px 0 0 !important;
-  }
-  #feed .home-media-stage > .media,
-  #feed .home-media-stage > .video,
-  #feed .home-media-stage > .joint-video-player {
-    display: block !important; width: 100vw !important; max-width: 100vw !important;
-    min-width: 100vw !important; height: min(66dvh, calc(100dvh - 300px)) !important;
-    max-height: none !important; min-height: 0 !important; aspect-ratio: auto !important;
-    margin: 0 !important; box-sizing: border-box !important;
-  }
-  #feed .home-media-stage > .media,
-  #feed .home-media-stage > .video,
-  #feed .home-media-stage > .joint-video-player > video {
-    object-fit: contain !important; object-position: center center !important;
-    background: #17131d !important;
-  }
-  #feed .home-media-stage > .joint-video-player {
-    position: relative !important; overflow: hidden !important;
-  }
-  #feed .home-media-stage > .joint-video-player > video {
-    display: block !important; width: 100% !important; max-width: 100% !important;
-    min-width: 0 !important; height: 100% !important; max-height: 100% !important;
-    min-height: 0 !important; aspect-ratio: auto !important; margin: 0 !important;
+    height: min(68dvh, calc(100dvh - 330px)) !important;
   }
 }
 </style>
-
 
 </head>
 <body>
