@@ -671,6 +671,30 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 </style>
 
+<style id="joint-home-feed-independent-posts">
+/* Mobile home feed: each post occupies one feed panel and vertical scrolling
+   snaps to the next post, instead of showing a continuous long page. */
+@media (max-width: 767px) {
+  #feed {
+    height: calc(100dvh - 330px);
+    min-height: 420px;
+    max-height: calc(100dvh - 250px);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior-y: contain;
+    scroll-snap-type: y mandatory;
+    scroll-padding-top: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  #feed > .post {
+    min-height: 100%;
+    box-sizing: border-box;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    margin-bottom: 0 !important;
+  }
+}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
