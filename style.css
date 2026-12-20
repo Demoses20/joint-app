@@ -217,3 +217,30 @@ html {
   .bottom-nav a span { font-size:18px; line-height:1.05; }
   .page,.settings-page { padding-bottom:82px !important; }
 }
+
+
+/* Follow-up mobile layout fixes: keep feed controls clear of fixed navigation. */
+@media(max-width:760px){
+  .page,.settings-page{padding-bottom:calc(74px + env(safe-area-inset-bottom))!important}
+  .bottom-nav{height:auto!important;min-height:56px!important;padding:4px 2px calc(4px + env(safe-area-inset-bottom))!important}
+  .bottom-nav a{padding:2px 1px!important;gap:1px!important;font-size:9px!important}
+  .bottom-nav a span{font-size:17px!important;line-height:1!important}
+  #joint-signout-handler{display:none!important}
+}
+/* Chat should use normal document scrolling, not nested capped scroll panels
+   that leave a blank overlay and hide the lower conversation entries. */
+.jchat-wrap{max-height:none!important;overflow:visible!important}
+.jchat-list-scroll{max-height:none!important;height:auto!important;overflow:visible!important;overscroll-behavior:initial!important;touch-action:pan-y!important}
+/* The home post's author row and menu belong to the media card itself. */
+.home-media-stage{position:relative!important}
+.home-media-stage>.home-media-top{top:0!important;left:0!important;right:0!important;z-index:40!important}
+.post:has(.home-media-stage){overflow:hidden!important;margin-bottom:12px!important}
+@media(max-width:760px){
+  .home-media-stage>.media,.home-media-stage>.video,
+  .home-media-stage>.joint-video-player>video{
+    max-height:calc(100dvh - 132px)!important;
+  }
+  .home-media-stage>.home-media-top{padding:9px 10px!important}
+  .home-media-stage .avatar-post{width:32px!important;height:32px!important;min-width:32px!important;flex-basis:32px!important}
+  .home-media-stage .author-name{font-size:1rem!important}
+}
