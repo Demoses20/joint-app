@@ -598,10 +598,10 @@
     const savedToggle = document.createElement('button');
     savedToggle.type = 'button';
     savedToggle.className = 'joint-profile-saved-toggle';
-    savedToggle.textContent = '🔖';
+    savedToggle.innerHTML = '<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>';
     savedToggle.title = 'Show saved posts';
     savedToggle.setAttribute('aria-label', 'Switch between your posts and saved posts');
-    savedToggle.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:5px 9px;background:transparent;border:1px solid #d9c9f2;border-radius:10px;color:#5424a7;font-size:1rem;cursor:pointer';
+    savedToggle.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:4px;background:transparent;border:0;border-radius:0;color:#777486;font-size:1rem;cursor:pointer;box-shadow:none';
     savedToggle.dataset.showSaved = 'false';
     savedToggle.addEventListener('click', async () => {
       const showSaved = savedToggle.dataset.showSaved !== 'true';
