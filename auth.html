@@ -353,7 +353,8 @@
       signupButton.disabled = isBusy;
       loginButton.disabled = isBusy;
       forgotButton.disabled = isBusy;
-      signoutButton.disabled = isBusy;
+      // The signed-in card was intentionally removed; guard its legacy control.
+      if (signoutButton) signoutButton.disabled = isBusy;
       togglePasswordButton.disabled = isBusy;
     }
 
@@ -549,35 +550,8 @@
       }
     });
 
-    // Sign out.
-    signoutButton.addEventListener("click", async () => {
-      setBusy(true);
-
-      try {
-        if (!supabaseClient) {
-          supabaseClient = await window.jointSupabaseConnection;
-        }
-
-        const { error } = await supabaseClient.auth.signOut();
-
-        if (error) throw error;
-
-        passwordInput.value = "";
-        displaySession(null);
-        setMode("signup");
-
-        showMessage("You have signed out of JOINT.", "success");
-      } catch (error) {
-        console.error("JOINT sign-out error:", error);
-
-        showMessage(
-          error.message || "We couldn't sign you out.",
-          "error"
-        );
-      } finally {
-        setBusy(false);
-      }
-    });
+    // The old signed-in card and its Sign Out button are no longer part
+    // of this page. Authenticated users are redirected directly to the app.
 
     // Initialize the Supabase client and restore an existing session.
     async function initializeAuth() {
