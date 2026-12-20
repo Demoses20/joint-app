@@ -549,6 +549,38 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 </style>
 
+
+
+<style id="joint-home-feed-viewport-and-avatar-polish">
+/* Keep the full media post header and footer visible between the fixed app bars. */
+@media (max-width: 767px) {
+  .home-media-stage > .media,
+  .home-media-stage > .video,
+  .home-media-stage > .joint-video-player > video {
+    max-height: min(66vh, calc(100dvh - 245px)) !important;
+  }
+  .home-media-stage > .joint-video-player {
+    max-height: min(66vh, calc(100dvh - 245px)) !important;
+  }
+  .home-media-stage > .home-media-top {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+  .home-media-stage .avatar-post {
+    box-sizing: border-box !important;
+    border: 1.5px solid #c9a8ff !important;
+    box-shadow: 0 2px 7px #0008, 0 0 0 1px #9c75ed66 !important;
+  }
+  .topbar .top-actions .avatar {
+    box-sizing: border-box !important;
+    border: 1.5px solid #c9a8ff !important;
+    box-shadow: 0 0 0 1px #9c75ed66, 0 2px 8px #30204a22 !important;
+  }
+}
+/* Novus discovery cards and paid Novus promotions are loaded only on the Novus
+   destination page; Home continues to use its regular community-feed renderer. */
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -1341,7 +1373,7 @@ const homePreloadCache=new Set(),homePreloadElements=[];
  const feedSentinel=$("feed-load-sentinel");if(feedSentinel&&"IntersectionObserver" in window){const feedObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)&&count<remotePosts.length){preloadHomeMedia(remotePosts.slice(count,count+PAGE*3));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*3));count+=PAGE;render()}},{rootMargin:"1800px 0px"});feedObserver.observe(feedSentinel)}else{window.addEventListener("scroll",()=>{if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-500&&count<remotePosts.length){preloadHomeMedia(remotePosts.slice(count,count+PAGE*3));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*3));count+=PAGE;render()}},{passive:true})};render();loadSharedFeed();
 })();
 </script>
-<script src="social.js?v=20261216-audio-controls2"></script><script src="learning-discovery.js?v=20261216-novus-general2"></script><script src="learning-engagement.js?v=20261216-novus-actions2"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
+<script src="social.js?v=20261216-audio-controls2"></script><script src="learning-engagement.js?v=20261216-novus-actions2"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-install-push.js" defer></script>
 
