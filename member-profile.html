@@ -42,31 +42,6 @@
 .mp-avatar{cursor:zoom-in}
 #joint-profile-summary .profile-avatar,#joint-profile-summary .profile-photo{width:112px;height:112px;object-fit:cover;cursor:zoom-in}
 .profile-avatar-picker{width:132px!important;height:132px!important}
-
-/* Match post-author avatar rings to the profile's purple/white avatar design. */
-.mp-post-avatar{
-  box-sizing:border-box!important;border:2px solid #fff!important;
-  box-shadow:0 0 0 3px #7138d3!important;
-}
-/* Caption <> and post-menu dots should be glyphs only, with no translucent
-   button fill, border, outline, or glass effect around them. */
-.mp-own-media-stage .mp-own-media-caption-toggle,
-.mp-own-media-stage .mp-post-menu-simple,
-.mp-post-menu-simple{
-  border:0!important;outline:0!important;background:transparent!important;
-  box-shadow:none!important;backdrop-filter:none!important;
-  -webkit-backdrop-filter:none!important;
-}
-.mp-own-media-stage .mp-own-media-caption-toggle:hover,
-.mp-own-media-stage .mp-own-media-caption-toggle:focus,
-.mp-own-media-stage .mp-own-media-caption-toggle:active,
-.mp-own-media-stage .mp-post-menu-simple:hover,
-.mp-own-media-stage .mp-post-menu-simple:focus,
-.mp-own-media-stage .mp-post-menu-simple:active{
-  border:0!important;outline:0!important;background:transparent!important;
-  box-shadow:none!important;backdrop-filter:none!important;
-  -webkit-backdrop-filter:none!important;
-}
 </style><style>
 .mp-comment-panel{max-height:300px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-top:8px!important;margin-top:8px!important}
 .mp-comment{padding:7px 0!important;font-weight:700!important;line-height:1.35!important}
@@ -437,7 +412,14 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 .mp-cover-banner span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:900;letter-spacing:.12em;text-shadow:0 2px 8px #0008}
 #mp-hero .mp-identity{margin-top:-52px;position:relative;z-index:2;padding-left:8px}
 @media(max-width:520px){.mp-cover-banner{height:105px}#mp-hero .mp-identity{margin-top:-44px}}
-</style></head><body>
+</style>
+<style id="joint-member-profile-post-avatar-menu-fix">
+/* Match post avatars to the purple/white main-profile ring at a consistent 48px size. */
+.mp-post-avatar{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;max-height:48px!important;flex:0 0 48px!important;box-sizing:border-box!important;border:3px solid transparent!important;border-radius:50%!important;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#5422b8 0%,#fff 42%,#7541db 72%,#5422b8 100%) border-box!important;box-shadow:0 0 0 1px #fff,0 2px 7px rgba(84,34,184,.3)!important;overflow:hidden!important}
+.mp-post-menu-simple,.mp-post-menu-simple:hover,.mp-post-menu-simple:focus,.mp-post-menu-simple:focus-visible,.mp-post-menu-simple:active{background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.mp-post-menu-wrap,.mp-post-menu-wrap button{background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+</style>
+</head><body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
 <main class="page mp-wrap"><a href="javascript:history.back()" class="mp-back" aria-label="Go back">← <span>Back</span></a><section class="card"><div id="mp-hero" class="mp-hero"><div class="mp-status">Loading member profile…</div></div><div id="mp-stats" class="mp-stats"></div><p id="mp-bio" class="mp-bio"></p><p id="mp-interests" class="mp-interests"></p><div id="mp-actions" class="mp-actions"></div></section><section style="margin-top:24px"><div class="section-title"><h2 id="mp-post-heading">Posts and content</h2></div><div id="mp-posts"><p class="mp-status">Loading posts…</p></div></section><p id="mp-status" class="mp-status" role="status"></p></main><script src="navigation.js"></script><script src="supabase.js"></script><script src="member-profile.js?v=20261216-audio-controls2"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
