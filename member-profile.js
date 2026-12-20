@@ -133,7 +133,7 @@
     .mp-interests{margin:8px 0 7px!important;gap:7px!important}
     .mp-interest-chip{padding:6px 10px!important;font-size:.82rem!important}
     .mp-actions{margin-top:8px!important;gap:8px!important}
-    .mp-actions .mp-button{min-height:40px!important;padding:9px 13px!important;border-radius:11px!important;font-size:.9rem!important}
+    .mp-actions .mp-button{min-height:40px!important;padding:9px 13px!important;border-radius:11px!important;font-size:.9rem!important}.mp-actions .mp-compact-action{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:9px!important;flex:0 1 auto!important;white-space:nowrap!important}.mp-compact-action svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mp-follow-toggle{cursor:pointer!important}.mp-follow-toggle:disabled{opacity:.7}
     @media(max-width:520px){
       .mp-wrap>.card{padding:13px!important}
       .mp-identity{gap:13px!important}
@@ -320,7 +320,7 @@
       });
       interestNode.append(label, chips);
     }
-    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '">✉ Message ' + esc(p.display_name || 'member') + '</a>';
+    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message mp-compact-action" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3A7.5 7.5 0 1 1 20 11.5Z"/></svg><span>Message</span></a><button type="button" class="mp-button mp-primary mp-compact-action mp-follow-toggle" id="mp-follow-toggle"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span>Follow</span></button>';
   }
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
@@ -334,6 +334,13 @@
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();
+      if(me.id!==memberId){
+        const followButton=$('mp-follow-toggle'),followText=followButton?.querySelector('span');
+        let following=false;
+        const refreshFollow=async()=>{const {data,error}=await client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',memberId).maybeSingle();if(error)throw error;following=!!data;if(followText)followText.textContent=following?'Following':'Follow';followButton?.setAttribute('aria-pressed',String(following));};
+        await refreshFollow();
+        followButton?.addEventListener('click',async()=>{if(followButton.disabled)return;followButton.disabled=true;try{if(following){const {error}=await client.from('joint_follows').delete().eq('follower_id',me.id).eq('followed_user_id',memberId);if(error)throw error;following=false;}else{const {error}=await client.from('joint_follows').insert({follower_id:me.id,followed_user_id:memberId});if(error&&error.code!=='23505')throw error;following=true;}if(followText)followText.textContent=following?'Following':'Follow';followButton.setAttribute('aria-pressed',String(following));}catch(e){window.jointAlert('Could not update follow status: '+(e.message||e));}finally{followButton.disabled=false;}});
+      }
       const [followers, following, posts] = await Promise.all([
         client.from('joint_follows').select('follower_id', { count: 'exact', head: true }).eq('followed_user_id', memberId),
         client.from('joint_follows').select('followed_user_id', { count: 'exact', head: true }).eq('follower_id', memberId),
