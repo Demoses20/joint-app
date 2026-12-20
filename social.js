@@ -277,9 +277,7 @@
     .joint-own-comment-sheet .joint-comment-sheet-handle{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 20px!important;width:100%!important;min-height:20px!important;margin:-3px 0 6px!important;touch-action:none!important;cursor:grab!important}
     .joint-own-comment-sheet .joint-comment-sheet-handle:after{content:"";display:block;width:42px;height:5px;border-radius:999px;background:#d8d2df}
     html.joint-comment-sheet-open,body.joint-comment-sheet-open{overflow:hidden!important;overscroll-behavior:none!important}
-  `;
-    /* Personal profile page only: compact 40px avatar with a subtle lavender ring,
-       and full-bleed post cards/media on narrow screens. */
+
     #joint-own-posts .joint-own-media-top .joint-own-post-avatar{
       width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
       max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
@@ -302,6 +300,7 @@
       #joint-own-posts .joint-own-media-stage .joint-post-media{width:100vw!important;max-width:100vw!important;
         object-fit:contain!important;background:transparent!important;}
     }
+  `;
   document.head.appendChild(jointOwnMediaStyle);
 
 
