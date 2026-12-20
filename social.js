@@ -540,6 +540,20 @@
     const root = document.getElementById('joint-profile-summary');
     if (!root) return;
     root.innerHTML = '';
+    root.classList.add('joint-profile-card-cover-layout');
+    const cover = document.createElement('div');
+    cover.className = 'joint-profile-cover';
+    if (profile.banner_url) {
+      const coverImage = document.createElement('img');
+      coverImage.src = profile.banner_url;
+      coverImage.alt = 'Profile cover photo';
+      cover.appendChild(coverImage);
+    } else {
+      const coverFallback = document.createElement('span');
+      coverFallback.textContent = 'JOINT · YOUR COVER';
+      cover.appendChild(coverFallback);
+    }
+    root.appendChild(cover);
     const photo = document.createElement('button');
     photo.type = 'button';
     photo.className = 'joint-profile-photo';
@@ -611,7 +625,7 @@
     savedToggle.innerHTML = '<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>';
     savedToggle.title = 'Show saved posts';
     savedToggle.setAttribute('aria-label', 'Switch between your posts and saved posts');
-    savedToggle.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:4px;background:transparent;border:0;border-radius:0;color:#777486;font-size:1rem;cursor:pointer;box-shadow:none';
+    savedToggle.style.cssText = 'grid-column:1/-1;grid-row:5;justify-self:start;display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:4px;background:transparent;border:0;border-radius:0;color:#777486;font-size:1rem;cursor:pointer;box-shadow:none';
     savedToggle.dataset.showSaved = 'false';
     savedToggle.addEventListener('click', async () => {
       const showSaved = savedToggle.dataset.showSaved !== 'true';
@@ -1689,6 +1703,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             state_region: regionInput?.value.trim() || null,
             gender: document.getElementById('profile-gender')?.value || null,
             avatar_url: avatarUrl,
+            banner_url: bannerUrl,
             updated_at: new Date().toISOString()
           };
           if (!updates.display_name) throw new Error('Please enter a display name.');
