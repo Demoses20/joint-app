@@ -10,6 +10,34 @@
 .joined-card-menu-item{display:block;width:100%;padding:10px 12px;border:0;border-radius:7px;background:#fff;color:#b42318;text-align:left;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
 .joined-card-menu-item:hover{background:#fff1f0}
 .meeting-card{background:white;border:1px solid var(--line);border-radius:13px;padding:12px;min-width:0}.meeting-card-with-host{position:relative;padding-top:58px}.meeting-host-avatar{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#f0e8ff;color:#5424b5;font-weight:800;text-decoration:none;border:2px solid #fff;box-shadow:0 1px 5px #21163325}.meeting-host-avatar img{width:100%;height:100%;object-fit:cover}.meeting-host-avatar:focus-visible{outline:2px solid #6938d1;outline-offset:3px}.meeting-card h3{margin:8px 0}.meeting-card p{line-height:1.6}.meeting-card .muted{font-size:.9rem}.meeting-label{display:inline-block;background:#f0e8ff;color:#5424b5;border-radius:999px;padding:6px 10px;font-weight:700;font-size:.8rem}.meeting-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.meeting-actions .btn{flex:1}.meeting-empty{padding:20px;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted);background:white}.meeting-notice{padding:13px 15px;background:#fff5d9;color:#755719;border-radius:12px;line-height:1.6;margin-top:18px}.inline-join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}.inline-join input{min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px}@media(max-width:560px){.meeting-search{flex-direction:column}.inline-join{grid-template-columns:1fr}.meeting-page{padding-left:12px;padding-right:12px}}
+
+/* Compact meeting UI: presentation-only sizing; all existing controls and handlers remain intact. */
+.meeting-page .card{padding:14px;border-radius:14px}
+.meeting-hero{padding:13px 15px;margin-bottom:10px}
+.meeting-hero h1{margin-bottom:4px;font-size:clamp(1.45rem,5vw,2rem)}
+.meeting-hero p,.meeting-page .muted{line-height:1.45}
+.meeting-page h2{font-size:1.25rem}
+.meeting-search{gap:7px;margin:8px 0}
+.meeting-search input,.inline-join input{padding:9px 11px;border-radius:10px;min-height:42px}
+.meeting-page button,.meeting-page .btn{padding:9px 13px;min-height:40px;border-radius:10px;line-height:1.2}
+.meeting-section{margin:12px 0}
+.meeting-section h2{margin-bottom:7px}
+.meeting-card{padding:10px}
+.meeting-card-with-host{padding-top:48px}
+.meeting-card-banner{max-height:145px;margin-bottom:8px;border-radius:10px}
+.meeting-card h3{margin:5px 0;font-size:1.05rem}
+.meeting-card p{line-height:1.4;margin:6px 0}
+.meeting-label{padding:4px 8px;font-size:.75rem}
+.meeting-actions{gap:6px;margin-top:9px}
+.meeting-actions .btn{padding:8px 10px}
+.meeting-empty{padding:12px}
+@media(max-width:560px){
+ .meeting-search{flex-direction:row;align-items:stretch}
+ .meeting-search input{min-width:0}
+ .meeting-page .card{padding:12px}
+ .meeting-card-banner{max-height:125px}
+ .meeting-actions .btn{flex:1 1 auto}
+}
 </style><script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>

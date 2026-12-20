@@ -58,6 +58,28 @@
 #room-chat-log .room-post-reply{width:100%!important;max-width:100%!important;margin:0!important;background:#fff!important}
 #room-chat-log .room-reply-composer form{display:flex!important;flex-direction:column!important;gap:8px!important;width:100%!important}
 #room-chat-log .room-reply-composer textarea{width:100%!important;max-width:100%!important;min-width:0!important}
+
+/* Compact room controls, composers and panels without changing meeting behavior. */
+.room-page{padding:14px 12px 110px}
+.room-stage{min-height:300px;padding:14px;border-radius:14px}
+.room-stage h2{margin:5px 0;font-size:1.35rem}
+.room-stage p{line-height:1.45;margin:7px 0}
+.room-controls{gap:6px;margin-top:12px}
+.room-page button,.room-page .btn{padding:8px 12px;min-height:38px;border-radius:10px;line-height:1.2}
+.room-layout{gap:10px;margin-top:12px}
+.room-page .card{padding:12px;border-radius:13px}
+.room-chat-log{min-height:80px;max-height:250px;padding:9px;line-height:1.45}
+.room-chat-form{gap:6px;margin-top:7px}
+.room-chat-form input,.host-invitation-value input{padding:8px 10px;min-height:38px}
+.live-composer{gap:6px;margin-top:7px}
+.live-composer textarea,.live-composer input{padding:9px 10px;border-radius:9px}
+.room-post{padding:9px}
+.room-post-root{padding:9px;margin:5px 0}
+.room-post-reply{padding:8px;margin:6px 0 6px 12px}
+.room-post-actions{gap:5px;margin-top:6px}
+.host-invitation-details{margin-top:12px;padding:10px}
+.host-invitation-details label{margin:7px 0 4px}
+@media(max-width:700px){.room-layout{grid-template-columns:minmax(0,1fr)}.room-stage{min-height:260px}}
 </style><script defer src="./joint-error-handler.js"></script>
 
 <style id="joint-compact-live-participant-cards">
