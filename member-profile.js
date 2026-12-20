@@ -576,6 +576,14 @@ async function renderPosts(posts) {
         });
         bottomOverlay.appendChild(actions);
         mediaStage.appendChild(bottomOverlay);
+        // Mobile member-profile collection: clean thumbnail tile with a single views label.
+        // The full post card and its existing handlers remain intact outside the collection.
+        mediaStage.classList.add('mp-member-collection-media');
+        const collectionViews = document.createElement('span');
+        collectionViews.className = 'mp-tile-views';
+        collectionViews.textContent = '0 views';
+        collectionViews.setAttribute('aria-label', 'Post views');
+        mediaStage.appendChild(collectionViews);
         card.appendChild(mediaStage);
       } else {
         card.append(actions);
@@ -620,7 +628,18 @@ async function renderPosts(posts) {
           });
           document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
         };
-        postMediaNodes.forEach(node=>{node.style.cursor='pointer';node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','Open post full screen');node.addEventListener('click',e=>{e.preventDefault();openPostViewer()});node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPostViewer()}})});
+        postMediaNodes.forEach(node=>{
+          const collectionOnly = node.closest('#mp-posts') && window.matchMedia('(max-width: 600px)').matches;
+          if(collectionOnly){
+            node.style.cursor='default';
+            node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
+            // Collection thumbnails are display-only; no player/profile interaction.
+          }else{
+            node.style.cursor='pointer';node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','Open post full screen');
+            node.addEventListener('click',e=>{e.preventDefault();openPostViewer()});
+            node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPostViewer()}});
+          }
+        });
         document.addEventListener('keydown',e=>{if(e.key==='Escape'&&postViewer)closePostViewer()});
       }
 
