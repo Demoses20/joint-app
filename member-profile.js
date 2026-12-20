@@ -330,7 +330,14 @@
       if (authError) throw authError;
       me = auth?.user;
       if (!me) { location.replace('auth.html?next=' + encodeURIComponent('member-profile.html?id=' + memberId)); return; }
-      const { data: p, error } = await client.from('joint_profiles').select('id,username,display_name,bio,interests,avatar_url,banner_url,account_type').eq('id', memberId).maybeSingle();
+      let { data: p, error } = await client.from('joint_profiles').select('id,username,display_name,bio,interests,avatar_url,banner_url,account_type').eq('id', memberId).maybeSingle();
+      // Keep profile/member content working on databases where the optional banner column
+      // has not been added yet. Banner rendering gracefully falls back to the JOINT cover.
+      if (error && /banner_url|column .* does not exist|schema cache/i.test(error.message || '')) {
+        const fallback = await client.from('joint_profiles').select('id,username,display_name,bio,interests,avatar_url,account_type').eq('id', memberId).maybeSingle();
+        p = fallback.data ? { ...fallback.data, banner_url: null } : null;
+        error = fallback.error;
+      }
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();

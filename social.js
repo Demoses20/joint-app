@@ -622,7 +622,9 @@
       if (heading) heading.textContent = showSaved ? 'Saved posts' : 'Your posts';
       await renderOwnPosts(document.getElementById('joint-own-posts'), profile, showSaved);
     });
-    root.appendChild(savedToggle);
+    const profileInterestsSection = root.querySelector('.joint-profile-interest-section');
+    if (profileInterestsSection) profileInterestsSection.appendChild(savedToggle);
+    else root.appendChild(savedToggle);
     refreshFollowStats();
   }
 
