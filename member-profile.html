@@ -413,11 +413,40 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 #mp-hero .mp-identity{margin-top:-52px;position:relative;z-index:2;padding-left:8px}
 @media(max-width:520px){.mp-cover-banner{height:105px}#mp-hero .mp-identity{margin-top:-44px}}
 </style>
-<style id="joint-member-profile-post-avatar-menu-fix">
-/* Match post avatars to the purple/white main-profile ring at a consistent 48px size. */
-.mp-post-avatar{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;max-height:48px!important;flex:0 0 48px!important;box-sizing:border-box!important;border:3px solid transparent!important;border-radius:50%!important;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#5422b8 0%,#fff 42%,#7541db 72%,#5422b8 100%) border-box!important;box-shadow:0 0 0 1px #fff,0 2px 7px rgba(84,34,184,.3)!important;overflow:hidden!important}
-.mp-post-menu-simple,.mp-post-menu-simple:hover,.mp-post-menu-simple:focus,.mp-post-menu-simple:focus-visible,.mp-post-menu-simple:active{background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.mp-post-menu-wrap,.mp-post-menu-wrap button{background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+<style id="joint-member-post-avatar-correction">
+/* Prevent avatar flex items from becoming vertically stretched; same 40px ring as personal posts. */
+.mp-post-head .mp-post-avatar,
+.mp-own-media-stage .mp-post-avatar{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  box-sizing:border-box!important;inline-size:40px!important;block-size:40px!important;
+  width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+  max-width:40px!important;max-height:40px!important;aspect-ratio:1/1!important;
+  flex:0 0 40px!important;flex-shrink:0!important;overflow:hidden!important;
+  border:2px solid #fff!important;border-radius:50%!important;
+  background:linear-gradient(#fff,#fff) padding-box,
+    linear-gradient(135deg,#5424b5 0%,#fff 35%,#7541db 68%,#5424b5 100%) border-box!important;
+  box-shadow:0 1px 5px rgba(35,18,70,.28)!important;padding:0!important;
+}
+.mp-post-head .mp-post-avatar img,
+.mp-post-head .mp-post-avatar .mp-post-avatar-image,
+.mp-own-media-stage .mp-post-avatar img,
+.mp-own-media-stage .mp-post-avatar .mp-post-avatar-image{
+  display:block!important;inline-size:100%!important;block-size:100%!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:100%!important;max-height:100%!important;flex:none!important;
+  object-fit:cover!important;border-radius:50%!important;
+}
+/* Three-dot action stays as bare dots with no glass/tinted button surface. */
+.mp-post-menu-simple,.mp-post-menu-simple:hover,.mp-post-menu-simple:focus,
+.mp-post-menu-simple:focus-visible,.mp-post-menu-simple:active{
+  background:transparent!important;background-color:transparent!important;
+  border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.mp-post-report-wrap,.mp-post-report-wrap>button{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  outline:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
 </style>
 </head><body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>

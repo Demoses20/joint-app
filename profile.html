@@ -45,7 +45,7 @@
 .mp-card,#joint-profile-summary{background:linear-gradient(160deg,#fff 0%,#f7f3fc 100%);border:1px solid #ded5eb;box-shadow:0 10px 28px rgba(37,24,60,.08)}
 .mp-details h1,.mp-details h2,.mp-details strong,#joint-profile-summary h1,#joint-profile-summary h2{color:#211b2b;font-weight:850}
 .mp-meta,.mp-muted{color:#5f586b}
-.mp-avatar{width:108px;height:108px;flex:0 0 108px}
+.mp-avatar,.mp-post-avatar{width:108px;height:108px;flex:0 0 108px}
 .mp-avatar{cursor:zoom-in}
 #joint-profile-summary .profile-avatar,#joint-profile-summary .profile-photo{width:112px;height:112px;object-fit:cover;cursor:zoom-in}
 .profile-avatar-picker{width:132px!important;height:132px!important}
@@ -98,12 +98,45 @@
 #joint-own-posts .joint-comment-form{height:auto!important;min-height:0!important;overflow:visible!important;}
 #joint-profile-summary.joint-profile-card-cover-layout .joint-profile-saved-toggle{grid-column:1/-1;grid-row:5;justify-self:start}\n</style><script defer src="./joint-error-handler.js"></script>
 <style id="joint-profile-dialog-layer-fix">#joint-app-dialog-backdrop{z-index:2147483646!important}</style>
-<style id="joint-profile-post-avatar-fit">
-/* Keep post header avatars compact and consistently ringed on personal profile. */
-#joint-own-posts .joint-own-post-avatar{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;max-height:48px!important;flex:0 0 48px!important;box-sizing:border-box!important;border:3px solid transparent!important;border-radius:50%!important;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#5422b8 0%,#fff 42%,#7541db 72%,#5422b8 100%) border-box!important;box-shadow:0 0 0 1px #fff,0 2px 7px rgba(84,34,184,.3)!important;overflow:hidden!important;object-fit:cover!important}
-#joint-own-posts .joint-own-media-stage{width:100%!important;max-width:100%!important;left:auto!important;transform:none!important;margin:0!important;border-radius:0!important}
-#joint-own-posts .joint-own-media-stage .joint-post-media{width:100%!important;max-width:100%!important;max-height:78vh!important;min-height:0!important;object-fit:contain!important}
-@media(max-width:700px){#joint-own-posts .joint-own-media-stage{width:100%!important;max-width:100%!important;left:auto!important;transform:none!important;margin:0!important;border-radius:0!important}}
+<style id="joint-profile-post-layout-correction">
+/* Post-header avatar: fixed square dimensions, consistent compact size and purple/white ring. */
+#joint-own-posts .mp-post-avatar,
+#joint-own-posts .mp-own-media-stage .mp-post-avatar{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  box-sizing:border-box!important;inline-size:40px!important;block-size:40px!important;
+  width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+  max-width:40px!important;max-height:40px!important;aspect-ratio:1/1!important;
+  flex:0 0 40px!important;flex-shrink:0!important;overflow:hidden!important;
+  border:2px solid #fff!important;border-radius:50%!important;
+  background:linear-gradient(#fff,#fff) padding-box,
+    linear-gradient(135deg,#5424b5 0%,#fff 35%,#7541db 68%,#5424b5 100%) border-box!important;
+  box-shadow:0 1px 5px rgba(35,18,70,.28)!important;padding:0!important;
+}
+#joint-own-posts .mp-post-avatar img,
+#joint-own-posts .mp-post-avatar .mp-post-avatar-image{
+  display:block!important;inline-size:100%!important;block-size:100%!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:100%!important;max-height:100%!important;flex:none!important;
+  object-fit:cover!important;border-radius:50%!important;
+}
+/* Own post media should use the available mobile viewport, not a narrow card inset. */
+#joint-own-posts .mp-own-media-stage{
+  box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;min-width:0!important;
+  position:relative!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;
+  margin:10px 0 0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;overflow:hidden!important;
+}
+#joint-own-posts .mp-own-media-stage>.mp-media,
+#joint-own-posts .mp-own-media-stage>.joint-video-player,
+#joint-own-posts .mp-own-media-stage>.joint-video-player>video{
+  display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100vw!important;
+  height:auto!important;min-height:0!important;max-height:82vh!important;
+  aspect-ratio:auto!important;object-fit:contain!important;object-position:center!important;
+  margin:0!important;padding:0!important;background:transparent!important;
+}
+@media(max-width:700px){
+  #joint-own-posts .mp-own-media-stage{width:100vw!important;max-width:100vw!important}
+}
 </style>
 </head><body><header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Classes</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a class="active" href="profile.html">Profile</a><a href="settings.html">Settings</a></nav></div></header><nav class="bottom-nav"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Classes</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav><main class="page"><section class="card"><div id="joint-profile-summary" class="joint-profile-row"></div></section><div class="joint-profile-grid" id="profile-edit-panel" hidden><section class="card"><h2>Edit profile</h2><form id="profile-form"><div class="field profile-banner-field"><label for="profile-banner">Profile banner / cover photo</label><label class="profile-banner-picker" for="profile-banner" aria-label="Choose profile banner" title="Choose horizontal cover photo"><img id="profile-banner-preview" alt="Banner preview" hidden><span class="profile-banner-placeholder">JOINT · YOUR COVER</span><span class="profile-banner-plus" aria-hidden="true">+</span></label><input id="profile-banner" type="file" accept="image/*" aria-label="Choose profile banner"><small>Choose a horizontal cover photo (up to 3 MB; JPEG, PNG, WebP, GIF, or AVIF).</small></div><div class="field profile-avatar-field"><label for="profile-picture">Profile picture</label><label class="profile-avatar-picker" for="profile-picture" aria-label="Choose profile picture" title="Choose profile picture"><span class="profile-avatar-placeholder" id="profile-avatar-placeholder" aria-hidden="true">J</span><img id="profile-picture-preview" alt="" aria-hidden="true"><span class="profile-avatar-plus" aria-hidden="true">+</span></label><input id="profile-picture" type="file" accept="image/*" aria-label="Choose profile picture"><small class="profile-avatar-hint">Choose a square or portrait photo (up to 3 MB).</small></div><div class="field"><label for="profile-name">Display name</label><input id="profile-name" maxlength="80" required></div><div class="field"><label for="profile-bio">About you</label><textarea id="profile-bio" maxlength="600" placeholder="Tell people about yourself"></textarea></div><div class="field"><label for="profile-dob">Date of birth</label><input id="profile-dob" type="date" required autocomplete="bday"><small>Your age is calculated automatically.</small></div>
 <div class="field"><label for="profile-country">Country</label><select id="profile-country" required><option value="">Select country</option></select><small>Country stays synchronized with Settings.</small></div>
