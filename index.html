@@ -728,25 +728,6 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 </style>
 
-
-<style id="joint-home-post-height-plus-40">
-/* Increase the visible vertical height of Home feed photo/video posts by 40px. */
-.home-media-stage>.media,
-.home-media-stage>.video,
-.home-media-stage>.joint-video-player,
-.home-media-stage>.joint-video-player>video{
-  max-height:calc(82vh + 40px)!important;
-}
-@media(max-width:700px){
-  .home-media-stage>.media,
-  .home-media-stage>.video,
-  .home-media-stage>.joint-video-player,
-  .home-media-stage>.joint-video-player>video{
-    max-height:calc(82vh + 40px)!important;
-  }
-}
-</style>
-
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -2044,3 +2025,111 @@ html{
   }
 }
 </style>
+
+
+<style id="joint-home-post-fill-to-bottom-nav">
+/* Home feed: extend media posts from the top of the page to the top edge
+   of the fixed bottom navigation. Dynamically measure the nav so no blank
+   white/lavender strip remains, regardless of device or nav height. */
+@media (max-width: 767px) {
+  #feed {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    min-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    max-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    background: #000 !important;
+    scroll-snap-type: y mandatory !important;
+  }
+  #feed > .post:has(.home-media-stage) {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    min-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    max-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    box-sizing: border-box !important;
+    scroll-snap-align: start !important;
+  }
+  #feed > .post:has(.home-media-stage) > .home-media-stage {
+    flex: 1 1 auto !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #000 !important;
+  }
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .media,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .video,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .joint-video-player,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .joint-video-player > video {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    background: #000 !important;
+  }
+  .feed-page, .feed-layout, .feed-main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 0 !important;
+    background: #000 !important;
+  }
+}
+</style>
+<script id="joint-home-post-height-to-nav-measure">
+(() => {
+  const update = () => {
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      document.documentElement.style.removeProperty("--joint-home-post-viewport-height");
+      return;
+    }
+    const nav = document.querySelector(".bottom-nav");
+    const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight - 80;
+    const available = Math.max(200, Math.round(navTop));
+    document.documentElement.style.setProperty(
+      "--joint-home-post-viewport-height",
+      available + "px"
+    );
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", update, { once: true });
+  } else {
+    update();
+  }
+  window.addEventListener("resize", update, { passive: true });
+  window.addEventListener("orientationchange", update, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", update, { passive: true });
+  }
+  const nav = document.querySelector(".bottom-nav");
+  if (nav && "ResizeObserver" in window) {
+    new ResizeObserver(update).observe(nav);
+  }
+})();
+</script>
