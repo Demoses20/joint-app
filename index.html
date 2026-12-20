@@ -552,15 +552,34 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 
 
 <style id="joint-home-feed-viewport-and-avatar-polish">
-/* Keep the full media post header and footer visible between the fixed app bars. */
+/* Fit the actual media within the usable mobile viewport; preserve full video/image
+   proportions and reserve room for the fixed header, post controls and bottom nav. */
 @media (max-width: 767px) {
+  .home-media-stage {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
   .home-media-stage > .media,
   .home-media-stage > .video,
   .home-media-stage > .joint-video-player > video {
-    max-height: min(66vh, calc(100dvh - 245px)) !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: min(70dvh, calc(100dvh - 330px)) !important;
+    min-height: 0 !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
   }
   .home-media-stage > .joint-video-player {
-    max-height: min(66vh, calc(100dvh - 245px)) !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: min(70dvh, calc(100dvh - 330px)) !important;
+    overflow: hidden !important;
   }
   .home-media-stage > .home-media-top {
     padding: 8px 10px !important;
