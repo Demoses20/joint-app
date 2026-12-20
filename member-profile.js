@@ -250,7 +250,7 @@
     return value.map(item => {
       if (typeof item === 'string') return { url: item, type: '' };
       if (!item || typeof item !== 'object') return null;
-      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || '', type: String(item.type || item.mime_type || item.contentType || item.mimetype || ''), name: String(item.name || item.filename || ''), thumbnailUrl: String(item.thumbnail_url || item.thumbnailUrl || item.thumb_url || item.poster || item.preview_url || item.preview || '') };
+      return { url: item.url || item.publicUrl || item.public_url || item.src || item.path || item.href || '', type: String(item.type || item.mime_type || item.contentType || item.mimetype || ''), name: String(item.name || item.filename || '') };
     }).filter(item => item && item.url);
   }
   function mediaUrl(item) {
@@ -290,7 +290,7 @@
     const verified=Number(p.follower_count||0)>=100000;
     const avatar = '<span data-user-id="' + esc(p.id) + '" class="mp-avatar-frame' + (verified?' joint-profile-avatar-verified':'') + '">' + (p.avatar_url ? '<img class="mp-avatar" src="' + esc(p.avatar_url) + '" alt="' + esc(p.display_name || 'Member') + ' profile picture">' : '<span class="mp-avatar">' + esc(initials(p.display_name)) + '</span>') + (verified?'<span class="joint-verified-avatar-tick" title="Verified · 100k+ followers" aria-label="Verified account">✓</span>':'') + '</span>';
     $('mp-hero').innerHTML = '<div class="mp-identity">' + avatar + '<div class="mp-details"><h1>' + esc(p.display_name || 'JOINT member') + '</h1><p class="mp-meta">' + esc(p.username ? '@' + p.username : '') + '</p></div></div>'; 
-    if (p.id !== me.id) { const wrap=document.createElement('div');wrap.className='mp-profile-report-wrap';wrap.style.cssText='position:relative;margin-left:auto';const btn=document.createElement('button');btn.type='button';btn.className='mp-post-menu-simple';btn.textContent='⋯';btn.setAttribute('aria-label','Profile options');const menu=document.createElement('div');menu.hidden=true;menu.style.cssText='position:absolute;right:0;top:100%;z-index:50;min-width:190px;background:#fff;border:1px solid #e6e0ee;border-radius:12px;padding:7px;box-shadow:0 10px 28px #20133424';const shareItem=document.createElement('button');shareItem.type='button';shareItem.textContent='Share';shareItem.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';shareItem.onclick=async()=>{menu.hidden=true;const url=new URL(profileUrl(profile.id),location.href).href;try{await navigator.clipboard.writeText(url);window.jointAlert('Profile link copied.')}catch(_){prompt('Copy profile link:',url)}};menu.append(shareItem);['sexual content','violence','scam','misleading'].forEach(reason=>{const item=document.createElement('button');item.type='button';item.textContent=reason;item.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';item.onclick=async()=>{menu.hidden=true;try{const {data,error}=await client.rpc('joint_submit_report',{p_target_type:'profile',p_reason:reason,p_post_id:null,p_target_user_id:profile.id});if(error)throw error;window.jointAlert(data?.message||'Reported.')}catch(e){window.jointAlert('Could not submit report: '+e.message)}};menu.append(item)});btn.onclick=()=>menu.hidden=!menu.hidden;wrap.append(btn,menu);$('mp-hero').append(wrap); }
+    if (p.id !== me.id) { const wrap=document.createElement('div');wrap.className='mp-profile-report-wrap';wrap.style.cssText='position:relative;margin-left:auto';const btn=document.createElement('button');btn.type='button';btn.className='mp-post-menu-simple';btn.textContent='⋯';btn.setAttribute('aria-label','Profile options');const menu=document.createElement('div');menu.hidden=true;menu.style.cssText='position:absolute;right:0;top:100%;z-index:50;min-width:190px;background:#fff;border:1px solid #e6e0ee;border-radius:12px;padding:7px;box-shadow:0 10px 28px #20133424';['sexual content','violence','scam','misleading'].forEach(reason=>{const item=document.createElement('button');item.type='button';item.textContent=reason;item.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';item.onclick=async()=>{menu.hidden=true;try{const {data,error}=await client.rpc('joint_submit_report',{p_target_type:'profile',p_reason:reason,p_post_id:null,p_target_user_id:profile.id});if(error)throw error;window.jointAlert(data?.message||'Reported.')}catch(e){window.jointAlert('Could not submit report: '+e.message)}};menu.append(item)});btn.onclick=()=>menu.hidden=!menu.hidden;wrap.append(btn,menu);$('mp-hero').append(wrap); }
     $('mp-bio').textContent = p.bio || 'No introduction has been added yet.';
     const interestNode = $('mp-interests');
     interestNode.replaceChildren();
@@ -320,9 +320,7 @@
       });
       interestNode.append(label, chips);
     }
-    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message mp-compact-chat" aria-label="Chat" title="Chat" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.2A8.5 8.5 0 1 1 21 11.5Z"/></svg></span><span class="mp-action-label">Message</span></a><button class="mp-button mp-secondary mp-compact-follow" type="button" aria-label="Follow" title="Follow"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg></span><span class="mp-action-label">Follow</span></button>'; 
-    if(p.id!==me.id){const followButton=$('mp-actions').querySelector('.mp-compact-follow');if(followButton){let isFollowing=false;const refreshFollow=async()=>{const {data,error}=await client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',p.id).maybeSingle();if(error)throw error;isFollowing=!!data;followButton.innerHTML=isFollowing?'<span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 11h6"/></svg></span><span class="mp-action-label">Following</span>':'<span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg></span><span class="mp-action-label">Follow</span>';followButton.title=isFollowing?'Unfollow':'Follow';followButton.setAttribute('aria-label',followButton.title);followButton.classList.toggle('is-following',isFollowing)};refreshFollow().catch(e=>console.warn('Follow status unavailable:',e));followButton.addEventListener('click',async()=>{followButton.disabled=true;try{const q=client.from('joint_follows');const result=isFollowing?await q.delete().eq('follower_id',me.id).eq('followed_user_id',p.id):await q.insert({follower_id:me.id,followed_user_id:p.id});if(result.error)throw result.error;await refreshFollow()}catch(e){window.jointAlert('Could not update follow: '+e.message)}finally{followButton.disabled=false}})}}
-
+    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '">✉ Message ' + esc(p.display_name || 'member') + '</a>';
   }
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
@@ -348,12 +346,7 @@
       $('mp-post-heading').textContent = 'Posts & community activity';
       // Record a unique signed-in view for each post shown on this profile, matching the home feed.
       for (const post of (posts.data || [])) { try { const {error:viewError}=await client.from('joint_post_views').insert({post_id:post.id,user_id:me.id}); if(viewError&&viewError.code!=='23505') console.warn('Profile post view was not recorded:',viewError.message); } catch(_){} }
-      await renderPosts(posts.data || []);
-      if (document.body.classList.contains('mp-post-only-page')) {
-        const selectedPostId = new URLSearchParams(location.search).get('post');
-        if (selectedPostId) requestAnimationFrame(() => document.querySelector('#mp-posts [data-post-id="' + CSS.escape(selectedPostId) + '"]')?.scrollIntoView({block:'start',behavior:'instant'}));
-      }
-      status('');
+      await renderPosts(posts.data || []); status('');
     } catch (error) {
       console.error('Member profile load failed:', error);
       $('mp-hero').innerHTML = '<p class="mp-status">Could not load this profile. Please refresh and try again.</p>';
@@ -419,32 +412,6 @@ function jointHoldVideoStageUntilReady(stage, videos) {
 
 async function renderPosts(posts) {
     const root = $('mp-posts'); root.replaceChildren();
-    // On the member profile, show a compact media tile gallery only. The dedicated
-    // member-posts page renders the complete feed cards and all post actions.
-    if (!document.body.classList.contains('mp-post-only-page')) {
-      root.classList.add('mp-profile-post-tiles');
-      if (!posts.length) { root.innerHTML = '<div class="mp-empty"><strong>No posts yet</strong><p>When this member shares an update, it will appear here.</p></div>'; return; }
-      posts.forEach(post => {
-        const tile=document.createElement('button');tile.type='button';tile.className='mp-profile-post-tile';tile.dataset.postId=post.id;
-        tile.setAttribute('aria-label','Open this member post');
-        const mediaList=parseMedia(post.media_urls);const item=mediaList[0];const url=item?mediaUrl(item):'';
-        if(url){
-          const supplied=item.thumbnailUrl&&/^(https?:|data:image\/|blob:|\/\/)/i.test(item.thumbnailUrl)?item.thumbnailUrl:'';
-          if(isVideo(item,url)&&!supplied){
-            const thumb=document.createElement('video');thumb.className='mp-profile-post-tile-image';thumb.alt='Video post thumbnail';thumb.muted=true;thumb.defaultMuted=true;thumb.playsInline=true;thumb.setAttribute('playsinline','');thumb.preload='metadata';thumb.src=url;thumb.addEventListener('loadedmetadata',()=>{try{thumb.currentTime=Math.min(0.15,Math.max(0,(thumb.duration||1)*0.05));}catch(_){}},{once:true});thumb.addEventListener('error',()=>{tile.classList.add('mp-profile-post-tile-fallback');tile.textContent=post.content||'Video post';},{once:true});
-          }else{const thumb=document.createElement('img');thumb.className='mp-profile-post-tile-image';thumb.alt='Post thumbnail';thumb.loading='lazy';thumb.decoding='async';thumb.src=supplied||url;}
-          tile.append(thumb);
-        }else{
-          const preview=document.createElement('span');preview.className='mp-profile-post-tile-text';preview.textContent=post.content||'Post';tile.append(preview);
-        }
-        const count=document.createElement('span');count.className='mp-profile-post-tile-count';count.textContent=mediaList.length>1?'+'+(mediaList.length-1):'';tile.append(count);
-        const go=()=>{window.location.href='member-posts.html?id='+encodeURIComponent(profile.id)+'&post='+encodeURIComponent(String(post.id));};
-        tile.addEventListener('click',go);tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});
-        root.append(tile);
-      });
-      return;
-    }
-    root.classList.remove('mp-profile-post-tiles');
     if (!posts.length) { root.innerHTML = '<div class="mp-empty"><strong>No posts yet</strong><p>When this member shares an update, it will appear here.</p></div>'; return; }
     for (const post of posts) {
       const card = document.createElement('article'); card.className = 'mp-post'; card.dataset.postId = post.id;
@@ -476,37 +443,10 @@ async function renderPosts(posts) {
       parseMedia(post.media_urls).forEach(item => {
         const url = mediaUrl(item); if (!url) return;
         let media;
-        const videoMedia = isVideo(item, url);
-        if (document.body.classList.contains('mp-post-only-page') && videoMedia) {
-          media=document.createElement('video');media.src=url;media.controls=true;media.playsInline=true;media.setAttribute('playsinline','');media.preload='metadata';media.muted=false;
-        } else {
-          media=document.createElement('img');media.loading='lazy';media.decoding='async';
-        }
-        media.alt = videoMedia ? 'Video post' : 'Photo shared in this post';
-        media.className = 'mp-media'; media.dataset.originalMediaUrl = url; media.dataset.isVideoPostMedia = String(videoMedia);
-        const suppliedThumb = item.thumbnailUrl && /^(https?:|data:image\/|blob:|\/\/)/i.test(item.thumbnailUrl) ? item.thumbnailUrl : '';
-        if (suppliedThumb) media.src = suppliedThumb;
-        else if (!videoMedia) media.src = url;
-        else {
-          // Grab a still frame from the source without inserting/playing it in the card.
-          media.style.background = '#100d16';
-          const frameVideo = document.createElement('video');
-          frameVideo.muted = true; frameVideo.defaultMuted = true; frameVideo.playsInline = true;
-          frameVideo.preload = 'auto'; frameVideo.crossOrigin = 'anonymous'; frameVideo.src = url;
-          frameVideo.addEventListener('loadeddata', () => {
-            try {
-              if (!frameVideo.videoWidth || !frameVideo.videoHeight) return;
-              const canvas = document.createElement('canvas'); canvas.width = frameVideo.videoWidth; canvas.height = frameVideo.videoHeight;
-              const ctx = canvas.getContext('2d'); if (!ctx) return;
-              ctx.drawImage(frameVideo, 0, 0, canvas.width, canvas.height);
-              media.src = canvas.toDataURL('image/jpeg', .86); media.style.background = 'transparent';
-            } catch (frameError) { console.warn('Could not extract profile video thumbnail frame:', frameError); }
-            frameVideo.pause(); frameVideo.removeAttribute('src'); frameVideo.load();
-          }, { once: true });
-          frameVideo.addEventListener('error', () => { frameVideo.removeAttribute('src'); frameVideo.load(); }, { once: true });
-          frameVideo.load();
-        }
-        media.onerror = () => { media.style.background = '#100d16'; media.removeAttribute('src'); };
+        if (isVideo(item, url)) { media = document.createElement('video'); media.controls = false; media.muted = false; media.defaultMuted = false; media.autoplay = true; media.loop = true; media.playsInline = true; media.preload = 'auto'; media.classList.add('joint-autoplay-video'); media.setAttribute('autoplay',''); media.setAttribute('playsinline',''); media.setAttribute('webkit-playsinline','true'); }
+        else { media = document.createElement('img'); media.loading = 'lazy'; media.alt = 'Photo shared in this post'; }
+        media.className = 'mp-media'; media.src = url;
+        media.onerror = () => { const err = document.createElement('p'); err.className = 'mp-media-error'; err.textContent = 'This media could not be displayed. It may be private or unavailable.'; media.replaceWith(err); };
         postMediaNodes.push(media);
         card.append(media);
       });
@@ -609,14 +549,6 @@ async function renderPosts(posts) {
         });
         bottomOverlay.appendChild(actions);
         mediaStage.appendChild(bottomOverlay);
-        // Mobile member-profile collection: clean thumbnail tile with a single views label.
-        // The full post card and its existing handlers remain intact outside the collection.
-        mediaStage.classList.add('mp-member-collection-media');
-        const collectionViews = document.createElement('span');
-        collectionViews.className = 'mp-tile-views';
-        collectionViews.textContent = '0 views';
-        collectionViews.setAttribute('aria-label', 'Post views');
-        mediaStage.appendChild(collectionViews);
         card.appendChild(mediaStage);
       } else {
         card.append(actions);
@@ -629,66 +561,6 @@ async function renderPosts(posts) {
       const commentForm = document.createElement('form'); commentForm.className = 'mp-comment-form'; commentForm.style.cssText = 'position:relative;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex:0 0 auto;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid #eee7f5';
       const input = document.createElement('textarea'); commentForm.addEventListener('input',()=>{const mention=commentForm.dataset.replyMention;if(commentForm.dataset.replyParent&&mention&&!input.value.includes(mention)){delete commentForm.dataset.replyParent;delete commentForm.dataset.replyMention;input.placeholder='Write a comment…';}}); input.rows = 1; input.maxLength = 1000; input.placeholder = 'Write a comment…'; input.setAttribute('aria-label', 'Write a comment'); input.required = false; input.style.cssText = 'display:block;width:100%;min-width:0;min-height:30px;max-height:58px;box-sizing:border-box;padding:4px 4px;border:0;outline:0;resize:none;overflow-y:auto;background:transparent;font:inherit;color:inherit';
       const send = document.createElement('button'); send.type = 'submit'; send.textContent = '↑'; send.setAttribute('aria-label','Post comment'); send.style.cssText='flex:0 0 34px;width:34px;height:34px;border:0;background:transparent;color:#5424b5;font-size:25px;font-weight:900;line-height:1;cursor:pointer;padding:0'; commentPanel.append(sheetTitle,sheetHandle,commentList,commentForm); card.append(commentPanel); root.append(card);
-      if(postMediaNodes.length){
-        // Open the existing profile post card in a full-screen presentation. Keep the
-        // original card (actions, comments, post data) rather than cloning a second post.
-        let postViewer=null, postPlaceholder=null, originalMedia=[];
-        let viewerSelectedMedia=null, viewerHiddenMedia=[];
-        const closePostViewer=()=>{
-          if(!postViewer)return;
-          postMediaNodes.forEach(node=>{
-            const active=node._mpViewerVideo;
-            if(active){active.pause();active.removeAttribute('src');active.load();active.replaceWith(node);node._mpViewerVideo=null;}
-            node.style.display='';
-            node.classList.remove('mp-profile-video-full-media');
-            node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
-          });
-          viewerHiddenMedia.forEach(([node,display])=>node.style.display=display);
-          viewerHiddenMedia=[];viewerSelectedMedia=null;
-          if(postPlaceholder&&postPlaceholder.parentNode){postPlaceholder.parentNode.insertBefore(card,postPlaceholder);postPlaceholder.remove();}
-          postViewer.remove();postViewer=null;postPlaceholder=null;card.classList.remove('mp-profile-video-viewer-card');
-          document.body.style.overflow='';document.body.classList.remove('mp-profile-video-open');
-        };
-        const openPostViewer=(selectedMedia)=>{
-          if(postViewer)return;
-          viewerSelectedMedia=selectedMedia||postMediaNodes[0];
-          viewerHiddenMedia=postMediaNodes.filter(node=>node!==viewerSelectedMedia).map(node=>[node,node.style.display]);
-          viewerHiddenMedia.forEach(([node])=>node.style.display='none');
-          postViewer=document.createElement('div');postViewer.className='mp-profile-video-viewer';
-          postPlaceholder=document.createComment('member-profile-post-placeholder');
-          card.parentNode.insertBefore(postPlaceholder,card);
-          const close=document.createElement('button');close.type='button';close.className='mp-profile-video-back';close.textContent='‹';close.setAttribute('aria-label','Back to profile');close.onclick=closePostViewer;
-          postViewer.append(close,card);document.body.appendChild(postViewer);
-          card.classList.add('mp-profile-video-viewer-card');
-          commentPanel.hidden=true;commentPanel.style.display='none';closeMemberCommentSheet?.();
-          if(viewerSelectedMedia?.dataset.isVideoPostMedia==='true'){
-            const player=document.createElement('video');player.className='mp-profile-video-full-media';player.src=viewerSelectedMedia.dataset.originalMediaUrl||'';player.controls=true;player.playsInline=true;player.setAttribute('playsinline','');player.preload='auto';player.autoplay=false;player.style.cssText='display:block;width:100%;height:100%;max-height:calc(100dvh - 150px);object-fit:contain;background:#000';
-            viewerSelectedMedia._mpViewerVideo=player;viewerSelectedMedia.replaceWith(player);
-          }else if(viewerSelectedMedia){viewerSelectedMedia.classList.add('mp-profile-video-full-media');}
-          document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
-        };
-        postMediaNodes.forEach(node=>{
-          if(document.body.classList.contains('mp-post-only-page')){
-            node.style.cursor='default';
-            node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
-            return;
-          }
-          const collectionOnly = node.closest('#mp-posts') && window.matchMedia('(max-width: 600px)').matches;
-          if(collectionOnly){
-            node.style.cursor='pointer';
-            node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','View this member’s posts full screen');
-            const openMemberPostsPage=()=>{window.location.href='member-posts.html?id='+encodeURIComponent(profile.id)+'&post='+encodeURIComponent(String(post.id));};
-            node.addEventListener('click',e=>{e.preventDefault();openMemberPostsPage();});
-            node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMemberPostsPage();}});
-          }else{
-            node.style.cursor='pointer';node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','Open post full screen');
-            node.addEventListener('click',e=>{e.preventDefault();openPostViewer(node)});
-            node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPostViewer(node)}});
-          }
-        });
-        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&postViewer)closePostViewer()});
-      }
-
       let commentBackdrop=null;
       const closeMemberCommentSheet=()=>{commentPanel.hidden=true;commentPanel.style.display='none';commentPanel.classList.remove('mp-comment-sheet-open');commentBackdrop?.remove();commentBackdrop=null;document.body.classList.remove('mp-comment-sheet-lock');document.documentElement.classList.remove('mp-comment-sheet-lock');};
       const openMemberCommentSheet=async()=>{commentPanel.hidden=false;commentPanel.style.display='flex';commentPanel.classList.add('mp-comment-sheet-open');if(!commentBackdrop){commentBackdrop=document.createElement('div');commentBackdrop.className='mp-comment-sheet-backdrop';commentBackdrop.addEventListener('click',closeMemberCommentSheet);document.body.appendChild(commentBackdrop);}document.body.classList.add('mp-comment-sheet-lock');document.documentElement.classList.add('mp-comment-sheet-lock');await loadComments();};
@@ -712,7 +584,7 @@ async function renderPosts(posts) {
         likeBtn.classList.toggle('selected', !!mine.data); commentBtn.querySelector('.action-count').textContent = compact(comments.count || 0); commentBtn.title = 'Show comments';
         saveBtn.querySelector('.action-count').textContent = compact(saves.count || 0); saveBtn.classList.toggle('selected', !!mySave.data); saveBtn.title = mySave.data ? 'Remove saved post' : 'Save post';
         followBtn.querySelector('.action-count').textContent = profile.id === me.id ? 'On' : (myFollow.data ? 'On' : 'Follow'); followBtn.classList.toggle('selected', !!myFollow.data); followBtn.title = myFollow.data ? 'Unfollow creator' : 'Follow creator';
-        viewsBtn.querySelector('.action-count').textContent=compact(postViews.count||0);const tileViews=card.querySelector('.mp-tile-views');if(tileViews)tileViews.textContent=compact(postViews.count||0)+' views';
+        viewsBtn.querySelector('.action-count').textContent=compact(postViews.count||0);
         shareBtn.querySelector('.action-count').textContent=compact(postShares.count||0);
       }
       likeBtn.addEventListener('click', async () => {
