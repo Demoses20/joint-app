@@ -1392,9 +1392,9 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
     if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Choose a horizontal image smaller than 5 MB.');
     const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
     const path=`${currentUser.id}/${Date.now()}.${extension}`;
-    const {error}=await client.storage.from('joint-banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
+    const {error}=await client.storage.from('joint-avatars').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
     if(error)throw error;
-    return client.storage.from('joint-banners').getPublicUrl(path).data.publicUrl;
+    return client.storage.from('joint-avatars').getPublicUrl(path).data.publicUrl;
   }
 
   async function validateJointProfileVideo(file) {
