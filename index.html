@@ -687,11 +687,37 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
     -webkit-overflow-scrolling: touch;
   }
   #feed > .post {
-    min-height: 100%;
+    /* Let the post end at its real content height; don't create a blank
+       white/light horizontal panel below the media that can cover actions. */
+    min-height: 0 !important;
+    height: auto !important;
+    align-self: start !important;
     box-sizing: border-box;
     scroll-snap-align: start;
     scroll-snap-stop: always;
     margin-bottom: 0 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+  #feed, .feed-page, .feed-layout, .feed-main {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+  #feed .home-media-bottom {
+    position: absolute !important;
+    z-index: 60 !important;
+    bottom: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+  #feed .home-media-bottom .actions,
+  #feed .actions {
+    position: relative !important;
+    z-index: 61 !important;
+    overflow: visible !important;
+    background: transparent !important;
+    background-color: transparent !important;
   }
 }
 </style>
