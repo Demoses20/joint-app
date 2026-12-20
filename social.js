@@ -487,6 +487,10 @@
       state_region: remoteProfile?.state_region || '',
       gender: remoteProfile?.gender || '',
       avatar_url: remoteProfile?.avatar_url || local.avatar || '',
+      // Include the saved cover URL in the profile object passed to profileCard().
+      // Without this field, Supabase saves banner_url correctly but the UI falls
+      // back to the JOINT placeholder every time the profile is rendered.
+      banner_url: remoteProfile?.banner_url || '',
       account_type: remoteProfile?.account_type || 'student'
     };
   }
