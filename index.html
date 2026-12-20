@@ -599,6 +599,45 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 /* Novus discovery cards and paid Novus promotions are loaded only on the Novus
    destination page; Home continues to use its regular community-feed renderer. */
 </style>
+<style id="joint-mobile-feed-video-final-fix">
+/* Full-width mobile media frame. Keep the entire video inside the visible feed
+   area instead of allowing intrinsic portrait sizing to shrink the player. */
+@media (max-width: 767px) {
+  #feed .post:has(.home-media-stage) {
+    width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+    box-sizing: border-box !important; overflow: visible !important;
+  }
+  #feed .home-media-stage {
+    position: relative !important; left: 50% !important; transform: translateX(-50%) !important;
+    display: block !important; width: 100vw !important; max-width: 100vw !important;
+    min-width: 100vw !important; box-sizing: border-box !important; overflow: hidden !important;
+    margin: 10px 0 0 !important;
+  }
+  #feed .home-media-stage > .media,
+  #feed .home-media-stage > .video,
+  #feed .home-media-stage > .joint-video-player {
+    display: block !important; width: 100vw !important; max-width: 100vw !important;
+    min-width: 100vw !important; height: min(66dvh, calc(100dvh - 300px)) !important;
+    max-height: none !important; min-height: 0 !important; aspect-ratio: auto !important;
+    margin: 0 !important; box-sizing: border-box !important;
+  }
+  #feed .home-media-stage > .media,
+  #feed .home-media-stage > .video,
+  #feed .home-media-stage > .joint-video-player > video {
+    object-fit: contain !important; object-position: center center !important;
+    background: #17131d !important;
+  }
+  #feed .home-media-stage > .joint-video-player {
+    position: relative !important; overflow: hidden !important;
+  }
+  #feed .home-media-stage > .joint-video-player > video {
+    display: block !important; width: 100% !important; max-width: 100% !important;
+    min-width: 0 !important; height: 100% !important; max-height: 100% !important;
+    min-height: 0 !important; aspect-ratio: auto !important; margin: 0 !important;
+  }
+}
+</style>
+
 
 </head>
 <body>
