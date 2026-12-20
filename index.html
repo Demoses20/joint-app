@@ -1937,3 +1937,44 @@ html{
   }
 }
 </style>
+
+<style id="joint-home-feed-post-fit-fix">
+/* Keep feed card header and action row inside the visible mobile post area. */
+@media(max-width:700px){
+ #feed>.post:has(.home-media-stage){
+  height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;
+  overflow:hidden!important;padding:8px 10px 10px!important;
+  display:flex!important;flex-direction:column!important;gap:6px!important;
+  background:#090909!important;border:0!important;border-radius:0!important;
+ }
+ #feed>.post:has(.home-media-stage)>.post-head,
+ #feed>.post:has(.home-media-stage)>.post-header{
+  position:relative!important;z-index:8!important;flex:0 0 auto!important;
+  width:100%!important;min-width:0!important;padding:5px 2px!important;
+  margin:0!important;box-sizing:border-box!important;color:#fff!important;
+ }
+ #feed>.post:has(.home-media-stage)>.post-head a,
+ #feed>.post:has(.home-media-stage)>.post-header a,
+ #feed>.post:has(.home-media-stage) .author-name,
+ #feed>.post:has(.home-media-stage) .meta{color:#fff!important}
+ #feed>.post:has(.home-media-stage)>.home-media-stage{
+  flex:1 1 auto!important;height:auto!important;min-height:0!important;
+  max-height:none!important;width:100%!important;min-width:0!important;
+  margin:0!important;overflow:hidden!important;
+ }
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.media,
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.video,
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player,
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player>video{
+  width:100%!important;height:100%!important;max-height:100%!important;
+  object-fit:contain!important;object-position:center!important;
+ }
+ #feed>.post:has(.home-media-stage)>.actions{
+  position:relative!important;z-index:9!important;flex:0 0 auto!important;
+  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  margin:0!important;padding:7px 0 3px!important;background:#090909!important;
+  border-top:1px solid #ffffff25!important;
+ }
+ #feed>.post:has(.home-media-stage)>.actions .action{min-height:46px!important;padding:5px 1px!important;font-size:1rem!important}
+}
+</style>

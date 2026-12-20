@@ -37,7 +37,7 @@
 .jchat-active-person i{position:absolute;right:8px;top:39px;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#22b66e}
 .jchat-active-rail .jchat-empty{min-width:100%;padding:18px 4px;text-align:left}
 </style><script defer src="./joint-error-handler.js"></script>
-\n<style>\n/* Let the full conversations list extend naturally with page scrolling. */\n.jchat-wrap{max-height:none!important;overflow:visible!important}\n.jchat-list-scroll{max-height:none!important;height:auto!important;overflow:visible!important}\n</style>\n</head>
+<style id="joint-private-chat-top-space-fix">.jchat-wrap{padding-top:14px!important}.jchat-wrap>section.card:first-child{margin-top:0!important}.jchat-wrap>.page-heading{display:none!important}</style></head>
 <body>
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
@@ -46,7 +46,7 @@
 </div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html" class="active"><span>✉</span>Chat</a></nav>
 <main class="page jchat-wrap">
-<div class="page-heading"><div><h1>Messages</h1><p class="subtitle">Your conversations</p></div></div>
+
 <section class="card">
 <h2 style="margin-top:0">Active now</h2><p class="jchat-active-caption">Members currently active in JOINT chat</p>
 <input id="jchat-member-search" class="jchat-search" type="search" placeholder="Search active members by name or username" autocomplete="off">
