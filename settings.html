@@ -305,6 +305,18 @@
   #joint-password-success .joint-success-card { animation:none; }
 }
 
+
+
+.joint-settings-account-card{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;padding:12px 14px;background:#fff;border:1px solid #e8e2f2;border-radius:17px;box-shadow:0 5px 18px rgba(50,30,90,.04)}
+.joint-settings-account-brand{display:flex;align-items:center;gap:7px;color:#6d35d4;font-size:18px;font-weight:900}
+.joint-settings-brand-mark{display:grid;place-items:center;width:31px;height:31px;border-radius:10px;background:#6d35d4;color:white;font-size:17px}
+.joint-settings-live{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:99px;background:#e92d50;color:white;font-size:11px;font-weight:900}
+.joint-settings-avatar{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#e8d9ff;color:#6d35d4;font-weight:900;background-size:cover;background-position:center}
+.joint-settings-signout{padding:7px 10px;border:1px solid #d8d2e5;border-radius:10px;background:#fff;color:#40345a;font:600 12px Arial,sans-serif;cursor:pointer}
+.joint-settings-account-links{display:flex;align-items:center;gap:5px;flex:1;min-width:100%;padding-top:7px;border-top:1px solid #eee9f5}
+.joint-settings-account-links a{padding:7px 9px;border-radius:9px;background:#f1eaff;color:#6938d1;font-size:12px;font-weight:750;white-space:nowrap}
+@media(min-width:600px){.joint-settings-account-links{min-width:0;border-top:0;padding-top:0;margin-left:auto}.joint-settings-account-card{flex-wrap:nowrap}}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
@@ -358,6 +370,20 @@
       and communication preferences.
     </p>
   </div>
+
+
+
+  <section class="joint-settings-account-card" aria-label="JOINT account navigation">
+    <div class="joint-settings-account-brand"><span class="joint-settings-brand-mark">J</span><strong>JOINT</strong></div>
+    <span class="joint-settings-live"><span aria-hidden="true">●</span> LIVE</span>
+    <a class="joint-settings-avatar" href="profile.html" title="Open profile" aria-label="Open profile">JM</a>
+    <button type="button" id="joint-settings-signout" class="joint-settings-signout">Sign out</button>
+    <nav class="joint-settings-account-links" aria-label="Account pages">
+      <a href="my-learning.html">My novus</a>
+      <a href="profile.html">Profile</a>
+      <a href="notifications.html">Notifications</a>
+    </nav>
+  </section>
 
   <form id="settings-form">
 

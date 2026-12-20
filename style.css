@@ -207,3 +207,13 @@ html {
 .mp-post-avatar.joint-avatar-verified{position:relative!important;overflow:visible!important}
 
 .person-avatar.joint-avatar-verified{position:relative!important;overflow:visible!important}
+
+
+/* JOINT mobile-first compact bottom navigation; the legacy top header is removed app-wide. */
+.topbar { display:none !important; }
+@media(max-width:760px){
+  .bottom-nav { min-height:58px; padding:5px 2px calc(5px + env(safe-area-inset-bottom)); align-items:center; }
+  .bottom-nav a { flex:1 1 0; min-width:0; gap:1px; padding:3px 1px; font-size:9px; line-height:1.15; }
+  .bottom-nav a span { font-size:18px; line-height:1.05; }
+  .page,.settings-page { padding-bottom:82px !important; }
+}
