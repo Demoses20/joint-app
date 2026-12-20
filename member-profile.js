@@ -141,6 +141,24 @@
       .mp-stats{gap:6px!important}
       .mp-stats .mp-stat-follow,.mp-stats>.mp-stat-post-compact{padding:7px 8px!important;font-size:.78rem!important}
     }
+    /* Refined member-profile post media overlay: subtle purple avatar ring and clean, borderless controls. */
+    .mp-own-media-stage .mp-post-avatar{
+      outline:2px solid #cdb5f5!important;
+      outline-offset:2px!important;
+      box-shadow:0 0 0 1px rgba(205,181,245,.22)!important;
+    }
+    .mp-own-media-stage .mp-own-media-caption-toggle,
+    .mp-own-media-stage .mp-post-menu-simple,
+    .mp-own-media-stage .mp-post-report-wrap>button{
+      border:0!important;
+      outline:0!important;
+      background:transparent!important;
+      box-shadow:none!important;
+      text-shadow:none!important;
+    }
+    .mp-own-media-stage .mp-own-media-caption-toggle{
+      border-radius:0!important;
+    }
   `;
   document.head.appendChild(mpProfilePolish);
   document.addEventListener('click', event => {
