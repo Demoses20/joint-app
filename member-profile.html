@@ -42,6 +42,31 @@
 .mp-avatar{cursor:zoom-in}
 #joint-profile-summary .profile-avatar,#joint-profile-summary .profile-photo{width:112px;height:112px;object-fit:cover;cursor:zoom-in}
 .profile-avatar-picker{width:132px!important;height:132px!important}
+
+/* Match post-author avatar rings to the profile's purple/white avatar design. */
+.mp-post-avatar{
+  box-sizing:border-box!important;border:2px solid #fff!important;
+  box-shadow:0 0 0 3px #7138d3!important;
+}
+/* Caption <> and post-menu dots should be glyphs only, with no translucent
+   button fill, border, outline, or glass effect around them. */
+.mp-own-media-stage .mp-own-media-caption-toggle,
+.mp-own-media-stage .mp-post-menu-simple,
+.mp-post-menu-simple{
+  border:0!important;outline:0!important;background:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.mp-own-media-stage .mp-own-media-caption-toggle:hover,
+.mp-own-media-stage .mp-own-media-caption-toggle:focus,
+.mp-own-media-stage .mp-own-media-caption-toggle:active,
+.mp-own-media-stage .mp-post-menu-simple:hover,
+.mp-own-media-stage .mp-post-menu-simple:focus,
+.mp-own-media-stage .mp-post-menu-simple:active{
+  border:0!important;outline:0!important;background:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
 </style><style>
 .mp-comment-panel{max-height:300px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-top:8px!important;margin-top:8px!important}
 .mp-comment{padding:7px 0!important;font-weight:700!important;line-height:1.35!important}
