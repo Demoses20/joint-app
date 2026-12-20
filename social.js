@@ -1405,12 +1405,30 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
 
   async function uploadProfileBanner(client, file) {
     if (!file) return remoteProfile?.banner_url || null;
-    if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Choose a horizontal image smaller than 5 MB.');
-    const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-    const path=`${currentUser.id}/${Date.now()}.${extension}`;
-    const {error}=await client.storage.from('joint-avatars').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
-    if(error)throw error;
-    return client.storage.from('joint-avatars').getPublicUrl(path).data.publicUrl;
+
+    // Match the existing joint-avatars bucket configuration exactly:
+    // 3 MiB max and only these image MIME types are permitted.
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+    if (!allowedTypes.includes(String(file.type || '').toLowerCase())) {
+      throw new Error('Banner must be a JPEG, PNG, WebP, GIF, or AVIF image.');
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      throw new Error('Choose a horizontal image smaller than 3 MB. The JOINT avatar bucket limit is 3 MB.');
+    }
+
+    const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    // Unique filenames avoid accidentally overwriting an avatar or an earlier banner.
+    const path = `${currentUser.id}/profile-banner-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const { error } = await client.storage.from('joint-avatars').upload(path, file, {
+      upsert: false,
+      contentType: file.type,
+      cacheControl: '3600'
+    });
+    if (error) throw new Error(`Banner upload failed: ${error.message}`);
+
+    const { data } = client.storage.from('joint-avatars').getPublicUrl(path);
+    if (!data?.publicUrl) throw new Error('Banner uploaded, but Supabase did not return a public image URL.');
+    return data.publicUrl;
   }
 
   async function validateJointProfileVideo(file) {
@@ -1662,7 +1680,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       const bannerPreview=document.getElementById('profile-banner-preview');
       if(bannerPreview&&profile.banner_url){bannerPreview.src=profile.banner_url;bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}
       let selectedBannerFile=null;
-      if(bannerInput)bannerInput.addEventListener('change',()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;if(!/^image\//.test(selectedBannerFile.type)||selectedBannerFile.size>5*1024*1024){window.jointAlert('Choose a horizontal image smaller than 5 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(bannerPreview){bannerPreview.src=URL.createObjectURL(selectedBannerFile);bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}});
+      if(bannerInput)bannerInput.addEventListener('change',()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;if(!/^image\//.test(selectedBannerFile.type)||selectedBannerFile.size>3*1024*1024){window.jointAlert('Choose a horizontal image smaller than 3 MB. The JOINT avatar bucket limit is 3 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(bannerPreview){bannerPreview.src=URL.createObjectURL(selectedBannerFile);bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}});
       const picture = document.getElementById('profile-picture');
       if (picture) picture.addEventListener('change', () => {
         selectedAvatarFile = picture.files?.[0] || null;
@@ -1723,7 +1741,9 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             interests: profile.interests, age: profile.age, date_of_birth: profile.date_of_birth, avatar: profile.avatar_url
           });
           selectedAvatarFile = null;
+          selectedBannerFile = null;
           if (picture) picture.value = '';
+          if (bannerInput) bannerInput.value = '';
           profileCard(profile);
           if (preview) {
             if (profile.avatar_url) { preview.src = profile.avatar_url; preview.style.display = 'block'; }
