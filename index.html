@@ -1819,3 +1819,37 @@ const homePreloadCache=new Set(),homePreloadElements=[];
   }
 }
 </style>
+
+<style id="joint-feed-30px-shorter-one-post-at-a-time">
+/* Keep the feed viewport fixed; each independent post is 30px shorter and
+   scroll snapping advances one post per swipe/scroll without moving cards together. */
+html, body { scroll-snap-type: y proximity; }
+@media (max-width: 767px) {
+  #feed {
+    height: calc(100dvh - 370px) !important;
+    min-height: 390px !important;
+    max-height: calc(100dvh - 290px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scroll-snap-type: y mandatory !important;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  #feed > .post, #feed > .learning-feed-card {
+    height: calc(100% - 30px) !important;
+    min-height: calc(100% - 30px) !important;
+    max-height: calc(100% - 30px) !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    scroll-snap-align: start !important;
+    scroll-snap-stop: always !important;
+    margin: 0 !important;
+  }
+  #feed > .post:has(.home-media-stage) > .home-media-stage {
+    height: calc(100% - 30px) !important;
+    min-height: calc(100% - 30px) !important;
+    max-height: calc(100% - 30px) !important;
+    flex: 0 0 calc(100% - 30px) !important;
+  }
+}
+</style>
