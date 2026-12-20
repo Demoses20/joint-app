@@ -38,6 +38,12 @@
  .meeting-card-banner{max-height:125px}
  .meeting-actions .btn{flex:1 1 auto}
 }
+/* Compact public-meeting search composer with integrated submit arrow. */
+.meeting-search{position:relative;display:block;width:100%;margin:8px 0}
+.meeting-search input{display:block;width:100%;box-sizing:border-box;padding:8px 43px 8px 11px;min-height:38px;height:38px;border-radius:10px;font-size:1rem}
+.meeting-search button[type="submit"]{position:absolute;right:2px;top:2px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:#6938d1;font-size:25px;font-weight:800;line-height:1;display:grid;place-items:center;box-shadow:none;cursor:pointer}
+.meeting-search button[type="submit"]:hover{background:#f0e8ff}
+.meeting-search button[type="submit"]:focus-visible{outline:2px solid #6938d1;outline-offset:1px}
 </style><script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
@@ -50,7 +56,7 @@
 <section class="meeting-hero"><h1>Meetings</h1><p>Find public discussions, return to active rooms, or start your own meeting.</p></section>
 <section class="card">
 <h2 style="margin-top:0">🔎 Discover public meetings</h2><p class="muted">Explore open conversations and join a room that interests you.</p>
-<form id="meeting-search-form" class="meeting-search"><input id="meeting-search" type="search" placeholder="Paste the public meeting invitation link / URL" aria-label="Search public meetings"><button type="submit">Search</button></form>
+<form id="meeting-search-form" class="meeting-search"><input id="meeting-search" type="search" placeholder="Paste public meeting invitation link / URL" aria-label="Search public meetings"><button type="submit" aria-label="Search public meetings" title="Search public meetings">↑</button></form>
 <div class="meeting-scroll" aria-label="Scrollable public meeting results"><div id="public-meetings" class="meeting-grid"></div></div><p id="public-empty" class="meeting-empty" hidden>No public meetings match your search yet.</p>
 </section>
 <section class="meeting-section"><h2>✉️ Invited meetings</h2><p class="muted">Invitations waiting for you.</p><div class="meeting-scroll" aria-label="Scrollable invited meetings"><div id="invited-meetings" class="meeting-grid"></div></div><p id="invited-empty" class="meeting-empty" hidden>No meeting invitations yet.</p></section>
