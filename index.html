@@ -228,17 +228,37 @@
  border:0!important;border-radius:50%!important;background:rgba(0,0,0,.32)!important;
  color:#fff!important;font-size:17px!important;box-shadow:none!important;
 }
+/* Mobile feed media uses a fixed, viewport-bounded stage like profile posts.
+   The player fills the space between the JOINT header and bottom navigation;
+   the source frame stays intact (contain), while header/actions overlay it. */
 @media(max-width:700px){
- .home-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;
-  position:relative!important;left:50%!important;transform:translateX(-50%)!important;
-  margin:10px 0 0!important;border-radius:0!important;background:transparent!important}
- .home-media-stage>.media,.home-media-stage>.video,.home-media-stage>.joint-video-player,
+ .post:has(.home-media-stage){width:100%!important;max-width:100%!important;}
+ .home-media-stage{
+  position:relative!important;left:auto!important;transform:none!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  height:min(80dvh,calc(100dvh - 285px))!important;
+  min-height:420px!important;max-height:calc(100dvh - 245px)!important;
+  margin:0!important;overflow:hidden!important;background:#09070d!important;
+ }
+ .home-media-stage>.media,.home-media-stage>.video,
+ .home-media-stage>.joint-video-player{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;max-width:100%!important;
+  max-height:100%!important;min-height:0!important;margin:0!important;
+  object-fit:contain!important;object-position:center center!important;
+  background:#09070d!important;
+ }
  .home-media-stage>.joint-video-player>video{
-  width:100vw!important;max-width:100vw!important;max-height:82vh!important;min-height:0!important;
-  object-fit:contain!important;background:transparent!important}
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;min-height:0!important;
+  object-fit:contain!important;object-position:center center!important;
+  background:#09070d!important;
+ }
+ .home-media-stage>.home-media-top{padding:10px 12px!important}
  .home-media-stage>.home-media-bottom{padding-left:7px!important;padding-right:7px!important}
  .home-media-bottom .actions{gap:2px!important}
 }
+@media(max-width:380px){.home-media-stage{height:min(76dvh,calc(100dvh - 285px))!important;min-height:360px!important}}
 
 
 /* Home-feed comments use the same compact bottom-sheet presentation as profiles. */
