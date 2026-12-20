@@ -538,9 +538,9 @@
 </section>
 
 <section class="live-panel live-summary" id="live-call-panel" hidden>
-<div class="live-summary-top"><h2>Live room</h2><span class="live-badge">● LIVE</span></div>
+<div class="live-summary-top live-room-compact-top"><span class="live-badge live-room-live-label">● LIVE</span></div>
 <p id="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
-<div class="live-stage-tools"><button class="live-badge live-camera-switch" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">👁 0 watching</button><span class="live-footnote" style="margin:0">Live video</span></div><div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
+<div class="live-stage-tools live-stage-tools-compact"><button class="live-badge live-camera-switch live-viewer-live-count" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">● LIVE · 0 viewers</button></div><div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
 <section class="live-bottom-activity" aria-label="Live activity screen"><div id="live-activity-feed" class="live-feed" data-empty="true" role="list" aria-live="polite" aria-label="Live reactions, comments and gifts"></div></section>
 <div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><strong>Live support</strong><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests</strong><div id="live-callers-list"></div></div>
 <div id="live-gifters-modal" class="live-gifters-modal" hidden role="dialog" aria-modal="true" aria-labelledby="live-gifters-title">
@@ -571,7 +571,7 @@
 <button class="live-btn live-btn-purple" id="live-end-button" type="button" hidden>End live</button><button class="live-btn live-btn-light" id="live-remove-guest" type="button" hidden>Remove guest</button>
 <button class="live-btn live-btn-light" id="live-leave-button" type="button">Leave room</button>
 </div>
-<p class="live-footnote">This first live connection supports up to two on-screen participants. Cloudflare SFU provides viewer delivery; full video recording and replay require a separate recording/storage integration.</p>
+
 </section>
 
 <section class="live-panel live-summary" id="live-summaries">
@@ -959,4 +959,19 @@
 .live-guest-picker-row span{display:grid;gap:2px}.live-guest-picker-row small{color:#7047a4;font-weight:800}.live-guest-picker-row strong{font-size:.9rem}
 @media(max-width:560px){#live-video-grid.live-stage-three{gap:5px;padding:6px}#live-video-grid.live-stage-three .live-video-tile{border-radius:10px}#live-video-grid.live-stage-four{gap:5px;padding:6px}#live-video-grid.live-stage-four .live-video-tile{border-radius:10px}}
 
+</style>
+
+<style id="joint-live-compact-live-room-only">
+/* Compact live room header and host controls without changing live behavior. */
+#live-call-panel .live-room-compact-top{display:flex!important;align-items:center!important;justify-content:flex-end!important;min-height:0!important;margin:0!important;padding:6px 10px 2px!important}
+#live-call-panel .live-room-live-label{display:none!important}
+#live-call-panel .live-stage-tools-compact{display:flex!important;align-items:center!important;justify-content:flex-end!important;min-height:0!important;margin:0!important;padding:5px 10px 7px!important}
+#live-call-panel .live-viewer-live-count{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:28px!important;margin:0!important;padding:5px 11px!important;border:1px solid #f4b8c5!important;border-radius:999px!important;background:#fff0f3!important;color:#c1274d!important;font-size:.78rem!important;font-weight:800!important;line-height:1.1!important;white-space:nowrap!important}
+#live-call-panel .live-viewer-live-count:disabled{opacity:1!important}
+#live-call-panel #live-call-status{margin:0 10px 5px!important;font-size:.82rem!important;line-height:1.25!important}
+#live-call-panel #live-host-engagement-stats{margin:6px 10px 0!important;padding:7px 9px!important;min-height:0!important;gap:7px!important}
+#live-call-panel #live-room-share{margin:7px 10px 0!important;padding:7px 9px!important}
+#live-call-panel>div:has(>#live-end-button){gap:6px!important;margin:7px 10px 9px!important}
+#live-call-panel #live-end-button,#live-call-panel #live-remove-guest,#live-call-panel #live-leave-button{min-height:36px!important;padding:7px 12px!important;font-size:.84rem!important;line-height:1.15!important;border-radius:12px!important}
+#live-call-panel{padding-bottom:4px!important}
 </style>

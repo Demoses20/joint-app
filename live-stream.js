@@ -1056,11 +1056,11 @@
       }
       const label=$('live-viewer-count');
       if(label){
-        label.textContent='👁 '+Math.max(0,count)+' watching';
+        label.textContent='● LIVE · '+Math.max(0,count)+' viewers';
         const canSwitch=state.role==='host'||state.role==='guest';
         label.disabled=!canSwitch;
         label.title=canSwitch?(state.cameraFacing==='environment'?'Using back camera · tap to switch to front':'Using front camera · tap to switch to back'):'Viewer count';
-        label.setAttribute('aria-label',canSwitch?'Switch between front and back camera. '+Math.max(0,count)+' watching':Math.max(0,count)+' watching');
+        label.setAttribute('aria-label',canSwitch?'Live stream. '+Math.max(0,count)+' viewers. Switch between front and back camera.': 'Live stream. '+Math.max(0,count)+' viewers');
       }
       updateStreamerOverlays();
     });
