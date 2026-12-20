@@ -640,14 +640,6 @@ async function renderPosts(posts) {
           document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
         };
         postMediaNodes.forEach(node=>{
-            if(node.dataset.isVideoPostMedia==='true'){
-              const player=document.createElement('video');player.className='mp-profile-video-full-media';player.src=node.dataset.originalMediaUrl||'';player.controls=true;player.playsInline=true;player.setAttribute('playsinline','');player.preload='auto';player.autoplay=false;player.style.cssText='display:block;width:100%;height:calc(100dvh - 60px);object-fit:contain;background:#000';
-              node._mpViewerVideo=player;node.replaceWith(player);
-            }else{node.classList.add('mp-profile-video-full-media');}
-          });
-          document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
-        };
-        postMediaNodes.forEach(node=>{
           const collectionOnly = node.closest('#mp-posts') && window.matchMedia('(max-width: 600px)').matches && !document.body.classList.contains('mp-post-only-page');
           if(collectionOnly){
             node.style.cursor='pointer';
