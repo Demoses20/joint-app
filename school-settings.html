@@ -214,5 +214,53 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   back.title = 'Back';
 })();
 </script>
+
+<script>
+(function () {
+  function installHostReturnArrow() {
+    var existing = document.querySelector('.host-return-arrow');
+    var hostHeader = document.querySelector('.school-identity');
+    if (existing) {
+      existing.textContent = '←';
+      existing.style.color = '#6d35d4';
+      existing.style.background = 'transparent';
+      existing.style.border = '0';
+      existing.style.boxShadow = 'none';
+      if (hostHeader && existing.parentElement !== hostHeader) {
+        hostHeader.appendChild(existing);
+        existing.style.marginLeft = 'auto';
+      }
+      return;
+    }
+    var actions = hostHeader || document.querySelector('.top-actions') || document.querySelector('.topbar-inner') || document.querySelector('header');
+    if (!actions) return;
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'host-return-arrow';
+    back.textContent = '←';
+    back.setAttribute('aria-label', 'Return to previous page');
+    back.title = 'Back';
+    back.style.cssText = 'color:#6d35d4;background:transparent;border:0;box-shadow:none;outline:0;font-size:24px;font-weight:700;line-height:1;padding:3px 6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;visibility:visible;opacity:1;';
+    if (hostHeader) {
+      back.style.marginLeft = 'auto';
+      hostHeader.appendChild(back);
+    } else {
+      actions.appendChild(back);
+    }
+    back.addEventListener('click', function () {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = document.querySelector('.school-identity') ? 'school-dashboard.html' : 'host-dashboard.html';
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installHostReturnArrow);
+  else installHostReturnArrow();
+  var observer = new MutationObserver(function () {
+    if (!document.querySelector('.host-return-arrow')) installHostReturnArrow();
+  });
+  if (document.documentElement) observer.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(function () { observer.disconnect(); }, 5000);
+})();
+</script>
+
 </body>
 </html>
