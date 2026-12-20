@@ -728,6 +728,50 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 </style>
 
+
+<style id="joint-independent-fullscreen-feed">
+/* Independent, clean feed posts: no card surface and vertical one-post-at-a-time scrolling. */
+html{scroll-snap-type:y proximity;scroll-padding-top:0}
+#feed{display:block;min-width:0}
+#feed>.post,
+#feed>.learning-feed-card{
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+  margin:0!important;
+  min-width:0!important;
+  overflow:visible!important;
+  scroll-snap-align:start!important;
+  scroll-snap-stop:always!important;
+}
+#feed>.post:hover{box-shadow:none!important}
+#feed>.post:has(.home-media-stage){
+  min-height:100svh!important;
+  min-height:100vh!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:flex-start!important;
+}
+#feed>.post:has(.home-media-stage)>.home-media-stage{
+  flex:1 1 auto!important;
+  min-height:calc(100svh - 120px)!important;
+  min-height:calc(100svh - 120px)!important;
+}
+#feed>.post:not(:has(.home-media-stage)){
+  padding:16px 0!important;
+  min-height:100svh!important;
+  min-height:100dvh!important;
+}
+#feed>.learning-feed-card{padding:16px 0!important;min-height:100svh!important}
+@media(max-width:700px){
+  #feed>.post:has(.home-media-stage){width:100%!important;max-width:100%!important}
+  #feed>.post:has(.home-media-stage)>.home-media-stage{min-height:calc(100svh - 100px)!important}
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
