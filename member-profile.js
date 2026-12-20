@@ -348,7 +348,12 @@
       $('mp-post-heading').textContent = 'Posts & community activity';
       // Record a unique signed-in view for each post shown on this profile, matching the home feed.
       for (const post of (posts.data || [])) { try { const {error:viewError}=await client.from('joint_post_views').insert({post_id:post.id,user_id:me.id}); if(viewError&&viewError.code!=='23505') console.warn('Profile post view was not recorded:',viewError.message); } catch(_){} }
-      await renderPosts(posts.data || []); status('');
+      await renderPosts(posts.data || []);
+      if (document.body.classList.contains('mp-post-only-page')) {
+        const selectedPostId = new URLSearchParams(location.search).get('post');
+        if (selectedPostId) requestAnimationFrame(() => document.querySelector('#mp-posts [data-post-id="' + CSS.escape(selectedPostId) + '"]')?.scrollIntoView({block:'start',behavior:'instant'}));
+      }
+      status('');
     } catch (error) {
       console.error('Member profile load failed:', error);
       $('mp-hero').innerHTML = '<p class="mp-status">Could not load this profile. Please refresh and try again.</p>';
@@ -629,11 +634,13 @@ async function renderPosts(posts) {
           document.body.style.overflow='hidden';document.body.classList.add('mp-profile-video-open');
         };
         postMediaNodes.forEach(node=>{
-          const collectionOnly = node.closest('#mp-posts') && window.matchMedia('(max-width: 600px)').matches;
+          const collectionOnly = node.closest('#mp-posts') && window.matchMedia('(max-width: 600px)').matches && !document.body.classList.contains('mp-post-only-page');
           if(collectionOnly){
-            node.style.cursor='default';
-            node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('aria-label');
-            // Collection thumbnails are display-only; no player/profile interaction.
+            node.style.cursor='pointer';
+            node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','View this member’s posts full screen');
+            const openMemberPostsPage=()=>{window.location.href='member-posts.html?id='+encodeURIComponent(profile.id)+'&post='+encodeURIComponent(String(post.id));};
+            node.addEventListener('click',e=>{e.preventDefault();openMemberPostsPage();});
+            node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMemberPostsPage();}});
           }else{
             node.style.cursor='pointer';node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','Open post full screen');
             node.addEventListener('click',e=>{e.preventDefault();openPostViewer()});
