@@ -1728,3 +1728,41 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 
 </body>
 </html>
+
+
+<style id="joint-home-feed-remove-empty-strip-above-bottom-nav">
+/* Home mobile: remove the unused feed panel/blank strip above the fixed bottom navigation.
+   Keep posts at their natural content height and preserve the existing post/feed scripts. */
+@media (max-width: 767px) {
+  .feed-page {
+    padding-bottom: 0 !important;
+    background: transparent !important;
+  }
+  .feed-layout,
+  .feed-main {
+    height: auto !important;
+    min-height: 0 !important;
+    background: transparent !important;
+  }
+  #feed {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    scroll-snap-type: none !important;
+    background: transparent !important;
+  }
+  #feed > .post {
+    min-height: 0 !important;
+    height: auto !important;
+    scroll-snap-align: none !important;
+    scroll-snap-stop: normal !important;
+    background: transparent !important;
+  }
+  #feed .post:has(.home-media-stage) {
+    min-height: 0 !important;
+    height: auto !important;
+    background: transparent !important;
+  }
+}
+</style>
