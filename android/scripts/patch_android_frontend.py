@@ -2047,123 +2047,6 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
         path.write_text(text, encoding="utf-8")
 
 
-ANDROID_POST_MEDIA_EXIT_V30 = "/* JOINT_ANDROID_POST_MEDIA_EXIT_V30 */"
-
-def patch_android_navigation_card_height_and_media_exit(assets: Path) -> None:
-    """Android-only: add 20px navigation/card height and stop post media on exit."""
-    nav_css = '''<style id="joint-android-nav-card-height-v30">
-/* Android app: add 20px vertical breathing room to the fixed bottom navigation. */
-.bottom-nav{min-height:calc(64px + 20px)!important;height:auto!important;padding-top:10px!important;padding-bottom:10px!important;box-sizing:border-box!important}
-.bottom-nav a{min-height:44px!important;padding-top:4px!important;padding-bottom:4px!important;box-sizing:border-box!important}
-/* Keep post engagement/card footers from feeling vertically compressed. */
-#joint-own-posts .joint-profile-interactions{padding-bottom:34px!important;min-height:64px!important;box-sizing:border-box!important}
-/* Personal profile posts: true edge-to-edge cards/media, without side gutters or card borders. */
-#joint-own-posts>article.joint-user-post{position:relative!important;left:50%!important;transform:translateX(-50%)!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:0!important;margin-right:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
-#joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}
-#joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{width:100vw!important;max-width:100vw!important;min-width:100vw!important;height:auto!important;max-height:none!important;object-fit:contain!important;border:0!important;border-radius:0!important}
-</style>'''
-    for path in assets.glob("*.html"):
-        html = path.read_text(encoding="utf-8")
-        marker = 'id="joint-android-nav-card-height-v30"'
-        if marker in html:
-            pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-nav-card-height-v30['\"])[^>]*>.*?</style>", re.I | re.S)
-            updated, count = pattern.subn(nav_css, html, count=1)
-            if count != 1:
-                raise SystemExit(f"Android nav/card height V30: could not safely update {path.name}.")
-            html = updated
-        elif "bottom-nav" in html and "</head>" in html:
-            html = html.replace("</head>", nav_css + "\n</head>", 1)
-        if html != path.read_text(encoding="utf-8"):
-            path.write_text(html, encoding="utf-8")
-
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Android post-media exit V30: social.js is missing.")
-    js = social.read_text(encoding="utf-8")
-    if ANDROID_POST_MEDIA_EXIT_V30 not in js:
-        js += r'''
-/* JOINT_ANDROID_POST_MEDIA_EXIT_V30 */
-(()=>{'use strict';
- if(window.__jointAndroidPostMediaExitV30)return;
- window.__jointAndroidPostMediaExitV30=true;
- const postSelector='#joint-own-posts article,article.joint-user-post,.home-media-stage,.mp-own-media-stage,.joint-own-media-stage,.home-post-card,.mp-post-card,.joint-post-card,.post-card,.feed-post';
- const watched=new WeakSet();
- function stop(media){if(!(media instanceof HTMLMediaElement))return;try{media.pause();}catch(_){}}
- function watch(media){
-   if(!(media instanceof HTMLMediaElement)||watched.has(media))return;
-   const post=media.closest(postSelector);if(!post)return;watched.add(media);
-   if('IntersectionObserver' in window){
-     const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
-       if(!entry.isIntersecting||entry.intersectionRatio<.2)stop(media);
-     }),{threshold:[0,.2,.5,1]});
-     observer.observe(media);media._jointPostExitObserver=observer;
-   }
- }
- function scan(root=document){if(root instanceof HTMLMediaElement)watch(root);root.querySelectorAll?.('video,audio').forEach(watch);}
- function stopAll(){document.querySelectorAll('video,audio').forEach(stop);}
- scan();
- const mutation=new MutationObserver(records=>records.forEach(record=>{
-   record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node);});
-   record.removedNodes.forEach(node=>{if(node.nodeType!==1)return;if(node instanceof HTMLMediaElement)stop(node);node.querySelectorAll?.('video,audio').forEach(stop);});
- }));
- mutation.observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('click',event=>{const link=event.target?.closest?.('a[href]');if(link&&!link.href.startsWith('javascript:')&&link.target!=='_blank')stopAll();},true);
- window.addEventListener('pagehide',stopAll,{capture:true});
- window.addEventListener('beforeunload',stopAll,{capture:true});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll();});
- window.addEventListener('popstate',stopAll,{capture:true});
-})();
-'''
-        social.write_text(js, encoding="utf-8")
-
-
-def patch_android_navigation_and_profile_full_bleed(assets: Path) -> None:
-    """Android-only layout correction: nav sits above system controls and profile posts bleed full-width."""
-    social = assets / "social.js"
-    profile = assets / "profile.html"
-    if not social.is_file() or not profile.is_file():
-        raise SystemExit("Android navigation/profile full-bleed patch: social.js or profile.html is missing.")
-    marker = "/* JOINT_ANDROID_NAV_PROFILE_FULL_BLEED_V23 */"
-    js = social.read_text(encoding="utf-8")
-    if marker not in js:
-        js += r'''
-/* JOINT_ANDROID_NAV_PROFILE_FULL_BLEED_V23 */
-(()=>{'use strict';
- if(window.__jointAndroidNavProfileFullBleedV23)return;
- window.__jointAndroidNavProfileFullBleedV23=true;
- const css=document.createElement('style');
- css.id='joint-android-nav-profile-full-bleed-v23';
- css.textContent=`
- .bottom-nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;min-height:68px!important;height:auto!important;padding:7px 3px calc(7px + env(safe-area-inset-bottom,0px))!important;display:flex!important;align-items:center!important;justify-content:space-around!important;z-index:9999!important;background:#fff!important;border-top:1px solid #ded7e8!important}
- .bottom-nav a{flex:1 1 0!important;min-width:0!important;max-width:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;padding:4px 1px!important;margin:0!important;line-height:1.15!important;font-size:10px!important;text-align:center!important;white-space:nowrap!important;box-sizing:border-box!important}
- .bottom-nav a span{display:block!important;font-size:20px!important;line-height:1.05!important;margin:0!important}
- body{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))!important}
- #joint-own-posts{position:relative!important;left:50%!important;transform:translateX(-50%)!important;display:flex!important;flex-direction:column!important;gap:0!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;background:transparent!important;border:0!important}
- #joint-own-posts>article.joint-user-post{position:relative!important;left:auto!important;right:auto!important;transform:none!important;display:block!important;width:100%!important;max-width:100%!important;min-width:100%!important;margin:0 0 16px!important;padding:0!important;box-sizing:border-box!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important}
- #joint-own-posts .joint-own-media-stage{display:block!important;width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:transparent!important}
- #joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;object-fit:contain!important;background:transparent!important}
- #joint-own-posts .joint-own-media-top{width:100%!important;max-width:100%!important;box-sizing:border-box!important;padding:10px 16px!important}
- #joint-own-posts .joint-profile-interactions{width:100%!important;max-width:100%!important;box-sizing:border-box!important;padding:12px 16px 14px!important;margin:0!important}
- @media(max-width:420px){.bottom-nav{min-height:68px!important}.bottom-nav a{font-size:9px!important}.bottom-nav a span{font-size:19px!important}}
- `;
- document.head.appendChild(css);
-})();
-'''
-        social.write_text(js, encoding="utf-8")
-    html = profile.read_text(encoding="utf-8")
-    css_marker = 'id="joint-android-nav-profile-full-bleed-v23"'
-    style = '''<style id="joint-android-nav-profile-full-bleed-v23">
-#joint-own-posts{position:relative!important;left:50%!important;transform:translateX(-50%)!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;background:transparent!important;border:0!important}
-#joint-own-posts>article.joint-user-post{width:100%!important;max-width:100%!important;min-width:100%!important;margin:0 0 16px!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;box-sizing:border-box!important;overflow:visible!important}
-#joint-own-posts .joint-own-media-stage{width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:transparent!important}
-#joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;object-fit:contain!important;background:transparent!important}
-</style>'''
-    if css_marker not in html:
-        if "</head>" not in html:
-            raise SystemExit("Android nav/profile full-bleed patch: profile.html has no </head> anchor.")
-        html = html.replace("</head>", style + "\n</head>", 1)
-        profile.write_text(html, encoding="utf-8")
-
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2181,8 +2064,6 @@ def main():
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_home_member_comment_composer(assets)
-    patch_android_navigation_and_profile_full_bleed(assets)
-    patch_android_navigation_card_height_and_media_exit(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -2192,7 +2073,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, course activity video poster capture, extra navigation/card height, edge-to-edge profile posts, and post media stop-on-exit behavior, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
