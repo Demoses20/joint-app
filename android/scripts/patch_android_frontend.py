@@ -2049,77 +2049,56 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
-ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 = "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 */"
+ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V3 = "joint-android-bottom-nav-exact-website-v3"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
-    """Keep Android WebView bottom navigation at the website's CSS dimensions.
-
-    Reapplies the original responsive website values without Android-only
-    scaling, text autosizing, or shrinking of the nav links.
-    """
+    """Remove leaked patch-marker text and keep the website nav clear of Android system buttons."""
     css = r"""
-<style id="joint-android-bottom-nav-exact-website-v2">
-/* Match the working website style.css mobile .bottom-nav rule exactly. */
-html, body, #app, main { -webkit-text-size-adjust: 100% !important; }
-body { padding-bottom: calc(100px + 48px + env(safe-area-inset-bottom, 0px)) !important; }
+<style id="joint-android-bottom-nav-exact-website-v3">
+/* Website's original mobile nav dimensions, with Android system-bar clearance. */
+html, body { -webkit-text-size-adjust: 100% !important; }
+body { padding-bottom: calc(76px + 48px) !important; }
 .bottom-nav {
-  display: flex !important;
-  position: fixed !important;
-  z-index: 30 !important;
-  bottom: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
-  background: #fff !important;
-  border-top: 1px solid var(--line, #e8e4ef) !important;
-  padding: 8px 4px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-  justify-content: space-around !important;
-  align-items: stretch !important;
-  transform: none !important;
-  zoom: 1 !important;
-  flex-shrink: 0 !important;
+  display:flex !important; position:fixed !important; z-index:9999 !important;
+  bottom:48px !important; left:0 !important; right:0 !important; width:100% !important;
+  box-sizing:border-box !important; background:#fff !important;
+  border-top:1px solid var(--line,#e8e4ef) !important;
+  padding:8px 4px !important; justify-content:space-around !important;
+  align-items:stretch !important; transform:none !important; zoom:1 !important;
 }
 .bottom-nav a {
-  display: flex !important;
-  flex: 0 1 auto !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 3px !important;
-  color: var(--muted, #777486) !important;
-  font-size: 10px !important;
-  font-weight: 800 !important;
-  line-height: normal !important;
-  padding: 4px 8px !important;
-  margin: 0 !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  height: auto !important;
-  box-sizing: border-box !important;
-  white-space: nowrap !important;
-  transform: none !important;
+  display:flex !important; flex:0 1 auto !important; flex-direction:column !important;
+  align-items:center !important; justify-content:center !important; gap:3px !important;
+  color:var(--muted,#777486) !important; font-size:10px !important;
+  font-weight:800 !important; line-height:normal !important; padding:4px 8px !important;
+  margin:0 !important; min-width:0 !important; min-height:0 !important;
+  height:auto !important; box-sizing:border-box !important; white-space:nowrap !important;
+  transform:none !important;
 }
-.bottom-nav a span {
-  font-size: 20px !important;
-  line-height: normal !important;
-  width: auto !important;
-  height: auto !important;
-  min-height: 0 !important;
-  transform: none !important;
-}
-.bottom-nav a.active { color: var(--purple, #6938d1) !important; }
+.bottom-nav a span { font-size:20px !important; line-height:normal !important;
+  width:auto !important; height:auto !important; min-height:0 !important; transform:none !important; }
+.bottom-nav a.active { color:var(--purple,#6938d1) !important; }
 </style>
 """
+    leaked = [
+        "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE */",
+        "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 */",
+        "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V3 */",
+        r"\n/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE */\n",
+        r"\n/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 */\n",
+    ]
     for path in assets.rglob("*.html"):
         text = path.read_text(encoding="utf-8")
+        for token in leaked:
+            text = text.replace(token, "")
+        # Clean out prior injected versions, including styles that might have been malformed.
+        text = re.sub(r'<style id="joint-android-bottom-nav-exact-website-v[23]">.*?</style>', "", text, flags=re.S)
         if ".bottom-nav" not in text and 'class="bottom-nav"' not in text and "class='bottom-nav'" not in text:
-            continue
-        if ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 in text:
+            path.write_text(text, encoding="utf-8")
             continue
         if "</head>" not in text:
             raise SystemExit(f"Exact website bottom navigation: missing </head> in {path.name}")
-        text = text.replace("</head>", css + "\n" + ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 + "\n</head>", 1)
+        text = text.replace("</head>", css + "\n</head>", 1)
         path.write_text(text, encoding="utf-8")
 
 
