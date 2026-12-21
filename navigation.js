@@ -193,6 +193,20 @@
 
 
 document.addEventListener('DOMContentLoaded', async () => {
+  // Add a compact Settings destination after Chat in the mobile bottom bar.
+  document.querySelectorAll('.bottom-nav').forEach((bar) => {
+    if (!bar.querySelector('a[href$="settings.html"]')) {
+      const settingsLink = document.createElement('a');
+      settingsLink.href = 'settings.html';
+      settingsLink.innerHTML = '<span aria-hidden="true">⚙</span>Settings';
+      bar.appendChild(settingsLink);
+    }
+    const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+    bar.querySelectorAll('a').forEach((link) => {
+      const target = (link.getAttribute('href') || '').split(/[?#]/)[0].split('/').pop();
+      if (target === currentPage) { link.classList.add('active'); link.setAttribute('aria-current','page'); }
+    });
+  });
   // Standardize the account navigation on every authenticated page.
   // Keep page-specific links in the markup for compatibility, but ensure these
   // four account destinations always exist in the same order.
@@ -327,7 +341,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Make the account avatar a link and hydrate it from the signed-in user's Supabase profile.
-  document.querySelectorAll('.top-actions .avatar').forEach((avatar) => {
+  document.querySelectorAll('.top-actions .avatar, .joint-settings-avatar').forEach((avatar) => {
     let profileLink = avatar;
     if (avatar.tagName.toLowerCase() !== 'a') {
       profileLink = document.createElement('a');
@@ -376,7 +390,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (profile) {
         const name = String(profile.display_name || '').trim();
         const initials = name.split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase();
-        document.querySelectorAll('.top-actions .avatar').forEach((avatar) => {
+        document.querySelectorAll('.top-actions .avatar, .joint-settings-avatar').forEach((avatar) => {
           if (initials && !profile.avatar_url) avatar.textContent = initials;
           if (profile.avatar_url) {
             avatar.style.backgroundImage = 'url("' + String(profile.avatar_url).replace(/"/g, '') + '")';
@@ -394,7 +408,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Add a visible sign-out control to the existing app header.
-  const topActions = document.querySelector('.top-actions');
+  const topActions = document.querySelector('.joint-settings-account-card') || document.querySelector('.top-actions');
   if (topActions && !document.getElementById('joint-signout-button')) {
     const signout = document.createElement('button');
     signout.id = 'joint-signout-button';
@@ -415,7 +429,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.jointAlert('Could not sign out. Please try again.');
       }
     });
-    topActions.appendChild(signout);
+    const existingSettingsSignout = document.getElementById('joint-settings-signout');
+    if (existingSettingsSignout && existingSettingsSignout !== signout) {
+      existingSettingsSignout.addEventListener('click', () => signout.click());
+      signout.id = 'joint-signout-handler';
+      signout.hidden = true;
+      topActions.appendChild(signout);
+    } else topActions.appendChild(signout);
   }
 
 

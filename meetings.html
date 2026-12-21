@@ -10,6 +10,40 @@
 .joined-card-menu-item{display:block;width:100%;padding:10px 12px;border:0;border-radius:7px;background:#fff;color:#b42318;text-align:left;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
 .joined-card-menu-item:hover{background:#fff1f0}
 .meeting-card{background:white;border:1px solid var(--line);border-radius:13px;padding:12px;min-width:0}.meeting-card-with-host{position:relative;padding-top:58px}.meeting-host-avatar{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#f0e8ff;color:#5424b5;font-weight:800;text-decoration:none;border:2px solid #fff;box-shadow:0 1px 5px #21163325}.meeting-host-avatar img{width:100%;height:100%;object-fit:cover}.meeting-host-avatar:focus-visible{outline:2px solid #6938d1;outline-offset:3px}.meeting-card h3{margin:8px 0}.meeting-card p{line-height:1.6}.meeting-card .muted{font-size:.9rem}.meeting-label{display:inline-block;background:#f0e8ff;color:#5424b5;border-radius:999px;padding:6px 10px;font-weight:700;font-size:.8rem}.meeting-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.meeting-actions .btn{flex:1}.meeting-empty{padding:20px;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted);background:white}.meeting-notice{padding:13px 15px;background:#fff5d9;color:#755719;border-radius:12px;line-height:1.6;margin-top:18px}.inline-join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}.inline-join input{min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px}@media(max-width:560px){.meeting-search{flex-direction:column}.inline-join{grid-template-columns:1fr}.meeting-page{padding-left:12px;padding-right:12px}}
+
+/* Compact meeting UI: presentation-only sizing; all existing controls and handlers remain intact. */
+.meeting-page .card{padding:14px;border-radius:14px}
+.meeting-hero{padding:13px 15px;margin-bottom:10px}
+.meeting-hero h1{margin-bottom:4px;font-size:clamp(1.45rem,5vw,2rem)}
+.meeting-hero p,.meeting-page .muted{line-height:1.45}
+.meeting-page h2{font-size:1.25rem}
+.meeting-search{gap:7px;margin:8px 0}
+.meeting-search input,.inline-join input{padding:9px 11px;border-radius:10px;min-height:42px}
+.meeting-page button,.meeting-page .btn{padding:9px 13px;min-height:40px;border-radius:10px;line-height:1.2}
+.meeting-section{margin:12px 0}
+.meeting-section h2{margin-bottom:7px}
+.meeting-card{padding:10px}
+.meeting-card-with-host{padding-top:48px}
+.meeting-card-banner{max-height:145px;margin-bottom:8px;border-radius:10px}
+.meeting-card h3{margin:5px 0;font-size:1.05rem}
+.meeting-card p{line-height:1.4;margin:6px 0}
+.meeting-label{padding:4px 8px;font-size:.75rem}
+.meeting-actions{gap:6px;margin-top:9px}
+.meeting-actions .btn{padding:8px 10px}
+.meeting-empty{padding:12px}
+@media(max-width:560px){
+ .meeting-search{flex-direction:row;align-items:stretch}
+ .meeting-search input{min-width:0}
+ .meeting-page .card{padding:12px}
+ .meeting-card-banner{max-height:125px}
+ .meeting-actions .btn{flex:1 1 auto}
+}
+/* Compact public-meeting search composer with integrated submit arrow. */
+.meeting-search{position:relative;display:block;width:100%;margin:8px 0}
+.meeting-search input{display:block;width:100%;box-sizing:border-box;padding:8px 43px 8px 11px;min-height:38px;height:38px;border-radius:10px;font-size:1rem}
+.meeting-search button[type="submit"]{position:absolute;right:2px;top:2px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:#6938d1;font-size:25px;font-weight:800;line-height:1;display:grid;place-items:center;box-shadow:none;cursor:pointer}
+.meeting-search button[type="submit"]:hover{background:#f0e8ff}
+.meeting-search button[type="submit"]:focus-visible{outline:2px solid #6938d1;outline-offset:1px}
 </style><script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
@@ -22,7 +56,7 @@
 <section class="meeting-hero"><h1>Meetings</h1><p>Find public discussions, return to active rooms, or start your own meeting.</p></section>
 <section class="card">
 <h2 style="margin-top:0">🔎 Discover public meetings</h2><p class="muted">Explore open conversations and join a room that interests you.</p>
-<form id="meeting-search-form" class="meeting-search"><input id="meeting-search" type="search" placeholder="Paste the public meeting invitation link / URL" aria-label="Search public meetings"><button type="submit">Search</button></form>
+<form id="meeting-search-form" class="meeting-search"><input id="meeting-search" type="search" placeholder="Paste public meeting invitation link / URL" aria-label="Search public meetings"><button type="submit" aria-label="Search public meetings" title="Search public meetings">↑</button></form>
 <div class="meeting-scroll" aria-label="Scrollable public meeting results"><div id="public-meetings" class="meeting-grid"></div></div><p id="public-empty" class="meeting-empty" hidden>No public meetings match your search yet.</p>
 </section>
 <section class="meeting-section"><h2>✉️ Invited meetings</h2><p class="muted">Invitations waiting for you.</p><div class="meeting-scroll" aria-label="Scrollable invited meetings"><div id="invited-meetings" class="meeting-grid"></div></div><p id="invited-empty" class="meeting-empty" hidden>No meeting invitations yet.</p></section>
@@ -30,8 +64,7 @@
 <section class="meeting-section"><h2>🎤 Meetings you host</h2><p class="muted">Rooms and sessions you manage.</p><div class="meeting-scroll" aria-label="Scrollable meetings you host"><div id="active-meetings" class="meeting-grid"></div></div><p id="active-empty" class="meeting-empty" hidden>No hosted meetings yet.</p></section>
 <section class="meeting-section"><h2>＋ Host a meeting</h2><div class="card"><p>Create a public meeting people can discover, or a private meeting that requires an invitation code.</p><a class="btn" href="host-meeting.html">＋ Create meeting</a></div></section>
 
-</main>
-<script src="navigation.js"></script>
+</main><script src="navigation.js"></script>
 <script src="meeting-backend.js?v=20261031-host-chat-lock-1"></script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
 </body></html>

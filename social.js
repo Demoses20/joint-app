@@ -95,6 +95,16 @@
   const jointProfileUiStyle = document.createElement('style');
   jointProfileUiStyle.id = 'joint-profile-compact-styles';
   jointProfileUiStyle.textContent = `
+    #joint-profile-summary.joint-profile-card-cover-layout{display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:120px auto auto auto;align-items:center;column-gap:15px;row-gap:15px}
+    #joint-profile-summary .joint-profile-cover{grid-column:1/-1;grid-row:1;position:relative;width:100%;height:120px;box-sizing:border-box;border:4px solid transparent;border-radius:17px;background:linear-gradient(135deg,#5422b8,#e5d5ff,#7541db,#fff) border-box;overflow:hidden;box-shadow:0 0 0 2px #fff,0 5px 16px #7541db30}
+    #joint-profile-summary .joint-profile-cover:before{content:"";position:absolute;inset:4px;border-radius:10px;background:linear-gradient(125deg,#25143f,#5a2bb3 50%,#d8c5ff)}
+    #joint-profile-summary .joint-profile-cover img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;border-radius:10px}
+    #joint-profile-summary .joint-profile-cover span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:900;letter-spacing:.12em;text-shadow:0 2px 8px #0008}
+    #joint-profile-summary .joint-profile-photo{grid-row:2!important;margin-top:-50px!important;z-index:2}
+    #joint-profile-summary .joint-profile-details{grid-row:2!important}
+    #joint-profile-summary .joint-follow-stats{grid-row:3!important}
+    #joint-profile-summary .joint-profile-interest-section{grid-row:4!important}
+    @media(max-width:480px){#joint-profile-summary .joint-profile-cover{height:100px}#joint-profile-summary .joint-profile-photo{margin-top:-42px!important}}
     /* Profile summary layout: identity beside avatar, full-width stats and interests below. */
     #joint-profile-summary{display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:center;column-gap:15px;row-gap:15px;padding:16px!important;border:1px solid #e7def4;border-radius:20px;background:linear-gradient(145deg,#fff 0%,#fcfaff 58%,#f8f3ff 100%);box-shadow:0 10px 28px rgba(57,31,94,.075),inset 0 1px 0 rgba(255,255,255,.95);box-sizing:border-box;width:100%;min-width:0}
     #joint-profile-summary .joint-profile-photo{position:relative!important;overflow:visible!important;appearance:none;-webkit-appearance:none;grid-column:1;grid-row:1;display:grid;place-items:center;width:92px;height:92px;min-width:92px;padding:4px;border:0;border-radius:50%;overflow:hidden;background:conic-gradient(from 210deg,#5422b8,#a879ff 24%,#e5d5ff 43%,#7541db 64%,#49209e 82%,#5422b8);color:#fff;font-family:inherit;font-size:25px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 0 0 3px #fff,0 0 0 5px rgba(128,83,218,.22),0 8px 20px rgba(75,40,145,.2);touch-action:manipulation;transition:box-shadow .2s ease,transform .2s ease}
@@ -267,6 +277,29 @@
     .joint-own-comment-sheet .joint-comment-sheet-handle{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 20px!important;width:100%!important;min-height:20px!important;margin:-3px 0 6px!important;touch-action:none!important;cursor:grab!important}
     .joint-own-comment-sheet .joint-comment-sheet-handle:after{content:"";display:block;width:42px;height:5px;border-radius:999px;background:#d8d2df}
     html.joint-comment-sheet-open,body.joint-comment-sheet-open{overflow:hidden!important;overscroll-behavior:none!important}
+
+    #joint-own-posts .joint-own-media-top .joint-own-post-avatar{
+      width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+      max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
+      padding:1px!important;box-sizing:border-box!important;border:1.5px solid #a98be0!important;
+      border-radius:50%!important;clip-path:circle(50%)!important;background:#eee5ff!important;
+      overflow:hidden!important;box-shadow:0 1px 4px rgba(75,40,145,.12)!important;
+    }
+    #joint-own-posts .joint-own-media-top .joint-own-post-avatar img{
+      inset:1px!important;width:calc(100% - 2px)!important;height:calc(100% - 2px)!important;
+      min-width:calc(100% - 2px)!important;min-height:calc(100% - 2px)!important;
+      max-width:calc(100% - 2px)!important;max-height:calc(100% - 2px)!important;
+      border:0!important;border-radius:50%!important;clip-path:circle(50%)!important;object-fit:cover!important;
+    }
+    @media(max-width:700px){
+      #joint-own-posts{width:100vw!important;max-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding:0!important;box-sizing:border-box!important;background:transparent!important;border:0!important;box-shadow:none!important;}
+      #joint-own-posts>.joint-user-post{display:block!important;width:100vw!important;max-width:100vw!important;margin:0 0 12px!important;padding:0!important;
+        border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;box-sizing:border-box!important;overflow:visible!important;}
+      #joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;margin:0!important;
+        left:0!important;transform:none!important;border-radius:0!important;background:transparent!important;}
+      #joint-own-posts .joint-own-media-stage .joint-post-media{width:100vw!important;max-width:100vw!important;
+        object-fit:contain!important;background:transparent!important;}
+    }
   `;
   document.head.appendChild(jointOwnMediaStyle);
 
@@ -477,6 +510,10 @@
       state_region: remoteProfile?.state_region || '',
       gender: remoteProfile?.gender || '',
       avatar_url: remoteProfile?.avatar_url || local.avatar || '',
+      // Include the saved cover URL in the profile object passed to profileCard().
+      // Without this field, Supabase saves banner_url correctly but the UI falls
+      // back to the JOINT placeholder every time the profile is rendered.
+      banner_url: remoteProfile?.banner_url || '',
       account_type: remoteProfile?.account_type || 'student'
     };
   }
@@ -530,6 +567,20 @@
     const root = document.getElementById('joint-profile-summary');
     if (!root) return;
     root.innerHTML = '';
+    root.classList.add('joint-profile-card-cover-layout');
+    const cover = document.createElement('div');
+    cover.className = 'joint-profile-cover';
+    if (profile.banner_url) {
+      const coverImage = document.createElement('img');
+      coverImage.src = profile.banner_url;
+      coverImage.alt = 'Profile cover photo';
+      cover.appendChild(coverImage);
+    } else {
+      const coverFallback = document.createElement('span');
+      coverFallback.textContent = 'JOINT · YOUR COVER';
+      cover.appendChild(coverFallback);
+    }
+    root.appendChild(cover);
     const photo = document.createElement('button');
     photo.type = 'button';
     photo.className = 'joint-profile-photo';
@@ -595,6 +646,26 @@
         root.appendChild(interestSection);
       }
     }
+    const savedToggle = document.createElement('button');
+    savedToggle.type = 'button';
+    savedToggle.className = 'joint-profile-saved-toggle';
+    savedToggle.innerHTML = '<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>';
+    savedToggle.title = 'Show saved posts';
+    savedToggle.setAttribute('aria-label', 'Switch between your posts and saved posts');
+    savedToggle.style.cssText = 'grid-column:1/-1;grid-row:5;justify-self:start;display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:4px;background:transparent;border:0;border-radius:0;color:#777486;font-size:1rem;cursor:pointer;box-shadow:none';
+    savedToggle.dataset.showSaved = 'false';
+    savedToggle.addEventListener('click', async () => {
+      const showSaved = savedToggle.dataset.showSaved !== 'true';
+      savedToggle.dataset.showSaved = String(showSaved);
+      savedToggle.title = showSaved ? 'Show your posts' : 'Show saved posts';
+      savedToggle.setAttribute('aria-label', savedToggle.title);
+      const heading = document.querySelector('#joint-own-posts')?.parentElement?.querySelector('.section-title h2');
+      if (heading) heading.textContent = showSaved ? 'Saved posts' : 'Your posts';
+      await renderOwnPosts(document.getElementById('joint-own-posts'), profile, showSaved);
+    });
+    const profileInterestsSection = root.querySelector('.joint-profile-interest-section');
+    if (profileInterestsSection) profileInterestsSection.appendChild(savedToggle);
+    else root.appendChild(savedToggle);
     refreshFollowStats();
   }
 
@@ -753,7 +824,7 @@ function jointHoldVideoStageUntilReady(stage, videos) {
   });
 }
 
-async function renderOwnPosts(target, profile, savedOnly = false) {
+async function renderOwnPosts(target, profile, showSaved = false) {
     if (!target) return;
     const previousY = window.scrollY;
     const hadContent = target.children.length > 0;
@@ -761,17 +832,22 @@ async function renderOwnPosts(target, profile, savedOnly = false) {
     try {
       const client = await getClient();
       let items, error;
-      if (savedOnly) {
-        const savedResult = await client.from('joint_saves').select('post_id').eq('user_id', currentUser.id);
+      if (showSaved) {
+        const savedResult = await client.from('joint_saves').select('post_id, created_at')
+          .eq('user_id', currentUser.id).order('created_at', { ascending: false });
         if (savedResult.error) throw savedResult.error;
-        const savedIds = (savedResult.data || []).map(row => row.post_id).filter(Boolean);
-        if (!savedIds.length) items = [];
-        else {
-          const postsResult = await client.from('joint_posts').select('id, author_id, content, media_urls, created_at, updated_at').in('id', savedIds).order('created_at', { ascending: false });
-          items = postsResult.data; error = postsResult.error;
-        }
+        const savedPostIds = [...new Set((savedResult.data || []).map(row => row.post_id).filter(Boolean))];
+        if (savedPostIds.length) {
+          const postsResult = await client.from('joint_posts')
+            .select('id, author_id, content, media_urls, created_at, updated_at').in('id', savedPostIds);
+          if (postsResult.error) throw postsResult.error;
+          const byId = new Map((postsResult.data || []).map(post => [post.id, post]));
+          items = savedPostIds.map(id => byId.get(id)).filter(Boolean);
+        } else items = [];
       } else {
-        const postsResult = await client.from('joint_posts').select('id, author_id, content, media_urls, created_at, updated_at').eq('author_id', currentUser.id).order('created_at', { ascending: false });
+        const postsResult = await client.from('joint_posts')
+          .select('id, author_id, content, media_urls, created_at, updated_at')
+          .eq('author_id', currentUser.id).order('created_at', { ascending: false });
         items = postsResult.data; error = postsResult.error;
       }
       if (error) throw error;
@@ -828,7 +904,7 @@ async function renderOwnPosts(target, profile, savedOnly = false) {
         avatarLink.className = 'joint-own-post-avatar';
         avatarLink.href = 'profile.html';
         avatarLink.setAttribute('aria-label', 'Open your profile');
-        avatarLink.style.cssText = 'display:block;position:relative;width:48px;height:48px;min-width:48px;min-height:48px;max-width:48px;max-height:48px;flex:0 0 48px;flex-shrink:0;aspect-ratio:1/1;box-sizing:border-box;border-radius:50%;overflow:hidden;clip-path:circle(50%);background:#eee5ff;color:#5424b5;font-weight:800;text-decoration:none';
+        avatarLink.style.cssText = 'display:block;position:relative;width:40px;height:40px;min-width:40px;min-height:40px;max-width:40px;max-height:40px;flex:0 0 40px;flex-shrink:0;aspect-ratio:1/1;box-sizing:border-box;border:1.5px solid #a98be0;padding:1px;border-radius:50%;overflow:hidden;clip-path:circle(50%);background:#eee5ff;color:#5424b5;font-weight:800;text-decoration:none';
         const ownName = profile.display_name || 'JOINT Learner';
         const ownInitials = ownName.trim().split(/\s+/).slice(0,2).map(part => part.charAt(0)).join('').toUpperCase() || 'J';
         if (profile.avatar_url) {
@@ -1354,6 +1430,16 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
     return data.publicUrl;
   }
 
+  async function uploadProfileBanner(client, file) {
+    if (!file) return remoteProfile?.banner_url || null;
+    if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Choose a horizontal image smaller than 5 MB.');
+    const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const path=`${currentUser.id}/${Date.now()}.${extension}`;
+    const {error}=await client.storage.from('joint-avatars').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
+    if(error)throw error;
+    return client.storage.from('joint-avatars').getPublicUrl(path).data.publicUrl;
+  }
+
   async function validateJointProfileVideo(file) {
     if (!file || !/^video\//i.test(file.type)) {
       throw new Error('Only video files are accepted for profile posts.');
@@ -1454,18 +1540,6 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       profile = await loadProfile();
       profileCard(profile);
       renderOwnPosts(postsTarget, profile);
-      const savedToggle = document.getElementById('profile-saved-toggle');
-      if (savedToggle) savedToggle.addEventListener('click', async () => {
-        const savedMode = savedToggle.getAttribute('aria-pressed') !== 'true';
-        savedToggle.setAttribute('aria-pressed', String(savedMode));
-        savedToggle.classList.toggle('active', savedMode);
-        savedToggle.title = savedMode ? 'Return to your posts' : 'Show saved posts';
-        const heading = document.getElementById('profile-posts-heading');
-        const modeLabel = document.getElementById('profile-posts-mode');
-        if (heading) heading.textContent = savedMode ? 'Saved posts' : 'Your posts';
-        if (modeLabel) modeLabel.textContent = savedMode ? 'Saved posts' : 'Your posts';
-        await renderOwnPosts(postsTarget, profile, savedMode);
-      });
     } catch (error) {
       console.error('JOINT profile load failed:', error);
       const status = document.getElementById('profile-success');
@@ -1611,6 +1685,11 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         const placeholder = document.getElementById('profile-avatar-placeholder');
         if (placeholder) placeholder.style.display = 'none';
       }
+      const bannerInput=document.getElementById('profile-banner');
+      const bannerPreview=document.getElementById('profile-banner-preview');
+      if(bannerPreview&&profile.banner_url){bannerPreview.src=profile.banner_url;bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}
+      let selectedBannerFile=null;
+      if(bannerInput)bannerInput.addEventListener('change',()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;if(!/^image\//.test(selectedBannerFile.type)||selectedBannerFile.size>5*1024*1024){window.jointAlert('Choose a horizontal image smaller than 5 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(bannerPreview){bannerPreview.src=URL.createObjectURL(selectedBannerFile);bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}});
       const picture = document.getElementById('profile-picture');
       if (picture) picture.addEventListener('change', () => {
         selectedAvatarFile = picture.files?.[0] || null;
@@ -1636,10 +1715,35 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         const button = form.querySelector('button[type="submit"]');
         const status = document.getElementById('profile-success');
         if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+        const showSaveStage = message => {
+          if (status) {
+            status.className = 'settings-status';
+            status.textContent = message;
+            status.style.display = 'block';
+          }
+        };
         if (status) { status.className = 'success'; status.textContent = ''; status.style.display = ''; }
         try {
+          // Validate the form before starting any file uploads. This avoids uploading
+          // a banner/avatar and then failing on a profile-field validation error.
+          const displayName = document.getElementById('profile-name').value.trim();
+          const dob = document.getElementById('profile-dob')?.value || null;
+          const gender = document.getElementById('profile-gender')?.value || null;
+          const age = dob ? Math.floor((Date.now() - new Date(dob + 'T00:00:00').getTime()) / 31557600000) : null;
+          if (!displayName) throw new Error('Please enter a display name.');
+          if (!dob) throw new Error('Please select your date of birth.');
+          if (Number.isNaN(new Date(dob).getTime()) || new Date(dob) >= new Date()) throw new Error('Please select a valid date of birth.');
+          if (!age || age < 13 || age > 120) throw new Error('You must be between 13 and 120 years old.');
+          if (!['male','female'].includes(gender)) throw new Error('Please select Male or Female.');
+          if (!Array.isArray(chosenInterests) || chosenInterests.length < 1) throw new Error('Please select at least one interest.');
+
+          showSaveStage('Connecting to JOINT…');
           const client = await getClient();
+          showSaveStage(selectedAvatarFile ? 'Uploading profile photo…' : 'Preparing profile photo…');
           const avatarUrl = await uploadAvatar(client, selectedAvatarFile);
+          showSaveStage(selectedBannerFile ? 'Uploading cover photo…' : 'Preparing cover photo…');
+          const bannerUrl = await uploadProfileBanner(client, selectedBannerFile);
+          showSaveStage('Saving profile details and cover photo…');
           const updates = {
             display_name: document.getElementById('profile-name').value.trim(),
             bio: document.getElementById('profile-bio').value.trim(),
@@ -1650,17 +1754,15 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             state_region: regionInput?.value.trim() || null,
             gender: document.getElementById('profile-gender')?.value || null,
             avatar_url: avatarUrl,
+            banner_url: bannerUrl,
             updated_at: new Date().toISOString()
           };
-          if (!updates.display_name) throw new Error('Please enter a display name.');
-          if (!updates.date_of_birth) throw new Error('Please select your date of birth.');
-          if (Number.isNaN(new Date(updates.date_of_birth).getTime()) || new Date(updates.date_of_birth) >= new Date()) throw new Error('Please select a valid date of birth.');
-          if (!updates.age || updates.age < 13 || updates.age > 120) throw new Error('You must be between 13 and 120 years old.');
-          if (!['male','female'].includes(updates.gender)) throw new Error('Please select Male or Female.');
-          if (!Array.isArray(updates.interests) || updates.interests.length < 1) throw new Error('Please select at least one interest.');
           const { data, error } = await client.from('joint_profiles')
             .update(updates).eq('id', currentUser.id).select('*').single();
           if (error) throw error;
+          if (!data?.banner_url && bannerUrl) {
+            throw new Error('Profile update completed, but Supabase did not return the saved banner_url. Check that joint_profiles has a banner_url column and that the update is allowed by RLS.');
+          }
           remoteProfile = data;
           syncLocationToLocal();
           profile = fallbackProfile();
@@ -1669,7 +1771,9 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             interests: profile.interests, age: profile.age, date_of_birth: profile.date_of_birth, avatar: profile.avatar_url
           });
           selectedAvatarFile = null;
+          selectedBannerFile = null;
           if (picture) picture.value = '';
+          if (bannerInput) bannerInput.value = '';
           profileCard(profile);
           if (preview) {
             if (profile.avatar_url) { preview.src = profile.avatar_url; preview.style.display = 'block'; }
@@ -1677,7 +1781,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           }
           if (status) {
             status.className = 'success';
-            status.textContent = 'Profile saved to your JOINT account. It will load when you sign in on another device.';
+            status.textContent = 'Profile saved successfully to your JOINT account, including your cover photo.';
             status.style.display = 'block';
           }
           document.dispatchEvent(new CustomEvent('joint-profile-updated', { detail: profile }));
@@ -1687,7 +1791,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           console.error('JOINT profile save failed:', error);
           if (status) {
             status.className = 'settings-status error';
-            status.textContent = `Could not save your profile: ${error.message}`;
+            status.textContent = `Save failed: ${error?.message || error?.details || error?.hint || JSON.stringify(error) || 'Unknown error. Please try again.'}`;
             status.style.display = 'block';
           } else window.jointAlert(`Could not save your profile: ${error.message}`);
         } finally {

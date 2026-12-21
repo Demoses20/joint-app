@@ -395,11 +395,63 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 @media(max-width:700px){.mp-own-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;position:relative!important;left:50%!important;transform:translateX(-50%)!important;margin:10px 0 0!important;border-radius:0!important;background:transparent!important}.mp-own-media-stage>.mp-media{width:100vw!important;max-width:100vw!important;max-height:82vh!important;min-height:0!important;object-fit:contain!important;background:transparent!important}.mp-own-media-stage>.mp-own-media-top{padding:12px 14px!important}.mp-own-media-stage>.mp-own-media-bottom{padding:8px 8px max(12px,env(safe-area-inset-bottom))!important}}
 @media(max-width:520px){.mp-identity>.mp-avatar-frame>.mp-avatar:not(img){font-size:1.7rem!important}}
 </style>
+
+<style>
+/* Compact profile contact actions, side-by-side like the post action row. */
+#mp-actions{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;margin-top:12px!important}
+#mp-actions .mp-button{display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:48%!important;min-height:36px!important;height:36px!important;box-sizing:border-box!important;padding:6px 10px!important;gap:5px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:.82rem!important;line-height:1!important;border-radius:10px!important}
+#mp-actions .mp-button .mp-contact-icon{width:18px!important;height:18px!important;flex:0 0 18px!important;display:inline-block!important;stroke:currentColor!important;fill:none!important;stroke-width:1.9!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+#mp-actions .mp-button .mp-contact-label{overflow:hidden!important;text-overflow:ellipsis!important;min-width:0!important}
+@media(max-width:520px){#mp-actions{display:flex!important;grid-template-columns:none!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:7px!important}#mp-actions .mp-button{width:auto!important;flex:0 1 auto!important;max-width:48%!important;min-height:34px!important;height:34px!important;padding:5px 8px!important;font-size:.78rem!important}}
+</style>
+<style>
+/* JOINT cover banner integrated into member profile card, with avatar overlapping the cover. */
+.mp-cover-banner{position:relative;display:block;width:100%;height:clamp(110px,25vw,190px);box-sizing:border-box;margin:0 0 0;border:4px solid transparent;border-radius:18px;background:linear-gradient(135deg,#5422b8,#e5d5ff,#7541db,#fff) border-box;overflow:hidden;box-shadow:0 0 0 2px #fff,0 5px 16px #7541db30}
+.mp-cover-banner:before{content:"";position:absolute;inset:4px;border-radius:11px;background:linear-gradient(125deg,#25143f,#5a2bb3 50%,#d8c5ff)}
+.mp-cover-banner img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;border-radius:11px}
+.mp-cover-banner span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:900;letter-spacing:.12em;text-shadow:0 2px 8px #0008}
+#mp-hero .mp-identity{margin-top:-52px;position:relative;z-index:2;padding-left:8px}
+@media(max-width:520px){.mp-cover-banner{height:105px}#mp-hero .mp-identity{margin-top:-44px}}
+</style>
+<style id="joint-member-post-avatar-correction">
+/* Prevent avatar flex items from becoming vertically stretched; same 40px ring as personal posts. */
+.mp-post-head .mp-post-avatar,
+.mp-own-media-stage .mp-post-avatar{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  box-sizing:border-box!important;inline-size:40px!important;block-size:40px!important;
+  width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+  max-width:40px!important;max-height:40px!important;aspect-ratio:1/1!important;
+  flex:0 0 40px!important;flex-shrink:0!important;overflow:hidden!important;
+  border:2px solid #fff!important;border-radius:50%!important;
+  background:linear-gradient(#fff,#fff) padding-box,
+    linear-gradient(135deg,#5424b5 0%,#fff 35%,#7541db 68%,#5424b5 100%) border-box!important;
+  box-shadow:0 1px 5px rgba(35,18,70,.28)!important;padding:0!important;
+}
+.mp-post-head .mp-post-avatar img,
+.mp-post-head .mp-post-avatar .mp-post-avatar-image,
+.mp-own-media-stage .mp-post-avatar img,
+.mp-own-media-stage .mp-post-avatar .mp-post-avatar-image{
+  display:block!important;inline-size:100%!important;block-size:100%!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:100%!important;max-height:100%!important;flex:none!important;
+  object-fit:cover!important;border-radius:50%!important;
+}
+/* Three-dot action stays as bare dots with no glass/tinted button surface. */
+.mp-post-menu-simple,.mp-post-menu-simple:hover,.mp-post-menu-simple:focus,
+.mp-post-menu-simple:focus-visible,.mp-post-menu-simple:active{
+  background:transparent!important;background-color:transparent!important;
+  border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.mp-post-report-wrap,.mp-post-report-wrap>button{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  outline:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+</style>
 </head><body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
-<main class="page mp-wrap"><a href="javascript:history.back()" class="mp-back" aria-label="Go back">← <span>Back</span></a><section class="card"><div id="mp-hero" class="mp-hero"><div class="mp-status">Loading member profile…</div></div><div id="mp-stats" class="mp-stats"></div><p id="mp-bio" class="mp-bio"></p><p id="mp-interests" class="mp-interests"></p><div id="mp-actions" class="mp-actions"></div></section><section style="margin-top:24px"><div class="section-title"><h2 id="mp-post-heading">Posts and content</h2></div><div id="mp-posts"><p class="mp-status">Loading posts…</p></div></section><p id="mp-status" class="mp-status" role="status"></p></main>
-<script src="navigation.js"></script><script src="supabase.js"></script><script src="member-profile.js?v=20261216-audio-controls2"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
+<main class="page mp-wrap"><a href="javascript:history.back()" class="mp-back" aria-label="Go back">← <span>Back</span></a><section class="card"><div id="mp-hero" class="mp-hero"><div class="mp-status">Loading member profile…</div></div><div id="mp-stats" class="mp-stats"></div><p id="mp-bio" class="mp-bio"></p><p id="mp-interests" class="mp-interests"></p><div id="mp-actions" class="mp-actions"></div></section><section style="margin-top:24px"><div class="section-title"><h2 id="mp-post-heading">Posts and content</h2></div><div id="mp-posts"><p class="mp-status">Loading posts…</p></div></section><p id="mp-status" class="mp-status" role="status"></p></main><script src="navigation.js"></script><script src="supabase.js"></script><script src="member-profile.js?v=20261216-audio-controls2"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-post-video-controls.js?v=20261216-audio-controls2" defer></script>
 <script src="joint-media-menu-download.js?v=20261028g" defer></script>

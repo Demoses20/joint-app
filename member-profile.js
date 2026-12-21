@@ -141,6 +141,42 @@
       .mp-stats{gap:6px!important}
       .mp-stats .mp-stat-follow,.mp-stats>.mp-stat-post-compact{padding:7px 8px!important;font-size:.78rem!important}
     }
+    /* Refined member-profile post media overlay: subtle purple avatar ring and clean, borderless controls. */
+    .mp-own-media-stage .mp-post-avatar{
+      outline:2px solid #cdb5f5!important;
+      outline-offset:2px!important;
+      box-shadow:0 0 0 1px rgba(205,181,245,.22)!important;
+    }
+    /* Force the two media-overlay controls to render as text/icons only,
+       overriding site-wide button styles (including pseudo-element effects). */
+    .mp-own-media-stage button.mp-own-media-caption-toggle,
+    .mp-own-media-stage button.mp-post-menu-simple,
+    .mp-own-media-stage .mp-post-report-wrap>button{
+      -webkit-appearance:none!important;
+      appearance:none!important;
+      border:0!important;
+      outline:0!important;
+      background:transparent!important;
+      background-color:transparent!important;
+      box-shadow:none!important;
+      filter:none!important;
+      backdrop-filter:none!important;
+      -webkit-backdrop-filter:none!important;
+      text-shadow:none!important;
+      border-radius:0!important;
+    }
+    .mp-own-media-stage button.mp-own-media-caption-toggle::before,
+    .mp-own-media-stage button.mp-own-media-caption-toggle::after,
+    .mp-own-media-stage button.mp-post-menu-simple::before,
+    .mp-own-media-stage button.mp-post-menu-simple::after,
+    .mp-own-media-stage .mp-post-report-wrap>button::before,
+    .mp-own-media-stage .mp-post-report-wrap>button::after{
+      content:none!important;
+      display:none!important;
+      border:0!important;
+      background:transparent!important;
+      box-shadow:none!important;
+    }
   `;
   document.head.appendChild(mpProfilePolish);
   document.addEventListener('click', event => {
@@ -289,7 +325,7 @@
     const p = profile;
     const verified=Number(p.follower_count||0)>=100000;
     const avatar = '<span data-user-id="' + esc(p.id) + '" class="mp-avatar-frame' + (verified?' joint-profile-avatar-verified':'') + '">' + (p.avatar_url ? '<img class="mp-avatar" src="' + esc(p.avatar_url) + '" alt="' + esc(p.display_name || 'Member') + ' profile picture">' : '<span class="mp-avatar">' + esc(initials(p.display_name)) + '</span>') + (verified?'<span class="joint-verified-avatar-tick" title="Verified · 100k+ followers" aria-label="Verified account">✓</span>':'') + '</span>';
-    $('mp-hero').innerHTML = '<div class="mp-identity">' + avatar + '<div class="mp-details"><h1>' + esc(p.display_name || 'JOINT member') + '</h1><p class="mp-meta">' + esc(p.username ? '@' + p.username : '') + '</p></div></div>'; 
+    $('mp-hero').innerHTML = '<div class="mp-cover-banner">' + (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="Member cover photo">' : '<span>JOINT · YOUR COVER</span>') + '</div><div class="mp-identity">' + avatar + '<div class="mp-details"><h1>' + esc(p.display_name || 'JOINT member') + '</h1><p class="mp-meta">' + esc(p.username ? '@' + p.username : '') + '</p></div></div>'; 
     if (p.id !== me.id) { const wrap=document.createElement('div');wrap.className='mp-profile-report-wrap';wrap.style.cssText='position:relative;margin-left:auto';const btn=document.createElement('button');btn.type='button';btn.className='mp-post-menu-simple';btn.textContent='⋯';btn.setAttribute('aria-label','Profile options');const menu=document.createElement('div');menu.hidden=true;menu.style.cssText='position:absolute;right:0;top:100%;z-index:50;min-width:190px;background:#fff;border:1px solid #e6e0ee;border-radius:12px;padding:7px;box-shadow:0 10px 28px #20133424';['sexual content','violence','scam','misleading'].forEach(reason=>{const item=document.createElement('button');item.type='button';item.textContent=reason;item.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';item.onclick=async()=>{menu.hidden=true;try{const {data,error}=await client.rpc('joint_submit_report',{p_target_type:'profile',p_reason:reason,p_post_id:null,p_target_user_id:profile.id});if(error)throw error;window.jointAlert(data?.message||'Reported.')}catch(e){window.jointAlert('Could not submit report: '+e.message)}};menu.append(item)});btn.onclick=()=>menu.hidden=!menu.hidden;wrap.append(btn,menu);$('mp-hero').append(wrap); }
     $('mp-bio').textContent = p.bio || 'No introduction has been added yet.';
     const interestNode = $('mp-interests');
@@ -320,7 +356,7 @@
       });
       interestNode.append(label, chips);
     }
-    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '">✉ Message ' + esc(p.display_name || 'member') + '</a>';
+    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button>';
   }
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
@@ -330,10 +366,45 @@
       if (authError) throw authError;
       me = auth?.user;
       if (!me) { location.replace('auth.html?next=' + encodeURIComponent('member-profile.html?id=' + memberId)); return; }
-      const { data: p, error } = await client.from('joint_profiles').select('id,username,display_name,bio,interests,avatar_url,account_type').eq('id', memberId).maybeSingle();
+      let { data: p, error } = await client.from('joint_profiles').select('id,username,display_name,bio,interests,avatar_url,banner_url,account_type').eq('id', memberId).maybeSingle();
+      // Keep profile/member content working on databases where the optional banner column
+      // has not been added yet. Banner rendering gracefully falls back to the JOINT cover.
+      if (error && /banner_url|column .* does not exist|schema cache/i.test(error.message || '')) {
+        const fallback = await client.from('joint_profiles').select('id,username,display_name,bio,interests,avatar_url,account_type').eq('id', memberId).maybeSingle();
+        p = fallback.data ? { ...fallback.data, banner_url: null } : null;
+        error = fallback.error;
+      }
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();
+      if (p.id !== me.id) {
+        const profileFollowBtn = document.getElementById('mp-profile-follow');
+        const profileFollowLabel = profileFollowBtn?.querySelector('.mp-contact-label');
+        let profileIsFollowing = false;
+        const followState = await client.from('joint_follows').select('follower_id').eq('follower_id',me.id).eq('followed_user_id',p.id).maybeSingle();
+        if (followState.error) console.warn('Could not load profile follow state:',followState.error.message);
+        profileIsFollowing = !!followState.data;
+        const updateProfileFollowUI = () => { if(profileFollowLabel)profileFollowLabel.textContent=profileIsFollowing?'Following':'Follow'; if(profileFollowBtn){profileFollowBtn.setAttribute('aria-pressed',String(profileIsFollowing));profileFollowBtn.title=profileIsFollowing?'Unfollow member':'Follow member';} };
+        updateProfileFollowUI();
+        profileFollowBtn?.addEventListener('click',async()=>{
+          if(profileFollowBtn.dataset.pending==='1')return;
+          profileFollowBtn.dataset.pending='1';profileFollowBtn.disabled=true;
+          const previous=profileIsFollowing;profileIsFollowing=!previous;updateProfileFollowUI();
+          try{
+            if(previous){
+              const result=await client.from('joint_follows').delete().eq('follower_id',me.id).eq('followed_user_id',p.id);
+              if(result.error)throw result.error;
+            }else{
+              const result=await client.from('joint_follows').insert({follower_id:me.id,followed_user_id:p.id});
+              if(result.error&&result.error.code!=='23505')throw result.error;
+            }
+            const followerCountNode=$('mp-stats')?.querySelector('[data-follow-list="followers"] strong');
+            if(followerCountNode){const current=Number(String(followerCountNode.textContent).replace(/[^0-9]/g,''))||0;followerCountNode.textContent=compactJointCount(Math.max(0,current+(previous?-1:1)));}
+            document.querySelectorAll('.mp-post-actions .action[data-action="follow"]').forEach(button=>{button.classList.toggle('selected',profileIsFollowing);const count=button.querySelector('.action-count');if(count)count.textContent=profileIsFollowing?'On':'Follow';button.title=profileIsFollowing?'Unfollow creator':'Follow creator';});
+          }catch(e){profileIsFollowing=previous;updateProfileFollowUI();window.jointAlert('Could not update follow: '+e.message);}
+          finally{delete profileFollowBtn.dataset.pending;profileFollowBtn.disabled=false;}
+        });
+      }
       const [followers, following, posts] = await Promise.all([
         client.from('joint_follows').select('follower_id', { count: 'exact', head: true }).eq('followed_user_id', memberId),
         client.from('joint_follows').select('followed_user_id', { count: 'exact', head: true }).eq('follower_id', memberId),
@@ -477,6 +548,7 @@ async function renderPosts(posts) {
         captionToggle.textContent = '<>';
         captionToggle.setAttribute('aria-label', 'Show post caption');
         captionToggle.setAttribute('aria-expanded', 'false');
+        captionToggle.style.cssText = 'appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;border:0!important;outline:0!important;background:transparent!important;background-color:transparent!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;padding:0;margin:0;text-shadow:none;cursor:pointer';
 
         const caption = document.createElement('div');
         caption.className = 'mp-own-media-caption';

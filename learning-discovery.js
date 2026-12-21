@@ -198,15 +198,15 @@
       feed.querySelectorAll('[data-learning-feed-card], [data-paid-promotion]').forEach(n=>n.remove());
       const posts=[...feed.children].filter(n=>n.matches('.post'));
       if(!posts.length){
-        opportunities.slice(0,1).forEach(item=>{const card=document.createElement('div');card.innerHTML=cardHTML(item);feed.appendChild(card.firstElementChild)});
-        paidPromotions.slice(0,1).forEach(p=>{const card=document.createElement('div');card.innerHTML=promotionHTML(p);feed.appendChild(card.firstElementChild)});
+        opportunities.slice(0,2).forEach(item=>{const card=document.createElement('div');card.innerHTML=cardHTML(item);feed.appendChild(card.firstElementChild)});
+        paidPromotions.slice(0,4).forEach(p=>{const card=document.createElement('div');card.innerHTML=promotionHTML(p);feed.appendChild(card.firstElementChild)});
         observePaidPromotions(feed);
         return;
       }
       const positions=posts.length>=6?[2,5]:posts.length>=3?[2]:[posts.length-1];
       let offset=0;
       positions.forEach((pos,idx)=>{const item=opportunities[idx];if(!item)return;const card=document.createElement('div');card.innerHTML=cardHTML(item);const node=card.firstElementChild;const target=posts[Math.min(pos+offset,posts.length-1)];target.insertAdjacentElement('afterend',node);offset++});
-      paidPromotions.slice(0,1).forEach(p=>{const card=document.createElement('div');card.innerHTML=promotionHTML(p);feed.appendChild(card.firstElementChild)});
+      paidPromotions.slice(0,4).forEach(p=>{const card=document.createElement('div');card.innerHTML=promotionHTML(p);feed.appendChild(card.firstElementChild)});
       observePaidPromotions(feed);
     }finally{
       if(feedObserver&&feed.isConnected)feedObserver.observe(feed,{childList:true});
