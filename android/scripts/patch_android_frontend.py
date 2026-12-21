@@ -1741,6 +1741,9 @@ def patch_android_profile_post_render(assets: Path) -> None:
         raise SystemExit("Android profile post render V21: social.js or profile.html is missing.")
 
     js = social.read_text(encoding="utf-8")
+    # Support both the older profile-post query and the current renderOwnPosts()
+    # implementation in the website ZIP. Website updates may rename the query
+    # result variable while keeping the same author filter.
     query_old = """const { data: items, error } = await client.from('joint_posts')
         .select('id, author_id, content, media_urls, created_at, updated_at')
         .eq('author_id', currentUser.id)
@@ -1758,10 +1761,32 @@ def patch_android_profile_post_render(assets: Path) -> None:
       }
       if (ownPostsQuery.error) throw ownPostsQuery.error;
       const items = ownPostsQuery.data || [];"""
+    query_current = """const postsResult = await client.from('joint_posts')
+          .select('id, author_id, content, media_urls, created_at, updated_at')
+          .eq('author_id', currentUser.id).order('created_at', { ascending: false });
+        items = postsResult.data; error = postsResult.error;"""
+    query_current_new = """let postsResult = await client.from('joint_posts')
+          .select('*')
+          .eq('author_id', String(currentUser.id)).order('created_at', { ascending: false });
+        if (postsResult.error) {
+          console.warn('JOINT Android profile posts: retrying a simpler own-post query.', postsResult.error);
+          postsResult = await client.from('joint_posts')
+            .select('*')
+            .eq('author_id', String(currentUser.id));
+        }
+        items = postsResult.data || []; error = postsResult.error;"""
     if ANDROID_PROFILE_POST_RENDER_V21 not in js:
-        if js.count(query_old) != 1:
-            raise SystemExit(f"Android profile post render V21: expected one own-post query, found {js.count(query_old)}.")
-        js = js.replace(query_old, query_new, 1)
+        old_count = js.count(query_old)
+        current_count = js.count(query_current)
+        if old_count + current_count != 1:
+            raise SystemExit(
+                "Android profile post render V21: expected one supported own-post query, "
+                f"found older={old_count}, current={current_count}."
+            )
+        if old_count:
+            js = js.replace(query_old, query_new, 1)
+        else:
+            js = js.replace(query_current, query_current_new, 1)
         js += r'''/* JOINT_ANDROID_PROFILE_POST_RENDER_V21 */
 (()=>{'use strict';
  if(window.__jointAndroidProfilePostRenderV21)return;
