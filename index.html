@@ -42,7 +42,7 @@
 .verified-tick.personal-host{background:#f4c542;color:#4b3500}
 
 @media(min-width:900px){.feed-layout{grid-template-columns:minmax(0,1fr) 290px}.feed-sidebar{display:block;position:sticky;top:15px}}
-@media(max-width:600px){.feed-page{padding:14px 11px 110px}.post,.panel{padding:14px;border-radius:15px}.actions{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.action{min-height:54px;font-size:1rem;padding:6px 0;border-radius:10px}.action-count{font-size:.64rem;letter-spacing:-.02em}.comments.open{max-height:390px}.comment-list{max-height:245px}.comment-form{flex-wrap:nowrap;align-items:center}.comment-form input{flex:1 1 auto;width:auto;min-width:0;padding:11px 10px}.comment-form button{flex:0 0 auto;width:auto;padding:11px 14px}}
+@media(max-width:600px){.feed-page{padding:0 11px 110px;margin-top:-6px}.post,.panel{padding:14px;border-radius:15px}.actions{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.action{min-height:54px;font-size:1rem;padding:6px 0;border-radius:10px}.action-count{font-size:.64rem;letter-spacing:-.02em}.comments.open{max-height:390px}.comment-list{max-height:245px}.comment-form{flex-wrap:nowrap;align-items:center}.comment-form input{flex:1 1 auto;width:auto;min-width:0;padding:11px 10px}.comment-form button{flex:0 0 auto;width:auto;padding:11px 14px}}
 
 
 /* Learning opportunities are rendered as native feed cards between community posts. */
@@ -123,7 +123,7 @@
 .home-media-stage .author{display:contents!important;min-width:0!important}
 .home-media-stage .avatar-post{
  display:inline-flex!important;align-items:center!important;justify-content:center!important;
- width:34px!important;height:34px!important;min-width:34px!important;flex:0 0 34px!important;
+ width:40px!important;height:40px!important;min-width:40px!important;flex:0 0 40px!important;
  overflow:hidden!important;padding:0!important;border:0!important;border-radius:50%!important;
  background:rgba(255,255,255,.18)!important;color:#fff!important;text-align:center!important;
  line-height:1!important;font-size:13px!important;font-weight:900!important;
@@ -289,50 +289,7 @@
  .comments.open{max-height:82dvh!important;padding-left:14px!important;padding-right:14px!important}
 }
 
-#feed .comments.open .comment-form .joint-comment-composer{padding:3px 9px!important;min-height:40px!important;max-height:58px!important}\n#feed .comments.open .comment-form textarea,#feed .comments.open .comment-form input{min-height:28px!important;max-height:54px!important;padding:3px 2px!important;line-height:1.25!important}\n
-/* Compact home feed media card to fit fully between JOINT's sticky header and bottom navigation. */
-@media (max-width:700px){
-  #feed .home-media-stage{
-    height:calc(100dvh - 270px - env(safe-area-inset-bottom))!important;
-    min-height:0!important;
-    max-height:calc(100dvh - 270px - env(safe-area-inset-bottom))!important;
-    overflow:hidden!important;
-    position:relative!important;
-    margin-top:0!important;
-    display:block!important;
-  }
-  #feed .home-media-stage>.media,
-  #feed .home-media-stage>.video,
-  #feed .home-media-stage>.joint-video-player,
-  #feed .home-media-stage>.joint-video-player>video{
-    height:100%!important;
-    max-height:100%!important;
-    min-height:0!important;
-    width:100%!important;
-    max-width:100%!important;
-    object-fit:contain!important;
-    object-position:center center!important;
-  }
-  #feed .home-media-stage>.home-media-top{
-    position:absolute!important;
-    top:0!important;
-    left:0!important;
-    right:0!important;
-    z-index:40!important;
-  }
-  #feed .home-media-stage>.home-media-bottom{
-    position:absolute!important;
-    left:0!important;
-    right:0!important;
-    bottom:0!important;
-    z-index:40!important;
-  }
-  #feed>.post,#feed .post:has(.home-media-stage){
-    margin-bottom:8px!important;
-  }
-}
-
-</style>
+#feed .comments.open .comment-form .joint-comment-composer{padding:3px 9px!important;min-height:40px!important;max-height:58px!important}\n#feed .comments.open .comment-form textarea,#feed .comments.open .comment-form input{min-height:28px!important;max-height:54px!important;padding:3px 2px!important;line-height:1.25!important}\n</style>
 
 <meta name="description" content="JOINT is a community platform to learn, connect and grow. Discover courses, schools, public discussions and people, and build meaningful connections.">
 <link rel="canonical" href="https://myjointapp.com/">
@@ -593,117 +550,189 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 </style>
 
 
-<style id="joint-tiktok-home-feed-refinement">
-@media (max-width: 600px) {
-  .home-media-bottom .actions { grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:0!important; }
-  .home-media-bottom .actions .action { min-width:0!important;padding:1px 0!important;gap:1px!important; }
-  .home-media-bottom .actions .action .action-icon { font-size:clamp(22px,6vw,29px)!important;line-height:1!important; }
-  .home-media-bottom .actions .action .action-icon svg { width:clamp(22px,6vw,29px)!important;height:clamp(22px,6vw,29px)!important; }
-  .home-media-bottom .actions .action .action-count { font-size:clamp(10px,2.8vw,12px)!important;line-height:1.05!important;white-space:nowrap!important; }
-  .home-media-stage .avatar-post { border:2px solid #8b45ed!important;box-shadow:0 0 0 1px #fff8,0 2px 7px #0008!important; }
-  .home-media-stage .avatar-post img { border-radius:50%!important; }
-  .home-media-stage>.home-media-top { gap:7px!important;padding:10px 12px!important; }
-  .home-media-stage .author-name { flex:1 1 auto!important;min-width:0!important;max-width:calc(100% - 100px)!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font-size:clamp(14px,4vw,17px)!important; }
-  .home-media-stage .post-menu-wrap { flex:0 0 28px!important;width:28px!important;min-width:28px!important;margin-left:0!important; }
-  .home-media-stage .menu { width:28px!important;min-width:28px!important;font-size:24px!important; }
-  .home-media-stage .meta { display:block!important;position:absolute!important;left:53px!important;top:33px!important;right:43px!important;margin:0!important;padding:0!important;color:#fff!important;font-size:11px!important;line-height:1.2!important;font-weight:650!important;text-shadow:0 2px 6px #000!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important; }
-  .home-media-stage .home-media-top { min-height:54px!important; }
-  html { scroll-snap-type:y proximity!important; }
-  #feed>.post, #feed>.learning-feed-card, #feed .post:has(.home-media-stage) { scroll-snap-align:start!important;scroll-snap-stop:always!important; }
-}
-</style>
-
-
-<style id="joint-tiktok-home-feed-paging">
-@media (max-width: 600px) {
-  html, body { height:100%; min-height:100%; overflow:hidden!important; }
-  body { display:flex!important; flex-direction:column!important; min-height:0!important; }
-  .topbar, .bottom-nav { flex:0 0 auto!important; }
-  .feed-page { flex:1 1 auto!important; min-height:0!important; height:0!important; padding:0!important; margin:0!important; overflow:hidden!important; }
-  .feed-layout, .feed-main { display:block!important; width:100%!important; height:100%!important; min-height:0!important; margin:0!important; padding:0!important; overflow:hidden!important; }
-  .feed-sidebar, #feed-loading, #empty, #feed-load-sentinel { display:none!important; }
-  #feed { width:100%!important; height:100%!important; min-height:0!important; max-height:100%!important; margin:0!important; padding:0!important; overflow-x:hidden!important; overflow-y:auto!important; overscroll-behavior-y:contain!important; -webkit-overflow-scrolling:touch!important; scroll-snap-type:y mandatory!important; scroll-behavior:smooth!important; }
-  #feed > .post { position:relative!important; display:flex!important; flex-direction:column!important; width:100%!important; height:100%!important; min-height:100%!important; max-height:100%!important; margin:0!important; padding:0!important; box-sizing:border-box!important; overflow:hidden!important; border-radius:0!important; scroll-snap-align:start!important; scroll-snap-stop:always!important; }
-  #feed > .learning-feed-card, #feed > [data-paid-promotion], #feed .learning-feed-card, #feed [data-paid-promotion] { display:none!important; }
-  #feed .home-media-stage { position:relative!important; display:flex!important; flex:1 1 auto!important; width:100%!important; height:100%!important; min-height:0!important; max-height:100%!important; margin:0!important; border-radius:0!important; overflow:hidden!important; }
-  #feed .home-media-stage > img, #feed .home-media-stage > video, #feed .home-media-stage .post-media, #feed .home-media-stage .media, #feed .home-media-stage .joint-video-player { max-height:100%!important; }
-  #feed .post:not(:has(.home-media-stage)) { overflow-y:auto!important; scroll-snap-align:start!important; }
-}
-</style>
-
-
-<style id="joint-tiktok-home-feed-paging-fix">
-@media (max-width: 600px) {
-  /* Use the actual browser viewport; flex the feed between fixed navigation bars. */
-  html { height:100%; height:100dvh; overflow:hidden!important; }
-  body {
-    height:100%; height:100dvh; min-height:0!important; max-height:100dvh;
-    display:flex!important; flex-direction:column!important;
-    overflow:hidden!important; margin:0!important;
+<style id="joint-mobile-feed-media-fit-final">
+/* Unified mobile home-feed media stage:
+   edge-to-edge media, no narrow centered video, and a viewport-limited height
+   that stays clear of the site header and fixed bottom navigation. */
+@media (max-width: 767px) {
+  #feed .post:has(.home-media-stage) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    margin: 7px 0 16px !important;
+    overflow: visible !important;
   }
-  .topbar, .bottom-nav { flex:0 0 auto!important; position:relative!important; z-index:100!important; }
-  main.feed-page {
-    display:flex!important; flex:1 1 0%!important;
-    height:auto!important; min-height:0!important; max-height:none!important;
-    width:100%!important; padding:0!important; margin:0!important;
-    overflow:hidden!important; box-sizing:border-box!important;
-  }
-  .feed-layout, .feed-main {
-    display:flex!important; flex:1 1 0%!important; flex-direction:column!important;
-    height:auto!important; min-height:0!important; max-height:none!important;
-    width:100%!important; margin:0!important; padding:0!important; overflow:hidden!important;
-  }
-  .feed-sidebar, #feed-loading, #empty, #feed-load-sentinel { display:none!important; }
-  #feed {
-    display:block!important; flex:1 1 0%!important;
-    width:100%!important; height:auto!important; min-height:0!important; max-height:none!important;
-    margin:0!important; padding:0!important; box-sizing:border-box!important;
-    overflow-x:hidden!important; overflow-y:scroll!important;
-    -webkit-overflow-scrolling:touch!important; overscroll-behavior-y:contain!important;
-    touch-action:pan-y!important; scroll-snap-type:y mandatory!important;
-    scroll-behavior:smooth!important;
-  }
-  #feed > .post {
-    display:flex!important; flex-direction:column!important; position:relative!important;
-    width:100%!important; height:100%!important; min-height:100%!important; max-height:100%!important;
-    margin:0!important; padding:0!important; box-sizing:border-box!important;
-    overflow:hidden!important; border:0!important; border-radius:0!important;
-    scroll-snap-align:start!important; scroll-snap-stop:always!important;
-  }
-  #feed > .learning-feed-card, #feed > [data-paid-promotion],
-  #feed .learning-feed-card, #feed [data-paid-promotion] { display:none!important; }
   #feed .home-media-stage {
-    display:block!important; position:relative!important;
-    flex:1 1 0%!important; width:100%!important; height:100%!important;
-    min-height:0!important; max-height:100%!important;
-    margin:0!important; padding:0!important; box-sizing:border-box!important;
-    overflow:hidden!important; background:#111!important;
+    position: relative !important;
+    display: block !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    height: min(calc(72dvh + 160px), calc(100dvh - 170px)) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 140px) !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    background: #09070d !important;
+  }
+  #feed .home-media-stage > .joint-video-player {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    background: #09070d !important;
+  }
+  #feed .home-media-stage > .joint-video-player > video {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    aspect-ratio: auto !important;
+    background: #09070d !important;
   }
   #feed .home-media-stage > .media,
-  #feed .home-media-stage > .video,
-  #feed .home-media-stage > .joint-video-player,
-  #feed .home-media-stage > .joint-video-player > video {
-    display:block!important; width:100%!important; max-width:100%!important;
-    height:100%!important; max-height:100%!important; min-height:0!important;
-    margin:0!important; padding:0!important; box-sizing:border-box!important;
-    object-fit:contain!important; object-position:center!important;
-    border:0!important; border-radius:0!important;
+  #feed .home-media-stage > .video {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    background: #09070d !important;
   }
-  #feed .home-media-stage > .media { overflow:hidden!important; }
-  #feed .home-media-stage > .media img,
-  #feed .home-media-stage > .media video {
-    width:100%!important; max-width:100%!important; height:100%!important;
-    max-height:100%!important; object-fit:contain!important; object-position:center!important;
+  #feed .home-media-stage > .home-media-top {
+    position: absolute !important;
+    z-index: 40 !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 10px 12px !important;
   }
-  #feed .home-media-top { position:absolute!important; top:0!important; left:0!important; right:0!important; z-index:40!important; }
-  #feed .home-media-bottom { position:absolute!important; left:0!important; right:0!important; bottom:0!important; z-index:40!important; }
-  #feed .post:not(:has(.home-media-stage)) {
-    min-height:100%!important; height:100%!important; overflow-y:auto!important;
-    scroll-snap-align:start!important;
+  #feed .home-media-stage > .home-media-bottom {
+    position: absolute !important;
+    z-index: 45 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 7px 8px max(8px, env(safe-area-inset-bottom)) !important;
+  }
+  #feed .home-media-bottom .actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  #feed .home-media-stage .avatar-post {
+    box-sizing: border-box !important;
+    border: 1.5px solid #c9a8ff !important;
+    box-shadow: 0 2px 7px #0008, 0 0 0 1px #9c75ed66 !important;
+  }
+  .topbar .top-actions .avatar {
+    box-sizing: border-box !important;
+    border: 1.5px solid #c9a8ff !important;
+    box-shadow: 0 0 0 1px #9c75ed66, 0 2px 8px #30204a22 !important;
+  }
+}
+@media (max-width: 380px) {
+  #feed .home-media-stage {
+    height: min(calc(68dvh + 160px), calc(100dvh - 170px)) !important;
   }
 }
 </style>
 
+<style id="joint-home-feed-independent-posts">
+/* Mobile home feed: each post occupies one feed panel and vertical scrolling
+   snaps to the next post, instead of showing a continuous long page. */
+@media (max-width: 767px) {
+  #feed {
+    height: calc(100dvh - 370px);
+    min-height: 420px;
+    max-height: calc(100dvh - 290px);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior-y: contain;
+    scroll-snap-type: y mandatory;
+    scroll-padding-top: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  #feed > .post {
+    min-height: 100%;
+    box-sizing: border-box;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    margin-bottom: 0 !important;
+  }
+}
+</style>
+
+<style id="joint-home-feed-remove-all-post-backdrops">
+/* Remove feed/card backing panels so media, author details and action controls
+   remain fully exposed instead of sitting behind white strips or side gutters. */
+@media (max-width: 767px) {
+  .feed-page, .feed-layout, .feed-main, #feed {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+  .feed-page { padding-left: 0 !important; padding-right: 0 !important; }
+  #feed { margin: 0 !important; padding: 0 !important; }
+  #feed > .post, #feed .post:has(.home-media-stage) {
+    width: 100% !important; max-width: 100% !important;
+    margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important;
+    background: transparent !important; background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  #feed .home-media-stage, #feed .home-media-top, #feed .home-media-bottom,
+  #feed .home-media-bottom .actions, #feed .actions {
+    background: transparent !important; background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  #feed .home-media-bottom .actions, #feed .actions {
+    border-top-color: transparent !important;
+  }
+  #feed .home-media-bottom .action, #feed .actions .action {
+    background: transparent !important; background-color: transparent !important;
+    border-color: transparent !important; box-shadow: none !important;
+  }
+}
+</style>
+
+
+<style id="joint-home-post-avatar-perfect-circle">
+#feed .home-media-stage .avatar-post{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;aspect-ratio:1/1!important;flex:0 0 40px!important;box-sizing:border-box!important;display:inline-flex!important;position:relative!important;overflow:hidden!important;border-radius:50%!important;padding:0!important;align-self:center!important}
+#feed .home-media-stage .avatar-post>img{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;box-sizing:border-box!important}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -726,13 +755,13 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 <section class="panel"><h2>Quick access</h2><a class="sidebar-link" href="classes.html"><strong>📚 Explore classes</strong><small>Discover courses and training.</small></a><a class="sidebar-link" href="my-learning.html"><strong>🎓 My Learning</strong><small>Continue your enrolled courses.</small></a><a class="sidebar-link" href="meetings.html"><strong>🎥 Meetings</strong><small>Find meetings and study groups.</small></a><a class="sidebar-link" href="friends.html"><strong>🤝 Find people</strong><small>Connect with other learners.</small></a></section>
 <section class="panel"><h2>Explore topics</h2><span class="tag">#WebDesign</span><span class="tag">#GraphicDesign</span><span class="tag">#Business</span><span class="tag">#Technology</span><span class="tag">#Training</span><span class="tag">#StudyGroups</span></section>
 </aside></div></main>
-<footer class="footer">JOINT · Learn, connect, and grow together</footer>
+
 <script src="navigation.js"></script>
 <script src="supabase.js"></script>
 <script>
 (function(){
 "use strict";
-const SK="joint_social_shares_demo_v1",PAGE=1,HOME_STATE_KEY="joint_home_feed_state_v2";
+const SK="joint_social_shares_demo_v1",PAGE=8,HOME_STATE_KEY="joint_home_feed_state_v2";
 let homeRestore=null,forceHomeTop=false;
 try{
  forceHomeTop=sessionStorage.getItem("joint_home_force_top_v1")==="1";
@@ -1493,10 +1522,10 @@ const homePreloadCache=new Set(),homePreloadElements=[];
  window.addEventListener("pagehide",saveHomeFeedState,{capture:true});
  // Double-tap refresh is handled once, globally, by navigation.js.
  // Keeping a second Home-only tap handler here would race that navigation.
- const feedSentinel=$("feed-load-sentinel");let feedPageLoading=false;const loadNextFeedPage=()=>{if(feedPageLoading||count>=remotePosts.length)return;feedPageLoading=true;preloadHomeMedia(remotePosts.slice(count,count+PAGE*3));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*3));count=Math.min(remotePosts.length,count+PAGE);render();feedPageLoading=false};if(feedSentinel&&"IntersectionObserver" in window){const feedObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadNextFeedPage()},{rootMargin:"350px 0px"});feedObserver.observe(feedSentinel)}window.addEventListener("scroll",()=>{if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-450)loadNextFeedPage()},{passive:true});const savedFilter=$("saved-filter");if(savedFilter)savedFilter.addEventListener("click",()=>{savedOnly=!savedOnly;count=PAGE;savedFilter.classList.toggle("active",savedOnly);savedFilter.textContent=savedOnly?"Back to all posts":"Show saved posts";render()});render();loadSharedFeed();
+ const feedSentinel=$("feed-load-sentinel");if(feedSentinel&&"IntersectionObserver" in window){const feedObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)&&count<remotePosts.length){preloadHomeMedia(remotePosts.slice(count,count+PAGE*3));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*3));count+=PAGE;render()}},{rootMargin:"1800px 0px"});feedObserver.observe(feedSentinel)}else{window.addEventListener("scroll",()=>{if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-500&&count<remotePosts.length){preloadHomeMedia(remotePosts.slice(count,count+PAGE*3));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(count,count+PAGE*3));count+=PAGE;render()}},{passive:true})};render();loadSharedFeed();
 })();
 </script>
-<script src="social.js?v=20261216-audio-controls2"></script><script src="learning-discovery.js?v=20261216-novus-general2"></script><script src="learning-engagement.js?v=20261216-novus-actions2"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
+<script src="social.js?v=20261216-audio-controls2"></script><script src="learning-engagement.js?v=20261216-novus-actions2"></script><script src="operation-loading-bar.js?v=20261130-reactionfix" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-install-push.js" defer></script>
 
@@ -1702,5 +1731,410 @@ const homePreloadCache=new Set(),homePreloadElements=[];
 }
 </style>
 
+
+<style id="joint-comment-sheet-video-viewport-fix">
+/* Keep the active post's media stage in its original feed position. The sheet
+   masks the lower part of the stage; dragging the sheet reveals it smoothly. */
+#feed .post.joint-comment-viewport-active .home-media-stage{
+  height:var(--joint-comment-visible-media-height)!important;
+  max-height:none!important;overflow:hidden!important;position:relative!important;
+  transition:none!important;
+}
+#feed .post.joint-comment-viewport-active .home-media-stage>.media,
+#feed .post.joint-comment-viewport-active .home-media-stage>.video,
+#feed .post.joint-comment-viewport-active .home-media-stage>.joint-video-player{
+  max-height:none!important;height:auto!important;overflow:visible!important;
+}
+#feed .post.joint-comment-viewport-active .home-media-stage>.joint-video-player>video{
+  max-height:none!important;height:auto!important;object-position:top center!important;
+}
+#feed .comments.open.joint-comment-sheet-dragging{transition:none!important}
+#feed .comments.open>.home-comment-sheet-handle{touch-action:none!important;cursor:grabbing!important}
+</style>
+<script id="joint-comment-sheet-video-viewport-fix-script">
+(()=>{
+ if(window.__jointCommentSheetViewportFix)return;
+ window.__jointCommentSheetViewportFix=true;
+ const feed=document.getElementById('feed');if(!feed)return;
+ let activeCard=null,dragStartY=0,dragDelta=0,dragging=false,pointerId=null;
+ const getSheet=()=>activeCard&&activeCard.querySelector('.comments.open');
+ const getStage=()=>activeCard&&activeCard.querySelector('.home-media-stage');
+ function applyViewport(){
+  const sh=getSheet(),stage=getStage();
+  if(!sh||!stage||!activeCard)return;
+  const sheetTop=sh.getBoundingClientRect().top;
+  const stageTop=stage.getBoundingClientRect().top;
+  const visible=Math.max(0,Math.min(stage.scrollHeight||stage.getBoundingClientRect().height,sheetTop-stageTop));
+  activeCard.style.setProperty('--joint-comment-visible-media-height',visible+'px');
+  activeCard.classList.add('joint-comment-viewport-active');
+ }
+ function restore(card){
+  if(!card)return;
+  card.classList.remove('joint-comment-viewport-active');
+  card.style.removeProperty('--joint-comment-visible-media-height');
+ }
+ function sync(){
+  const opened=[...feed.querySelectorAll('.post')].find(card=>card.querySelector('.comments.open'))||null;
+  if(activeCard&&activeCard!==opened)restore(activeCard);
+  activeCard=opened;
+  if(activeCard)requestAnimationFrame(applyViewport);
+ }
+ function bindHandle(){
+  const handle=feed.querySelector('.comments.open>.home-comment-sheet-handle');
+  if(handle&&!handle.dataset.jointViewportDragBound){
+   handle.dataset.jointViewportDragBound='1';
+   handle.addEventListener('pointerdown',startDrag);
+  }
+ }
+ function startDrag(e){
+  if(e.button!==undefined&&e.button!==0)return;
+  const sh=getSheet();if(!sh)return;
+  dragging=true;pointerId=e.pointerId;dragStartY=e.clientY;dragDelta=0;
+  sh.classList.add('joint-comment-sheet-dragging');
+  sh.style.transition='none';
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}
+  e.preventDefault();
+ }
+ function moveDrag(e){
+  if(!dragging||(pointerId!==null&&e.pointerId!==pointerId))return;
+  const sh=getSheet();if(!sh)return;
+  dragDelta=Math.max(0,e.clientY-dragStartY);
+  sh.style.transform='translateY('+dragDelta+'px)';
+  applyViewport();
+  e.preventDefault();
+ }
+ function endDrag(e){
+  if(!dragging||(e&&pointerId!==null&&e.pointerId!==pointerId))return;
+  dragging=false;pointerId=null;
+  const sh=getSheet();if(!sh)return;
+  sh.classList.remove('joint-comment-sheet-dragging');
+  if(dragDelta>Math.min(140,window.innerHeight*.20)){
+   const close=activeCard&&activeCard.querySelector('button[aria-label="Hide comments"]');
+   if(close)close.click();else{sh.classList.remove('open');restore(activeCard);sync()}
+   return;
+  }
+  sh.style.transition='transform .18s ease-out';
+  sh.style.transform='translateY(0px)';
+  requestAnimationFrame(applyViewport);
+  setTimeout(()=>{if(sh.isConnected&&sh.classList.contains('open')){sh.style.removeProperty('transform');sh.style.removeProperty('transition');applyViewport()}},200);
+ }
+ feed.addEventListener('click',e=>{
+  if(e.target.closest('button[aria-label="Show comments"],button[aria-label="Hide comments"]'))setTimeout(sync,40);
+ });
+ window.addEventListener('pointermove',moveDrag,{passive:false});
+ window.addEventListener('pointerup',endDrag);
+ window.addEventListener('pointercancel',endDrag);
+ window.addEventListener('resize',()=>{if(activeCard)applyViewport()});
+ new MutationObserver(()=>{sync();bindHandle()}).observe(feed,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ bindHandle();sync();
+})();
+</script>
+
 </body>
 </html>
+
+
+<style id="joint-home-feed-remove-empty-strip-above-bottom-nav">
+/* Home mobile: remove the unused feed panel/blank strip above the fixed bottom navigation.
+   Keep posts at their natural content height and preserve the existing post/feed scripts. */
+@media (max-width: 767px) {
+  .feed-page {
+    padding-bottom: 0 !important;
+    background: transparent !important;
+  }
+  .feed-layout,
+  .feed-main {
+    height: auto !important;
+    min-height: 0 !important;
+    background: transparent !important;
+  }
+  #feed {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    scroll-snap-type: none !important;
+    background: transparent !important;
+  }
+  #feed > .post {
+    min-height: 0 !important;
+    height: auto !important;
+    scroll-snap-align: none !important;
+    scroll-snap-stop: normal !important;
+    background: transparent !important;
+  }
+  #feed .post:has(.home-media-stage) {
+    min-height: 0 !important;
+    height: auto !important;
+    background: transparent !important;
+  }
+}
+</style>
+
+
+<style id="joint-home-feed-independent-snap-posts">
+/* Home feed: one independent, full-screen post per scroll stop.
+   Each next/previous post takes the same viewport position instead of
+   appearing as a small card in a continuously moving stack. */
+html{
+  scroll-snap-type:y proximity;
+  scroll-padding-top:0;
+}
+#feed{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+}
+#feed>.post{
+  scroll-snap-align:start!important;
+  scroll-snap-stop:always!important;
+  margin:0!important;
+  width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+#feed>.post:has(.home-media-stage){
+  height:100svh!important;
+  min-height:100svh!important;
+  max-height:100svh!important;
+  overflow:hidden!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#000!important;
+}
+#feed>.post:has(.home-media-stage)>.home-media-stage{
+  position:relative!important;
+  width:100%!important;
+  height:100svh!important;
+  min-height:100svh!important;
+  max-height:100svh!important;
+  margin:0!important;
+  overflow:hidden!important;
+}
+#feed>.post:has(.home-media-stage)>.home-media-stage>.media,
+#feed>.post:has(.home-media-stage)>.home-media-stage>.video,
+#feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player,
+#feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player>video{
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  margin:0!important;
+}
+@supports(height:100dvh){
+  #feed>.post:has(.home-media-stage),
+  #feed>.post:has(.home-media-stage)>.home-media-stage{
+    height:100dvh!important;
+    min-height:100dvh!important;
+    max-height:100dvh!important;
+  }
+}
+@media(max-width:700px){
+  #feed>.post:has(.home-media-stage)>.home-media-stage{
+    width:100vw!important;
+    max-width:100vw!important;
+    min-width:100vw!important;
+    left:50%!important;
+    transform:translateX(-50%)!important;
+  }
+}
+</style>
+
+<style id="joint-home-feed-post-fit-fix">
+/* Keep feed card header and action row inside the visible mobile post area. */
+@media(max-width:700px){
+ #feed>.post:has(.home-media-stage){
+  height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;
+  overflow:hidden!important;padding:8px 10px 10px!important;
+  display:flex!important;flex-direction:column!important;gap:6px!important;
+  background:#090909!important;border:0!important;border-radius:0!important;
+ }
+ #feed>.post:has(.home-media-stage)>.post-head,
+ #feed>.post:has(.home-media-stage)>.post-header{
+  position:relative!important;z-index:8!important;flex:0 0 auto!important;
+  width:100%!important;min-width:0!important;padding:5px 2px!important;
+  margin:0!important;box-sizing:border-box!important;color:#fff!important;
+ }
+ #feed>.post:has(.home-media-stage)>.post-head a,
+ #feed>.post:has(.home-media-stage)>.post-header a,
+ #feed>.post:has(.home-media-stage) .author-name,
+ #feed>.post:has(.home-media-stage) .meta{color:#fff!important}
+ #feed>.post:has(.home-media-stage)>.home-media-stage{
+  flex:1 1 auto!important;height:auto!important;min-height:0!important;
+  max-height:none!important;width:100%!important;min-width:0!important;
+  margin:0!important;overflow:hidden!important;
+ }
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.media,
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.video,
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player,
+ #feed>.post:has(.home-media-stage)>.home-media-stage>.joint-video-player>video{
+  width:100%!important;height:100%!important;max-height:100%!important;
+  object-fit:contain!important;object-position:center!important;
+ }
+ #feed>.post:has(.home-media-stage)>.actions{
+  position:relative!important;z-index:9!important;flex:0 0 auto!important;
+  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  margin:0!important;padding:7px 0 3px!important;background:#090909!important;
+  border-top:1px solid #ffffff25!important;
+ }
+ #feed>.post:has(.home-media-stage)>.actions .action{min-height:46px!important;padding:5px 1px!important;font-size:1rem!important}
+}
+</style>
+
+<style id="joint-home-feed-larger-post-viewport">
+/* Home-only sizing update: give each feed post nearly the full usable screen. */
+@media (max-width: 767px) {
+  .feed-page, .feed-layout, .feed-main {
+    width: 100vw !important; max-width: 100vw !important; min-width: 0 !important;
+    margin-left: 0 !important; margin-right: 0 !important;
+    padding-left: 0 !important; padding-right: 0 !important;
+    box-sizing: border-box !important;
+  }
+  #feed {
+    width: 100vw !important; max-width: 100vw !important; min-width: 100vw !important;
+    height: calc(100dvh - 150px) !important;
+    min-height: calc(100dvh - 150px) !important;
+    max-height: calc(100dvh - 150px) !important;
+    margin: 0 !important; padding: 0 !important;
+    overflow-y: auto !important; overflow-x: hidden !important;
+    scroll-snap-type: y mandatory !important;
+  }
+  #feed > .post:has(.home-media-stage) {
+    width: 100vw !important; max-width: 100vw !important; min-width: 100vw !important;
+    height: calc(100dvh - 150px) !important;
+    min-height: calc(100dvh - 150px) !important;
+    max-height: calc(100dvh - 150px) !important;
+    margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important;
+    box-sizing: border-box !important; overflow: hidden !important;
+    background: #090909 !important;
+  }
+  #feed > .post:has(.home-media-stage) > .home-media-stage {
+    width: 100vw !important; max-width: 100vw !important; min-width: 100vw !important;
+    height: calc(100dvh - 150px) !important;
+    min-height: calc(100dvh - 150px) !important;
+    max-height: calc(100dvh - 150px) !important;
+    margin: 0 !important; padding: 0 !important;
+    box-sizing: border-box !important; overflow: hidden !important;
+  }
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .media,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .video,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .joint-video-player,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .joint-video-player > video {
+    width: 100% !important; max-width: 100% !important;
+    height: 100% !important; max-height: 100% !important;
+    object-fit: cover !important; object-position: center !important;
+  }
+}
+</style>
+
+
+<style id="joint-home-post-fill-to-bottom-nav">
+/* Home feed: extend media posts from the top of the page to the top edge
+   of the fixed bottom navigation. Dynamically measure the nav so no blank
+   white/lavender strip remains, regardless of device or nav height. */
+@media (max-width: 767px) {
+  #feed {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    min-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    max-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    background: #000 !important;
+    scroll-snap-type: y mandatory !important;
+  }
+  #feed > .post:has(.home-media-stage) {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    min-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    max-height: var(--joint-home-post-viewport-height, calc(100dvh - 80px)) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    box-sizing: border-box !important;
+    scroll-snap-align: start !important;
+  }
+  #feed > .post:has(.home-media-stage) > .home-media-stage {
+    flex: 1 1 auto !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #000 !important;
+  }
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .media,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .video,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .joint-video-player,
+  #feed > .post:has(.home-media-stage) > .home-media-stage > .joint-video-player > video {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    background: #000 !important;
+  }
+  .feed-page, .feed-layout, .feed-main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 0 !important;
+    background: #000 !important;
+  }
+}
+</style>
+<script id="joint-home-post-height-to-nav-measure">
+(() => {
+  const update = () => {
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      document.documentElement.style.removeProperty("--joint-home-post-viewport-height");
+      return;
+    }
+    const nav = document.querySelector(".bottom-nav");
+    const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight - 80;
+    const available = Math.max(200, Math.round(navTop));
+    document.documentElement.style.setProperty(
+      "--joint-home-post-viewport-height",
+      available + "px"
+    );
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", update, { once: true });
+  } else {
+    update();
+  }
+  window.addEventListener("resize", update, { passive: true });
+  window.addEventListener("orientationchange", update, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", update, { passive: true });
+  }
+  const nav = document.querySelector(".bottom-nav");
+  if (nav && "ResizeObserver" in window) {
+    new ResizeObserver(update).observe(nav);
+  }
+})();
+</script>

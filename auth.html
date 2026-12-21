@@ -24,7 +24,7 @@
 
     body {
       margin: 0;
-      padding: 20px;
+      padding: 12px;
       min-height: 100vh;
       font-family: Arial, Helvetica, sans-serif;
       background: var(--background);
@@ -36,52 +36,52 @@
 
     .auth-card {
       width: 100%;
-      max-width: 460px;
-      padding: clamp(20px, 5vw, 32px);
+      max-width: 440px;
+      padding: clamp(16px, 4vw, 22px);
       background: var(--white);
-      border-radius: 20px;
+      border-radius: 18px;
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
     }
 
     .brand {
       display: inline-block;
-      margin-bottom: 14px;
+      margin-bottom: 8px;
       color: var(--primary);
-      font-size: 36px;
+      font-size: 29px;
       font-weight: 900;
       letter-spacing: -1px;
     }
 
     h1 {
-      margin: 0 0 10px;
-      font-size: clamp(25px, 6vw, 32px);
+      margin: 0 0 8px;
+      font-size: clamp(23px, 5.5vw, 28px);
       line-height: 1.2;
     }
 
     .subtitle {
-      margin: 0 0 24px;
+      margin: 0 0 14px;
       color: var(--muted);
-      line-height: 1.6;
+      line-height: 1.45;
     }
 
     label {
       display: block;
-      margin-top: 17px;
+      margin-top: 11px;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
     }
 
     input {
       display: block;
       width: 100%;
       min-width: 0;
-      margin-top: 8px;
-      padding: 14px;
+      margin-top: 6px;
+      padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: #fff;
       color: var(--text);
-      font-size: 16px;
+      font-size: 15px;
     }
 
     input:focus {
@@ -93,7 +93,7 @@
       display: flex;
       align-items: stretch;
       gap: 8px;
-      margin-top: 8px;
+      margin-top: 6px;
     }
 
     .password-wrapper input {
@@ -103,14 +103,14 @@
 
     button {
       width: 100%;
-      min-height: 48px;
-      margin-top: 15px;
-      padding: 13px 16px;
+      min-height: 40px;
+      margin-top: 10px;
+      padding: 10px 14px;
       border: 0;
       border-radius: 10px;
       background: var(--primary);
       color: #fff;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
@@ -132,13 +132,13 @@
 
     .password-toggle {
       width: auto;
-      min-width: 72px;
-      min-height: 48px;
+      min-width: 64px;
+      min-height: 40px;
       margin-top: 0;
       padding: 10px 12px;
       background: #f1eaff;
       color: var(--primary-dark);
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .password-toggle:hover {
@@ -155,12 +155,12 @@
     }
 
     .message {
-      margin-top: 20px;
-      padding: 14px;
+      margin-top: 12px;
+      padding: 10px 12px;
       border-radius: 10px;
       background: #f1eaff;
       color: var(--text);
-      line-height: 1.6;
+      line-height: 1.45;
       overflow-wrap: anywhere;
     }
 
@@ -175,32 +175,16 @@
     }
 
     .small {
-      margin-top: 20px;
+      margin-top: 12px;
       color: var(--muted);
       font-size: 13px;
-      line-height: 1.6;
+      line-height: 1.45;
     }
 
     .hidden {
       display: none !important;
     }
 
-    .account-panel {
-      margin-top: 20px;
-      padding: 18px;
-      background: #f8f6fc;
-      border-radius: 12px;
-      overflow-wrap: anywhere;
-    }
-
-    .home-link {
-      display: block;
-      margin-top: 18px;
-      color: var(--primary-dark);
-      text-align: center;
-      font-weight: 700;
-      text-decoration: none;
-    }
 
     @media (max-width: 360px) {
       body {
@@ -208,7 +192,7 @@
       }
 
       .auth-card {
-        padding: 18px;
+        padding: 12px;
       }
 
       .password-toggle {
@@ -298,19 +282,6 @@
       </button>
     </form>
 
-    <section id="signed-in" class="account-panel hidden">
-      <h2>You're signed in!</h2>
-
-      <p id="account-info"></p>
-
-      <button id="signout-button" type="button">
-        Sign Out
-      </button>
-
-      <a class="home-link" href="./index.html">
-        Continue to JOINT Home
-      </a>
-    </section>
 
     <div
       id="message"
@@ -346,8 +317,6 @@
 
     const pageTitle = document.getElementById("page-title");
     const message = document.getElementById("message");
-    const signedInPanel = document.getElementById("signed-in");
-    const accountInfo = document.getElementById("account-info");
 
     let supabaseClient = null;
     let currentMode = "signup";
@@ -384,7 +353,8 @@
       signupButton.disabled = isBusy;
       loginButton.disabled = isBusy;
       forgotButton.disabled = isBusy;
-      signoutButton.disabled = isBusy;
+      // The signed-in card was intentionally removed; guard its legacy control.
+      if (signoutButton) signoutButton.disabled = isBusy;
       togglePasswordButton.disabled = isBusy;
     }
 
@@ -412,15 +382,7 @@
     }
 
     function displaySession(user) {
-      const isSignedIn = Boolean(user);
-
-      authForm.classList.toggle("hidden", isSignedIn);
-      signedInPanel.classList.toggle("hidden", !isSignedIn);
-
-      if (user) {
-        accountInfo.textContent =
-          "Signed in as " + (user.email || "your JOINT account") + ".";
-      }
+      if (user) goToApp();
     }
 
     // Show/hide password for registration and sign-in.
@@ -588,35 +550,8 @@
       }
     });
 
-    // Sign out.
-    signoutButton.addEventListener("click", async () => {
-      setBusy(true);
-
-      try {
-        if (!supabaseClient) {
-          supabaseClient = await window.jointSupabaseConnection;
-        }
-
-        const { error } = await supabaseClient.auth.signOut();
-
-        if (error) throw error;
-
-        passwordInput.value = "";
-        displaySession(null);
-        setMode("signup");
-
-        showMessage("You have signed out of JOINT.", "success");
-      } catch (error) {
-        console.error("JOINT sign-out error:", error);
-
-        showMessage(
-          error.message || "We couldn't sign you out.",
-          "error"
-        );
-      } finally {
-        setBusy(false);
-      }
-    });
+    // The old signed-in card and its Sign Out button are no longer part
+    // of this page. Authenticated users are redirected directly to the app.
 
     // Initialize the Supabase client and restore an existing session.
     async function initializeAuth() {

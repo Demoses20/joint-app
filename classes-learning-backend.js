@@ -124,9 +124,45 @@ function ensureDetailModal() {
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeDetail(); });
   return modal;
 }
+function showDetailModal(modal) {
+  if (!modal) return;
+  // Lock the Novus page behind the detail card while allowing the card itself to scroll.
+  // Preserve the exact page position and inline styles so closing the card restores normal scrolling.
+  if (!document.body.dataset.jointNovusScrollLocked) {
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.dataset.jointNovusScrollLocked = '1';
+    document.body.dataset.jointNovusScrollY = String(scrollY);
+    document.body.dataset.jointNovusBodyPosition = document.body.style.position;
+    document.body.dataset.jointNovusBodyTop = document.body.style.top;
+    document.body.dataset.jointNovusBodyWidth = document.body.style.width;
+    document.body.dataset.jointNovusBodyOverflow = document.body.style.overflow;
+    document.body.style.position = 'fixed';
+    document.body.style.top = '-' + scrollY + 'px';
+    document.body.style.width = '100%';
+    document.body.style.overflow = 'hidden';
+  }
+  modal.hidden = false;
+  modal.style.display = 'flex';
+}
+function unlockNovusPageScroll() {
+  if (!document.body.dataset.jointNovusScrollLocked) return;
+  const scrollY = Number(document.body.dataset.jointNovusScrollY || 0);
+  document.body.style.position = document.body.dataset.jointNovusBodyPosition || '';
+  document.body.style.top = document.body.dataset.jointNovusBodyTop || '';
+  document.body.style.width = document.body.dataset.jointNovusBodyWidth || '';
+  document.body.style.overflow = document.body.dataset.jointNovusBodyOverflow || '';
+  delete document.body.dataset.jointNovusScrollLocked;
+  delete document.body.dataset.jointNovusScrollY;
+  delete document.body.dataset.jointNovusBodyPosition;
+  delete document.body.dataset.jointNovusBodyTop;
+  delete document.body.dataset.jointNovusBodyWidth;
+  delete document.body.dataset.jointNovusBodyOverflow;
+  window.scrollTo(0, scrollY);
+}
 function closeDetail() {
   const modal = $('learning-detail-modal');
   if (modal) { pauseLessonMedia(modal); modal.hidden = true; modal.style.display = 'none'; }
+  unlockNovusPageScroll();
 }
 function youtubeEmbed(value){try{const u=new URL(String(value||''));let id='';if(u.hostname==='youtu.be')id=u.pathname.split('/').filter(Boolean)[0]||'';else if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(u.hostname)){if(u.pathname==='/watch')id=u.searchParams.get('v')||'';else if(/^\/(embed|shorts|live)\//.test(u.pathname))id=u.pathname.split('/')[2]||'';}return /^[A-Za-z0-9_-]{11}$/.test(id)?'https://www.youtube-nocookie.com/embed/'+id+'?rel=0&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin):'';}catch(e){return '';}}
 function pauseLessonMedia(root){if(!root)return;root.querySelectorAll('audio,video').forEach(function(media){try{media.pause();}catch(e){}});root.querySelectorAll('iframe[data-joint-youtube-frame="1"]').forEach(function(frame){try{frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}), '*');}catch(e){}});}
@@ -142,8 +178,8 @@ async function openCourseCheckout(item,db,uid,enroll,saved,refresh){
  const pinLabel=node('label','Six-digit Diamond Wallet PIN');pinLabel.style.cssText='display:block;font-weight:700;margin:12px 0 6px';
  const pin=node('input');pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=6;pin.pattern='[0-9]{6}';pin.placeholder='Enter wallet PIN';pin.setAttribute('aria-label','Six-digit Diamond Wallet PIN');pin.style.cssText='display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #d8cde8;border-radius:10px;font-size:18px;letter-spacing:5px';box.append(pinLabel,pin);
  const pay=node('button','Pay with Diamonds','btn');pay.type='button';pay.style.cssText='width:100%;margin-top:10px';box.append(pay);
- pay.onclick=async()=>{const p=pin.value.trim();if(!/^\d{6}$/.test(p)){status.textContent='Enter your six-digit wallet PIN.';pin.focus();return}pay.disabled=true;status.textContent='Verifying PIN and processing Diamond payment…';try{const prior=enroll.get(item.id);if(['enrolled','completed','joined'].includes(prior)){status.textContent='You already have access to this experience.';pay.disabled=false;return}const key=crypto.randomUUID?crypto.randomUUID():('course-'+item.id+'-'+Date.now()+'-'+Math.random().toString(36).slice(2));const {data,error}=await db.rpc('joint_diamond_pay_course_enrollment',{p_course_id:item.id,p_pin:p,p_idempotency_key:key});if(error)throw error;const payload=data||{};if(!payload.ok)throw new Error(payload.message||'Diamond payment could not be completed.');enroll.set(item.id,'enrolled');status.textContent=payload.already_enrolled?'You already have access to this experience.':'Subscription successful — '+Number(payload.diamonds||0).toLocaleString()+' Diamonds paid. You now have access.';try{await ensureCourseSaved(db,uid,item.id,saved)}catch(e){console.warn('Enrolment succeeded; course save was not recorded.',e)}refresh();pay.textContent='Payment successful';pay.disabled=true;pay.setAttribute('aria-live','polite');pin.value='';pin.hidden=true;pinLabel.hidden=true;status.style.cssText='font-size:1.05rem;font-weight:700;color:#21834a;background:#edf9f0;border-radius:12px;padding:14px;margin:16px 0';status.setAttribute('role','alert');const successModal=$('learning-detail-modal');if(successModal){if(successModal._jointCloseTimer)clearTimeout(successModal._jointCloseTimer);successModal._jointCloseTimer=setTimeout(()=>{successModal.hidden=true;successModal.style.display='none';pauseLessonMedia(successModal);successModal._jointCloseTimer=null},2200)}}catch(e){console.error(e);status.textContent='Diamond payment failed: '+(e.message||String(e));pay.disabled=false}finally{pin.value=''}};
- modal.hidden=false;modal.style.display='flex'
+ pay.onclick=async()=>{const p=pin.value.trim();if(!/^\d{6}$/.test(p)){status.textContent='Enter your six-digit wallet PIN.';pin.focus();return}pay.disabled=true;status.textContent='Verifying PIN and processing Diamond payment…';try{const prior=enroll.get(item.id);if(['enrolled','completed','joined'].includes(prior)){status.textContent='You already have access to this experience.';pay.disabled=false;return}const key=crypto.randomUUID?crypto.randomUUID():('course-'+item.id+'-'+Date.now()+'-'+Math.random().toString(36).slice(2));const {data,error}=await db.rpc('joint_diamond_pay_course_enrollment',{p_course_id:item.id,p_pin:p,p_idempotency_key:key});if(error)throw error;const payload=data||{};if(!payload.ok)throw new Error(payload.message||'Diamond payment could not be completed.');enroll.set(item.id,'enrolled');status.textContent=payload.already_enrolled?'You already have access to this experience.':'Subscription successful — '+Number(payload.diamonds||0).toLocaleString()+' Diamonds paid. You now have access.';try{await ensureCourseSaved(db,uid,item.id,saved)}catch(e){console.warn('Enrolment succeeded; course save was not recorded.',e)}refresh();pay.textContent='Payment successful';pay.disabled=true;pay.setAttribute('aria-live','polite');pin.value='';pin.hidden=true;pinLabel.hidden=true;status.style.cssText='font-size:1.05rem;font-weight:700;color:#21834a;background:#edf9f0;border-radius:12px;padding:14px;margin:16px 0';status.setAttribute('role','alert');const successModal=$('learning-detail-modal');if(successModal){if(successModal._jointCloseTimer)clearTimeout(successModal._jointCloseTimer);successModal._jointCloseTimer=setTimeout(()=>{closeDetail();successModal._jointCloseTimer=null},2200)}}catch(e){console.error(e);status.textContent='Diamond payment failed: '+(e.message||String(e));pay.disabled=false}finally{pin.value=''}};
+ showDetailModal(modal)
 }
 async function openDetail(item, db, uid, enroll, saved, refresh) {
   const modal = ensureDetailModal();
@@ -581,7 +617,7 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
     box.append(action);
     }
   }
-  modal.hidden = false; modal.style.display = 'flex';
+  showDetailModal(modal);
 }
 function isApprovedOrganizationSchool(row){const meta=row?.application_data||row?.metadata||{};const owner=String(row?.owner_type||row?.host_type||row?.hosting_type||meta.owner_type||meta.host_type||'').trim().toLowerCase();const organization=['organization','organisation','org','institution','company'].includes(owner);const approved=String(row?.status||'').toLowerCase()==='approved'||row?.__source==='public';return organization&&approved&&row?.is_approved!==false&&row?.approved!==false;}
 async function readPublicSchools(db) {
