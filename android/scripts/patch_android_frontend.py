@@ -2053,59 +2053,90 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
-ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V3 = "joint-android-bottom-nav-exact-website-v3"
+ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V5 = "joint-bottom-nav-adaptive-cross-device-v5"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
-    """Remove leaked patch-marker text and keep the website nav clear of Android system buttons."""
+    """Compact the website bottom nav and position it above Android/iOS system gesture areas."""
     css = r"""
-<style id="joint-android-bottom-nav-exact-website-v3">
-/* Website's original mobile nav dimensions, with Android system-bar clearance. */
-html, body { -webkit-text-size-adjust: 100% !important; }
-body { padding-bottom: calc(76px + 48px) !important; }
+<style id="joint-bottom-nav-adaptive-cross-device-v5">
+html, body { -webkit-text-size-adjust:100% !important; }
+body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
 .bottom-nav {
   display:flex !important; position:fixed !important; z-index:9999 !important;
-  bottom:48px !important; left:0 !important; right:0 !important; width:100% !important;
+  bottom:calc(var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important;
+  left:0 !important; right:0 !important; width:100% !important;
   box-sizing:border-box !important; background:#fff !important;
   border-top:1px solid var(--line,#e8e4ef) !important;
-  padding:8px 4px !important; justify-content:space-around !important;
+  padding:4px 3px !important; justify-content:space-around !important;
   align-items:stretch !important; transform:none !important; zoom:1 !important;
 }
 .bottom-nav a {
   display:flex !important; flex:0 1 auto !important; flex-direction:column !important;
-  align-items:center !important; justify-content:center !important; gap:3px !important;
+  align-items:center !important; justify-content:center !important; gap:2px !important;
   color:var(--muted,#777486) !important; font-size:10px !important;
-  font-weight:800 !important; line-height:normal !important; padding:4px 8px !important;
+  font-weight:800 !important; line-height:1.1 !important; padding:2px 5px !important;
   margin:0 !important; min-width:0 !important; min-height:0 !important;
   height:auto !important; box-sizing:border-box !important; white-space:nowrap !important;
   transform:none !important;
 }
-.bottom-nav a span { font-size:20px !important; line-height:normal !important;
+.bottom-nav a span { font-size:18px !important; line-height:1 !important;
   width:auto !important; height:auto !important; min-height:0 !important; transform:none !important; }
 .bottom-nav a.active { color:var(--purple,#6938d1) !important; }
 </style>
+<script id="joint-bottom-nav-adaptive-cross-device-v5">
+(()=>{'use strict';
+ if(window.__jointBottomNavAdaptiveCrossDeviceV5)return;
+ window.__jointBottomNavAdaptiveCrossDeviceV5=true;
+ const root=document.documentElement;
+ const ua=navigator.userAgent||'';
+ const isAndroid=/Android/i.test(ua);
+ const isAppleMobile=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ /* iOS needs viewport-fit=cover for safe-area-inset-bottom to describe the
+    Home Indicator area. Preserve existing viewport settings and only add it. */
+ if(isAppleMobile){
+   let viewport=document.querySelector('meta[name="viewport"]');
+   if(!viewport){viewport=document.createElement('meta');viewport.name='viewport';viewport.content='width=device-width, initial-scale=1';document.head.appendChild(viewport);}
+   if(!/viewport-fit\s*=\s*cover/i.test(viewport.content))viewport.content=(viewport.content?viewport.content+', ':'')+'viewport-fit=cover';
+ }
+ const update=()=>{
+   let bottom=0;
+   if(isAndroid){
+     /* Android WebView: estimate the system navigation area from the viewport
+        difference, then clamp to avoid excessive gap on unusual devices. */
+     const total=Math.max(0,(Number(screen.height)||0)-(Number(window.innerHeight)||0));
+     const statusGuess=24;
+     bottom=Math.max(0,Math.min(60,total-statusGuess));
+   }
+   /* iOS uses its native CSS safe-area inset instead of Android screen math. */
+   root.style.setProperty('--joint-system-bottom-inset',Math.round(bottom)+'px');
+ };
+ update();
+ window.addEventListener('resize',update,{passive:true});
+ window.addEventListener('orientationchange',()=>setTimeout(update,150),{passive:true});
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',update,{passive:true});
+})();
+</script>
 """
     leaked = [
         "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE */",
         "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 */",
         "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V3 */",
-        r"\n/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE */\n",
-        r"\n/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 */\n",
+        r"\\n/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE */\\n",
+        r"\\n/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 */\\n",
     ]
     for path in assets.rglob("*.html"):
         text = path.read_text(encoding="utf-8")
         for token in leaked:
             text = text.replace(token, "")
-        # Clean out prior injected versions, including styles that might have been malformed.
-        text = re.sub(r'<style id="joint-android-bottom-nav-exact-website-v[23]">.*?</style>', "", text, flags=re.S)
+        text = re.sub(r'<style id="joint-(?:android-bottom-nav-exact-website-v[234]|bottom-nav-adaptive-cross-device-v5)">.*?</style>', "", text, flags=re.S)
+        text = re.sub(r'<script id="joint-(?:android-bottom-nav-adaptive-v[234]|bottom-nav-adaptive-cross-device-v5)">.*?</script>', "", text, flags=re.S)
         if ".bottom-nav" not in text and 'class="bottom-nav"' not in text and "class='bottom-nav'" not in text:
             path.write_text(text, encoding="utf-8")
             continue
         if "</head>" not in text:
-            raise SystemExit(f"Exact website bottom navigation: missing </head> in {path.name}")
+            raise SystemExit(f"Adaptive bottom navigation: missing </head> in {path.name}")
         text = text.replace("</head>", css + "\n</head>", 1)
         path.write_text(text, encoding="utf-8")
-
-
 
 ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
 def patch_android_personal_profile_white_background(assets: Path) -> None:
