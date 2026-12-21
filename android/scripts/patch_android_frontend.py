@@ -2185,7 +2185,7 @@ def patch_android_post_media_focus(assets: Path) -> None:
             continue
         if "</body>" not in text:
             raise SystemExit(f"Post media focus: {name} has no </body> anchor.")
-        text = text.replace("</body>", runtime + "\\n</body>", 1)
+        text = text.replace("</body>", runtime + "\n</body>", 1)
         path.write_text(text, encoding="utf-8")
 
 def main():
