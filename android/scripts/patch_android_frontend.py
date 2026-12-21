@@ -2049,7 +2049,7 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
-ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 = "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 */"
+ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 = "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 */"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
     """Keep Android WebView bottom navigation at the website's CSS dimensions.
@@ -2058,9 +2058,10 @@ def patch_android_bottom_nav_exact_website(assets: Path) -> None:
     scaling, text autosizing, or shrinking of the nav links.
     """
     css = r"""
-<style id="joint-android-bottom-nav-exact-website-v1">
+<style id="joint-android-bottom-nav-exact-website-v2">
 /* Match the working website style.css mobile .bottom-nav rule exactly. */
 html, body, #app, main { -webkit-text-size-adjust: 100% !important; }
+body { padding-bottom: calc(100px + 48px + env(safe-area-inset-bottom, 0px)) !important; }
 .bottom-nav {
   display: flex !important;
   position: fixed !important;
@@ -2114,11 +2115,11 @@ html, body, #app, main { -webkit-text-size-adjust: 100% !important; }
         text = path.read_text(encoding="utf-8")
         if ".bottom-nav" not in text and 'class="bottom-nav"' not in text and "class='bottom-nav'" not in text:
             continue
-        if ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 in text:
+        if ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 in text:
             continue
         if "</head>" not in text:
             raise SystemExit(f"Exact website bottom navigation: missing </head> in {path.name}")
-        text = text.replace("</head>", css + "\\n" + ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 + "\\n</head>", 1)
+        text = text.replace("</head>", css + "\n" + ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V2 + "\n</head>", 1)
         path.write_text(text, encoding="utf-8")
 
 
