@@ -225,12 +225,19 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         appRoot.addView(webView, webParams)
         setContentView(appRoot)
         ViewCompat.setOnApplyWindowInsetsListener(appRoot) { _, insets ->
-            val topInset = insets.getInsets(
-                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
-            ).top
+            val systemBars = insets.getInsets(
+                WindowInsetsCompat.Type.statusBars() or
+                    WindowInsetsCompat.Type.navigationBars() or
+                    WindowInsetsCompat.Type.displayCutout()
+            )
+            val topInset = systemBars.top
+            val bottomInset = systemBars.bottom
             val updated = webView.layoutParams as FrameLayout.LayoutParams
-            if (updated.topMargin != topInset) {
+            if (updated.topMargin != topInset || updated.bottomMargin != bottomInset) {
                 updated.topMargin = topInset
+                // Reserve the Android gesture/3-button navigation area outside the WebView.
+                // This keeps JOINT's fixed bottom navigation above the device controls.
+                updated.bottomMargin = bottomInset
                 webView.layoutParams = updated
             }
             insets
