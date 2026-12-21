@@ -1810,16 +1810,20 @@ def patch_android_profile_post_render(assets: Path) -> None:
 
     # Add the full-bleed card layout after the existing profile-render CSS.
     # This only runs in Android's asset patcher; website source stays unchanged.
-    full_width_marker = "/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */"
+    full_width_marker = "/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V23 */"
     if full_width_marker not in js:
-        full_width_css_js = r'''/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */
+        full_width_css_js = r'''/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V23 */
 (()=>{'use strict';
  if(window.__jointAndroidProfilePostFullWidthV22)return;
  window.__jointAndroidProfilePostFullWidthV22=true;
  const style=document.createElement('style');
- style.id='joint-android-profile-post-full-width-v22';
+ style.id='joint-android-profile-post-full-width-v23';
  style.textContent=`
- #joint-own-posts{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+ html,body{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;box-sizing:border-box!important}
+ body:has(#joint-own-posts){background:#100d18!important;overflow-x:hidden!important}
+ body:has(#joint-own-posts) #joint-own-posts{position:relative!important;left:50%!important;transform:translateX(-50%)!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box!important}
+ body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{background:#100d18!important;border:0!important}
+ body:has(#joint-own-posts) #joint-own-posts{display:block!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;overflow:visible!important}
  #joint-own-posts>article.joint-user-post{
    display:block!important;box-sizing:border-box!important;
    width:100vw!important;max-width:100vw!important;min-width:100vw!important;
@@ -2049,69 +2053,6 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
-
-ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 = "/* JOINT_ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 */"
-
-def patch_android_profile_comment_sheet_root_fix(assets: Path) -> None:
-    """Android WebView: lift personal-profile comment sheet to document root so it overlays nav and scrolls."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Profile comment sheet root fix V30: social.js is missing.")
-    text = social.read_text(encoding="utf-8")
-    if ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 in text:
-        return
-    addition = r''' 
-/* JOINT_ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 */
-(()=>{'use strict';
- if(window.__jointAndroidProfileCommentSheetRootFixV30)return;
- window.__jointAndroidProfileCommentSheetRootFixV30=true;
- const style=document.createElement('style');
- style.id='joint-android-profile-comment-sheet-root-fix-v30';
- style.textContent=`
-  .joint-own-comment-sheet{
-    position:fixed!important;z-index:2147483647!important;
-    left:0!important;right:0!important;bottom:0!important;
-    width:100vw!important;max-width:100vw!important;
-    height:min(68vh,650px)!important;max-height:68vh!important;
-    min-height:220px!important;box-sizing:border-box!important;
-    display:flex!important;flex-direction:column!important;
-    overflow:hidden!important;touch-action:auto!important;
-    transform:none!important;
-  }
-  .joint-own-comment-sheet .joint-own-comment-list{
-    flex:1 1 auto!important;min-height:0!important;
-    max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;
-    -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;
-    overscroll-behavior:contain!important;
-  }
-  .joint-own-comment-sheet .joint-comment-form{flex:0 0 auto!important}
-  .joint-own-comment-backdrop{position:fixed!important;inset:0!important;z-index:2147483646!important}
- `;
- document.head.appendChild(style);
- const lift=panel=>{
-   if(!panel.__jointCommentSheetPlaceholder){
-     const marker=document.createComment('joint profile comment sheet placeholder');
-     panel.parentNode?.insertBefore(marker,panel);
-     panel.__jointCommentSheetPlaceholder=marker;
-   }
-   if(panel.parentNode!==document.body)document.body.appendChild(panel);
- };
- const restore=panel=>{
-   const marker=panel.__jointCommentSheetPlaceholder;
-   if(marker?.parentNode){marker.parentNode.insertBefore(panel,marker);marker.remove();panel.__jointCommentSheetPlaceholder=null;}
- };
- const scan=()=>{
-   document.querySelectorAll('.joint-own-comment-sheet').forEach(lift);
-   document.querySelectorAll('.joint-comment-panel').forEach(panel=>{if(panel.hidden)restore(panel);});
- };
- new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
- document.addEventListener('click',()=>requestAnimationFrame(scan),true);
-})();
-'''
-    text += "\n" + addition
-    social.write_text(text, encoding="utf-8")
-
-
 ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V3 = "joint-android-bottom-nav-exact-website-v3"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
@@ -2165,146 +2106,34 @@ body { padding-bottom: calc(76px + 48px) !important; }
         path.write_text(text, encoding="utf-8")
 
 
-ANDROID_PROFILE_LOAD_RECOVERY_V31 = "/* JOINT_ANDROID_PROFILE_LOAD_RECOVERY_V31 */"
 
-def patch_android_profile_load_recovery(assets: Path) -> None:
-    """Android WebView: retry transient profile/auth loads and render cached profile instead of blanking."""
+ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
+def patch_android_personal_profile_white_background(assets: Path) -> None:
+    """Android-only: change the personal profile page's dark page background to white, without altering its layout or content."""
     social = assets / "social.js"
     if not social.is_file():
-        raise SystemExit("Profile load recovery V31: social.js is missing.")
-    text = social.read_text(encoding="utf-8")
-    if ANDROID_PROFILE_LOAD_RECOVERY_V31 in text:
+        raise SystemExit("Personal profile white background V30: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 in js:
         return
-    old = '''    try {
-      const client = await getClient();
-      profile = await loadProfile();
-      profileCard(profile);
-      renderOwnPosts(postsTarget, profile);
-    } catch (error) {
-      console.error('JOINT profile load failed:', error);
-      const status = document.getElementById('profile-success');
-      if (status) {
-        status.className = 'settings-status error';
-        status.textContent = `Could not load your profile from Supabase: ${error.message}. Check the joint_profiles table columns and RLS policies.`;
-        status.style.display = 'block';
-      }
-      return;
-    }'''
-    new = '''    try {
-      // Retry the profile request itself. The former extra getClient() call
-      // could abort rendering before loadProfile() had a chance to recover.
-      let lastProfileLoadError = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          profile = await loadProfile();
-          lastProfileLoadError = null;
-          break;
-        } catch (profileLoadError) {
-          lastProfileLoadError = profileLoadError;
-          console.warn(`JOINT profile load attempt ${attempt + 1}/3 failed; retrying.`, profileLoadError);
-          if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
-        }
-      }
-      if (lastProfileLoadError) throw lastProfileLoadError;
-      profileCard(profile);
-      Promise.resolve(renderOwnPosts(postsTarget, profile)).catch(error => {
-        console.error('JOINT own-posts initial render failed; profile card remains available:', error);
-        const target = document.getElementById('joint-own-posts');
-        if (target && !target.children.length) target.innerHTML = '<p class="muted" role="status">Your posts could not be loaded right now. Reopen your profile to try again.</p>';
-      });
-    } catch (error) {
-      console.error('JOINT profile load failed after retries:', error);
-      // Keep cached profile details visible during a temporary backend failure.
-      try { profile = fallbackProfile(); profileCard(profile); } catch (fallbackError) {
-        console.warn('JOINT cached profile fallback could not render:', fallbackError);
-      }
-      const status = document.getElementById('profile-success');
-      if (status) {
-        status.className = 'settings-status error';
-        status.textContent = `Profile connection is temporarily unavailable: ${error.message}. Your cached profile is shown; try again shortly.`;
-        status.style.display = 'block';
-      }
-      return;
-    }'''
-    count = text.count(old)
-    if count != 1:
-        raise SystemExit(f"Profile load recovery V31: expected one initProfilePage loader block, found {count}. Refusing partial patch.")
-    text = text.replace(old, new, 1)
-    text += "\n" + ANDROID_PROFILE_LOAD_RECOVERY_V31 + "\n"
-    social.write_text(text, encoding="utf-8")
-
-ANDROID_PROFILE_FULLWIDTH_AND_COMMENT_STICKER_FRONT_FIX_V32 = "/* JOINT_ANDROID_PROFILE_FULLWIDTH_COMMENT_STICKER_FRONT_FIX_V32 */"
-
-def patch_android_profile_fullwidth_and_comment_sticker_front_fix(assets: Path) -> None:
-    """Restore edge-to-edge personal profile posts and lift the comment sticker picker above its sheet."""
-    social = assets / "social.js"
-    profile = assets / "profile.html"
-    if not social.is_file() or not profile.is_file():
-        raise SystemExit("Profile full-width/sticker front fix V32: social.js or profile.html is missing.")
-    text = social.read_text(encoding="utf-8")
-    if ANDROID_PROFILE_FULLWIDTH_AND_COMMENT_STICKER_FRONT_FIX_V32 not in text:
-        addition = r'''/* JOINT_ANDROID_PROFILE_FULLWIDTH_COMMENT_STICKER_FRONT_FIX_V32 */
+    js += r'''
+/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */
 (()=>{'use strict';
- if(window.__jointAndroidProfileFullwidthCommentStickerFrontFixV32)return;
- window.__jointAndroidProfileFullwidthCommentStickerFrontFixV32=true;
+ if(window.__jointAndroidPersonalProfileWhiteBackgroundV30)return;
+ window.__jointAndroidPersonalProfileWhiteBackgroundV30=true;
  const style=document.createElement('style');
- style.id='joint-android-profile-fullwidth-comment-sticker-front-fix-v32';
+ style.id='joint-android-personal-profile-white-background-v30';
  style.textContent=`
-  #joint-own-posts{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;overflow:visible!important;}
-  #joint-own-posts>article.joint-user-post{position:relative!important;box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:0!important;padding:0!important;border-radius:0!important;overflow:visible!important;}
-  #joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;border-radius:0!important;overflow:hidden!important;}
-  #joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;object-fit:contain!important;}
-  #joint-own-posts .joint-own-media-top,#joint-own-posts .joint-profile-interactions,#joint-own-posts .joint-user-post>p{box-sizing:border-box!important;width:100%!important;max-width:100%!important;padding-left:16px!important;padding-right:16px!important;}
-  .joint-own-comment-sheet{z-index:2147483000!important;}
-  .joint-own-comment-backdrop{z-index:2147482999!important;}
-  .joint-profile-comment-sticker-picker{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:2147483647!important;width:100vw!important;max-width:100vw!important;max-height:44vh!important;min-height:260px!important;overflow:hidden!important;box-sizing:border-box!important;background:#fff!important;isolation:isolate!important;}
-  .joint-profile-comment-sticker-picker[hidden]{display:none!important;}
+ body:has(#joint-own-posts),body:has(#joint-own-posts) main,
+ body:has(#joint-own-posts) #joint-own-posts,
+ body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{
+   background:#fff!important;color:inherit!important;
+ }
  `;
  document.head.appendChild(style);
- const findPicker=()=>{
-   for(const title of document.querySelectorAll('strong')){
-     if((title.textContent||'').trim()!=='Stickers & Gifts')continue;
-     const header=title.parentElement,panel=header?.parentElement;
-     if(panel&&panel.querySelector('[aria-label="Close sticker and gift picker"]'))return panel;
-   }
-   return null;
- };
- const liftPicker=()=>{
-   const panel=findPicker();if(!panel)return;
-   panel.classList.add('joint-profile-comment-sticker-picker');
-   if(!panel.__jointStickerPickerPlaceholder){
-     const marker=document.createComment('joint profile sticker picker placeholder');
-     panel.parentNode?.insertBefore(marker,panel);panel.__jointStickerPickerPlaceholder=marker;
-   }
-   const visible=!panel.hidden&&getComputedStyle(panel).display!=='none';
-   if(visible&&panel.parentNode!==document.body)document.body.appendChild(panel);
-   if(!visible&&panel.parentNode===document.body){
-     const marker=panel.__jointStickerPickerPlaceholder;
-     if(marker?.parentNode){marker.parentNode.insertBefore(panel,marker);marker.remove();panel.__jointStickerPickerPlaceholder=null;}
-   }
- };
- const scan=()=>liftPicker();
- new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
- document.addEventListener('click',()=>requestAnimationFrame(scan),true);
- document.addEventListener('focusin',()=>requestAnimationFrame(scan),true);
- scan();
 })();
 '''
-        text += "\n" + addition
-        social.write_text(text, encoding="utf-8")
-    html = profile.read_text(encoding="utf-8")
-    marker = 'joint-android-profile-fullwidth-comment-sticker-front-fix-v32'
-    if marker not in html:
-        css = '''<style id="joint-android-profile-fullwidth-comment-sticker-front-fix-v32">
-#joint-own-posts{width:100%!important;max-width:none!important;overflow:visible!important}
-#joint-own-posts>article.joint-user-post{box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:0!important;padding:0!important;border-radius:0!important}
-#joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;border-radius:0!important;overflow:hidden!important}
-#joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{width:100vw!important;max-width:100vw!important;min-width:100vw!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;object-fit:contain!important}
-</style>'''
-        if "</head>" not in html:
-            raise SystemExit("Profile full-width/sticker front fix V32: profile.html has no </head> anchor.")
-        html = html.replace("</head>", css + "</head>", 1)
-        profile.write_text(html, encoding="utf-8")
+    social.write_text(js, encoding="utf-8")
 
 def main():
     if len(sys.argv) != 2:
@@ -2320,12 +2149,10 @@ def main():
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
+    patch_android_personal_profile_white_background(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
-    patch_android_profile_comment_sheet_root_fix(assets)
-    patch_android_profile_fullwidth_and_comment_sticker_front_fix(assets)
-    patch_android_profile_load_recovery(assets)
     patch_android_home_member_comment_composer(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
