@@ -1189,25 +1189,39 @@ async function loadCommentReactions(contextType,contextId,commentId,wrap,picker)
   if(Number(wrap.dataset.reactionVersion||0)===version&&wrap.isConnected)drawCommentReactionCounts(rows,wrap,picker);
  }catch(e){console.warn("Comment reactions unavailable; apply JOINT-comment-reactions.sql:",e.message)}
 }
+function paintCommentReactionTotal(wrap,total){
+ let badge=wrap.querySelector(".joint-comment-reaction-total");
+ if(!badge){badge=el("span",undefined,"joint-comment-reaction-total");badge.style.cssText="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;background:#eee7f8;color:#5424b5;font-size:.78rem;font-weight:800";wrap.appendChild(badge)}
+ badge.textContent="Total "+Math.max(0,Number(total)||0);
+ badge.hidden=!(Number(total)>0);
+}
 function updateCommentReactionCount(wrap,emoji,delta){
  wrap.dataset.reactionVersion=String(Number(wrap.dataset.reactionVersion||0)+1);
  const cache=window.__jointCommentReactionCache||(window.__jointCommentReactionCache=new Map());
  const cacheKey=wrap.dataset.reactionCacheKey;
+ let rows=[];
  if(cacheKey){
-  const rows=[...(cache.get(cacheKey)||[])];
+  rows=[...(cache.get(cacheKey)||[])];
   if(delta>0)rows.push({emoji,user_id:"__local_reaction_"+Date.now()+"_"+Math.random().toString(36).slice(2)});
   else{const index=rows.findIndex(row=>row.emoji===emoji);if(index>=0)rows.splice(index,1)}
   cache.set(cacheKey,rows);
  }
  let node=[...wrap.querySelectorAll(".joint-comment-reaction")].find(n=>n.firstElementChild?.textContent===emoji);
- if(!node&&delta>0){node=el("span",undefined,"joint-comment-reaction");node.append(el("span",emoji),el("span","0","joint-comment-reaction-count"));wrap.insertBefore(node,wrap.querySelector(".joint-comment-emoji-picker"))}
- if(!node)return;
- const countNode=node.querySelector(".joint-comment-reaction-count");
- const next=Math.max(0,(Number(countNode?.textContent)||0)+delta);
- if(countNode)countNode.textContent=String(next);
- if(next===0)node.remove();
+ if(!node&&delta>0){node=el("span",undefined,"joint-comment-reaction");node.append(el("span",emoji),el("span","0","joint-comment-reaction-count"));wrap.insertBefore(node,wrap.querySelector(".joint-comment-emoji-picker,.joint-comment-reaction-total"))}
+ if(node){
+  const countNode=node.querySelector(".joint-comment-reaction-count");
+  const next=Math.max(0,(Number(countNode?.textContent)||0)+delta);
+  if(countNode)countNode.textContent=String(next);
+  if(next===0)node.remove();
+ }
+ paintCommentReactionTotal(wrap,rows.length);
 }
-function drawCommentReactionCounts(rows,wrap,picker){wrap.querySelectorAll(".joint-comment-reaction").forEach(n=>n.remove());const counts=new Map();(rows||[]).forEach(r=>counts.set(r.emoji,(counts.get(r.emoji)||0)+1));for(const [emoji,count] of counts){const span=el("span",undefined,"joint-comment-reaction");span.append(el("span",emoji),el("span",String(count),"joint-comment-reaction-count"));wrap.appendChild(span)} }
+function drawCommentReactionCounts(rows,wrap,picker){
+ wrap.querySelectorAll(".joint-comment-reaction").forEach(n=>n.remove());
+ const counts=new Map();(rows||[]).forEach(r=>counts.set(r.emoji,(counts.get(r.emoji)||0)+1));
+ for(const [emoji,count] of counts){const span=el("span",undefined,"joint-comment-reaction");span.append(el("span",emoji),el("span",String(count),"joint-comment-reaction-count"));wrap.appendChild(span)}
+ paintCommentReactionTotal(wrap,(rows||[]).length);
+}
 async function saveCommentReaction(contextType,contextId,commentId,emoji,wrap,picker,immediateReply=false){
  if(wrap.dataset.pending==="1")return;
  wrap.dataset.pending="1";
