@@ -2108,7 +2108,7 @@ def patch_android_profile_comment_sheet_root_fix(assets: Path) -> None:
  document.addEventListener('click',()=>requestAnimationFrame(scan),true);
 })();
 '''
-    text += "\\n" + addition
+    text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
 
@@ -2165,6 +2165,74 @@ body { padding-bottom: calc(76px + 48px) !important; }
         path.write_text(text, encoding="utf-8")
 
 
+ANDROID_PROFILE_LOAD_RECOVERY_V31 = "/* JOINT_ANDROID_PROFILE_LOAD_RECOVERY_V31 */"
+
+def patch_android_profile_load_recovery(assets: Path) -> None:
+    """Android WebView: retry transient profile/auth loads and render cached profile instead of blanking."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Profile load recovery V31: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_LOAD_RECOVERY_V31 in text:
+        return
+    old = '''    try {
+      const client = await getClient();
+      profile = await loadProfile();
+      profileCard(profile);
+      renderOwnPosts(postsTarget, profile);
+    } catch (error) {
+      console.error('JOINT profile load failed:', error);
+      const status = document.getElementById('profile-success');
+      if (status) {
+        status.className = 'settings-status error';
+        status.textContent = `Could not load your profile from Supabase: ${error.message}. Check the joint_profiles table columns and RLS policies.`;
+        status.style.display = 'block';
+      }
+      return;
+    }'''
+    new = '''    try {
+      // Retry the profile request itself. The former extra getClient() call
+      // could abort rendering before loadProfile() had a chance to recover.
+      let lastProfileLoadError = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          profile = await loadProfile();
+          lastProfileLoadError = null;
+          break;
+        } catch (profileLoadError) {
+          lastProfileLoadError = profileLoadError;
+          console.warn(`JOINT profile load attempt ${attempt + 1}/3 failed; retrying.`, profileLoadError);
+          if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+        }
+      }
+      if (lastProfileLoadError) throw lastProfileLoadError;
+      profileCard(profile);
+      Promise.resolve(renderOwnPosts(postsTarget, profile)).catch(error => {
+        console.error('JOINT own-posts initial render failed; profile card remains available:', error);
+        const target = document.getElementById('joint-own-posts');
+        if (target && !target.children.length) target.innerHTML = '<p class="muted" role="status">Your posts could not be loaded right now. Reopen your profile to try again.</p>';
+      });
+    } catch (error) {
+      console.error('JOINT profile load failed after retries:', error);
+      // Keep cached profile details visible during a temporary backend failure.
+      try { profile = fallbackProfile(); profileCard(profile); } catch (fallbackError) {
+        console.warn('JOINT cached profile fallback could not render:', fallbackError);
+      }
+      const status = document.getElementById('profile-success');
+      if (status) {
+        status.className = 'settings-status error';
+        status.textContent = `Profile connection is temporarily unavailable: ${error.message}. Your cached profile is shown; try again shortly.`;
+        status.style.display = 'block';
+      }
+      return;
+    }'''
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"Profile load recovery V31: expected one initProfilePage loader block, found {count}. Refusing partial patch.")
+    text = text.replace(old, new, 1)
+    text += "\n" + ANDROID_PROFILE_LOAD_RECOVERY_V31 + "\n"
+    social.write_text(text, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2183,6 +2251,7 @@ def main():
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_profile_comment_sheet_root_fix(assets)
+    patch_android_profile_load_recovery(assets)
     patch_android_home_member_comment_composer(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
