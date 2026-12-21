@@ -1810,16 +1810,20 @@ def patch_android_profile_post_render(assets: Path) -> None:
 
     # Add the full-bleed card layout after the existing profile-render CSS.
     # This only runs in Android's asset patcher; website source stays unchanged.
-    full_width_marker = "/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */"
+    full_width_marker = "/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V23 */"
     if full_width_marker not in js:
-        full_width_css_js = r'''/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */
+        full_width_css_js = r'''/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V23 */
 (()=>{'use strict';
  if(window.__jointAndroidProfilePostFullWidthV22)return;
  window.__jointAndroidProfilePostFullWidthV22=true;
  const style=document.createElement('style');
- style.id='joint-android-profile-post-full-width-v22';
+ style.id='joint-android-profile-post-full-width-v23';
  style.textContent=`
- #joint-own-posts{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+ html,body{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;box-sizing:border-box!important}
+ body:has(#joint-own-posts){background:#100d18!important;overflow-x:hidden!important}
+ body:has(#joint-own-posts) #joint-own-posts{position:relative!important;left:50%!important;transform:translateX(-50%)!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box!important}
+ body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{background:#100d18!important;border:0!important}
+ body:has(#joint-own-posts) #joint-own-posts{display:block!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;overflow:visible!important}
  #joint-own-posts>article.joint-user-post{
    display:block!important;box-sizing:border-box!important;
    width:100vw!important;max-width:100vw!important;min-width:100vw!important;
