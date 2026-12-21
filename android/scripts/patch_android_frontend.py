@@ -2721,7 +2721,7 @@ def patch_android_profile_modal_forward(assets: Path) -> None:
   scan(document.querySelector('#joint-own-posts'));
 })();
 """
-    social.write_text(text + "\\n" + addition, encoding="utf-8")
+    social.write_text(text + "\n" + addition, encoding="utf-8")
 
 
 if __name__ == "__main__":
