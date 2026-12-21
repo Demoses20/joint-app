@@ -69,20 +69,21 @@
     const style = document.createElement('style');
 
     style.textContent = `
-      #joint-onboard-backdrop{position:fixed;inset:0;z-index:100000;background:rgba(23,15,38,.52);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;font-family:inherit}
+      #joint-onboard-backdrop{position:fixed;inset:0;z-index:100000;background:rgba(13,9,25,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;font-family:inherit}
       #joint-onboard-backdrop[hidden]{display:none!important}
-      #joint-onboard-card{position:relative;display:grid;grid-template-columns:54px minmax(0,1fr);column-gap:14px;align-items:start;width:min(100%,520px);box-sizing:border-box;background:#fff;color:#242033;border:1px solid rgba(105,56,209,.12);border-radius:18px;padding:19px 18px 16px;box-shadow:0 18px 55px rgba(25,12,48,.24);max-height:82vh;overflow:auto}
-      #joint-onboard-card .joint-onboard-mark{grid-column:1;grid-row:1 / span 3;width:50px;height:50px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#7b45e8,#5424b5);color:#fff;font-weight:900;font-size:26px;box-shadow:0 5px 12px rgba(105,56,209,.2)}
-      #joint-onboard-card .joint-onboard-content{grid-column:2;min-width:0;padding-right:24px}
-      #joint-onboard-card h2{margin:2px 0 6px;font-size:1.08rem;line-height:1.3;color:#242033;letter-spacing:-.02em}
-      #joint-onboard-card p{margin:0 0 8px;line-height:1.45;font-size:.92rem;color:#625b70}
-      #joint-onboard-card .joint-onboard-help{font-size:.82rem;background:#f7f3ff;border:1px solid #eee5ff;border-radius:10px;padding:9px 10px;margin:8px 0 0;color:#5c4a78}
-      #joint-onboard-card .joint-onboard-actions{grid-column:2;display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-      #joint-onboard-card .joint-onboard-primary,#joint-onboard-card .joint-onboard-secondary{flex:1 1 120px;min-height:40px;border:0;border-radius:10px;padding:10px 12px;font-weight:750;font-size:.9rem;cursor:pointer}
-      #joint-onboard-card .joint-onboard-primary{background:#6938d1;color:white;box-shadow:0 3px 8px rgba(105,56,209,.16)}
-      #joint-onboard-card .joint-onboard-secondary{background:#f0e8ff;color:#5424b5}
-      #joint-onboard-card .joint-onboard-close{position:absolute;top:9px;right:10px;border:0;background:#f5f2fa;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;color:#6e667b;font-size:1.2rem;cursor:pointer}
-      @media(max-width:380px){#joint-onboard-card{grid-template-columns:42px minmax(0,1fr);gap:10px;padding:15px 13px 13px;border-radius:16px}#joint-onboard-card .joint-onboard-mark{width:40px;height:40px;border-radius:12px;font-size:22px}#joint-onboard-card .joint-onboard-content{padding-right:18px}#joint-onboard-card h2{font-size:1rem}#joint-onboard-card p{font-size:.86rem}#joint-onboard-card .joint-onboard-actions{grid-column:1 / -1}#joint-onboard-card .joint-onboard-primary,#joint-onboard-card .joint-onboard-secondary{font-size:.84rem;padding:9px 8px}}
+      #joint-onboard-card{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:start;width:min(100%,480px);box-sizing:border-box;background:linear-gradient(160deg,#fff 0%,#fcfaff 100%);color:#242033;border:1px solid rgba(105,56,209,.16);border-radius:17px;padding:14px 15px 12px;box-shadow:0 16px 42px rgba(18,9,37,.28),0 2px 8px rgba(105,56,209,.08);max-height:72vh;overflow:auto}
+      #joint-onboard-card .joint-onboard-mark{grid-column:1;grid-row:1 / span 3;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#8754f0 0%,#5a2bc0 72%,#49209e 100%);color:#fff;font-weight:900;font-size:22px;box-shadow:0 5px 12px rgba(105,56,209,.2)}
+      #joint-onboard-card .joint-onboard-content{grid-column:2;min-width:0;padding-right:22px}
+      #joint-onboard-card h2{margin:1px 0 4px;font-size:1.02rem;line-height:1.25;color:#211b30;letter-spacing:-.025em;font-weight:800}
+      #joint-onboard-card p{margin:0 0 6px;line-height:1.35;font-size:.88rem;color:#625b70}
+      #joint-onboard-card .joint-onboard-help{font-size:.79rem;line-height:1.3;background:#f5f0ff;border:1px solid #e9ddff;border-radius:9px;padding:7px 9px;margin:6px 0 0;color:#594775}
+      #joint-onboard-card .joint-onboard-actions{grid-column:2;display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}
+      #joint-onboard-card .joint-onboard-primary,#joint-onboard-card .joint-onboard-secondary{flex:1 1 115px;min-height:36px;border:0;border-radius:9px;padding:8px 10px;font-weight:750;font-size:.86rem;cursor:pointer;transition:transform .15s ease,filter .15s ease}
+      #joint-onboard-card .joint-onboard-primary{background:linear-gradient(135deg,#7540df,#5a2bc0);color:white;box-shadow:0 3px 8px rgba(105,56,209,.18)}
+      #joint-onboard-card .joint-onboard-secondary{background:#eee7fc;color:#5424b5;border:1px solid rgba(105,56,209,.06)}
+      #joint-onboard-card .joint-onboard-primary:active,#joint-onboard-card .joint-onboard-secondary:active{transform:scale(.985);filter:brightness(.97)}
+      #joint-onboard-card .joint-onboard-close{position:absolute;top:8px;right:8px;border:0;background:#f2eef8;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;color:#6e667b;font-size:1.1rem;cursor:pointer}
+      @media(max-width:380px){#joint-onboard-card{grid-template-columns:38px minmax(0,1fr);gap:9px;padding:12px 11px 10px;border-radius:15px;max-height:68vh}#joint-onboard-card .joint-onboard-mark{width:36px;height:36px;border-radius:11px;font-size:20px}#joint-onboard-card .joint-onboard-content{padding-right:17px}#joint-onboard-card h2{font-size:.96rem}#joint-onboard-card p{font-size:.82rem;line-height:1.32}#joint-onboard-card .joint-onboard-help{font-size:.75rem;padding:6px 8px}#joint-onboard-card .joint-onboard-actions{grid-column:1 / -1;margin-top:7px}#joint-onboard-card .joint-onboard-primary,#joint-onboard-card .joint-onboard-secondary{font-size:.82rem;padding:8px 7px;min-height:34px}}
     `;
 
     document.head.appendChild(style);
