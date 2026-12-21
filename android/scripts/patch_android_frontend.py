@@ -2154,6 +2154,7 @@ def main():
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_home_member_comment_composer(assets)
+    patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -2667,6 +2668,61 @@ def patch_v16_conversation_css(path: Path) -> None:
     if "</head>" not in text:raise SystemExit("V16 CSS: conversation.html has no </head> anchor.")
     text=text.replace("</head>",css+marker+"\n</head>",1)
     path.write_text(text,encoding="utf-8")
+
+
+
+ANDROID_PROFILE_MODAL_FORWARD_V31 = "/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V31 */"
+
+def patch_android_profile_modal_forward(assets: Path) -> None:
+    """Android WebView: promote personal-profile comment/sticker/gift overlays to body-level layers."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Profile modal forward-layer patch V31: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_MODAL_FORWARD_V31 in text:
+        return
+    anchor = "const commentToolsPanel=document.createElement('div');commentToolsPanel.hidden=true;"
+    if text.count(anchor) != 1:
+        raise SystemExit("Profile modal forward-layer patch V31: sticker/gift picker anchor not found exactly once.")
+    text = text.replace(anchor, "const commentToolsPanel=document.createElement('div');commentToolsPanel.className='joint-comment-tools-panel';commentToolsPanel.hidden=true;", 1)
+    addition = r"""
+/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V31 */
+(()=>{'use strict';
+  if(window.__jointAndroidProfileModalForwardV31)return;
+  window.__jointAndroidProfileModalForwardV31=true;
+  const isPersonalProfileNode=node=>{
+    if(!node||!node.closest)return false;
+    return !!node.closest('#joint-own-posts');
+  };
+  const promote=node=>{
+    if(!node||node.nodeType!==1||!isPersonalProfileNode(node))return;
+    const isCommentSheet=node.classList.contains('joint-own-comment-sheet');
+    const isStickerGiftPicker=node.classList.contains('joint-comment-tools-panel');
+    const isStickerPreview=node.classList.contains('joint-sticker-preview-overlay');
+    if(!(isCommentSheet||isStickerGiftPicker||isStickerPreview))return;
+    if(node.parentElement!==document.body)document.body.appendChild(node);
+    node.style.setProperty('position','fixed','important');
+    node.style.setProperty('z-index','2147483647','important');
+    node.style.setProperty('isolation','isolate','important');
+  };
+  const scan=root=>{
+    if(!root||root.nodeType!==1)return;
+    promote(root);
+    root.querySelectorAll?.('.joint-own-comment-sheet,.joint-comment-tools-panel,.joint-sticker-preview-overlay').forEach(promote);
+  };
+  const observer=new MutationObserver(records=>{
+    for(const record of records){
+      if(record.type==='attributes')scan(record.target);
+      for(const node of record.addedNodes)scan(node);
+    }
+  });
+  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+  document.addEventListener('click',()=>requestAnimationFrame(()=>scan(document.querySelector('#joint-own-posts'))),true);
+  scan(document.querySelector('#joint-own-posts'));
+})();
+"""
+    social.write_text(text + "\\n" + addition, encoding="utf-8")
+
 
 if __name__ == "__main__":
     main()
