@@ -2233,6 +2233,79 @@ def patch_android_profile_load_recovery(assets: Path) -> None:
     text += "\n" + ANDROID_PROFILE_LOAD_RECOVERY_V31 + "\n"
     social.write_text(text, encoding="utf-8")
 
+ANDROID_PROFILE_FULLWIDTH_AND_COMMENT_STICKER_FRONT_FIX_V32 = "/* JOINT_ANDROID_PROFILE_FULLWIDTH_COMMENT_STICKER_FRONT_FIX_V32 */"
+
+def patch_android_profile_fullwidth_and_comment_sticker_front_fix(assets: Path) -> None:
+    """Restore edge-to-edge personal profile posts and lift the comment sticker picker above its sheet."""
+    social = assets / "social.js"
+    profile = assets / "profile.html"
+    if not social.is_file() or not profile.is_file():
+        raise SystemExit("Profile full-width/sticker front fix V32: social.js or profile.html is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_FULLWIDTH_AND_COMMENT_STICKER_FRONT_FIX_V32 not in text:
+        addition = r'''/* JOINT_ANDROID_PROFILE_FULLWIDTH_COMMENT_STICKER_FRONT_FIX_V32 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfileFullwidthCommentStickerFrontFixV32)return;
+ window.__jointAndroidProfileFullwidthCommentStickerFrontFixV32=true;
+ const style=document.createElement('style');
+ style.id='joint-android-profile-fullwidth-comment-sticker-front-fix-v32';
+ style.textContent=`
+  #joint-own-posts{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;overflow:visible!important;}
+  #joint-own-posts>article.joint-user-post{position:relative!important;box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:0!important;padding:0!important;border-radius:0!important;overflow:visible!important;}
+  #joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;border-radius:0!important;overflow:hidden!important;}
+  #joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{display:block!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;object-fit:contain!important;}
+  #joint-own-posts .joint-own-media-top,#joint-own-posts .joint-profile-interactions,#joint-own-posts .joint-user-post>p{box-sizing:border-box!important;width:100%!important;max-width:100%!important;padding-left:16px!important;padding-right:16px!important;}
+  .joint-own-comment-sheet{z-index:2147483000!important;}
+  .joint-own-comment-backdrop{z-index:2147482999!important;}
+  .joint-profile-comment-sticker-picker{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:2147483647!important;width:100vw!important;max-width:100vw!important;max-height:44vh!important;min-height:260px!important;overflow:hidden!important;box-sizing:border-box!important;background:#fff!important;isolation:isolate!important;}
+  .joint-profile-comment-sticker-picker[hidden]{display:none!important;}
+ `;
+ document.head.appendChild(style);
+ const findPicker=()=>{
+   for(const title of document.querySelectorAll('strong')){
+     if((title.textContent||'').trim()!=='Stickers & Gifts')continue;
+     const header=title.parentElement,panel=header?.parentElement;
+     if(panel&&panel.querySelector('[aria-label="Close sticker and gift picker"]'))return panel;
+   }
+   return null;
+ };
+ const liftPicker=()=>{
+   const panel=findPicker();if(!panel)return;
+   panel.classList.add('joint-profile-comment-sticker-picker');
+   if(!panel.__jointStickerPickerPlaceholder){
+     const marker=document.createComment('joint profile sticker picker placeholder');
+     panel.parentNode?.insertBefore(marker,panel);panel.__jointStickerPickerPlaceholder=marker;
+   }
+   const visible=!panel.hidden&&getComputedStyle(panel).display!=='none';
+   if(visible&&panel.parentNode!==document.body)document.body.appendChild(panel);
+   if(!visible&&panel.parentNode===document.body){
+     const marker=panel.__jointStickerPickerPlaceholder;
+     if(marker?.parentNode){marker.parentNode.insertBefore(panel,marker);marker.remove();panel.__jointStickerPickerPlaceholder=null;}
+   }
+ };
+ const scan=()=>liftPicker();
+ new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+ document.addEventListener('click',()=>requestAnimationFrame(scan),true);
+ document.addEventListener('focusin',()=>requestAnimationFrame(scan),true);
+ scan();
+})();
+'''
+        text += "\n" + addition
+        social.write_text(text, encoding="utf-8")
+    html = profile.read_text(encoding="utf-8")
+    marker = 'joint-android-profile-fullwidth-comment-sticker-front-fix-v32'
+    if marker not in html:
+        css = '''<style id="joint-android-profile-fullwidth-comment-sticker-front-fix-v32">
+#joint-own-posts{width:100%!important;max-width:none!important;overflow:visible!important}
+#joint-own-posts>article.joint-user-post{box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:0!important;padding:0!important;border-radius:0!important}
+#joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;border-radius:0!important;overflow:hidden!important}
+#joint-own-posts .joint-own-media-stage video,#joint-own-posts .joint-own-media-stage img{width:100vw!important;max-width:100vw!important;min-width:100vw!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;object-fit:contain!important}
+</style>'''
+        if "</head>" not in html:
+            raise SystemExit("Profile full-width/sticker front fix V32: profile.html has no </head> anchor.")
+        html = html.replace("</head>", css + "</head>", 1)
+        profile.write_text(html, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2251,6 +2324,7 @@ def main():
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_profile_comment_sheet_root_fix(assets)
+    patch_android_profile_fullwidth_and_comment_sticker_front_fix(assets)
     patch_android_profile_load_recovery(assets)
     patch_android_home_member_comment_composer(assets)
     patch_chat_backend(assets / "chat-backend.js")
