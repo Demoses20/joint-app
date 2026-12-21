@@ -1810,20 +1810,16 @@ def patch_android_profile_post_render(assets: Path) -> None:
 
     # Add the full-bleed card layout after the existing profile-render CSS.
     # This only runs in Android's asset patcher; website source stays unchanged.
-    full_width_marker = "/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V23 */"
+    full_width_marker = "/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */"
     if full_width_marker not in js:
-        full_width_css_js = r'''/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V23 */
+        full_width_css_js = r'''/* JOINT_ANDROID_PROFILE_POST_FULL_WIDTH_V22 */
 (()=>{'use strict';
  if(window.__jointAndroidProfilePostFullWidthV22)return;
  window.__jointAndroidProfilePostFullWidthV22=true;
  const style=document.createElement('style');
- style.id='joint-android-profile-post-full-width-v23';
+ style.id='joint-android-profile-post-full-width-v22';
  style.textContent=`
- html,body{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;box-sizing:border-box!important}
- body:has(#joint-own-posts){background:#100d18!important;overflow-x:hidden!important}
- body:has(#joint-own-posts) #joint-own-posts{position:relative!important;left:50%!important;transform:translateX(-50%)!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box!important}
- body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{background:#100d18!important;border:0!important}
- body:has(#joint-own-posts) #joint-own-posts{display:block!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;overflow:visible!important}
+ #joint-own-posts{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
  #joint-own-posts>article.joint-user-post{
    display:block!important;box-sizing:border-box!important;
    width:100vw!important;max-width:100vw!important;min-width:100vw!important;
@@ -2053,6 +2049,69 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
+
+ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 = "/* JOINT_ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 */"
+
+def patch_android_profile_comment_sheet_root_fix(assets: Path) -> None:
+    """Android WebView: lift personal-profile comment sheet to document root so it overlays nav and scrolls."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Profile comment sheet root fix V30: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 in text:
+        return
+    addition = r''' 
+/* JOINT_ANDROID_PROFILE_COMMENT_SHEET_ROOT_FIX_V30 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfileCommentSheetRootFixV30)return;
+ window.__jointAndroidProfileCommentSheetRootFixV30=true;
+ const style=document.createElement('style');
+ style.id='joint-android-profile-comment-sheet-root-fix-v30';
+ style.textContent=`
+  .joint-own-comment-sheet{
+    position:fixed!important;z-index:2147483647!important;
+    left:0!important;right:0!important;bottom:0!important;
+    width:100vw!important;max-width:100vw!important;
+    height:min(68vh,650px)!important;max-height:68vh!important;
+    min-height:220px!important;box-sizing:border-box!important;
+    display:flex!important;flex-direction:column!important;
+    overflow:hidden!important;touch-action:auto!important;
+    transform:none!important;
+  }
+  .joint-own-comment-sheet .joint-own-comment-list{
+    flex:1 1 auto!important;min-height:0!important;
+    max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;
+    -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;
+    overscroll-behavior:contain!important;
+  }
+  .joint-own-comment-sheet .joint-comment-form{flex:0 0 auto!important}
+  .joint-own-comment-backdrop{position:fixed!important;inset:0!important;z-index:2147483646!important}
+ `;
+ document.head.appendChild(style);
+ const lift=panel=>{
+   if(!panel.__jointCommentSheetPlaceholder){
+     const marker=document.createComment('joint profile comment sheet placeholder');
+     panel.parentNode?.insertBefore(marker,panel);
+     panel.__jointCommentSheetPlaceholder=marker;
+   }
+   if(panel.parentNode!==document.body)document.body.appendChild(panel);
+ };
+ const restore=panel=>{
+   const marker=panel.__jointCommentSheetPlaceholder;
+   if(marker?.parentNode){marker.parentNode.insertBefore(panel,marker);marker.remove();panel.__jointCommentSheetPlaceholder=null;}
+ };
+ const scan=()=>{
+   document.querySelectorAll('.joint-own-comment-sheet').forEach(lift);
+   document.querySelectorAll('.joint-comment-panel').forEach(panel=>{if(panel.hidden)restore(panel);});
+ };
+ new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+ document.addEventListener('click',()=>requestAnimationFrame(scan),true);
+})();
+'''
+    text += "\\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
 ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V3 = "joint-android-bottom-nav-exact-website-v3"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
@@ -2106,35 +2165,6 @@ body { padding-bottom: calc(76px + 48px) !important; }
         path.write_text(text, encoding="utf-8")
 
 
-
-ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
-def patch_android_personal_profile_white_background(assets: Path) -> None:
-    """Android-only: change the personal profile page's dark page background to white, without altering its layout or content."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Personal profile white background V30: social.js is missing.")
-    js = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 in js:
-        return
-    js += r'''
-/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */
-(()=>{'use strict';
- if(window.__jointAndroidPersonalProfileWhiteBackgroundV30)return;
- window.__jointAndroidPersonalProfileWhiteBackgroundV30=true;
- const style=document.createElement('style');
- style.id='joint-android-personal-profile-white-background-v30';
- style.textContent=`
- body:has(#joint-own-posts),body:has(#joint-own-posts) main,
- body:has(#joint-own-posts) #joint-own-posts,
- body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{
-   background:#fff!important;color:inherit!important;
- }
- `;
- document.head.appendChild(style);
-})();
-'''
-    social.write_text(js, encoding="utf-8")
-
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2149,10 +2179,10 @@ def main():
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
-    patch_android_personal_profile_white_background(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
+    patch_android_profile_comment_sheet_root_fix(assets)
     patch_android_home_member_comment_composer(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
