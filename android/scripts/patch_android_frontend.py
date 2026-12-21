@@ -2106,6 +2106,35 @@ body { padding-bottom: calc(76px + 48px) !important; }
         path.write_text(text, encoding="utf-8")
 
 
+
+ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
+def patch_android_personal_profile_white_background(assets: Path) -> None:
+    """Android-only: change the personal profile page's dark page background to white, without altering its layout or content."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile white background V30: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 in js:
+        return
+    js += r'''
+/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileWhiteBackgroundV30)return;
+ window.__jointAndroidPersonalProfileWhiteBackgroundV30=true;
+ const style=document.createElement('style');
+ style.id='joint-android-personal-profile-white-background-v30';
+ style.textContent=`
+ body:has(#joint-own-posts),body:has(#joint-own-posts) main,
+ body:has(#joint-own-posts) #joint-own-posts,
+ body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{
+   background:#fff!important;color:inherit!important;
+ }
+ `;
+ document.head.appendChild(style);
+})();
+'''
+    social.write_text(js, encoding="utf-8")
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2120,6 +2149,7 @@ def main():
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
+    patch_android_personal_profile_white_background(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
