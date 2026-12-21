@@ -2047,6 +2047,81 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
         path.write_text(text, encoding="utf-8")
 
 
+
+
+ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 = "/* JOINT_ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 */"
+
+def patch_android_bottom_nav_exact_website(assets: Path) -> None:
+    """Keep Android WebView bottom navigation at the website's CSS dimensions.
+
+    Reapplies the original responsive website values without Android-only
+    scaling, text autosizing, or shrinking of the nav links.
+    """
+    css = r"""
+<style id="joint-android-bottom-nav-exact-website-v1">
+/* Match the working website style.css mobile .bottom-nav rule exactly. */
+html, body, #app, main { -webkit-text-size-adjust: 100% !important; }
+.bottom-nav {
+  display: flex !important;
+  position: fixed !important;
+  z-index: 30 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border-top: 1px solid var(--line, #e8e4ef) !important;
+  padding: 8px 4px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  justify-content: space-around !important;
+  align-items: stretch !important;
+  transform: none !important;
+  zoom: 1 !important;
+  flex-shrink: 0 !important;
+}
+.bottom-nav a {
+  display: flex !important;
+  flex: 0 1 auto !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  color: var(--muted, #777486) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: normal !important;
+  padding: 4px 8px !important;
+  margin: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  transform: none !important;
+}
+.bottom-nav a span {
+  font-size: 20px !important;
+  line-height: normal !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  transform: none !important;
+}
+.bottom-nav a.active { color: var(--purple, #6938d1) !important; }
+</style>
+"""
+    for path in assets.rglob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        if ".bottom-nav" not in text and 'class="bottom-nav"' not in text and "class='bottom-nav'" not in text:
+            continue
+        if ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 in text:
+            continue
+        if "</head>" not in text:
+            raise SystemExit(f"Exact website bottom navigation: missing </head> in {path.name}")
+        text = text.replace("</head>", css + "\\n" + ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V1 + "\\n</head>", 1)
+        path.write_text(text, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2056,6 +2131,7 @@ def main():
     if missing:
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
     restore_website_social_video_layout(assets)
+    patch_android_bottom_nav_exact_website(assets)
     patch_android_home_member_control_spacing(assets)
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
