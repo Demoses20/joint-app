@@ -2671,7 +2671,7 @@ def patch_v16_conversation_css(path: Path) -> None:
 
 
 
-ANDROID_PROFILE_MODAL_FORWARD_V31 = "/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V31 */"
+ANDROID_PROFILE_MODAL_FORWARD_V32 = "/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V32 */"
 
 def patch_android_profile_modal_forward(assets: Path) -> None:
     """Android WebView: promote personal-profile comment/sticker/gift overlays to body-level layers."""
@@ -2679,17 +2679,17 @@ def patch_android_profile_modal_forward(assets: Path) -> None:
     if not social.is_file():
         raise SystemExit("Profile modal forward-layer patch V31: social.js is missing.")
     text = social.read_text(encoding="utf-8")
-    if ANDROID_PROFILE_MODAL_FORWARD_V31 in text:
+    if ANDROID_PROFILE_MODAL_FORWARD_V32 in text:
         return
     anchor = "const commentToolsPanel=document.createElement('div');commentToolsPanel.hidden=true;"
     if text.count(anchor) != 1:
         raise SystemExit("Profile modal forward-layer patch V31: sticker/gift picker anchor not found exactly once.")
     text = text.replace(anchor, "const commentToolsPanel=document.createElement('div');commentToolsPanel.className='joint-comment-tools-panel';commentToolsPanel.hidden=true;", 1)
     addition = r"""
-/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V31 */
+/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V32 */
 (()=>{'use strict';
-  if(window.__jointAndroidProfileModalForwardV31)return;
-  window.__jointAndroidProfileModalForwardV31=true;
+  if(window.__jointAndroidProfileModalForwardV32)return;
+  window.__jointAndroidProfileModalForwardV32=true;
   const isPersonalProfileNode=node=>{
     if(!node||!node.closest)return false;
     return !!node.closest('#joint-own-posts');
@@ -2702,7 +2702,11 @@ def patch_android_profile_modal_forward(assets: Path) -> None:
     if(!(isCommentSheet||isStickerGiftPicker||isStickerPreview))return;
     if(node.parentElement!==document.body)document.body.appendChild(node);
     node.style.setProperty('position','fixed','important');
-    node.style.setProperty('z-index','2147483647','important');
+    /* Keep the comment sheet underneath the sticker/gift picker.
+       Android WebView can otherwise paint the comment sheet above it
+       when both overlays share the same maximum z-index. */
+    const overlayZ=isStickerGiftPicker?'2147483647':(isCommentSheet?'2147483000':'2147483600');
+    node.style.setProperty('z-index',overlayZ,'important');
     node.style.setProperty('isolation','isolate','important');
   };
   const scan=root=>{
