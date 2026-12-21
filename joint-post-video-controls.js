@@ -1,6 +1,6 @@
 /* JOINT shared video controls: home feed, personal profile, and member-profile posts. */
 (()=>{'use strict';
- if(window.__jointVideoControllerV2)return;window.__jointVideoControllerV2=true;
+ if(window.__jointVideoControllerV3)return;window.__jointVideoControllerV3=true;
  const style=document.createElement('style');style.textContent=`
  .joint-video-player{position:relative;display:block;width:100%;max-width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#171421;margin:12px 0;isolation:isolate}
  .joint-video-player>video{display:block!important;width:100%!important;height:100%!important;max-width:100%;object-fit:contain!important;object-position:center center;border:0!important;border-radius:0!important;margin:0!important;background:#171421;cursor:pointer}
@@ -16,24 +16,13 @@
  @media(prefers-reduced-motion:reduce){.joint-video-controls{transition:none}}
  `;document.head.appendChild(style);
  const fmt=t=>{if(!Number.isFinite(t)||t<0)t=0;return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
- const audioUnlocked=()=>{try{return sessionStorage.getItem('jointVideoAudioUnlocked')==='1'}catch(_){return false}};
- let audioUnlockHandled=false;
- function unlockAudiblePlayback(event){
-  if(audioUnlockHandled||!event||!event.isTrusted)return;
-  const target=event.target;
-  if(target instanceof Element && target.closest('.joint-video-controls button'))return;
-  audioUnlockHandled=true;
-  try{sessionStorage.setItem('jointVideoAudioUnlocked','1')}catch(_){}
-  const videos=[...document.querySelectorAll('.joint-video-player video')];
-  const active=videos.filter(v=>{const r=v.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.width>0&&r.height>0});
-  // Browsers block audible autoplay before a user gesture. Once the user interacts
-  // anywhere in JOINT, enable sound for the currently visible video and later videos.
-  active.forEach(v=>{if(v.dataset.jointUserMuted==='1')return;v.muted=false;v.volume=1;if(v.paused)v.play().catch(()=>{})});
- }
- ['pointerdown','touchstart','keydown'].forEach(type=>document.addEventListener(type,unlockAudiblePlayback,{capture:true,passive:true}));
+ let activeMedia=null;
+ function pauseMedia(media){try{media.pause();}catch(_){}}
+ function stopAllMedia(){document.querySelectorAll('video,audio').forEach(pauseMedia);activeMedia=null}
+ // Playback is owned by the observer for the one post currently in view.
  function setup(v){
   if(!(v instanceof HTMLVideoElement)||v.dataset.jointVideoUi==='ready')return;
-  v.dataset.jointVideoUi='ready';v.controls=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.defaultMuted=false;v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
+  v.dataset.jointVideoUi='ready';v.controls=false;v.autoplay=false;v.removeAttribute('autoplay');v.loop=true;v.playsInline=true;v.defaultMuted=false;v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
   // Prefer audible autoplay. Browsers may block sound until the first user gesture;
   // in that case autoplay continues muted, then sound is enabled after normal interaction.
   v.muted=false;v.removeAttribute('muted');
@@ -63,8 +52,37 @@
   v.controls=false;
  }
  function scan(root=document){if(root instanceof HTMLVideoElement)setup(root);root.querySelectorAll?.('video').forEach(setup)}
- function start(){scan();new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
-  if('IntersectionObserver'in window){const io=new IntersectionObserver(entries=>entries.forEach(e=>{const v=e.target;if(e.isIntersecting&&e.intersectionRatio>=.6){document.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause()});if(v.dataset.jointUserMuted!=='1'&&audioUnlocked())v.muted=false;v.play().catch(()=>{if(!v.isConnected)return;if(v.dataset.jointUserMuted!=='1'){v.muted=true;const muteButton=v.closest('.joint-video-player')?.querySelector('.joint-video-controls button:last-child');if(muteButton){muteButton.textContent='🔇';muteButton.setAttribute('aria-label','Unmute video')}}v.play().catch(()=>{})})}else if(v.isConnected){v.pause();const player=v.closest('.joint-video-player');if(player)player.classList.remove('joint-controls-visible')}}),{threshold:[0,.6,1]});const observe=()=>document.querySelectorAll('video').forEach(v=>{if(v.dataset.jointVideoObserved!=='1'){v.dataset.jointVideoObserved='1';io.observe(v)}});observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true})}
+ function start(){
+  scan();
+  new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
+  if('IntersectionObserver'in window){
+   const io=new IntersectionObserver(entries=>entries.forEach(e=>{
+    const media=e.target;
+    if(!media.isConnected)return;
+    if(e.isIntersecting&&e.intersectionRatio>=.6){
+     document.querySelectorAll('video,audio').forEach(other=>{if(other!==media)pauseMedia(other)});
+     activeMedia=media;
+     media.play().catch(()=>{});
+    }else{
+     pauseMedia(media);
+     if(activeMedia===media)activeMedia=null;
+     const player=media.closest('.joint-video-player');
+     if(player)player.classList.remove('joint-controls-visible');
+    }
+   }),{threshold:[0,.6,1]});
+   const observe=()=>document.querySelectorAll('video,audio').forEach(media=>{
+    if(media.dataset.jointMediaObserved!=='1'){media.dataset.jointMediaObserved='1';io.observe(media)}
+   });
+   observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true});
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllMedia()});
+  window.addEventListener('pagehide',stopAllMedia);
+  window.addEventListener('beforeunload',stopAllMedia);
+  window.addEventListener('popstate',stopAllMedia);
+  document.addEventListener('click',e=>{
+   const link=e.target instanceof Element?e.target.closest('a[href]'):null;
+   if(link&&link.href&&link.origin===location.origin&&link.pathname!==location.pathname)stopAllMedia();
+  },true);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
