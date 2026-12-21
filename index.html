@@ -1190,10 +1190,9 @@ async function loadCommentReactions(contextType,contextId,commentId,wrap,picker)
  }catch(e){console.warn("Comment reactions unavailable; apply JOINT-comment-reactions.sql:",e.message)}
 }
 function paintCommentReactionTotal(wrap,total){
- let badge=wrap.querySelector(".joint-comment-reaction-total");
- if(!badge){badge=el("span",undefined,"joint-comment-reaction-total");badge.style.cssText="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;background:#eee7f8;color:#5424b5;font-size:.78rem;font-weight:800";wrap.appendChild(badge)}
- badge.textContent="Total "+Math.max(0,Number(total)||0);
- badge.hidden=!(Number(total)>0);
+ // Homepage comment reactions show each emoji with its own count only.
+ const badge=wrap.querySelector(".joint-comment-reaction-total");
+ if(badge)badge.remove();
 }
 function updateCommentReactionCount(wrap,emoji,delta){
  wrap.dataset.reactionVersion=String(Number(wrap.dataset.reactionVersion||0)+1);
@@ -1214,13 +1213,13 @@ function updateCommentReactionCount(wrap,emoji,delta){
   if(countNode)countNode.textContent=String(next);
   if(next===0)node.remove();
  }
- paintCommentReactionTotal(wrap,rows.length);
+
 }
 function drawCommentReactionCounts(rows,wrap,picker){
  wrap.querySelectorAll(".joint-comment-reaction").forEach(n=>n.remove());
  const counts=new Map();(rows||[]).forEach(r=>counts.set(r.emoji,(counts.get(r.emoji)||0)+1));
  for(const [emoji,count] of counts){const span=el("span",undefined,"joint-comment-reaction");span.append(el("span",emoji),el("span",String(count),"joint-comment-reaction-count"));wrap.appendChild(span)}
- paintCommentReactionTotal(wrap,(rows||[]).length);
+
 }
 async function saveCommentReaction(contextType,contextId,commentId,emoji,wrap,picker,immediateReply=false){
  if(wrap.dataset.pending==="1")return;
