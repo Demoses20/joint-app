@@ -1388,7 +1388,7 @@ async function saveCommentReaction(contextType,contextId,commentId,emoji,wrap,pi
   if(!msg){msg=el("small","Could not save reaction. Please try again.","joint-comment-reaction-error");msg.style.color="#a12a2a";wrap.appendChild(msg)}
  }finally{delete wrap.dataset.pending}
 }
-function makeCommentNode(c,depth=0,threadRootId=null){const item=el("div",undefined,"comment");item.classList.add(depth===0?"mp-comment":"mp-comment-reply","home-comment-card");if(c.id)item.dataset.commentId=String(c.id);item.style.cssText=`box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:10px;background:${depth===0?'#f7f4fc':'#fff'};border:${depth===0?'1px solid #eee7f5':'0'};border-radius:${depth===0?'12px':'8px'};overflow-wrap:anywhere;word-break:break-word`; const row=el("div",undefined,"comment-person");row.style.cssText="display:flex;align-items:center;gap:9px";const avatar=el("span",(c.username||c.author||"J").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J");avatar.style.cssText="position:relative;width:40px;height:40px;min-width:40px;min-height:40px;flex:0 0 40px;border:2px solid #6938d1;box-sizing:border-box;border-radius:50%;display:block;background:#eee5ff;color:#5424b5;font-size:.78rem;font-weight:800;overflow:hidden;padding:0";if(c.avatarUrl){const img=el("img");img.src=c.avatarUrl;img.alt="";img.loading="lazy";img.style.cssText="display:block!important;position:absolute!important;left:2px!important;top:2px!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;max-width:36px!important;max-height:36px!important;object-fit:cover!important;object-position:center!important;border:0!important;border-radius:50%!important;margin:0!important;padding:0!important;box-sizing:border-box!important";img.onerror=()=>{img.remove();avatar.textContent=(c.author||"J").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J"};avatar.textContent="";avatar.appendChild(img)}const fullCommentName=String(c.username||c.fullName||c.author||c.displayName||"JOINT member").trim();const who=c.userId?el("a",fullCommentName):el("strong",fullCommentName);if(c.userId){who.href="member-profile.html?id="+encodeURIComponent(c.userId);who.style.cssText="font-weight:800;color:inherit;text-decoration:none"}const avatarLink=c.userId?el("a"):null;if(avatarLink){avatarLink.href="member-profile.html?id="+encodeURIComponent(c.userId);avatarLink.style.cssText="display:flex;width:40px;height:40px;min-width:40px;flex:0 0 40px;box-sizing:border-box;border:0;border-radius:50%;overflow:hidden;text-decoration:none;padding:0;margin:0";avatarLink.appendChild(avatar);row.append(avatarLink,who)}else row.append(avatar,who);item.appendChild(row);const giftPrefix="JOINT_GIFT_CARD::";if(String(c.text||"").startsWith(giftPrefix)){let giftData=null;try{giftData=JSON.parse(String(c.text).slice(giftPrefix.length))}catch(e){}const giftCard=document.createElement("div");
+function makeCommentNode(c,depth=0,threadRootId=null){const item=el("div",undefined,"comment");item.classList.add(depth===0?"mp-comment":"mp-comment-reply","home-comment-card");if(c.id)item.dataset.commentId=String(c.id);item.style.cssText=`box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:10px;background:${depth===0?'#f7f4fc':'#fff'};border:${depth===0?'1px solid #eee7f5':'0'};border-radius:${depth===0?'12px':'8px'};overflow-wrap:anywhere;word-break:break-word`; const row=el("div",undefined,"comment-person");row.style.cssText="display:flex;align-items:center;gap:9px";const avatar=el("span",String(c.username||c.author||"J").trim().charAt(0).toUpperCase()||"J");avatar.style.cssText="position:relative;width:40px;height:40px;min-width:40px;min-height:40px;max-width:40px;max-height:40px;flex:0 0 40px;border:2px solid #6938d1;box-sizing:border-box;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1;background:#eee5ff;color:#5424b5;font-size:16px;font-weight:800;overflow:hidden;padding:0;margin:0";if(c.avatarUrl){const img=el("img");img.src=c.avatarUrl;img.alt="";img.loading="lazy";img.style.cssText="display:block!important;position:absolute!important;left:2px!important;top:2px!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;max-width:36px!important;max-height:36px!important;object-fit:cover!important;object-position:center!important;border:0!important;border-radius:50%!important;margin:0!important;padding:0!important;box-sizing:border-box!important";img.onerror=()=>{img.remove();avatar.textContent=String(c.username||c.author||"J").trim().charAt(0).toUpperCase()||"J"};avatar.textContent="";avatar.appendChild(img)}const fullCommentName=String(c.username||c.fullName||c.author||c.displayName||"JOINT member").trim();const who=c.userId?el("a",fullCommentName):el("strong",fullCommentName);if(c.userId){who.href="member-profile.html?id="+encodeURIComponent(c.userId);who.style.cssText="font-weight:800;color:inherit;text-decoration:none"}const avatarLink=c.userId?el("a"):null;if(avatarLink){avatarLink.href="member-profile.html?id="+encodeURIComponent(c.userId);avatarLink.style.cssText="display:flex;width:40px;height:40px;min-width:40px;flex:0 0 40px;box-sizing:border-box;border:0;border-radius:50%;overflow:hidden;text-decoration:none;padding:0;margin:0";avatarLink.appendChild(avatar);row.append(avatarLink,who)}else row.append(avatar,who);item.appendChild(row);const giftPrefix="JOINT_GIFT_CARD::";if(String(c.text||"").startsWith(giftPrefix)){let giftData=null;try{giftData=JSON.parse(String(c.text).slice(giftPrefix.length))}catch(e){}const giftCard=document.createElement("div");
 giftCard.className="joint-gift-comment-card";
 giftCard.style.cssText="width:100%;max-width:100%;min-width:0;margin:7px 0;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:transparent;border:0;border-radius:0;padding:0;overflow:visible";
 if(giftData?.caption){
@@ -2430,5 +2430,35 @@ html{
  writing-mode:horizontal-tb!important;text-align:left!important;
  font-weight:850!important;line-height:1.25!important;
  border:0!important;border-radius:0!important;margin:0!important;padding:0!important;
+}
+</style>
+
+<style id="joint-comment-reply-avatar-perfect-40px-20261222">
+/* Only post comments and replies: fixed 40px circular avatar, centered username initial or image. */
+#feed .comments.open .comment-person>a:first-child,
+#feed .comments.open .comment-person>span{
+ width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+ max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ position:relative!important;box-sizing:border-box!important;border:2px solid #6938d1!important;
+ border-radius:50%!important;overflow:hidden!important;margin:0!important;padding:0!important;
+ text-align:center!important;line-height:1!important;font-size:16px!important;font-weight:800!important;
+ color:#5424b5!important;background:#eee5ff!important;
+}
+#feed .comments.open .comment-person>a:first-child>span{
+ width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;
+ max-width:36px!important;max-height:36px!important;flex:0 0 36px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ position:relative!important;border:0!important;border-radius:50%!important;
+ box-sizing:border-box!important;margin:0!important;padding:0!important;
+ text-align:center!important;line-height:1!important;overflow:hidden!important;
+}
+#feed .comments.open .comment-person>a:first-child>span>img,
+#feed .comments.open .comment-person>span>img{
+ display:block!important;position:absolute!important;inset:0!important;
+ width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;
+ max-width:100%!important;max-height:100%!important;object-fit:cover!important;
+ object-position:center!important;border:0!important;border-radius:50%!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important;
 }
 </style>
