@@ -349,10 +349,26 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
       }
     });
 
-    // Open the recovery form directly. The reset page handles sending/resending the OTP.
+    // Require an email before opening recovery. If already entered, use it directly.
+    // The reset page automatically requests the verification code on arrival.
     forgotButton.addEventListener("click", () => {
-      const email = emailInput.value.trim();
-      const target = "./reset-password.html" + (email ? "?email=" + encodeURIComponent(email) : "");
+      let email = emailInput.value.trim();
+
+      if (!email) {
+        email = window.prompt("Enter your email address to reset your JOINT password:");
+        if (email === null) return; // User cancelled; stay on the sign-in page.
+        email = email.trim();
+
+        if (!email) {
+          showMessage("Please enter your email address before resetting your password.", "error");
+          emailInput.focus();
+          return;
+        }
+
+        emailInput.value = email;
+      }
+
+      const target = "./reset-password.html?email=" + encodeURIComponent(email);
       window.location.href = target;
     });
 
