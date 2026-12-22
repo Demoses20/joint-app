@@ -141,7 +141,7 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 <div class="field"><div class="field-icon"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 6 9 7 9-7"/></svg></div><div><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required></div></div>
 <div class="field"><div class="field-icon"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg></div><div><label for="password">Password</label><div class="password-wrapper"><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="Enter your password" required><button id="toggle-password" class="button secondary password-toggle" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div></div>
 <button id="signup-button" class="button primary" type="button"></button><button id="login-button" class="button secondary" type="submit"></button><button id="forgot-button" class="button secondary" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.1 1-1.8 1.2-1.8 2.8M12 17.5h.01"/></svg><span>Forgot Password?</span></button></form>
-<section id="signed-in" class="account-panel hidden"><h2>You're signed in!</h2><p id="account-info"></p><button id="signout-button" class="button primary" type="button"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg><span>Sign Out</span></button><a class="home-link" href="./index.html">Continue to JOINT Home</a></section>
+
 <div id="message" class="message ready-card" role="status" aria-live="polite"><span class="ready-shield" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5 8 14v17c0 14 9 23 24 29 15-6 24-15 24-29V14z"/><path d="m21 32 8 8 15-17"/></svg></span><span class="message-copy"><strong>JOINT authentication is ready.</strong><span>Sign in or create an account.</span></span></div><p class="small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v5M12 7h.01"/></svg><span>Use an email address you can access. You may need to confirm your email before signing in. Never share your password with anyone.</span></p></section></main>
 <script>"use strict";
 
@@ -209,15 +209,13 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
     }
 
     function displaySession(user) {
-      const isSignedIn = Boolean(user);
-
-      authForm.classList.toggle("hidden", isSignedIn);
-      signedInPanel.classList.toggle("hidden", !isSignedIn);
-
       if (user) {
-        accountInfo.textContent =
-          "Signed in as " + (user.email || "your JOINT account") + ".";
+        // Send authenticated users straight to the JOINT app home page.
+        window.location.replace("./index.html");
+        return;
       }
+
+      authForm.classList.remove("hidden");
     }
 
     // Show/hide password for registration and sign-in.
