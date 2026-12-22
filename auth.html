@@ -75,6 +75,19 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 .hero-art .art-plus{fill:none;stroke:#6500c8;stroke-width:7;stroke-linecap:round}
 .hero:after{height:58px;background:linear-gradient(180deg,#8d18df 0%,#6810c5 35%,#a96be9 64%,#d9baff 84%,#f0e5ff 100%);clip-path:polygon(0 48%,12% 60%,24% 72%,36% 66%,50% 38%,62% 48%,75% 68%,88% 56%,100% 43%,100% 100%,0 100%)}
 @media(max-width:390px){.hero-art.profile-art{width:94px;height:94px;right:15px;top:67px}.hero-art.profile-art svg{width:74px;height:74px}}
+
+/* Compact reference styling shared by Create Account and Login */
+.hero{padding:13px 18px 36px;min-height:0}
+.brand{margin-bottom:8px;font-size:23px;gap:10px}
+.logo{width:42px;height:42px;border-radius:12px;font-size:27px}
+.hero h1{font-size:clamp(22px,5.1vw,27px);line-height:1.1;margin:0 105px 5px 0;max-width:350px}
+.hero p{font-size:13px;line-height:1.3;max-width:300px;margin-right:100px}
+.hero-art.profile-art{width:94px;height:94px;right:17px;top:56px;border-radius:30px}
+.hero-art.profile-art svg{width:74px;height:74px}
+.hero:before{height:38px;background:linear-gradient(100deg,#ead7ff,#f6edff 48%,#dfc5ff);clip-path:polygon(0 45%,10% 30%,20% 44%,31% 68%,42% 62%,52% 35%,63% 18%,74% 36%,84% 62%,94% 43%,100% 30%,100% 100%,0 100%)}
+.hero:after{height:29px;background:linear-gradient(100deg,#fff 0%,#fff 42%,#fdfaff 68%,#fff 100%);clip-path:polygon(0 52%,10% 40%,20% 55%,31% 74%,42% 66%,52% 38%,63% 22%,74% 42%,84% 68%,94% 48%,100% 35%,100% 100%,0 100%);filter:drop-shadow(0 -3px 0 #d9b2ff)}
+@media(max-width:390px){.hero{padding:12px 14px 32px}.brand{font-size:21px;margin-bottom:7px}.logo{width:38px;height:38px;font-size:24px}.hero h1{font-size:21px;margin-right:91px}.hero p{font-size:12px;margin-right:88px}.hero-art.profile-art{width:82px;height:82px;right:12px;top:53px}.hero-art.profile-art svg{width:65px;height:65px}}
+
 </style><script src="./supabase.js"></script></head><body><main class="auth-card">
 <header class="hero"><div class="brand"><span class="logo">J</span><span>JOINT</span></div><h1 id="page-title">Create your JOINT account</h1><p>Create an account or sign in to connect, learn and share.</p><div class="hero-art profile-art" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="art-halo" cx="50" cy="50" r="47"/><circle cx="50" cy="34" r="19"/><path d="M15 83c3-23 17-36 35-36s32 13 35 36c1 7-4 11-11 11H26c-7 0-12-4-11-11z"/><circle class="art-plus-bg" cx="79" cy="78" r="19"/><path class="art-plus" d="M79 67v22M68 78h22"/></svg></div></header>
 <section class="content"><form id="auth-form">
@@ -83,7 +96,7 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 <div class="field"><div class="field-icon"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg></div><div><label for="password">Password</label><div class="password-wrapper"><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="Enter your password" required><button id="toggle-password" class="button secondary password-toggle" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Show</span></button></div></div></div>
 <button id="signup-button" class="button primary" type="button"></button><button id="login-button" class="button secondary" type="submit"></button><button id="forgot-button" class="button secondary" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.1 1-1.8 1.2-1.8 2.8M12 17.5h.01"/></svg><span>Forgot Password?</span></button></form>
 <section id="signed-in" class="account-panel hidden"><h2>You're signed in!</h2><p id="account-info"></p><button id="signout-button" class="button primary" type="button"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg><span>Sign Out</span></button><a class="home-link" href="./index.html">Continue to JOINT Home</a></section>
-<div id="message" class="message" role="status" aria-live="polite">Preparing secure sign-in...</div><p class="small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v5M12 7h.01"/></svg><span>Use an email address you can access. You may need to confirm your email before signing in. Never share your password with anyone.</span></p></section></main>
+<div id="message" class="message ready-card" role="status" aria-live="polite"><span class="ready-shield" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5 8 14v17c0 14 9 23 24 29 15-6 24-15 24-29V14z"/><path d="m21 32 8 8 15-17"/></svg></span><span class="message-copy"><strong>JOINT authentication is ready.</strong><span>Sign in or create an account.</span></span></div><p class="small"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v5M12 7h.01"/></svg><span>Use an email address you can access. You may need to confirm your email before signing in. Never share your password with anyone.</span></p></section></main>
 <script>"use strict";
 
     const authForm = document.getElementById("auth-form");
@@ -110,7 +123,7 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
     let authSubscription = null;
 
     function showMessage(text, type = "") {
-      message.textContent = text;
+      message.querySelector(".message-copy").textContent = text;
       message.className = "message";
 
       if (type) {
@@ -403,3 +416,31 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
     setMode("signup");
     initializeAuth();
   </script></body></html>
+<style>
+/* Screenshot-matched compact purple banner and polished readiness card */
+.hero{min-height:0;padding:13px 18px 34px;background:linear-gradient(125deg,#9415ef 0%,#6500c8 48%,#350071 100%)}
+.brand{font-size:23px;margin-bottom:8px;gap:10px}.logo{width:42px;height:42px;border-radius:12px;font-size:27px}
+.hero h1{font-size:clamp(22px,5.1vw,27px);line-height:1.1;margin:0 112px 5px 0;max-width:360px}
+.hero p{font-size:13px;line-height:1.3;max-width:300px;margin-right:105px}
+.hero-art.profile-art{width:100px;height:100px;right:19px;top:67px;border-radius:32px}
+.hero-art.profile-art svg{width:79px;height:79px}
+.hero:before{height:42px;background:linear-gradient(100deg,#ead7ff,#f6edff 48%,#dfc5ff);clip-path:polygon(0 45%,10% 30%,20% 44%,31% 68%,42% 62%,52% 35%,63% 18%,74% 36%,84% 62%,94% 43%,100% 30%,100% 100%,0 100%)}
+.hero:after{height:30px;background:linear-gradient(100deg,#fff 0%,#fff 42%,#fdfaff 68%,#fff 100%);clip-path:polygon(0 52%,10% 40%,20% 55%,31% 74%,42% 66%,52% 38%,63% 22%,74% 42%,84% 68%,94% 48%,100% 35%,100% 100%,0 100%);filter:drop-shadow(0 -3px 0 #d9b2ff)}
+.message.ready-card{display:flex;align-items:center;gap:13px;margin-top:12px;padding:13px 15px;border-radius:16px;background:#f0e5ff;color:#260052;font-size:14px;line-height:1.4}
+.message.ready-card:before{display:none}.ready-shield{width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;border-radius:19px;background:linear-gradient(145deg,#f6eaff,#e4ceff)}.ready-shield svg{width:48px;height:48px;fill:none;stroke:#6500c8;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 1px #6500c822)}.message-copy{display:flex;flex-direction:column;gap:3px}.message-copy strong{font-size:16px;font-weight:850}.message-copy>span{font-size:14px}
+.message.error .message-copy,.message.success .message-copy{font-weight:600}
+@media(max-width:390px){.hero{padding:12px 14px 31px}.brand{font-size:21px;margin-bottom:7px}.logo{width:38px;height:38px;font-size:24px}.hero h1{font-size:21px;margin-right:96px}.hero p{font-size:12px;margin-right:92px}.hero-art.profile-art{width:82px;height:82px;right:12px;top:61px}.hero-art.profile-art svg{width:65px;height:65px}.message.ready-card{padding:10px 11px;gap:10px}.ready-shield{width:52px;height:52px;flex-basis:52px;border-radius:15px}.ready-shield svg{width:40px;height:40px}.message-copy strong{font-size:14px}.message-copy>span{font-size:12px}}
+
+/* Compact reference styling shared by Create Account and Login */
+.hero{padding:13px 18px 36px;min-height:0}
+.brand{margin-bottom:8px;font-size:23px;gap:10px}
+.logo{width:42px;height:42px;border-radius:12px;font-size:27px}
+.hero h1{font-size:clamp(22px,5.1vw,27px);line-height:1.1;margin:0 105px 5px 0;max-width:350px}
+.hero p{font-size:13px;line-height:1.3;max-width:300px;margin-right:100px}
+.hero-art.profile-art{width:94px;height:94px;right:17px;top:56px;border-radius:30px}
+.hero-art.profile-art svg{width:74px;height:74px}
+.hero:before{height:38px;background:linear-gradient(100deg,#ead7ff,#f6edff 48%,#dfc5ff);clip-path:polygon(0 45%,10% 30%,20% 44%,31% 68%,42% 62%,52% 35%,63% 18%,74% 36%,84% 62%,94% 43%,100% 30%,100% 100%,0 100%)}
+.hero:after{height:29px;background:linear-gradient(100deg,#fff 0%,#fff 42%,#fdfaff 68%,#fff 100%);clip-path:polygon(0 52%,10% 40%,20% 55%,31% 74%,42% 66%,52% 38%,63% 22%,74% 42%,84% 68%,94% 48%,100% 35%,100% 100%,0 100%);filter:drop-shadow(0 -3px 0 #d9b2ff)}
+@media(max-width:390px){.hero{padding:12px 14px 32px}.brand{font-size:21px;margin-bottom:7px}.logo{width:38px;height:38px;font-size:24px}.hero h1{font-size:21px;margin-right:91px}.hero p{font-size:12px;margin-right:88px}.hero-art.profile-art{width:82px;height:82px;right:12px;top:53px}.hero-art.profile-art svg{width:65px;height:65px}}
+
+</style>
