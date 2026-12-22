@@ -2341,53 +2341,45 @@ html{
 
 
 <style id="joint-comment-ui-refinements-2026">
-/* Compact 20px true-circle commenter avatars, never stretched/oval. */
-#feed .comments.open .comment-person img,
+/* Final comment/reply avatar: 40px outer circle, one purple border, image fills inner 36px. */
+#feed .comments.open .comment-person{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:9px!important;width:100%!important;min-width:0!important;overflow:visible!important}
 #feed .comments.open .comment-person>span,
 #feed .comments.open .comment-person>a,
 #feed .comments.open .comment-person>a>span{
- width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;
- max-width:20px!important;max-height:20px!important;flex:0 0 20px!important;
+ width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+ max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
  aspect-ratio:1/1!important;border-radius:50%!important;overflow:hidden!important;
- box-sizing:border-box!important;object-fit:cover!important;
+ box-sizing:border-box!important;padding:0!important;margin:0!important;
 }
-#feed .comments.open .comment-person>a{display:block!important;padding:0!important}
-#feed .comments.open .comment-person img{display:block!important;padding:0!important;border:0!important}
-#feed .comments.open .comment-person>span{display:grid!important;place-items:center!important;border:2px solid #9b62e8!important;padding:0!important}
-/* Put the three-dot reaction control at the upper-right of every comment/reply card. */
+#feed .comments.open .comment-person>span{display:block!important;border:2px solid #6938d1!important;position:relative!important}
+#feed .comments.open .comment-person>a{display:block!important;border:0!important;background:transparent!important;text-decoration:none!important}
+#feed .comments.open .comment-person>a>span{display:block!important;border:2px solid #6938d1!important;position:relative!important}
+#feed .comments.open .comment-person img{
+ display:block!important;position:absolute!important;left:2px!important;top:2px!important;
+ width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;
+ max-width:36px!important;max-height:36px!important;flex:none!important;
+ object-fit:cover!important;object-position:center!important;border:0!important;border-radius:50%!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important
+}
+/* Keep the complete username on one horizontal line next to the avatar. */
+#feed .comments.open .comment-person>a:not(:has(>span)),
+#feed .comments.open .comment-person>strong{
+ display:inline-block!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;
+ max-width:none!important;white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;
+ writing-mode:horizontal-tb!important;line-height:1.25!important;text-align:left!important
+}
+/* Keep the three-dot reaction control at the upper-right of every comment/reply card. */
 #feed .comments.open .comment.mp-comment,
 #feed .comments.open .comment.mp-comment-reply{position:relative!important;padding-top:10px!important;padding-right:34px!important}
 #feed .comments.open .joint-comment-reaction-row{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:7px!important;min-height:25px!important;margin:5px 0 2px!important;padding:0!important}
 #feed .comments.open .joint-comment-react-add{position:absolute!important;right:7px!important;top:5px!important;width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important;background:transparent!important;border:0!important;border-radius:50%!important;color:#291342!important;font-size:19px!important;letter-spacing:1px!important;line-height:1!important;font-weight:950!important;box-shadow:none!important}
 #feed .comments.open .joint-comment-react-add:active{background:#eee3ff!important}
-/* Reply action sits at the lower edge, with the same outline bubble icon as reference. */
-#feed .comments.open .comment>button[aria-label="Reply to comment"]{
- display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;
- align-self:flex-start!important;margin:7px 0 0!important;padding:3px 2px!important;
- min-height:25px!important;height:25px!important;border:0!important;border-radius:0!important;
- background:transparent!important;color:#5424b5!important;font-size:14px!important;font-weight:850!important;
- line-height:1!important;box-shadow:none!important
-}
+#feed .comments.open .comment>button[aria-label="Reply to comment"]{display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;align-self:flex-start!important;margin:7px 0 0!important;padding:3px 2px!important;min-height:25px!important;height:25px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#5424b5!important;font-size:14px!important;font-weight:850!important;line-height:1!important;box-shadow:none!important}
 #feed .comments.open .comment>button[aria-label="Reply to comment"] svg{width:16px!important;height:16px!important}
-/* Composer avatar is also a strict circle; plus is transparent purple, send button is fitted to capsule. */
-#feed .comments.open .joint-comment-composer-avatar{
- width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;
- max-width:28px!important;max-height:28px!important;flex:0 0 28px!important;aspect-ratio:1/1!important;
- border-radius:50%!important;overflow:hidden!important;box-sizing:border-box!important
-}
+#feed .comments.open .joint-comment-composer-avatar{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;max-width:28px!important;max-height:28px!important;flex:0 0 28px!important;aspect-ratio:1/1!important;border-radius:50%!important;overflow:hidden!important;box-sizing:border-box!important}
 #feed .comments.open .joint-comment-composer-avatar img{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:cover!important;aspect-ratio:1/1!important;border-radius:50%!important}
-#feed .comments.open .comment-form .joint-comment-composer button[type=button]{
- width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;flex:0 0 28px!important;
- padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;
- color:#6938d1!important;font-size:26px!important;font-weight:950!important;line-height:1!important;box-shadow:none!important
-}
-#feed .comments.open .comment-form button[type=submit]{
- width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;max-width:38px!important;max-height:38px!important;
- flex:0 0 38px!important;padding:0!important;border:0!important;border-radius:50%!important;
- display:flex!important;align-items:center!important;justify-content:center!important;
- background:#6938d1!important;color:#fff!important;font-size:20px!important;font-weight:900!important;line-height:1!important;
- box-shadow:0 2px 6px #6938d133!important
-}
+#feed .comments.open .comment-form .joint-comment-composer button[type=button]{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;flex:0 0 28px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:#6938d1!important;font-size:26px!important;font-weight:950!important;line-height:1!important;box-shadow:none!important}
+#feed .comments.open .comment-form button[type=submit]{width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;max-width:38px!important;max-height:38px!important;flex:0 0 38px!important;padding:0!important;border:0!important;border-radius:50%!important;display:flex!important;align-items:center!important;justify-content:center!important;background:#6938d1!important;color:#fff!important;font-size:20px!important;font-weight:900!important;line-height:1!important;box-shadow:0 2px 6px #6938d133!important}
 #feed .comments.open .comment-form{align-items:center!important}
 #feed .comments.open .comment-form .joint-comment-composer{min-height:42px!important;height:auto!important;align-items:center!important}
 </style>
