@@ -537,5 +537,64 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 .mp-own-media-stage .mp-post-avatar{display:inline-flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;line-height:1!important;padding:0!important;overflow:hidden!important;box-sizing:border-box!important;vertical-align:middle!important;}
 .mp-own-media-stage .mp-post-avatar.mp-post-avatar-fallback{font-size:13px!important;font-weight:900!important;letter-spacing:0!important;white-space:nowrap!important;text-indent:0!important;}
 .mp-own-media-stage .mp-post-avatar>.mp-post-avatar-image{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;flex:0 0 100%!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:50%!important;margin:0!important;padding:0!important;box-sizing:border-box!important;}
+
+/* Requested final post-media layout adjustments */
+.mp-own-media-top{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  left:10px!important;
+  right:10px!important;
+}
+.mp-own-media-identity-row{
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.mp-own-media-identity-row .mp-post-head{
+  flex:0 1 auto!important;
+  min-width:0!important;
+}
+.mp-own-media-identity-row .mp-post-report-wrap{
+  margin-left:auto!important;
+  margin-right:10px!important;
+  flex:0 0 auto!important;
+}
+.mp-own-media-caption-teaser{
+  order:initial!important;
+  display:-webkit-box!important;
+  width:100%!important;
+  max-width:100%!important;
+  margin-top:3px!important;
+  -webkit-line-clamp:2!important;
+  line-clamp:2!important;
+}
+.mp-own-media-bottom{
+  transform:translateY(70px)!important;
+}
+.mp-own-media-stage .joint-video-controls,
+.mp-own-media-stage .video-controls,
+.mp-own-media-stage [class*="video-control"]{
+  left:10px!important;
+  right:10px!important;
+  bottom:8px!important;
+  width:calc(100% - 20px)!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  flex-wrap:nowrap!important;
+  gap:6px!important;
+}
+.mp-own-media-stage .joint-video-controls input[type="range"],
+.mp-own-media-stage .video-controls input[type="range"],
+.mp-own-media-stage [class*="video-control"] input[type="range"]{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  width:auto!important;
+}
 </style>
 </body></html>
