@@ -618,3 +618,59 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 </style>
 
 </body></html>
+<style id="joint-member-profile-playback-bottom-single-row">
+/* Keep the vertical post interactions on the right; reserve the bottom edge for compact playback. */
+.mp-own-media-stage .mp-own-media-bottom{
+  position:absolute!important;left:auto!important;right:8px!important;top:50%!important;bottom:auto!important;
+  width:auto!important;max-width:none!important;padding:0!important;background:transparent!important;
+  transform:translateY(-50%)!important;z-index:45!important;pointer-events:none!important;
+}
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+  width:auto!important;gap:7px!important;margin:0!important;padding:0!important;border:0!important;
+  background:transparent!important;transform:none!important;pointer-events:auto!important;
+}
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action{
+  width:42px!important;height:44px!important;min-height:44px!important;flex:0 0 44px!important;
+}
+.mp-own-media-stage .joint-video-controls,
+.mp-own-media-stage .video-controls,
+.mp-own-media-stage [class*="video-control"]{
+  position:absolute!important;top:auto!important;bottom:7px!important;left:8px!important;right:8px!important;
+  width:auto!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
+  justify-content:flex-start!important;gap:5px!important;padding:4px 7px!important;
+  grid-template-columns:none!important;grid-template-rows:none!important;
+  background:linear-gradient(transparent,rgba(15,8,28,.82))!important;
+  z-index:50!important;overflow:hidden!important;
+}
+.mp-own-media-stage .joint-video-controls button,
+.mp-own-media-stage .video-controls button,
+.mp-own-media-stage [class*="video-control"] button{
+  flex:0 0 25px!important;width:25px!important;min-width:25px!important;height:24px!important;min-height:24px!important;
+  padding:0!important;margin:0!important;line-height:1!important;font-size:11px!important;
+}
+.mp-own-media-stage .joint-video-controls .joint-video-time,
+.mp-own-media-stage .video-controls .joint-video-time,
+.mp-own-media-stage [class*="video-control"] .joint-video-time{
+  flex:0 0 auto!important;white-space:nowrap!important;font-size:9px!important;line-height:1!important;
+}
+.mp-own-media-stage .joint-video-controls input[type="range"],
+.mp-own-media-stage .video-controls input[type="range"],
+.mp-own-media-stage [class*="video-control"] input[type="range"]{
+  display:block!important;flex:1 1 0!important;width:1px!important;min-width:18px!important;max-width:none!important;
+  height:12px!important;margin:0!important;padding:0!important;grid-column:auto!important;grid-row:auto!important;
+}
+.mp-post-actions .action[data-action="share"] .action-icon svg{
+  fill:currentColor!important;stroke:currentColor!important;stroke-width:2.8!important;
+}
+.mp-post-actions .action[data-action="share"] .action-icon svg path,
+.mp-post-actions .action[data-action="share"] .action-icon svg polygon,
+.mp-post-actions .action[data-action="share"] .action-icon svg circle{
+  fill:currentColor!important;stroke:currentColor!important;stroke-width:2.8!important;
+}
+@media(max-width:700px){
+ .mp-own-media-stage .mp-own-media-bottom{right:7px!important;top:50%!important;bottom:auto!important}
+ .mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{left:7px!important;right:7px!important;bottom:6px!important;gap:4px!important;padding:3px 5px!important}
+}
+</style>
