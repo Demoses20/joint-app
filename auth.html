@@ -6,7 +6,7 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 .auth-card{width:min(100%,520px);margin:0 auto;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 10px 34px #3e087d20;border:1px solid #ffffffb8}
 .hero{position:relative;min-height:210px;padding:25px 24px 35px;color:#fff;background:linear-gradient(125deg,#9c16f5 0%,#6400cb 47%,#390078 100%);overflow:hidden}
 .hero:before{content:"";position:absolute;inset:-30% -10% auto 30%;height:230px;background:linear-gradient(130deg,#ffffff0a 25%,#ffffff20 26%,#ffffff08 50%,#ffffff1c 51%,transparent 70%);transform:rotate(-10deg);pointer-events:none}
-.hero:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:48px;background:#fff;clip-path:polygon(0 56%,8% 48%,16% 54%,24% 67%,32% 72%,40% 61%,48% 43%,56% 34%,64% 43%,72% 61%,80% 67%,88% 54%,96% 43%,100% 48%,100% 100%,0 100%);transform:none;border-radius:0}
+.hero:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:48px;background:linear-gradient(100deg,#b64aff 0%,#8b16e8 24%,#5e00c7 48%,#380078 72%,#a52df2 100%);clip-path:polygon(0 56%,8% 48%,16% 54%,24% 67%,32% 72%,40% 61%,48% 43%,56% 34%,64% 43%,72% 61%,80% 67%,88% 54%,96% 43%,100% 48%,100% 100%,0 100%);transform:none;border-radius:0}
 .brand{display:flex;align-items:center;gap:12px;font-size:29px;font-weight:900;letter-spacing:-.5px;margin-bottom:23px;position:relative;z-index:1}.logo{width:54px;height:54px;display:grid;place-items:center;border-radius:15px;background:#fff;color:#6700ca;font-size:34px;font-weight:950;box-shadow:0 5px 15px #24004a22}
 .hero h1{position:relative;z-index:1;margin:0 105px 9px 0;font-size:clamp(26px,6vw,32px);line-height:1.12;font-weight:850;letter-spacing:-.5px}.hero p{position:relative;z-index:1;max-width:340px;margin:0;font-size:15px;line-height:1.45;color:#f4eaff}
 .hero-art{position:absolute;z-index:1;right:24px;top:82px;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#a43aff,#4800a0);border:1px solid #d5a5ff66;box-shadow:inset 0 0 20px #fff2,0 8px 20px #28005a40}.hero-art svg{width:74px;height:74px;fill:#fff;filter:drop-shadow(0 5px 4px #25004a44)}
@@ -250,48 +250,12 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
       }
     });
 
-    // Request a password-reset email.
-    forgotButton.addEventListener("click", async () => {
+    // Open the dedicated password-reset page; code emails are requested there.
+    forgotButton.addEventListener("click", () => {
       const email = emailInput.value.trim();
-
-      if (!email) {
-        showMessage(
-          "Enter your email address first, then tap Forgot Password.",
-          "error"
-        );
-        emailInput.focus();
-        return;
-      }
-
-      setBusy(true);
-
-      try {
-        if (!supabaseClient) {
-          supabaseClient = await window.jointSupabaseConnection;
-        }
-
-        // Request a recovery email with the six-digit OTP code.
-        // The Supabase Recovery email template must use {{ .Token }} (not {{ .ConfirmationURL }}).
-        const { error } =
-          await supabaseClient.auth.resetPasswordForEmail(email);
-
-        if (error) throw error;
-
-        showMessage(
-          "If an account exists for that email, a password-reset " +
-          "message with a six-digit reset code will be sent. Check your inbox and spam folder.",
-          "success"
-        );
-      } catch (error) {
-        console.error("JOINT password reset error:", error);
-
-        showMessage(
-          error.message || "We couldn't request a password reset.",
-          "error"
-        );
-      } finally {
-        setBusy(false);
-      }
+      const target = "./reset-password.html" +
+        (email ? "?email=" + encodeURIComponent(email) : "");
+      window.location.href = target;
     });
 
     // Sign out.
