@@ -603,8 +603,10 @@ async function renderPosts(posts) {
         const bottomOverlay = document.createElement('div');
         bottomOverlay.className = 'mp-own-media-bottom';
         bottomOverlay.style.setProperty('position','absolute','important');
-        bottomOverlay.style.setProperty('left','auto','important');
-        bottomOverlay.style.setProperty('right','8px','important');
+        bottomOverlay.style.setProperty('left','0','important');
+        bottomOverlay.style.setProperty('right','0','important');
+        bottomOverlay.style.setProperty('width','100%','important');
+        bottomOverlay.style.setProperty('max-width','100%','important');
         bottomOverlay.style.setProperty('bottom','0','important');
         bottomOverlay.style.setProperty('z-index','35','important');
         bottomOverlay.style.setProperty('display','block','important');
