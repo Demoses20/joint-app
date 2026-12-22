@@ -2383,3 +2383,52 @@ html{
 #feed .comments.open .comment-form{align-items:center!important}
 #feed .comments.open .comment-form .joint-comment-composer{min-height:42px!important;height:auto!important;align-items:center!important}
 </style>
+
+
+<style id="joint-comment-name-usable-width-and-avatar-centering-20261222">
+/* Final override comes after all legacy styles: full-width author row, ample username room. */
+#feed .comments.open .comment-person{
+ display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+ align-items:center!important;justify-content:flex-start!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;
+ gap:9px!important;overflow:visible!important;box-sizing:border-box!important;
+}
+/* Keep the 40px purple avatar as a single centered frame. */
+#feed .comments.open .comment-person>a:first-child{
+ display:block!important;position:relative!important;
+ width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+ max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
+ border:0!important;border-radius:50%!important;overflow:hidden!important;
+ margin:0!important;padding:0!important;background:transparent!important;box-sizing:border-box!important;
+}
+#feed .comments.open .comment-person>a:first-child>span,
+#feed .comments.open .comment-person>span{
+ display:block!important;position:relative!important;
+ width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+ max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
+ border:2px solid #6938d1!important;border-radius:50%!important;
+ overflow:hidden!important;margin:0!important;padding:0!important;
+ background:#eee5ff!important;box-sizing:border-box!important;
+}
+#feed .comments.open .comment-person>a:first-child>span>img,
+#feed .comments.open .comment-person>span>img{
+ display:block!important;position:absolute!important;
+ left:2px!important;top:2px!important;right:auto!important;bottom:auto!important;
+ width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;
+ max-width:36px!important;max-height:36px!important;flex:none!important;
+ object-fit:cover!important;object-position:50% 50%!important;
+ border:0!important;border-radius:50%!important;overflow:hidden!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important;
+}
+/* Name gets all remaining row width (minus avatar/gap), wraps naturally only near the card's right edge. */
+#feed .comments.open .comment-person>a:last-child,
+#feed .comments.open .comment-person>strong{
+ display:block!important;position:static!important;
+ flex:1 1 0%!important;width:0!important;min-width:0!important;max-width:100%!important;
+ height:auto!important;white-space:normal!important;word-break:normal!important;
+ overflow-wrap:anywhere!important;text-overflow:clip!important;overflow:visible!important;
+ writing-mode:horizontal-tb!important;text-align:left!important;
+ font-weight:850!important;line-height:1.25!important;
+ border:0!important;border-radius:0!important;margin:0!important;padding:0!important;
+}
+</style>
