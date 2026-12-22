@@ -193,20 +193,56 @@
 
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // Add a compact Settings destination after Chat in the mobile bottom bar.
+  // Apply the JOINT purple-and-white floating mobile navigation skin.
+  // Existing destinations and page functionality remain unchanged.
+  const bottomNavIcons = {
+    'index.html': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg>',
+    'meetings.html': '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17M8 14h2m4 0h2M8 17h2"/></svg>',
+    'classes.html': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.3 5.7L20 11l-5.7 2.3L12 19l-2.3-5.7L4 11l5.7-2.3L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>',
+    'friends.html': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-2a6.5 6.5 0 0 1 13 0v2M16 5a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3.5 4.8V20"/></svg>',
+    'chat.html': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.1A8.5 8.5 0 1 1 20.5 11.5Z"/></svg>',
+    'settings.html': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 13.5 1.1 1.8-2 3.4-2.1-.2-1.4 1.3-.3 2H9.3l-.3-2-1.8-1-2 .5-2-3.4 1.2-1.8-.1-2-1.1-1.8 2-3.4 2.1.2 1.4-1.3.3-2h5.4l.3 2 1.8 1 2-.5 2 3.4-1.2 1.8.1 2Z"/></svg>'
+  };
+  const bottomNavLabels = {
+    'index.html': 'Home', 'meetings.html': 'Meetings',
+    'classes.html': 'Novus', 'friends.html': 'Friends',
+    'chat.html': 'Chat', 'settings.html': 'Settings'
+  };
   document.querySelectorAll('.bottom-nav').forEach((bar) => {
-    if (!bar.querySelector('a[href$="settings.html"]')) {
-      const settingsLink = document.createElement('a');
-      settingsLink.href = 'settings.html';
-      settingsLink.innerHTML = '<span aria-hidden="true">⚙</span>Settings';
-      bar.appendChild(settingsLink);
-    }
+    Object.keys(bottomNavLabels).forEach((href) => {
+      let link = Array.from(bar.querySelectorAll('a')).find((item) =>
+        (item.getAttribute('href') || '').split(/[?#]/)[0].split('/').pop() === href
+      );
+      if (!link) { link = document.createElement('a'); link.href = href; bar.appendChild(link); }
+      link.innerHTML = '<span class="joint-bottom-icon">' + bottomNavIcons[href] +
+        '</span><span class="joint-bottom-label">' + bottomNavLabels[href] + '</span>';
+      link.setAttribute('aria-label', bottomNavLabels[href]);
+      link.classList.remove('active');
+      link.removeAttribute('aria-current');
+    });
     const currentPage = window.location.pathname.split('/').pop() || 'index.html';
     bar.querySelectorAll('a').forEach((link) => {
       const target = (link.getAttribute('href') || '').split(/[?#]/)[0].split('/').pop();
-      if (target === currentPage) { link.classList.add('active'); link.setAttribute('aria-current','page'); }
+      if (target === currentPage || (currentPage === 'my-learning.html' && target === 'classes.html')) {
+        link.classList.add('active'); link.setAttribute('aria-current','page');
+      }
     });
   });
+  const jointBottomNavStyle = document.createElement('style');
+  jointBottomNavStyle.id = 'joint-purple-bottom-nav-style';
+  jointBottomNavStyle.textContent = `
+    @media(max-width:760px){
+      .bottom-nav{box-sizing:border-box;position:fixed;z-index:100;left:3%;right:3%;bottom:calc(8px + env(safe-area-inset-bottom));width:94%;display:flex;align-items:stretch;justify-content:space-between;gap:2px;padding:9px 8px;background:#fbf7ff;border:2px solid #d9b8ff;border-radius:30px;box-shadow:0 0 0 3px #8c2bdf30,0 8px 26px #32104f45}
+      .bottom-nav a{box-sizing:border-box;flex:1 1 0;min-width:0;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:7px 2px;border:1px solid transparent;border-radius:22px;background:transparent;color:#35164f;text-decoration:none;font-size:clamp(10px,2.8vw,13px);font-weight:800;line-height:1.1;white-space:nowrap}
+      .bottom-nav a .joint-bottom-icon{display:flex;align-items:center;justify-content:center;width:29px;height:29px;color:currentColor}
+      .bottom-nav a .joint-bottom-icon svg{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      .bottom-nav a .joint-bottom-label{display:block}
+      .bottom-nav a.active{color:#fff;background:linear-gradient(145deg,#a22cff,#6d0bc5);border-color:#c38aff;box-shadow:0 3px 12px #7420c94d, inset 0 0 0 1px #ffffff30}
+      .bottom-nav a:active{transform:scale(.96)}
+      body{padding-bottom:100px}
+    }
+  `;
+  document.head.appendChild(jointBottomNavStyle);
   // Standardize the account navigation on every authenticated page.
   // Keep page-specific links in the markup for compatibility, but ensure these
   // four account destinations always exist in the same order.
