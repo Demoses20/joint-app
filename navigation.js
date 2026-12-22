@@ -206,7 +206,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const bottomNavLabels = {
     'index.html': 'Home', 'meetings.html': 'Meetings',
     'classes.html': 'Novus', 'friends.html': 'Friends',
-    'chat.html': 'Chat', 'settings.html': 'Settings'
+    'chat.html': 'Chat', 'settings.html': 'Account'
   };
   document.querySelectorAll('.bottom-nav').forEach((bar) => {
     Object.keys(bottomNavLabels).forEach((href) => {
@@ -232,14 +232,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   jointBottomNavStyle.id = 'joint-purple-bottom-nav-style';
   jointBottomNavStyle.textContent = `
     @media(max-width:760px){
-      .bottom-nav{box-sizing:border-box;position:fixed;z-index:100;left:3%;right:3%;bottom:calc(8px + env(safe-area-inset-bottom));width:94%;display:flex;align-items:stretch;justify-content:space-between;gap:2px;padding:9px 8px;background:#fbf7ff;border:2px solid #d9b8ff;border-radius:30px;box-shadow:0 0 0 3px #8c2bdf30,0 8px 26px #32104f45}
-      .bottom-nav a{box-sizing:border-box;flex:1 1 0;min-width:0;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:7px 2px;border:1px solid transparent;border-radius:22px;background:transparent;color:#35164f;text-decoration:none;font-size:clamp(10px,2.8vw,13px);font-weight:800;line-height:1.1;white-space:nowrap}
-      .bottom-nav a .joint-bottom-icon{display:flex;align-items:center;justify-content:center;width:29px;height:29px;color:currentColor}
-      .bottom-nav a .joint-bottom-icon svg{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      .bottom-nav{box-sizing:border-box;position:fixed;z-index:100;left:3%;right:3%;bottom:calc(8px + env(safe-area-inset-bottom));width:94%;display:flex;align-items:stretch;justify-content:space-between;gap:1px;padding:5px 5px;background:#fbf7ff;border:2px solid #d9b8ff;border-radius:30px;box-shadow:0 0 0 3px #8c2bdf30,0 8px 26px #32104f45}
+      .bottom-nav a{box-sizing:border-box;flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 1px;border:1px solid transparent;border-radius:18px;background:transparent;color:#35164f;text-decoration:none;font-size:clamp(8px,2.35vw,10px);font-weight:750;line-height:1;white-space:nowrap;letter-spacing:-.25px}
+      .bottom-nav a .joint-bottom-icon{display:flex;align-items:center;justify-content:center;width:24px;height:24px;color:currentColor}
+      .bottom-nav a .joint-bottom-icon svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
       .bottom-nav a .joint-bottom-label{display:block}
       .bottom-nav a.active{color:#fff;background:linear-gradient(145deg,#a22cff,#6d0bc5);border-color:#c38aff;box-shadow:0 3px 12px #7420c94d, inset 0 0 0 1px #ffffff30}
       .bottom-nav a:active{transform:scale(.96)}
-      body{padding-bottom:100px}
+      body{padding-bottom:82px}
     }
   `;
   document.head.appendChild(jointBottomNavStyle);
@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     ['settings.html', 'Settings'],
     ['notifications.html', 'Notifications']
   ];
-  document.querySelectorAll('a[href$="classes.html"]').forEach((link) => {
+  document.querySelectorAll('a[href$="classes.html"]:not(.bottom-nav a)').forEach((link) => {
     if (link.closest('.bottom-nav')) {
       let glyph = link.querySelector('span');
       if (!glyph) { glyph = document.createElement('span'); link.prepend(glyph); }
