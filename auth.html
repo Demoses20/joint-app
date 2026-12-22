@@ -1,118 +1,60 @@
 <!DOCTYPE html>
 <html lang="en">
 <head><script src="joint-dialogs.js"></script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#6d35d4">
-
-  <title>JOINT — Sign In or Create Account</title>
-
-  <style>
-*{box-sizing:border-box} :root{--purple:#6500c9;--deep:#350078;--ink:#180b3d;--lav:#f0e5ff;--muted:#625879;--line:#d7cce8}
-body{margin:0;min-height:100vh;padding:14px 12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#f8f2ff,#e9d9ff 60%,#f6efff);font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
-.auth-card{width:100%;max-width:560px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 18px 50px #4b168a20;border:1px solid #ffffffa8;padding:0 20px 18px}
-.auth-hero{margin:0 -20px 15px;padding:22px 22px 25px;color:#fff;background:linear-gradient(125deg,#8500e9 0%,#5b00bd 56%,#350078 100%);position:relative;overflow:hidden;border-radius:0 0 35% 9% / 0 0 12% 8%}
-.auth-hero:after{content:"";position:absolute;left:-8%;right:-8%;bottom:-28px;height:62px;background:#fff;border-radius:50% 50% 0 0/70% 70% 0 0;opacity:.98}
-.brand{display:flex;align-items:center;gap:10px;margin:0 0 13px;font-size:25px;font-weight:900;letter-spacing:-.6px;color:#fff;position:relative;z-index:1}
-.brand:before{content:"J";display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#fff;color:#6500c9;font-size:28px;font-weight:900;box-shadow:0 4px 14px #26005b44}
-h1{margin:0 0 8px;font-size:clamp(24px,6vw,30px);line-height:1.12;font-weight:850;position:relative;z-index:1}.subtitle{margin:0;max-width:390px;color:#f4eaff;line-height:1.4;font-size:15px;position:relative;z-index:1}
-label{display:block;margin-top:10px;font-weight:800;font-size:14px;color:#1b1040}input{display:block;width:100%;min-width:0;margin-top:5px;padding:10px 12px;border:1px solid #d8d2e2;border-radius:12px;background:#fff;color:#20163c;font-size:15px;min-height:43px;box-shadow:inset 0 1px 2px #00000005}input:focus{outline:3px solid #7b22d522;border-color:#7600d8}
-.password-wrapper{display:flex;align-items:stretch;gap:8px;margin-top:5px}.password-wrapper input{flex:1;margin-top:0}.password-toggle{width:auto;min-width:68px;min-height:43px;margin-top:0;padding:9px 12px;background:#eee3ff;color:#5200a8;font-size:13px}
-button{width:100%;min-height:44px;margin-top:10px;padding:11px 13px;border:0;border-radius:12px;background:linear-gradient(100deg,#8500e8,#4d00ae);color:#fff;font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation}button:hover{filter:brightness(1.05)}button:focus-visible{outline:3px solid #cdb8ff;outline-offset:2px}button:disabled{opacity:.6;cursor:wait}.secondary{background:#eee4fb;color:#4e079e}.password-toggle:hover,.secondary:hover{background:#e3d3f8}
-.message{margin-top:12px;padding:10px 12px;border-radius:12px;background:#eee5fb;color:#35106d;line-height:1.4;overflow-wrap:anywhere;font-size:14px}.message.error{background:#fff0f0;color:#8b1e1e}.message.success{background:#eee5fb;color:#4b20a7}.small{margin:12px 0 0;padding:12px;background:#f1e8fc;border-radius:14px;color:#554b68;font-size:13px;line-height:1.45}.hidden{display:none!important}
-@media(max-width:380px){body{padding:8px}.auth-card{padding:0 14px 14px;border-radius:18px}.auth-hero{margin:0 -14px 12px;padding:18px 16px 24px}.brand{font-size:23px}.brand:before{width:38px;height:38px}label{font-size:13px}input{font-size:14px;padding:9px 10px}button{font-size:14px}}
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#5b08c8">
+<title>JOINT — Sign In or Create Account</title>
+<style>
+*{box-sizing:border-box}
+:root{--purple:#6500c9;--deep:#310064;--ink:#170b3e;--soft:#f0e5ff;--line:#ded6e9;--muted:#554d67}
+body{margin:0;min-height:100vh;padding:14px;background:linear-gradient(145deg,#f4eaff,#fff 45%,#eee2ff);font-family:Arial,Helvetica,sans-serif;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.auth-card{width:100%;max-width:650px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 12px 36px #4c16901b}
+.auth-hero{position:relative;overflow:hidden;min-height:205px;padding:28px 30px 42px;background:linear-gradient(125deg,#8b16ed 0%,#5c08c5 48%,#350078 100%);color:white}
+.auth-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 85% 20%,#bd83ff66,transparent 35%),linear-gradient(140deg,transparent 48%,#ffffff12 49%,#ffffff12 62%,transparent 63%)}
+.auth-hero:after{content:"";position:absolute;left:-5%;right:-5%;bottom:-38px;height:70px;background:#fff;border-radius:50% 50% 0 0/45% 45% 0 0;box-shadow:0 -8px 0 #e8caff}
+.brand{position:relative;z-index:1;display:flex;align-items:center;gap:12px;margin-bottom:18px;font-size:30px;font-weight:900;letter-spacing:-1px}
+.brand-mark{width:48px;height:48px;border-radius:12px;background:#fff;color:#6500c9;display:grid;place-items:center;font-size:34px;font-weight:900;box-shadow:0 4px 14px #25004d44}
+.hero-copy{position:relative;z-index:1;max-width:390px}
+h1{margin:0 0 9px;font-size:clamp(25px,5.6vw,34px);line-height:1.1;font-weight:800}
+.subtitle{margin:0;font-size:17px;line-height:1.4;color:#f4eaff}
+.hero-art{position:absolute;right:24px;top:52px;width:150px;height:130px;z-index:1;filter:drop-shadow(0 8px 12px #26004c55)}
+.auth-content{padding:22px 24px 24px}
+#auth-form{display:flex;flex-direction:column;gap:12px}
+.field-row{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center}
+.field-icon{width:52px;height:52px;border-radius:13px;background:#f0e4ff;color:#6500c9;display:grid;place-items:center}
+.field-icon svg{width:29px;height:29px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.field-body label{display:block;margin:0 0 6px;font-size:17px;font-weight:800;color:#19083f}
+input{width:100%;min-width:0;padding:12px 14px;border:1.5px solid #d8d2e2;border-radius:13px;background:#fff;color:#21133f;font-size:16px;height:49px}
+input::placeholder{color:#716b7a}input:focus{outline:3px solid #d9baff;border-color:#7b1be0}
+.password-wrapper{display:flex;gap:8px;align-items:stretch}.password-wrapper input{flex:1}
+button{width:100%;min-height:52px;padding:12px 14px;border:0;border-radius:13px;background:linear-gradient(100deg,#8500e9,#5200b9);color:white;font-size:17px;font-weight:800;cursor:pointer;touch-action:manipulation;box-shadow:0 3px 8px #5d00b522}
+button:hover{filter:brightness(1.05)}button:focus-visible{outline:3px solid #cda8ff;outline-offset:2px}button:disabled{opacity:.6;cursor:wait}
+.password-toggle{width:auto;min-width:82px;min-height:49px;margin:0;padding:10px 12px;background:#eee3ff;color:#5b08b5;box-shadow:none;font-size:14px}
+.secondary{background:#eee3ff;color:#5b08b5;box-shadow:none}
+.message{margin:0;padding:12px 14px;border-radius:13px;background:#eee3ff;color:#32105f;line-height:1.45;overflow-wrap:anywhere}
+.message.error{background:#fff0f0;color:#8b1e1e}.message.success{background:#eee3ff;color:#4b20a7}
+.small{margin:16px 0 0;color:#554d67;font-size:13px;line-height:1.5}
+.hidden{display:none!important}
+@media(max-width:480px){body{padding:10px}.auth-card{border-radius:20px}.auth-hero{min-height:190px;padding:22px 20px 40px}.brand{font-size:27px;margin-bottom:14px}.brand-mark{width:43px;height:43px;font-size:30px}.hero-art{width:100px;height:95px;right:13px;top:57px;opacity:.9}.hero-copy{max-width:270px}.subtitle{font-size:15px}.auth-content{padding:18px 14px 20px}#auth-form{gap:10px}.field-row{grid-template-columns:44px 1fr;gap:9px}.field-icon{width:44px;height:44px}.field-icon svg{width:25px;height:25px}.field-body label{font-size:15px}input{height:46px;font-size:15px;padding:10px 11px}button{min-height:48px;font-size:15px}.password-toggle{min-width:68px;font-size:13px}}
+@media(max-width:340px){.hero-art{display:none}.hero-copy{max-width:100%}.field-row{grid-template-columns:38px 1fr;gap:7px}.field-icon{width:38px;height:38px}}
 </style>
-
-  <!-- JOINT Supabase configuration and client -->
-  <script src="./supabase.js"></script>
-<script defer src="./joint-error-handler.js"></script>
-</head>
-
-<body>
-  <main class="auth-card">
-    <header class="auth-hero"><div class="brand">JOINT</div><h1 id="page-title">Create your JOINT account</h1><p class="subtitle">Create an account or sign in to connect, learn and share.</p></header>
-
-    <form id="auth-form">
-      <div id="name-field">
-        <label for="display-name">Full name</label>
-
-        <input
-          id="display-name"
-          name="display-name"
-          type="text"
-          autocomplete="name"
-          maxlength="100"
-          placeholder="Enter your full name"
-          required
-        >
-      </div>
-
-      <label for="email">Email address</label>
-
-      <input
-        id="email"
-        name="email"
-        type="email"
-        autocomplete="email"
-        maxlength="254"
-        placeholder="you@example.com"
-        required
-      >
-
-      <label for="password">Password</label>
-
-      <div class="password-wrapper">
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autocomplete="current-password"
-          minlength="8"
-          maxlength="128"
-          placeholder="Enter your password"
-          required
-        >
-
-        <button
-          id="toggle-password"
-          class="password-toggle"
-          type="button"
-          aria-label="Show password"
-          aria-pressed="false"
-        >
-          Show
-        </button>
-      </div>
-
-      <button id="signup-button" type="button">
-        Create Account
-      </button>
-
-      <button id="login-button" type="submit" class="secondary">
-        Sign In
-      </button>
-
-      <button id="forgot-button" type="button" class="secondary">
-        Forgot Password?
-      </button>
-    </form>
-
-
-    <div
-      id="message"
-      class="message"
-      role="status"
-      aria-live="polite"
-    >
-      Preparing secure sign-in...
-    </div>
-
-    <p class="small">
-      Use an email address you can access. You may need to confirm your
-      email before signing in. Never share your password with anyone.
-    </p>
-  </main>
-
+<script src="./supabase.js"></script><script defer src="./joint-error-handler.js"></script></head>
+<body><main class="auth-card">
+<header class="auth-hero">
+<div class="brand"><span class="brand-mark">J</span><span>JOINT</span></div>
+<div class="hero-copy"><h1 id="page-title">Create your JOINT account</h1><p class="subtitle">Create an account or sign in to connect, learn and share.</p></div>
+<svg class="hero-art" viewBox="0 0 160 140" aria-hidden="true"><defs><linearGradient id="orb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b967ff"/><stop offset="1" stop-color="#4c00a9"/></linearGradient></defs><circle cx="82" cy="62" r="57" fill="url(#orb)" stroke="#a45bff" stroke-width="4"/><circle cx="82" cy="42" r="21" fill="#fff"/><path d="M38 91c4-23 25-34 44-34s40 11 44 34c2 11-8 17-20 17H58c-12 0-22-6-20-17" fill="#fff"/><circle cx="126" cy="111" r="26" fill="#e9d4ff"/><path d="M126 98v26m-13-13h26" stroke="#6500c9" stroke-width="7" stroke-linecap="round"/></svg>
+</header><section class="auth-content">
+<form id="auth-form">
+<div id="name-field" class="field-row"><div class="field-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v2"/></svg></div><div class="field-body"><label for="display-name">Full name</label><input id="display-name" name="display-name" type="text" autocomplete="name" maxlength="100" placeholder="Enter your full name" required></div></div>
+<div class="field-row"><div class="field-icon"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 5 9 8 9-8"/></svg></div><div class="field-body"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required></div></div>
+<div class="field-row"><div class="field-icon"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V6a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg></div><div class="field-body"><label for="password">Password</label><div class="password-wrapper"><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="Enter your password" required><button id="toggle-password" class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">◉ Show</button></div></div></div>
+<button id="signup-button" type="button">♙　Create Account</button>
+<button id="login-button" type="submit" class="secondary">⇥　Already have an account? Sign In</button>
+<button id="forgot-button" type="button" class="secondary">ⓘ　Forgot Password?</button>
+</form>
+<div id="message" class="message" role="status" aria-live="polite">JOINT authentication is ready. Sign in or create an account.</div>
+<p class="small">ⓘ　Use an email address you can access. You may need to confirm your email before signing in. Never share your password with anyone.</p>
+</section></main>
   <script>
     "use strict";
 
@@ -474,5 +416,5 @@ button{width:100%;min-height:44px;margin-top:10px;padding:11px 13px;border:0;bor
   </script>
 <script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
-</body>
-</html>
+
+</body></html>
