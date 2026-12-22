@@ -121,6 +121,19 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 .message-copy>span{font-size:12px!important;color:#260052!important}
 @media(max-width:390px){.hero{padding:12px 14px 36px!important}.hero:after{height:37px!important}.ready-card{padding:7px 9px!important;gap:8px!important}.ready-shield{width:43px!important;height:43px!important;flex-basis:43px!important}.ready-shield svg{width:32px!important;height:32px!important}.message-copy strong{font-size:13px!important}.message-copy>span{font-size:11px!important}}
 
+
+/* Precision update: readiness notice stays purple even when JS marks it success; remove legacy green check badge */
+.message.ready-card,.message.ready-card.success{background:linear-gradient(115deg,#f3e6ff 0%,#eee0ff 52%,#f5eaff 100%)!important;color:#310064!important;border:1px solid #e6d1ff!important;box-shadow:inset 0 1px 0 #fff9!important}
+.message.ready-card:before,.message.ready-card.success:before{display:none!important;content:none!important;background:transparent!important}
+.message.ready-card .ready-shield{background:transparent!important;border-radius:0!important;width:42px!important;height:42px!important;flex:0 0 42px!important}
+.message.ready-card .ready-shield svg{width:40px!important;height:40px!important;stroke:#6500c8!important;filter:drop-shadow(0 2px 2px #8b38d522)!important}
+.message.ready-card .message-copy strong,.message.ready-card.success .message-copy strong{color:#310064!important}
+.message.ready-card .message-copy>span,.message.ready-card.success .message-copy>span{color:#4b187c!important}
+/* Rich JOINT purple/lavender banner with one soft white flowing wave */
+.hero{background:linear-gradient(118deg,#a52af5 0%,#8612e7 20%,#6500c8 43%,#4a009e 63%,#350071 82%,#5e08b6 100%)!important}
+.hero:after{height:43px!important;background:linear-gradient(180deg,#c88aff 0%,#e3c5ff 18%,#f3e8ff 43%,#fff 72%,#fff 100%)!important;clip-path:polygon(0 55%,9% 45%,19% 51%,30% 68%,41% 66%,51% 43%,62% 28%,73% 40%,84% 61%,94% 49%,100% 40%,100% 100%,0 100%)!important;filter:none!important}
+@media(max-width:390px){.hero:after{height:37px!important}.message.ready-card{padding:7px 9px!important;gap:8px!important}.message.ready-card .ready-shield{width:38px!important;height:38px!important;flex-basis:38px!important}.message.ready-card .ready-shield svg{width:36px!important;height:36px!important}}
+
 </style><script src="./supabase.js"></script></head><body><main class="auth-card">
 <header class="hero"><div class="brand"><span class="logo">J</span><span>JOINT</span></div><h1 id="page-title">Create your JOINT account</h1><p>Create an account or sign in to connect, learn and share.</p><div class="hero-art profile-art" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="art-halo" cx="50" cy="50" r="47"/><circle cx="50" cy="34" r="19"/><path d="M15 83c3-23 17-36 35-36s32 13 35 36c1 7-4 11-11 11H26c-7 0-12-4-11-11z"/><circle class="art-plus-bg" cx="79" cy="78" r="19"/><path class="art-plus" d="M79 67v22M68 78h22"/></svg></div></header>
 <section class="content"><form id="auth-form">
@@ -508,5 +521,18 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 .message-copy strong{font-size:14px!important;font-weight:850!important;color:#260052!important}
 .message-copy>span{font-size:12px!important;color:#260052!important}
 @media(max-width:390px){.hero{padding:12px 14px 36px!important}.hero:after{height:37px!important}.ready-card{padding:7px 9px!important;gap:8px!important}.ready-shield{width:43px!important;height:43px!important;flex-basis:43px!important}.ready-shield svg{width:32px!important;height:32px!important}.message-copy strong{font-size:13px!important}.message-copy>span{font-size:11px!important}}
+
+
+/* Precision update: readiness notice stays purple even when JS marks it success; remove legacy green check badge */
+.message.ready-card,.message.ready-card.success{background:linear-gradient(115deg,#f3e6ff 0%,#eee0ff 52%,#f5eaff 100%)!important;color:#310064!important;border:1px solid #e6d1ff!important;box-shadow:inset 0 1px 0 #fff9!important}
+.message.ready-card:before,.message.ready-card.success:before{display:none!important;content:none!important;background:transparent!important}
+.message.ready-card .ready-shield{background:transparent!important;border-radius:0!important;width:42px!important;height:42px!important;flex:0 0 42px!important}
+.message.ready-card .ready-shield svg{width:40px!important;height:40px!important;stroke:#6500c8!important;filter:drop-shadow(0 2px 2px #8b38d522)!important}
+.message.ready-card .message-copy strong,.message.ready-card.success .message-copy strong{color:#310064!important}
+.message.ready-card .message-copy>span,.message.ready-card.success .message-copy>span{color:#4b187c!important}
+/* Rich JOINT purple/lavender banner with one soft white flowing wave */
+.hero{background:linear-gradient(118deg,#a52af5 0%,#8612e7 20%,#6500c8 43%,#4a009e 63%,#350071 82%,#5e08b6 100%)!important}
+.hero:after{height:43px!important;background:linear-gradient(180deg,#c88aff 0%,#e3c5ff 18%,#f3e8ff 43%,#fff 72%,#fff 100%)!important;clip-path:polygon(0 55%,9% 45%,19% 51%,30% 68%,41% 66%,51% 43%,62% 28%,73% 40%,84% 61%,94% 49%,100% 40%,100% 100%,0 100%)!important;filter:none!important}
+@media(max-width:390px){.hero:after{height:37px!important}.message.ready-card{padding:7px 9px!important;gap:8px!important}.message.ready-card .ready-shield{width:38px!important;height:38px!important;flex-basis:38px!important}.message.ready-card .ready-shield svg{width:36px!important;height:36px!important}}
 
 </style>
