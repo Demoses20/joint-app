@@ -161,14 +161,17 @@
  text-shadow:0 2px 7px #000!important;pointer-events:auto!important;
 }
 .home-media-caption{
- position:absolute!important;top:58px!important;left:12px!important;right:12px!important;
- bottom:76px!important;z-index:42!important;max-height:none!important;overflow-y:auto!important;
- overscroll-behavior:contain!important;padding:9px 10px!important;border:0!important;
- border-radius:10px!important;background:rgba(0,0,0,.42)!important;color:#fff!important;
+ position:absolute!important;top:68px!important;left:12px!important;right:74px!important;
+ bottom:auto!important;z-index:42!important;max-height:2.8em!important;overflow:hidden!important;
+ overscroll-behavior:contain!important;padding:0!important;border:0!important;
+ border-radius:0!important;background:transparent!important;color:#fff!important;
  font-size:.93rem!important;font-weight:700!important;text-shadow:0 1px 4px #000!important;
  pointer-events:auto!important;overflow-wrap:anywhere!important;
 }
 .home-media-caption[hidden]{display:none!important}
+.home-media-caption.expanded{top:58px!important;left:12px!important;right:12px!important;bottom:76px!important;z-index:100!important;max-height:none!important;overflow-y:auto!important;padding:10px 12px!important;border-radius:10px!important;background:rgba(0,0,0,.88)!important;box-shadow:0 5px 24px #0008!important}
+.home-media-caption:not(.expanded) .category,.home-media-caption:not(.expanded) .post-link-buttons{display:none!important}
+.home-media-caption:not(.expanded) .post-text{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;line-height:1.35!important}
 .home-media-caption .category{display:block!important;color:#fff!important;background:transparent!important;
  padding:0!important;margin:0 0 5px!important}
 .home-media-caption .post-text{display:block!important;color:#fff!important;margin:0!important;padding:0!important}
@@ -761,7 +764,7 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
  font-size:27px!important;line-height:1!important;filter:none!important
 }
 #feed .home-media-bottom .actions .action .action-icon svg{
- width:27px!important;height:27px!important;stroke:#fff!important;stroke-width:2.4!important;filter:none!important
+ width:27px!important;height:27px!important;stroke:#fff!important;stroke-width:2.9!important;stroke-linecap:round!important;stroke-linejoin:round!important;filter:none!important
 }
 #feed .home-media-bottom .actions .action .action-count{
  font-size:11px!important;line-height:1!important;font-weight:800!important;color:#fff!important
@@ -801,7 +804,7 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 }
 /* Compact playback row with a thin purple progress track at the foot of the video. */
 #feed .home-media-stage>.joint-video-player .joint-video-controls{
- left:8px!important;right:8px!important;bottom:60px!important;
+ left:8px!important;right:8px!important;bottom:45px!important;
  display:flex!important;flex-direction:row!important;align-items:center!important;
  gap:7px!important;padding:3px 4px!important;max-width:calc(100% - 16px)!important
 }
@@ -818,9 +821,9 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
  font-size:13px!important
 }
 @media(max-width:700px){
- #feed .home-media-bottom .actions{gap:10px!important}
+ #feed .home-media-bottom .actions{gap:10px!important;transform:translateY(15px)!important}
  #feed .home-media-bottom .actions .action{width:51px!important;min-width:51px!important;height:51px!important;min-height:51px!important;flex-basis:51px!important}
- #feed .home-media-stage>.joint-video-player .joint-video-controls{bottom:54px!important}
+ #feed .home-media-stage>.joint-video-player .joint-video-controls{bottom:39px!important}
 }
 </style>
 
@@ -873,7 +876,7 @@ const $=id=>document.getElementById(id);let count=forceHomeTop?PAGE:Math.max(PAG
 function read(k,f){try{const v=JSON.parse(localStorage.getItem(k)||"null");return v===null?f:v}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){window.jointAlert("Could not save this change in your browser.");return false}}
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e}
-function compactCount(value){const n=Math.max(0,Number(value)||0);if(n>=1000000000)return (n/1000000000).toFixed(n>=10000000000?0:1).replace(/\.0$/,'')+'b';if(n>=1000000)return (n/1000000).toFixed(n>=10000000?0:1).replace(/\.0$/,'')+'m';if(n>=1000)return (n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))}function iconMarkup(name){const paths={save:'<path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.8L6 21z"/>',view:'<path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/>'};return '<span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+(paths[name]||'')+'</svg></span>'}function addActionIcon(button,icon){if(icon==='save'||icon==='view')button.insertAdjacentHTML('afterbegin',iconMarkup(icon));else{const span=el('span',icon,'action-icon');span.setAttribute('aria-hidden','true');button.appendChild(span)}}
+function compactCount(value){const n=Math.max(0,Number(value)||0);if(n>=1000000000)return (n/1000000000).toFixed(n>=10000000000?0:1).replace(/\.0$/,'')+'b';if(n>=1000000)return (n/1000000).toFixed(n>=10000000?0:1).replace(/\.0$/,'')+'m';if(n>=1000)return (n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))}function iconMarkup(name){const paths={save:'<path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.8L6 21z"/>',share:'<path d="M7 12 17 5M7 12l10 7"/><circle cx="5.5" cy="12" r="2.5"/><circle cx="18.5" cy="4.5" r="2.5"/><circle cx="18.5" cy="19.5" r="2.5"/>',view:'<path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/>'};return '<span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg></span>'}function addActionIcon(button,icon){if(icon==='save'||icon==='view'||icon==='share')button.insertAdjacentHTML('afterbegin',iconMarkup(icon));else{const span=el('span',icon,'action-icon');span.setAttribute('aria-hidden','true');button.appendChild(span)}}
 function isLiked(id){return likedIds.has(String(id))}function isFollowing(id){return followedIds.has(String(id))}function isSaved(id){return savedIds.has(String(id))}function postComments(p){return commentRows[p.id]||p.comments||[]}
 async function requireAuth(){if(!client)client=await window.jointSupabaseConnection;if(!currentUser){const {data,error}=await client.auth.getUser();if(error)throw error;currentUser=data.user;if(!currentUser)throw new Error("Please sign in to use likes, comments, saves and follows.")}if(!accountChecked){const {data:p,error}=await client.from("joint_profiles").select("account_status").eq("id",currentUser.id).maybeSingle();if(!error&&p?.account_status==="suspended"){location.replace("account-appeal.html");throw new Error("This account is suspended. Redirecting to the appeal page.")}if(!error&&p?.account_status==="permanently_deleted"){await client.auth.signOut();location.replace("auth.html");throw new Error("This account has been permanently deleted.")}accountChecked=true}return currentUser}
 function showError(error){console.error("JOINT social action failed:",error);window.jointAlert(error?.message||"This action could not be saved. Please try again.")}
@@ -1163,7 +1166,7 @@ const sb=el("button",undefined,"action");
 sb.type="button";
 sb.setAttribute("aria-label","Share post");
 sb.title="Share post";
-addActionIcon(sb,"↗");
+addActionIcon(sb,"share");
 sb.appendChild(el("span",compactCount(shareCount),"action-count"));
 sb.onclick=()=>openShare(p);
 actionCounts.appendChild(sb);
@@ -1195,12 +1198,12 @@ if(homeMediaNodes.length){
  captionToggle.type='button';
  captionToggle.className='home-media-caption-toggle';
  captionToggle.textContent='<>';
- captionToggle.setAttribute('aria-label','Show post caption');
+ captionToggle.setAttribute('aria-label','Expand full caption');
  captionToggle.setAttribute('aria-expanded','false');
 
  const caption=document.createElement('div');
  caption.className='home-media-caption';
- caption.hidden=true;
+ caption.hidden=false;
  const categoryNode=card.querySelector('.category');
  const postTextNode=card.querySelector('.post-text');
  const postLinksNode=card.querySelector('.post-link-buttons');
@@ -1209,8 +1212,9 @@ if(homeMediaNodes.length){
  if(postLinksNode)caption.appendChild(postLinksNode);
  if(!caption.textContent.trim())caption.textContent='No caption';
  captionToggle.addEventListener('click',()=>{
-  caption.hidden=!caption.hidden;
-  captionToggle.setAttribute('aria-expanded',String(!caption.hidden));
+  const expanded=caption.classList.toggle('expanded');
+  captionToggle.setAttribute('aria-expanded',String(expanded));
+  captionToggle.setAttribute('aria-label',expanded?'Collapse full caption':'Expand full caption');
  });
 
  // Arrange avatar, author, caption toggle and options horizontally.
