@@ -605,4 +605,16 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 }
 </style>
 
+
+<style id="joint-member-profile-layout-final-tune">
+/* User-requested refinements: playback at bottom, actions 20px lower, caption below identity. */
+.mp-own-media-bottom .mp-post-actions{top:calc(50% + 20px)!important;}
+.mp-own-media-stage>.mp-own-media-top{display:flex!important;flex-direction:column!important;align-items:stretch!important;}
+.mp-own-media-stage>.mp-own-media-top>.mp-own-media-identity-row{flex:0 0 auto!important;width:100%!important;}
+.mp-own-media-stage>.mp-own-media-top>.mp-own-media-caption-teaser{display:-webkit-box!important;position:relative!important;flex:0 0 auto!important;align-self:flex-start!important;width:calc(100% - 44px)!important;max-width:calc(100% - 44px)!important;margin:2px 0 0 42px!important;padding:0 2px!important;order:2!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;line-clamp:2!important;overflow:hidden!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;}
+.mp-own-media-stage>.joint-video-player .joint-video-controls,.mp-own-media-stage>.joint-video-player .video-controls,.mp-own-media-stage>.joint-video-player [class*="video-control"],.mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{position:absolute!important;top:auto!important;bottom:8px!important;left:10px!important;right:10px!important;width:auto!important;max-width:none!important;box-sizing:border-box!important;z-index:50!important;}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range],.mp-own-media-stage>.joint-video-player .video-controls input[type=range],.mp-own-media-stage>.joint-video-player [class*="video-control"] input[type=range]{min-width:0!important;width:100%!important;}
+@media(max-width:700px){.mp-own-media-bottom .mp-post-actions{top:calc(50% + 20px)!important;}.mp-own-media-stage>.joint-video-player .joint-video-controls,.mp-own-media-stage>.joint-video-player .video-controls,.mp-own-media-stage>.joint-video-player [class*="video-control"],.mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{bottom:8px!important;left:10px!important;right:10px!important;}}
+</style>
+
 </body></html>
