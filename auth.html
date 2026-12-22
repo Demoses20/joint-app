@@ -88,6 +88,26 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 .hero:after{height:29px;background:linear-gradient(100deg,#fff 0%,#fff 42%,#fdfaff 68%,#fff 100%);clip-path:polygon(0 52%,10% 40%,20% 55%,31% 74%,42% 66%,52% 38%,63% 22%,74% 42%,84% 68%,94% 48%,100% 35%,100% 100%,0 100%);filter:drop-shadow(0 -3px 0 #d9b2ff)}
 @media(max-width:390px){.hero{padding:12px 14px 32px}.brand{font-size:21px;margin-bottom:7px}.logo{width:38px;height:38px;font-size:24px}.hero h1{font-size:21px;margin-right:91px}.hero p{font-size:12px;margin-right:88px}.hero-art.profile-art{width:82px;height:82px;right:12px;top:53px}.hero-art.profile-art svg{width:65px;height:65px}}
 
+
+/* Final screenshot correction: compact banner, artwork anchored upper-right, soft lavender wave */
+.hero{position:relative!important;min-height:0!important;padding:14px 18px 38px!important;overflow:hidden!important;background:linear-gradient(125deg,#9415ef 0%,#6500c8 48%,#350071 100%)!important}
+.hero .brand{position:relative;z-index:4;margin-bottom:12px!important}
+.hero h1{position:relative;z-index:4;max-width:calc(100% - 112px);margin:0 112px 6px 0!important;font-size:clamp(22px,5.1vw,27px)!important;line-height:1.1!important}
+.hero p{position:relative;z-index:4;max-width:calc(100% - 105px);margin:0 105px 0 0!important;font-size:13px!important;line-height:1.32!important}
+.hero-art.profile-art{position:absolute!important;z-index:3!important;right:18px!important;top:68px!important;width:94px!important;height:94px!important;margin:0!important;border-radius:30px!important}
+.hero-art.profile-art svg{width:74px!important;height:74px!important}
+.hero:before{height:40px!important;background:linear-gradient(100deg,#ead7ff 0%,#f6edff 48%,#dfc5ff 100%)!important;clip-path:polygon(0 45%,10% 30%,20% 44%,31% 68%,42% 62%,52% 35%,63% 18%,74% 36%,84% 62%,94% 43%,100% 30%,100% 100%,0 100%)!important}
+.hero:after{height:30px!important;background:linear-gradient(100deg,#fff 0%,#fff 42%,#fdfaff 68%,#fff 100%)!important;clip-path:polygon(0 52%,10% 40%,20% 55%,31% 74%,42% 66%,52% 38%,63% 22%,74% 42%,84% 68%,94% 48%,100% 35%,100% 100%,0 100%)!important;filter:drop-shadow(0 -3px 0 #d9b2ff)!important}
+@media(max-width:390px){.hero{padding:12px 14px 34px!important}.hero .brand{font-size:21px!important;margin-bottom:9px!important}.hero .logo{width:38px!important;height:38px!important;font-size:24px!important}.hero h1{font-size:21px!important;margin-right:92px!important}.hero p{font-size:12px!important;margin-right:88px!important}.hero-art.profile-art{width:82px!important;height:82px!important;right:12px!important;top:58px!important}.hero-art.profile-art svg{width:65px!important;height:65px!important}}
+
+
+/* Reference-style readiness card: lavender background and a single shield icon */
+.message.ready-card{display:flex!important;align-items:center!important;gap:13px!important;margin-top:12px!important;padding:13px 15px!important;border-radius:16px!important;background:#f0e5ff!important;color:#260052!important;font-size:14px!important;line-height:1.4!important}
+.message.ready-card:before{display:none!important;content:none!important}
+.ready-shield{width:64px!important;height:64px!important;flex:0 0 64px!important;display:grid!important;place-items:center!important;border-radius:19px!important;background:linear-gradient(145deg,#f6eaff,#e4ceff)!important}
+.ready-shield svg{width:48px!important;height:48px!important;fill:none!important;stroke:#6500c8!important;stroke-width:5!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.message-copy{display:flex!important;flex-direction:column!important;gap:3px!important}.message-copy strong{font-size:16px!important;font-weight:850!important}.message-copy>span{font-size:14px!important}
+
 </style><script src="./supabase.js"></script></head><body><main class="auth-card">
 <header class="hero"><div class="brand"><span class="logo">J</span><span>JOINT</span></div><h1 id="page-title">Create your JOINT account</h1><p>Create an account or sign in to connect, learn and share.</p><div class="hero-art profile-art" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="art-halo" cx="50" cy="50" r="47"/><circle cx="50" cy="34" r="19"/><path d="M15 83c3-23 17-36 35-36s32 13 35 36c1 7-4 11-11 11H26c-7 0-12-4-11-11z"/><circle class="art-plus-bg" cx="79" cy="78" r="19"/><path class="art-plus" d="M79 67v22M68 78h22"/></svg></div></header>
 <section class="content"><form id="auth-form">
@@ -442,5 +462,25 @@ html{min-height:100%;background:#f5efff}body{margin:0;min-height:100vh;padding:1
 .hero:before{height:38px;background:linear-gradient(100deg,#ead7ff,#f6edff 48%,#dfc5ff);clip-path:polygon(0 45%,10% 30%,20% 44%,31% 68%,42% 62%,52% 35%,63% 18%,74% 36%,84% 62%,94% 43%,100% 30%,100% 100%,0 100%)}
 .hero:after{height:29px;background:linear-gradient(100deg,#fff 0%,#fff 42%,#fdfaff 68%,#fff 100%);clip-path:polygon(0 52%,10% 40%,20% 55%,31% 74%,42% 66%,52% 38%,63% 22%,74% 42%,84% 68%,94% 48%,100% 35%,100% 100%,0 100%);filter:drop-shadow(0 -3px 0 #d9b2ff)}
 @media(max-width:390px){.hero{padding:12px 14px 32px}.brand{font-size:21px;margin-bottom:7px}.logo{width:38px;height:38px;font-size:24px}.hero h1{font-size:21px;margin-right:91px}.hero p{font-size:12px;margin-right:88px}.hero-art.profile-art{width:82px;height:82px;right:12px;top:53px}.hero-art.profile-art svg{width:65px;height:65px}}
+
+
+/* Final screenshot correction: compact banner, artwork anchored upper-right, soft lavender wave */
+.hero{position:relative!important;min-height:0!important;padding:14px 18px 38px!important;overflow:hidden!important;background:linear-gradient(125deg,#9415ef 0%,#6500c8 48%,#350071 100%)!important}
+.hero .brand{position:relative;z-index:4;margin-bottom:12px!important}
+.hero h1{position:relative;z-index:4;max-width:calc(100% - 112px);margin:0 112px 6px 0!important;font-size:clamp(22px,5.1vw,27px)!important;line-height:1.1!important}
+.hero p{position:relative;z-index:4;max-width:calc(100% - 105px);margin:0 105px 0 0!important;font-size:13px!important;line-height:1.32!important}
+.hero-art.profile-art{position:absolute!important;z-index:3!important;right:18px!important;top:68px!important;width:94px!important;height:94px!important;margin:0!important;border-radius:30px!important}
+.hero-art.profile-art svg{width:74px!important;height:74px!important}
+.hero:before{height:40px!important;background:linear-gradient(100deg,#ead7ff 0%,#f6edff 48%,#dfc5ff 100%)!important;clip-path:polygon(0 45%,10% 30%,20% 44%,31% 68%,42% 62%,52% 35%,63% 18%,74% 36%,84% 62%,94% 43%,100% 30%,100% 100%,0 100%)!important}
+.hero:after{height:30px!important;background:linear-gradient(100deg,#fff 0%,#fff 42%,#fdfaff 68%,#fff 100%)!important;clip-path:polygon(0 52%,10% 40%,20% 55%,31% 74%,42% 66%,52% 38%,63% 22%,74% 42%,84% 68%,94% 48%,100% 35%,100% 100%,0 100%)!important;filter:drop-shadow(0 -3px 0 #d9b2ff)!important}
+@media(max-width:390px){.hero{padding:12px 14px 34px!important}.hero .brand{font-size:21px!important;margin-bottom:9px!important}.hero .logo{width:38px!important;height:38px!important;font-size:24px!important}.hero h1{font-size:21px!important;margin-right:92px!important}.hero p{font-size:12px!important;margin-right:88px!important}.hero-art.profile-art{width:82px!important;height:82px!important;right:12px!important;top:58px!important}.hero-art.profile-art svg{width:65px!important;height:65px!important}}
+
+
+/* Reference-style readiness card: lavender background and a single shield icon */
+.message.ready-card{display:flex!important;align-items:center!important;gap:13px!important;margin-top:12px!important;padding:13px 15px!important;border-radius:16px!important;background:#f0e5ff!important;color:#260052!important;font-size:14px!important;line-height:1.4!important}
+.message.ready-card:before{display:none!important;content:none!important}
+.ready-shield{width:64px!important;height:64px!important;flex:0 0 64px!important;display:grid!important;place-items:center!important;border-radius:19px!important;background:linear-gradient(145deg,#f6eaff,#e4ceff)!important}
+.ready-shield svg{width:48px!important;height:48px!important;fill:none!important;stroke:#6500c8!important;stroke-width:5!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.message-copy{display:flex!important;flex-direction:column!important;gap:3px!important}.message-copy strong{font-size:16px!important;font-weight:850!important}.message-copy>span{font-size:14px!important}
 
 </style>
