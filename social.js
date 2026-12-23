@@ -878,6 +878,16 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
         items = postsResult.data; error = postsResult.error;
       }
       if (error) throw error;
+      // Saved/tagged views contain posts authored by other members. Resolve each
+      // post's real author so the card header never impersonates the profile viewer.
+      const authorIds = [...new Set((items || []).map(item => item.author_id).filter(Boolean))];
+      let authorProfiles = new Map();
+      if (authorIds.length) {
+        const authorResult = await client.from('joint_profiles')
+          .select('id, username, display_name, avatar_url').in('id', authorIds);
+        if (authorResult.error) console.warn('Could not load saved/tagged post authors:', authorResult.error.message);
+        authorProfiles = new Map((authorResult.data || []).map(person => [String(person.id), person]));
+      }
       updateProfilePostCount((items || []).length);
       const postIds = (items || []).map(item => item.id).filter(Boolean);
       const metrics = { likes: {}, comments: {}, saves: {}, views: {} };
@@ -932,22 +942,28 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
         avatarLink.href = 'profile.html';
         avatarLink.setAttribute('aria-label', 'Open your profile');
         avatarLink.style.cssText = 'display:block;position:relative;width:40px;height:40px;min-width:40px;min-height:40px;max-width:40px;max-height:40px;flex:0 0 40px;flex-shrink:0;aspect-ratio:1/1;box-sizing:border-box;border:1.5px solid #a98be0;padding:1px;border-radius:50%;overflow:hidden;clip-path:circle(50%);background:#eee5ff;color:#5424b5;font-weight:800;text-decoration:none';
-        const ownName = profile.display_name || 'JOINT Learner';
+        const isOwnPost = String(post.author_id || '') === String(currentUser.id || '');
+        const postAuthor = isOwnPost ? profile : (authorProfiles.get(String(post.author_id)) || { display_name: 'JOINT member', username: '', avatar_url: '' });
+        const ownName = postAuthor.display_name || (postAuthor.username ? '@' + postAuthor.username : 'JOINT member');
         const ownInitials = ownName.trim().split(/\s+/).slice(0,2).map(part => part.charAt(0)).join('').toUpperCase() || 'J';
-        if (profile.avatar_url) {
+        avatarLink.href = isOwnPost ? 'profile.html' : 'member-profile.html?id=' + encodeURIComponent(post.author_id || '');
+        avatarLink.setAttribute('aria-label', 'Open ' + ownName + ' profile');
+        if (postAuthor.avatar_url) {
           const avatarImg = document.createElement('img');
-          avatarImg.src = profile.avatar_url; avatarImg.alt = ownName + ' profile picture';
+          avatarImg.src = postAuthor.avatar_url; avatarImg.alt = ownName + ' profile picture';
           avatarImg.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;min-width:100%;min-height:100%;max-width:100%;max-height:100%;aspect-ratio:1/1;object-fit:cover;object-position:center center;box-sizing:border-box;flex:none;border:0;border-radius:50%;overflow:hidden;clip-path:circle(50%)';
           avatarImg.onerror = () => { avatarImg.remove(); avatarLink.textContent = ownInitials; };
           avatarLink.appendChild(avatarImg);
         } else avatarLink.textContent = ownInitials;
         const author = document.createElement('a');
-        author.href = 'profile.html'; author.textContent = ownName;
+        author.href = isOwnPost ? 'profile.html' : 'member-profile.html?id=' + encodeURIComponent(post.author_id || ''); author.textContent = ownName;
         author.style.cssText = 'font-weight:800;color:inherit;text-decoration:none';
         const identity = document.createElement('div'); identity.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:0;flex:1';
+        const username = document.createElement('small'); username.textContent = postAuthor.username ? '@' + postAuthor.username : '';
+        username.style.cssText = 'color:#777486';
         const date = document.createElement('small');
         date.textContent = post.created_at ? new Date(post.created_at).toLocaleString() : '';
-        date.style.cssText = 'color:#777486'; identity.append(author, date); head.append(avatarLink, identity);
+        date.style.cssText = 'color:#777486'; identity.append(author); if(postAuthor.username)identity.append(username); identity.append(date); head.append(avatarLink, identity);
         const body = document.createElement('p');
         body.textContent = post.content || '';
         card.append(body);
@@ -1351,9 +1367,18 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         const menuWrap=document.createElement('div');menuWrap.className='joint-post-menu-wrap';
         const menuButton=document.createElement('button');menuButton.type='button';menuButton.className='joint-post-menu';menuButton.textContent='⋯';menuButton.setAttribute('aria-label','Post options');menuButton.setAttribute('aria-expanded','false');
         const menuPanel=document.createElement('div');menuPanel.className='joint-post-menu-popover';menuPanel.hidden=true;
-        const edit=document.createElement('button');edit.type='button';edit.dataset.edit=post.id;edit.textContent='Edit post';
-        const remove=document.createElement('button');remove.type='button';remove.dataset.delete=post.id;remove.textContent='Delete post';
-        menuPanel.append(edit,remove);menuButton.addEventListener('click',()=>{const open=menuPanel.hidden;menuPanel.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));});
+        if (isOwnPost) {
+          const edit=document.createElement('button');edit.type='button';edit.dataset.edit=post.id;edit.textContent='Edit post';
+          const remove=document.createElement('button');remove.type='button';remove.dataset.delete=post.id;remove.textContent='Delete post';
+          menuPanel.append(edit,remove);
+        } else {
+          const report=document.createElement('button');report.type='button';report.textContent='Report post';
+          report.addEventListener('click',async()=>{closePostMenu();const reason=window.prompt('Why are you reporting this post? (sexual content, violence, scam, misleading)');if(!reason)return;try{const c=await getClient();const {data,error}=await c.rpc('joint_submit_report',{p_target_type:'post',p_reason:String(reason).trim().toLowerCase(),p_post_id:String(post.id),p_target_user_id:null});if(error)throw error;window.jointAlert(data?.message||'Report submitted.');}catch(err){window.jointAlert('Could not report post: '+(err.message||err));}});
+          const download=document.createElement('button');download.type='button';download.textContent='Download';
+          download.addEventListener('click',async()=>{closePostMenu();try{const media=(Array.isArray(post.media_urls)?post.media_urls:[]).find(item=>item&&(item.url||item.src||item.path));const url=media?String(media.url||media.src||media.path):'';if(!url)throw new Error('This post has no downloadable media.');const response=await fetch(url);if(!response.ok)throw new Error('Download failed.');const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const link=document.createElement('a');link.href=objectUrl;link.download='joint-post-'+String(post.id)+((blob.type&&blob.type.includes('video'))?'.mp4':'.jpg');document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);}catch(err){window.jointAlert('Could not download post media: '+(err.message||err));}});
+          menuPanel.append(report,download);
+        }
+        menuButton.addEventListener('click',()=>{const open=menuPanel.hidden;menuPanel.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));});
         const closePostMenu=()=>{menuPanel.hidden=true;menuButton.setAttribute('aria-expanded','false');};
         menuButton.addEventListener('click',event=>{event.stopPropagation();});
         menuPanel.addEventListener('click',event=>event.stopPropagation());
