@@ -1118,7 +1118,7 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
               if(!mediaStage.querySelector('.joint-profile-promotion-ad-badge')){
                 const adBadge=document.createElement('span');adBadge.className='joint-profile-promotion-ad-badge';adBadge.textContent='AD';
                 adBadge.setAttribute('aria-label','Advertisement · boosted post');adBadge.title='Boosted post advertisement';
-                adBadge.style.cssText='position:absolute;top:10px;right:10px;z-index:31;display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid rgba(196,155,255,.95);border-radius:7px;background:rgba(103,42,180,.48);color:#fff;font:900 10px/1.15 system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(28,10,52,.28);pointer-events:none';
+                adBadge.style.cssText='position:absolute;top:46px;right:10px;z-index:31;display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid rgba(196,155,255,.95);border-radius:7px;background:rgba(103,42,180,.48);color:#fff;font:900 10px/1.15 system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(28,10,52,.28);pointer-events:none';
                 mediaStage.appendChild(adBadge);
               }
               mediaStage.appendChild(cta);
