@@ -91,6 +91,16 @@ body:has(.mp-wrap){background:radial-gradient(ellipse at 12% 0%,#f0e8ff 0%,trans
 .mp-clickable:focus-visible,.mp-post-actions .action:focus-visible{outline:3px solid #a78bfa!important;outline-offset:3px}
 @media(max-width:520px){.mp-hero{padding:18px;border-radius:22px}.mp-post{padding:13px;border-radius:20px}.mp-post-actions .action{height:55px!important;min-height:55px!important}.mp-post-actions .action .action-icon{font-size:1.7rem!important}.mp-post-actions .action .action-icon svg{width:28px!important;height:28px!important}}
 
+
+/* Member-profile post captions, URLs, hashtags and link buttons: tighter vertical rhythm. */
+.mp-post-text{font-size:.94rem!important;line-height:1.38!important;padding:2px 5px!important;margin:4px 0 2px!important}
+.mp-post-text a,.mp-post a[href^="http"],.mp-post-text .hashtag,.mp-post-text a.hashtag,.mp-post-text a[href*="tag"]{
+  margin:0 2px 0 0!important;padding:0 5px!important;border-radius:5px!important;font-size:.82em!important;line-height:1.25!important
+}
+.mp-post .post-link-buttons{gap:4px!important;margin:3px 0 5px!important}
+.mp-post .post-link-buttons .link-card{padding:2px 7px!important;font-size:.78rem!important;line-height:1.15!important}
+.mp-post .post-link-buttons .link-card small{font-size:.72em!important;line-height:1.1!important}
+
 </style><style>
 .mp-comment-panel{max-height:300px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-top:8px!important;margin-top:8px!important}
 .mp-comment{padding:7px 0!important;font-weight:700!important;line-height:1.35!important}
