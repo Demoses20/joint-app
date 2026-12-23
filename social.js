@@ -646,26 +646,33 @@
         root.appendChild(interestSection);
       }
     }
-    const savedToggle = document.createElement('button');
-    savedToggle.type = 'button';
-    savedToggle.className = 'joint-profile-saved-toggle';
-    savedToggle.innerHTML = '<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>';
-    savedToggle.title = 'Show saved posts';
-    savedToggle.setAttribute('aria-label', 'Switch between your posts and saved posts');
-    savedToggle.style.cssText = 'grid-column:1/-1;grid-row:5;justify-self:start;display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:4px;background:transparent;border:0;border-radius:0;color:#777486;font-size:1rem;cursor:pointer;box-shadow:none';
-    savedToggle.dataset.showSaved = 'false';
-    savedToggle.addEventListener('click', async () => {
-      const showSaved = savedToggle.dataset.showSaved !== 'true';
-      savedToggle.dataset.showSaved = String(showSaved);
-      savedToggle.title = showSaved ? 'Show your posts' : 'Show saved posts';
-      savedToggle.setAttribute('aria-label', savedToggle.title);
-      const heading = document.querySelector('#joint-own-posts')?.parentElement?.querySelector('.section-title h2');
-      if (heading) heading.textContent = showSaved ? 'Saved posts' : 'Your posts';
-      await renderOwnPosts(document.getElementById('joint-own-posts'), profile, showSaved);
-    });
+    const postSwitch = document.createElement('div');
+    postSwitch.className = 'joint-profile-post-switch';
+    postSwitch.style.cssText = 'grid-column:1/-1;grid-row:5;display:flex;align-items:center;gap:22px;margin-top:10px;padding:4px 0;flex-wrap:wrap';
+    const makePostSwitch = (kind, title, markup, aria) => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'joint-profile-post-switch-button';
+      button.dataset.postView = kind; button.title = title; button.setAttribute('aria-label', aria);
+      button.innerHTML = markup;
+      button.addEventListener('click', async () => {
+        postSwitch.querySelectorAll('button').forEach(item => item.classList.toggle('active', item === button));
+        const heading = document.querySelector('#joint-own-posts')?.parentElement?.querySelector('.section-title h2');
+        if (heading) heading.textContent = kind === 'saved' ? 'Saved posts' : kind === 'tagged' ? 'Posts you are tagged in' : 'Your posts';
+        await renderOwnPosts(document.getElementById('joint-own-posts'), profile, kind === 'saved', kind);
+      });
+      postSwitch.appendChild(button);
+      return button;
+    };
+    makePostSwitch('own', 'Show your posts', '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>', 'Show my posts');
+    makePostSwitch('saved', 'Show saved posts', '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>', 'Show saved posts');
+    makePostSwitch('tagged', 'Show posts where users tagged you', '<span style="font-weight:950;font-size:28px;line-height:1">@</span>', 'Show posts I am tagged in');
+    postSwitch.querySelector('[data-post-view="own"]').classList.add('active');
+    const postSwitchStyle = document.createElement('style');
+    postSwitchStyle.textContent = '.joint-profile-post-switch-button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border:0;background:transparent;color:#777486;cursor:pointer;border-radius:9px;opacity:.82}.joint-profile-post-switch-button.active,.joint-profile-post-switch-button:hover{color:#5424b5;opacity:1}.joint-profile-post-switch-button:focus-visible{outline:2px solid #6938d1;outline-offset:3px}';
+    root.appendChild(postSwitchStyle);
     const profileInterestsSection = root.querySelector('.joint-profile-interest-section');
-    if (profileInterestsSection) profileInterestsSection.appendChild(savedToggle);
-    else root.appendChild(savedToggle);
+    if (profileInterestsSection) profileInterestsSection.appendChild(postSwitch);
+    else root.appendChild(postSwitch);
     refreshFollowStats();
   }
 
@@ -824,7 +831,7 @@ function jointHoldVideoStageUntilReady(stage, videos) {
   });
 }
 
-async function renderOwnPosts(target, profile, showSaved = false) {
+async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'own') {
     if (!target) return;
     const previousY = window.scrollY;
     const hadContent = target.children.length > 0;
@@ -832,7 +839,19 @@ async function renderOwnPosts(target, profile, showSaved = false) {
     try {
       const client = await getClient();
       let items, error;
-      if (showSaved) {
+      if (viewMode === 'tagged') {
+        const taggedResult = await client.from('joint_post_tags').select('post_id, created_at')
+          .eq('user_id', currentUser.id).order('created_at', { ascending: false });
+        if (taggedResult.error) throw taggedResult.error;
+        const taggedPostIds = [...new Set((taggedResult.data || []).map(row => row.post_id).filter(Boolean))];
+        if (taggedPostIds.length) {
+          const postsResult = await client.from('joint_posts')
+            .select('id, author_id, content, media_urls, created_at, updated_at').in('id', taggedPostIds);
+          if (postsResult.error) throw postsResult.error;
+          const byId = new Map((postsResult.data || []).map(post => [post.id, post]));
+          items = taggedPostIds.map(id => byId.get(id)).filter(Boolean);
+        } else items = [];
+      } else if (showSaved) {
         const savedResult = await client.from('joint_saves').select('post_id, created_at')
           .eq('user_id', currentUser.id).order('created_at', { ascending: false });
         if (savedResult.error) throw savedResult.error;
@@ -1852,7 +1871,59 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         }
       });
       if (removePreviewButton) removePreviewButton.addEventListener('click', () => clearPostPreview(true));
-      postForm.addEventListener('submit', async event => {
+            // Inline @mention picker for the personal-profile post composer.
+      const mentionInput = document.getElementById('joint-post-text');
+      const mentionState = new Map();
+      let mentionBox = null, mentionTimer = null;
+      if (mentionInput) {
+        mentionBox = document.createElement('div');
+        mentionBox.className = 'joint-mention-suggestions';
+        mentionBox.style.cssText = 'display:none;position:relative;z-index:20;max-height:220px;overflow:auto;border:1px solid #e5dcf2;border-radius:12px;background:#fff;box-shadow:0 8px 22px #32145a18;margin-top:6px';
+        mentionInput.parentElement.appendChild(mentionBox);
+        const mentionStyle = document.createElement('style');
+        mentionStyle.textContent = '.joint-mention-suggestions .joint-mention-row{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border:0;background:#fff;text-align:left;cursor:pointer;color:#282235}.joint-mention-suggestions .joint-mention-row:hover{background:#f4edff}.joint-mention-suggestions img,.joint-mention-suggestions .joint-mention-avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#eee5ff;color:#5424b5;font-weight:800}.joint-mention-suggestions small{display:block;color:#777486}';
+        document.head.appendChild(mentionStyle);
+        mentionInput.addEventListener('input', () => {
+          clearTimeout(mentionTimer);
+          const cursor = mentionInput.selectionStart || 0;
+          const before = mentionInput.value.slice(0, cursor);
+          const match = before.match(/(?:^|\s)@([a-zA-Z0-9_.]{0,30})$/);
+          if (!match) { mentionBox.style.display = 'none'; return; }
+          const term = match[1];
+          mentionTimer = setTimeout(async () => {
+            try {
+              const client = await getClient();
+              const result = await client.from('joint_profiles').select('id, username, display_name, avatar_url')
+                .ilike('username', term + '%').limit(8);
+              if (result.error) throw result.error;
+              mentionBox.innerHTML = '';
+              (result.data || []).forEach(person => {
+                if (!person.id || !person.username) return;
+                const row = document.createElement('button'); row.type = 'button'; row.className = 'joint-mention-row';
+                if (person.avatar_url) { const img = document.createElement('img'); img.src = person.avatar_url; img.alt = ''; row.appendChild(img); }
+                else { const avatar = document.createElement('span'); avatar.className = 'joint-mention-avatar'; avatar.textContent = (person.display_name || person.username).slice(0,1).toUpperCase(); row.appendChild(avatar); }
+                const info = document.createElement('span'); info.innerHTML = '<strong></strong><small></small>';
+                info.querySelector('strong').textContent = person.display_name || person.username;
+                info.querySelector('small').textContent = '@' + person.username;
+                row.appendChild(info);
+                row.addEventListener('click', () => {
+                  const replaceStart = cursor - match[1].length - 1;
+                  const left = mentionInput.value.slice(0, Math.max(0, replaceStart));
+                  const right = mentionInput.value.slice(cursor);
+                  mentionInput.value = left + '@' + person.username + ' ' + right;
+                  mentionInput.focus();
+                  mentionInput.setSelectionRange((left + '@' + person.username + ' ').length, (left + '@' + person.username + ' ').length);
+                  mentionState.set(person.id, person.username);
+                  mentionBox.style.display = 'none';
+                });
+                mentionBox.appendChild(row);
+              });
+              mentionBox.style.display = mentionBox.children.length ? 'block' : 'none';
+            } catch (error) { console.warn('Could not load mention suggestions:', error); mentionBox.style.display = 'none'; }
+          }, 180);
+        });
+      }
+postForm.addEventListener('submit', async event => {
         event.preventDefault();
         const textInput = document.getElementById('joint-post-text');
         const text = textInput?.value.trim() || '';
@@ -1871,13 +1942,20 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           const client = await getClient();
           if (message) message.textContent = file ? 'Uploading your media…' : 'Publishing your post…';
           const mediaUrls = await uploadPostMedia(client, file);
-          const { error } = await client.from('joint_posts').insert({
+          const { data: createdPost, error } = await client.from('joint_posts').insert({
             author_id: currentUser.id,
             content: text,
             media_urls: mediaUrls,
             visibility: 'public'
-          });
+          }).select('id').single();
           if (error) throw error;
+          if (mentionState.size && createdPost?.id) {
+            const tagRows = [...mentionState.keys()].map(userId => ({ post_id: createdPost.id, user_id: userId, tagged_by: currentUser.id }));
+            const tagResult = await client.from('joint_post_tags').insert(tagRows);
+            if (tagResult.error) console.warn('Post published, but mention records could not be saved:', tagResult.error.message);
+          }
+          mentionState.clear();
+          if (mentionBox) mentionBox.style.display = 'none';
           postForm.reset();
           clearPostPreview(false);
           await renderOwnPosts(postsTarget, profile);
