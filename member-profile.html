@@ -537,4 +537,48 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 .mp-own-media-stage .mp-post-avatar.mp-post-avatar-fallback{font-size:13px!important;font-weight:900!important;letter-spacing:0!important;white-space:nowrap!important;text-indent:0!important;}
 .mp-own-media-stage .mp-post-avatar>.mp-post-avatar-image{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;flex:0 0 100%!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:50%!important;margin:0!important;padding:0!important;box-sizing:border-box!important;}
 </style>
-</body></html>
+</body></html><style id="joint-member-profile-vertical-right-post-interactions">
+/* Member profile media post: stack reactions vertically at the right,
+   leaving the slim playback controls at the bottom unobstructed. */
+.mp-own-media-stage>.mp-own-media-bottom{
+  position:absolute!important;left:auto!important;right:20px!important;bottom:72px!important;
+  width:auto!important;max-width:calc(100% - 40px)!important;padding:0!important;
+  background:transparent!important;pointer-events:none!important;z-index:30!important;
+}
+.mp-own-media-bottom .mp-post-actions{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;
+  gap:9px!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+}
+.mp-own-media-bottom .mp-post-actions button{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:1px!important;width:34px!important;min-width:34px!important;height:39px!important;min-height:39px!important;
+  padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  color:#fff!important;text-shadow:0 2px 7px #000!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-icon{
+  display:flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;
+  font-size:25px!important;line-height:1!important;filter:drop-shadow(0 2px 4px #000c)!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{
+  width:25px!important;height:25px!important;stroke:#fff!important;stroke-width:2.4!important;filter:drop-shadow(0 2px 4px #000c)!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-count{
+  position:static!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  min-width:0!important;max-width:100%!important;height:auto!important;padding:0!important;margin:0!important;
+  border-radius:0!important;background:transparent!important;color:#fff!important;font-size:11px!important;
+  font-weight:900!important;line-height:1!important;text-shadow:0 2px 7px #000!important;transform:none!important;
+}
+.mp-own-media-bottom .mp-post-actions button.selected,
+.mp-own-media-bottom .mp-post-actions button.selected .mp-action-icon,
+.mp-own-media-bottom .mp-post-actions button.selected .mp-action-icon svg{
+  color:#ff416d!important;stroke:#ff416d!important;background:transparent!important;
+}
+@media(max-width:700px){
+  .mp-own-media-stage>.mp-own-media-bottom{right:20px!important;bottom:72px!important;padding:0!important}
+  .mp-own-media-bottom .mp-post-actions{gap:8px!important}
+  .mp-own-media-bottom .mp-post-actions button{width:32px!important;min-width:32px!important;height:37px!important;min-height:37px!important}
+  .mp-own-media-bottom .mp-post-actions button .mp-action-icon{font-size:24px!important;width:24px!important;height:24px!important}
+  .mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{width:24px!important;height:24px!important}
+}
+</style>
