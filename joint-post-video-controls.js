@@ -37,7 +37,17 @@
   document.addEventListener('play',refreshGlyphs,true);document.addEventListener('pause',refreshGlyphs,true);document.addEventListener('volumechange',refreshGlyphs,true);
   new MutationObserver(refreshGlyphs).observe(document.body,{childList:true,subtree:true});
  }
-document.head.appendChild(style);
+
+ // Enforce idle-hide specifically inside the personal profile post list,
+ // without changing the player's sizing or surrounding post-card layout.
+ if(document.getElementById('joint-own-posts')){
+  style.textContent += `
+  #joint-own-posts .joint-video-player .joint-video-controls{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .16s ease,visibility .16s ease!important}
+  #joint-own-posts .joint-video-player.joint-controls-visible .joint-video-controls{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+  #joint-own-posts video[controls]::-webkit-media-controls,#joint-own-posts video[controls]::-webkit-media-controls-enclosure{display:none!important}
+  `;
+ }
+ document.head.appendChild(style);
  const fmt=t=>{if(!Number.isFinite(t)||t<0)t=0;return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
  let activeMedia=null;
  function pauseMedia(media){try{media.pause();}catch(_){}}
@@ -45,7 +55,7 @@ document.head.appendChild(style);
  // Playback is owned by the observer for the one post currently in view.
  function setup(v){
   if(!(v instanceof HTMLVideoElement)||v.dataset.jointVideoUi==='ready')return;
-  v.dataset.jointVideoUi='ready';v.controls=false;v.autoplay=false;v.removeAttribute('autoplay');v.loop=true;v.playsInline=true;v.defaultMuted=false;v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
+  v.dataset.jointVideoUi='ready';v.controls=false;v.removeAttribute('controls');v.autoplay=false;v.removeAttribute('autoplay');v.loop=true;v.playsInline=true;v.defaultMuted=false;v.setAttribute('autoplay','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','true');v.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablepictureinpicture','');
   // Prefer audible autoplay. Browsers may block sound until the first user gesture;
   // in that case autoplay continues muted, then sound is enabled after normal interaction.
   v.muted=false;v.removeAttribute('muted');
@@ -76,7 +86,10 @@ document.head.appendChild(style);
   // Capture first so legacy page handlers cannot re-enable native Download/Playback speed controls.
   v.addEventListener('click',e=>{e.stopImmediatePropagation();showControls(player);if(v.paused){if(v.dataset.jointUserMuted!=='1')v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else if(v.muted&&v.dataset.jointUserMuted!=='1'){/* A tap is a user gesture: restore sound unless explicitly muted. */v.muted=false;try{sessionStorage.setItem('jointVideoAudioUnlocked','1')}catch(_){};audioUnlockHandled=true}},true);
   v.addEventListener('contextmenu',e=>e.preventDefault());
-  v.controls=false;
+  v.controls=false;v.removeAttribute('controls');
+  // Guard against a renderer re-adding native controls after player setup.
+  const nativeControlsGuard=new MutationObserver(()=>{if(v.controls||v.hasAttribute('controls')){v.controls=false;v.removeAttribute('controls')}});
+  nativeControlsGuard.observe(v,{attributes:true,attributeFilter:['controls']});
  }
  function scan(root=document){if(root instanceof HTMLVideoElement)setup(root);root.querySelectorAll?.('video').forEach(setup)}
  function start(){
