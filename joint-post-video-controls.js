@@ -35,10 +35,7 @@
    if(buttons[1]&&video)setGlyph(buttons[1],video.muted?'mute':'sound');
   });
   document.addEventListener('play',refreshGlyphs,true);document.addEventListener('pause',refreshGlyphs,true);document.addEventListener('volumechange',refreshGlyphs,true);
-  // Refresh once after initial control setup; do not observe all body mutations.
-  // refreshGlyphs writes button.innerHTML, which would retrigger a body-wide
-  // MutationObserver endlessly and freeze profile post loading and page clicks.
-  requestAnimationFrame(refreshGlyphs);
+  new MutationObserver(refreshGlyphs).observe(document.body,{childList:true,subtree:true});
  }
 document.head.appendChild(style);
  const fmt=t=>{if(!Number.isFinite(t)||t<0)t=0;return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};

@@ -1070,7 +1070,7 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
         author.href = isOwnPost ? 'profile.html' : 'member-profile.html?id=' + encodeURIComponent(post.author_id || ''); author.textContent = ownName;
         author.style.cssText = 'font-weight:800;color:inherit;text-decoration:none';
         const identity = document.createElement('div'); identity.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:0;flex:1';
-        const username = document.createElement('a'); username.textContent = postAuthor.username ? '@' + postAuthor.username : '';
+        const username = document.createElement('a'); username.textContent = isOwnPost ? '' : (postAuthor.username ? '@' + postAuthor.username : '');
         username.href = isOwnPost ? 'profile.html' : 'member-profile.html?id=' + encodeURIComponent(post.author_id || '');
         username.style.cssText = 'color:#777486;text-decoration:none';
         const date = document.createElement('small');
@@ -1211,7 +1211,7 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
         interactionBox.appendChild(actionRow);
         if(hasOwnMedia){const bottom=document.createElement('div');bottom.className='joint-own-media-bottom';bottom.appendChild(actionRow);mediaStage.appendChild(bottom);}
         // Boost this post. A campaign is only queued for payment; this browser never charges money.
-        const boostButton=document.createElement('button');boostButton.type='button';boostButton.textContent='🚀 Boost post';boostButton.style.cssText='margin-top:10px;border:0;border-radius:11px;padding:10px 15px;background:#6938d1;color:#fff;font-weight:800;cursor:pointer';
+        const boostButton=document.createElement('button');boostButton.type='button';boostButton.textContent='🚀 Boost post';boostButton.style.cssText='position:static!important;inset:auto!important;transform:none!important;float:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;align-self:flex-start!important;z-index:auto!important;margin:10px 0 0!important;border:0;border-radius:11px;padding:10px 15px;background:#6938d1;color:#fff;font-weight:800;cursor:pointer';
         const boostPanel=document.createElement('section');boostPanel.hidden=true;boostPanel.style.cssText='margin-top:10px;padding:13px;border:1px solid #e5deef;border-radius:13px;background:#fbf9ff';
         const boostMetrics=document.createElement('div');boostMetrics.style.cssText='display:flex;gap:8px;overflow-x:auto;margin:10px 0';
         const boostForm=document.createElement('form');boostForm.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px';
