@@ -465,46 +465,42 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 </style>
 </body></html>
 
-<style id="joint-member-profile-fix-vertical-post-actions-v3">
-/* Vertical member-profile media actions. JS inline layout was previously forcing a six-column grid. */
-.mp-own-media-stage{position:relative!important;overflow:hidden!important}
-.mp-own-media-stage>.mp-own-media-bottom{
- position:absolute!important;left:auto!important;right:20px!important;bottom:76px!important;
- width:auto!important;max-width:calc(100% - 40px)!important;
- padding:0!important;margin:0!important;background:transparent!important;
- z-index:40!important;pointer-events:none!important;box-sizing:border-box!important;
+<!-- Member profile post playback controls: keep play, mute, seek and time on one compact row.
+     This overrides both the legacy two-row page CSS and the shared video-controller grid. -->
+<style id="mp-member-profile-single-row-video-controls">
+.mp-own-media-stage>.joint-video-player .joint-video-controls{
+  display:grid!important;
+  grid-template-columns:22px 22px minmax(0,1fr) auto!important;
+  grid-template-rows:22px!important;
+  align-items:center!important;
+  gap:0 8px!important;
+  padding:7px 12px 9px!important;
+  background:linear-gradient(transparent,rgba(0,0,0,.62))!important;
 }
-.mp-own-media-bottom .mp-post-actions{
- display:flex!important;flex-direction:column!important;align-items:center!important;
- justify-content:flex-end!important;gap:8px!important;width:auto!important;
- margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+.mp-own-media-stage>.joint-video-player .joint-video-controls button:first-child{
+  grid-column:1!important;grid-row:1!important;
 }
-.mp-own-media-bottom .mp-post-actions .action{
- display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
- width:34px!important;min-width:34px!important;height:38px!important;min-height:38px!important;
- margin:0!important;padding:0!important;gap:1px!important;border:0!important;border-radius:0!important;
- background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
- -webkit-backdrop-filter:none!important;color:#fff!important;text-shadow:0 2px 5px #000!important;
- pointer-events:auto!important;
+.mp-own-media-stage>.joint-video-player .joint-video-controls button:last-child{
+  grid-column:2!important;grid-row:1!important;
 }
-.mp-own-media-bottom .mp-post-actions .action .action-icon{
- display:flex!important;align-items:center!important;justify-content:center!important;
- min-height:25px!important;font-size:25px!important;line-height:1!important;
- filter:drop-shadow(0 2px 4px #000c)!important;
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]{
+  grid-column:3!important;grid-row:1!important;
+  height:5px!important;min-height:5px!important;
+  padding:0!important;margin:0!important;
+  align-self:center!important;
 }
-.mp-own-media-bottom .mp-post-actions .action .action-icon svg{
- width:25px!important;height:25px!important;flex:0 0 25px!important;stroke:#fff!important;
+.mp-own-media-stage>.joint-video-player .joint-video-controls .joint-video-time{
+  grid-column:4!important;grid-row:1!important;
+  font-size:10px!important;line-height:1!important;
 }
-.mp-own-media-bottom .mp-post-actions .action .action-count{
- display:block!important;position:static!important;min-width:0!important;height:auto!important;
- margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
- background:transparent!important;color:#fff!important;font-size:11px!important;font-weight:900!important;
- line-height:1!important;text-shadow:0 2px 5px #000!important;transform:none!important;
+.mp-own-media-stage>.joint-video-player .joint-video-controls button{
+  width:22px!important;min-width:22px!important;height:22px!important;
+  padding:0!important;border-radius:50%!important;
+  background:transparent!important;font-size:12px!important;
+  line-height:1!important;box-shadow:none!important;
 }
-@media(max-width:700px){
- .mp-own-media-stage>.mp-own-media-bottom{right:20px!important;bottom:76px!important}
- .mp-own-media-bottom .mp-post-actions{gap:7px!important}
- .mp-own-media-bottom .mp-post-actions .action{width:32px!important;min-width:32px!important;height:36px!important;min-height:36px!important}
- .mp-own-media-bottom .mp-post-actions .action .action-icon svg{width:24px!important;height:24px!important;flex-basis:24px!important}
+.mp-own-media-stage>.joint-video-player .joint-video-controls button:focus-visible,
+.mp-own-media-stage>.joint-video-player .joint-video-controls input:focus-visible{
+  outline:1px solid #d8c6ff!important;outline-offset:2px!important;
 }
 </style>
