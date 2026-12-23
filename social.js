@@ -300,6 +300,93 @@
       #joint-own-posts .joint-own-media-stage .joint-post-media{width:100vw!important;max-width:100vw!important;
         object-fit:contain!important;background:transparent!important;}
     }
+
+    /* Own-profile video posts: vertical reaction rail and compact single-row controls.
+       These selectors target the actual #joint-own-posts renderer, not member-profile.html. */
+    #joint-own-posts .joint-own-media-bottom{
+      position:absolute!important;inset:0!important;z-index:12!important;
+      padding:0!important;background:transparent!important;pointer-events:none!important;
+    }
+    #joint-own-posts .joint-own-media-bottom .joint-profile-interactions{
+      position:absolute!important;right:8px!important;bottom:82px!important;left:auto!important;
+      width:auto!important;max-width:calc(100% - 16px)!important;margin:0!important;padding:0!important;
+      border:0!important;background:transparent!important;box-shadow:none!important;
+    }
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action-row{
+      display:flex!important;flex-direction:column!important;align-items:center!important;
+      justify-content:flex-end!important;gap:9px!important;width:auto!important;
+    }
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action{
+      display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+      width:48px!important;min-width:48px!important;height:48px!important;min-height:48px!important;
+      padding:2px!important;gap:2px!important;border:0!important;border-radius:0!important;
+      background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+      color:#fff!important;font-weight:950!important;text-shadow:0 2px 7px #000!important;
+    }
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action .jp-icon{
+      display:flex!important;align-items:center!important;justify-content:center!important;
+      font-size:clamp(27px,7vw,35px)!important;font-weight:950!important;line-height:1!important;
+      filter:drop-shadow(0 2px 4px #000c)!important;
+    }
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action .jp-icon svg{
+      width:30px!important;height:30px!important;stroke:#fff!important;stroke-width:2.7!important;
+      filter:drop-shadow(0 2px 4px #000c)!important;
+    }
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action .jp-count{
+      display:inline-flex!important;position:static!important;min-width:0!important;height:auto!important;
+      padding:0!important;background:transparent!important;color:#fff!important;
+      font-size:12px!important;font-weight:950!important;text-shadow:0 2px 7px #000!important;
+    }
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action.selected,
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action.selected .jp-icon,
+    #joint-own-posts .joint-own-media-bottom .joint-profile-action.selected .jp-icon svg{
+      color:#ff416d!important;stroke:#ff416d!important;background:transparent!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls{
+      position:absolute!important;left:0!important;right:0!important;bottom:0!important;z-index:15!important;
+      display:grid!important;grid-template-columns:22px 22px minmax(0,1fr) auto!important;
+      grid-template-rows:24px!important;align-items:center!important;gap:0 8px!important;
+      padding:6px 10px 8px!important;margin:0!important;border:0!important;border-radius:0!important;
+      outline:0!important;box-shadow:none!important;background:linear-gradient(transparent,rgba(0,0,0,.5))!important;
+      opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls button:first-child{grid-column:1!important;grid-row:1!important}
+    #joint-own-posts .joint-own-media-stage .joint-video-controls button:last-child{grid-column:2!important;grid-row:1!important}
+    #joint-own-posts .joint-own-media-stage .joint-video-controls input[type=range]{
+      grid-column:3!important;grid-row:1!important;width:100%!important;min-width:30px!important;
+      height:5px!important;min-height:5px!important;margin:0!important;padding:0!important;
+      border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;
+      accent-color:#a875f4!important;-webkit-appearance:none!important;appearance:none!important;touch-action:pan-y!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls input[type=range]::-webkit-slider-runnable-track{
+      height:3px!important;background:rgba(235,230,245,.62)!important;border:0!important;border-radius:999px!important;box-shadow:none!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls input[type=range]::-moz-range-track{
+      height:3px!important;background:rgba(235,230,245,.62)!important;border:0!important;border-radius:999px!important;box-shadow:none!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls input[type=range]::-webkit-slider-thumb{
+      -webkit-appearance:none!important;width:13px!important;height:13px!important;margin-top:-5px!important;
+      border:0!important;border-radius:50%!important;background:#a875f4!important;box-shadow:none!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls input[type=range]::-moz-range-thumb{
+      width:13px!important;height:13px!important;border:0!important;border-radius:50%!important;background:#a875f4!important;box-shadow:none!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls .joint-video-time{
+      grid-column:4!important;grid-row:1!important;display:block!important;color:#fff!important;
+      font-size:10px!important;line-height:1!important;white-space:nowrap!important;text-shadow:0 1px 4px #000!important;
+    }
+    #joint-own-posts .joint-own-media-stage .joint-video-controls button{
+      width:22px!important;min-width:22px!important;height:22px!important;padding:0!important;
+      border:0!important;border-radius:0!important;background:transparent!important;color:#fff!important;
+      font-size:12px!important;line-height:1!important;box-shadow:none!important;
+    }
+    @media(max-width:700px){
+      #joint-own-posts .joint-own-media-bottom .joint-profile-interactions{right:7px!important;bottom:74px!important}
+      #joint-own-posts .joint-own-media-bottom .joint-profile-action{width:43px!important;min-width:43px!important;height:46px!important;min-height:46px!important}
+      #joint-own-posts .joint-own-media-bottom .joint-profile-action-row{gap:7px!important}
+      #joint-own-posts .joint-own-media-stage .joint-video-controls{grid-template-columns:20px 20px minmax(0,1fr) auto!important;gap:0 7px!important;padding:5px 8px 7px!important}
+      #joint-own-posts .joint-own-media-stage .joint-video-controls button{width:20px!important;min-width:20px!important;height:20px!important;font-size:11px!important}
+    }
   `;
   document.head.appendChild(jointOwnMediaStyle);
 
