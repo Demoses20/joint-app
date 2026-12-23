@@ -308,7 +308,7 @@
       padding:0!important;background:transparent!important;pointer-events:none!important;
     }
     #joint-own-posts .joint-own-media-bottom .joint-profile-interactions{
-      position:absolute!important;right:8px!important;bottom:82px!important;left:auto!important;
+      position:absolute!important;right:8px!important;bottom:-168px!important;left:auto!important;
       width:auto!important;max-width:calc(100% - 16px)!important;margin:0!important;padding:0!important;
       border:0!important;background:transparent!important;box-shadow:none!important;
     }
