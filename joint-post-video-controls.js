@@ -14,48 +14,30 @@
  .joint-video-player video::-webkit-media-controls{display:none!important}
  .joint-video-player video::-webkit-media-controls-enclosure{display:none!important}
  @media(prefers-reduced-motion:reduce){.joint-video-controls{transition:none}}
- 
  `;
  if(document.body?.classList.contains('joint-personal-profile-page')){
   style.textContent += `
-  body.joint-personal-profile-page #joint-own-posts .joint-video-player{
-   position:relative!important;display:block!important;width:100%!important;max-width:100%!important;
-   overflow:hidden!important;aspect-ratio:auto!important;margin:0!important;border-radius:0!important;background:#171421!important;
-  }
-  body.joint-personal-profile-page #joint-own-posts .joint-video-player>video{
-   display:block!important;width:100%!important;height:auto!important;max-height:78vh!important;
-   aspect-ratio:auto!important;object-fit:contain!important;background:#171421!important;
-  }
-  body.joint-personal-profile-page #joint-own-posts .joint-video-controls{
-   position:absolute!important;left:auto!important;right:7px!important;bottom:7px!important;z-index:15!important;
-   display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;
-   gap:5px!important;width:148px!important;max-width:48%!important;box-sizing:border-box!important;
-   padding:0!important;margin:0!important;background:transparent!important;opacity:1!important;visibility:visible!important;
-   pointer-events:auto!important;color:#fff!important;font:10px/1 system-ui,sans-serif!important;
-  }
-  body.joint-personal-profile-page #joint-own-posts .joint-video-controls button{
-   display:inline-flex!important;align-items:center!important;justify-content:center!important;
-   flex:0 0 22px!important;width:22px!important;min-width:22px!important;height:22px!important;
-   padding:0!important;border:0!important;border-radius:50%!important;background:#ffffff22!important;
-   color:#fff!important;font-size:10px!important;box-shadow:none!important;backdrop-filter:blur(5px)!important;
-  }
-  body.joint-personal-profile-page #joint-own-posts .joint-video-controls button:first-child{order:1!important}
-  body.joint-personal-profile-page #joint-own-posts .joint-video-controls button:last-child{order:2!important}
-  body.joint-personal-profile-page #joint-own-posts .joint-video-controls input[type=range]{
-   order:3!important;flex:1 1 70px!important;width:70px!important;min-width:35px!important;
-   max-width:none!important;height:8px!important;margin:0!important;padding:0!important;accent-color:#a78bfa!important;
-  }
-  body.joint-personal-profile-page #joint-own-posts .joint-video-controls .joint-video-time{display:none!important}
-  body.joint-personal-profile-page #joint-own-posts .joint-video-player.joint-controls-visible .joint-video-controls{
-   opacity:1!important;visibility:visible!important;pointer-events:auto!important;
-  }
+  body.joint-personal-profile-page .joint-video-player{display:flex!important;flex-direction:column!important;overflow:visible!important;border-radius:0!important;background:transparent!important;margin:10px 0 2px!important;aspect-ratio:auto!important;height:auto!important}
+  body.joint-personal-profile-page .joint-video-player>video{display:block!important;width:100%!important;height:auto!important;max-height:78vh!important;aspect-ratio:auto!important;object-fit:contain!important;border-radius:16px!important;background:#171421}
+  body.joint-personal-profile-page .joint-video-controls{position:static!important;order:2!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;width:100%!important;box-sizing:border-box!important;padding:7px 4px 4px!important;margin:0!important;background:transparent!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;color:#78628f!important;font:10px/1.1 system-ui,sans-serif!important}
+  body.joint-personal-profile-page .joint-video-controls button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 24px!important;width:24px!important;min-width:24px!important;height:24px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#8b5cf61c!important;color:#6d28d9!important;font-size:10px!important;box-shadow:none!important}
+  body.joint-personal-profile-page .joint-video-controls input[type=range]{display:block!important;flex:1 1 auto!important;width:auto!important;min-width:30px!important;height:12px!important;margin:0!important;accent-color:#8b5cf6!important}
+  body.joint-personal-profile-page .joint-video-time{flex:0 0 auto!important;grid-column:auto!important;grid-row:auto!important;font-size:9px!important;color:#7c6892!important;opacity:.85!important;white-space:nowrap!important}
+  body.joint-personal-profile-page .joint-video-controls button:focus-visible,body.joint-personal-profile-page .joint-video-controls input:focus-visible{outline:2px solid #c4b5fd!important;outline-offset:2px!important}
   `;
-  // Keep the personal-profile controls visible and compact, even when the shared controller's timer hides feed controls.
-  const keepProfileControls=()=>document.querySelectorAll('#joint-own-posts .joint-video-player').forEach(player=>player.classList.add('joint-controls-visible'));
-  keepProfileControls();
-  new MutationObserver(keepProfileControls).observe(document.body,{childList:true,subtree:true});
+  const setGlyph=(button,kind)=>{
+   const paths={play:'<path d="M7 4.5 19 12 7 19.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/>',pause:'<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/>',mute:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 4 6m0-6-4 6"/>',sound:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>'};
+   button.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">'+paths[kind]+'</svg>';
+  };
+  const refreshGlyphs=()=>document.querySelectorAll('.joint-video-player .joint-video-controls').forEach(bar=>{
+   const buttons=bar.querySelectorAll('button'),video=bar.closest('.joint-video-player')?.querySelector('video');
+   if(buttons[0]&&video)setGlyph(buttons[0],video.paused?'play':'pause');
+   if(buttons[1]&&video)setGlyph(buttons[1],video.muted?'mute':'sound');
+  });
+  document.addEventListener('play',refreshGlyphs,true);document.addEventListener('pause',refreshGlyphs,true);document.addEventListener('volumechange',refreshGlyphs,true);
+  new MutationObserver(refreshGlyphs).observe(document.body,{childList:true,subtree:true});
  }
- document.head.appendChild(style);
+document.head.appendChild(style);
  const fmt=t=>{if(!Number.isFinite(t)||t<0)t=0;return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
  let activeMedia=null;
  function pauseMedia(media){try{media.pause();}catch(_){}}
