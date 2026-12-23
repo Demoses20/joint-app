@@ -645,6 +645,87 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 }
 </style>
 
+
+<!-- Profile post interaction stack and compact unboxed playback strip override. -->
+<style id="mp-profile-post-vertical-interactions-compact-player">
+.mp-own-media-stage>.joint-video-player .joint-video-controls{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  align-items:center!important;gap:7px!important;
+  width:100%!important;box-sizing:border-box!important;
+  padding:5px 10px 7px!important;margin:0!important;
+  border:0!important;border-radius:0!important;outline:0!important;
+  box-shadow:none!important;background:transparent!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls button{
+  flex:0 0 17px!important;width:17px!important;min-width:17px!important;
+  height:17px!important;min-height:17px!important;padding:0!important;
+  margin:0!important;border:0!important;border-radius:0!important;
+  outline:0!important;box-shadow:none!important;background:transparent!important;
+  color:#fff!important;font-size:10px!important;line-height:1!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]{
+  flex:1 1 auto!important;width:auto!important;min-width:0!important;
+  height:3px!important;min-height:3px!important;margin:0!important;padding:0!important;
+  border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls .joint-video-time{
+  flex:0 0 auto!important;margin:0!important;padding:0!important;
+  border:0!important;outline:0!important;box-shadow:none!important;
+  background:transparent!important;color:#fff!important;
+  font-size:9px!important;line-height:1!important;white-space:nowrap!important;
+}
+.mp-own-media-stage>.mp-own-media-bottom{
+  position:absolute!important;left:auto!important;right:8px!important;
+  top:50px!important;bottom:52px!important;width:auto!important;
+  padding:0!important;background:transparent!important;
+  display:flex!important;align-items:flex-end!important;justify-content:center!important;
+  pointer-events:none!important;
+}
+.mp-own-media-bottom .mp-post-actions{
+  display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
+  align-items:center!important;justify-content:flex-end!important;
+  gap:12px!important;width:auto!important;height:auto!important;
+  margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+  pointer-events:auto!important;
+}
+.mp-own-media-bottom .mp-post-actions button{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:2px!important;width:42px!important;min-width:42px!important;
+  height:43px!important;min-height:43px!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  color:#fff!important;text-shadow:0 2px 5px #000!important;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-icon{
+  min-height:26px!important;font-size:1.65rem!important;line-height:1!important;
+  color:#fff!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{
+  width:29px!important;height:29px!important;stroke:currentColor!important;
+  stroke-width:2.5!important;filter:drop-shadow(0 1px 2px #0008)!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-count{
+  height:14px!important;min-width:16px!important;padding:0 3px!important;
+  border-radius:0!important;background:transparent!important;
+  color:#fff!important;font-size:10px!important;font-weight:900!important;
+  text-shadow:0 1px 4px #000!important;
+}
+.mp-own-media-bottom .mp-post-actions button.is-liked,
+.mp-own-media-bottom .mp-post-actions button.selected{color:#ff365f!important}
+.mp-own-media-bottom .mp-post-actions button.is-liked .mp-action-icon,
+.mp-own-media-bottom .mp-post-actions button.is-liked .mp-action-icon svg,
+.mp-own-media-bottom .mp-post-actions button.selected .mp-action-icon,
+.mp-own-media-bottom .mp-post-actions button.selected .mp-action-icon svg{
+  color:#ff365f!important;stroke:#ff365f!important;
+}
+.mp-own-media-bottom .mp-post-actions button:active{transform:scale(.92)!important}
+@media(max-width:700px){
+  .mp-own-media-stage>.mp-own-media-bottom{right:7px!important;top:45px!important;bottom:48px!important}
+  .mp-own-media-bottom .mp-post-actions{gap:10px!important}
+  .mp-own-media-bottom .mp-post-actions button{width:39px!important;min-width:39px!important;height:41px!important;min-height:41px!important}
+}
+</style>
 </body></html>
 
 <!-- Member profile post playback controls: keep play, mute, seek and time on one compact row.
