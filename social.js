@@ -1595,10 +1595,99 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
     return [mediaItem];
   }
 
+
+  // Profile-page-only caption @mention autocomplete and tag persistence.
+  function setupProfilePostMentions(textInput, postForm) {
+    if (!textInput || !postForm || textInput.dataset.jointMentionsReady === '1') return;
+    textInput.dataset.jointMentionsReady = '1';
+    const wrap = document.createElement('div');
+    wrap.className = 'joint-profile-mention-wrap';
+    wrap.style.cssText = 'position:relative;width:100%;';
+    textInput.parentNode.insertBefore(wrap, textInput);
+    wrap.appendChild(textInput);
+    const suggestionBox = document.createElement('div');
+    suggestionBox.className = 'joint-profile-mention-suggestions';
+    suggestionBox.hidden = true;
+    suggestionBox.style.cssText = 'position:absolute;left:0;right:0;bottom:calc(100% + 7px);z-index:1000;max-height:220px;overflow:auto;background:#fff;border:1px solid #ded2f1;border-radius:14px;box-shadow:0 8px 24px #2d17451f;padding:6px;';
+    wrap.appendChild(suggestionBox);
+    const selectedBox = document.createElement('div');
+    selectedBox.className = 'joint-profile-mention-selected';
+    selectedBox.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;';
+    wrap.appendChild(selectedBox);
+    const selected = new Map();
+    let activeQuery = null, requestToken = 0;
+    const escapeHtml = value => String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const renderSelected = () => {
+      selectedBox.replaceChildren();
+      selected.forEach(person => {
+        const chip = document.createElement('span');
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;background:#efe5ff;color:#5424b5;font-weight:800;font-size:.85rem;border:1px solid #d8c2ff;';
+        chip.textContent = '@' + (person.username || person.display_name || 'member');
+        const remove = document.createElement('button'); remove.type='button'; remove.textContent='×'; remove.setAttribute('aria-label','Remove mention');
+        remove.style.cssText='border:0;background:transparent;color:inherit;font-weight:900;padding:0 2px;cursor:pointer;';
+        remove.addEventListener('click',()=>{selected.delete(person.id);renderSelected();});
+        chip.append(remove);selectedBox.append(chip);
+      });
+    };
+    const findMention = () => {
+      const caret = textInput.selectionStart || 0;
+      const before = textInput.value.slice(0, caret);
+      const match = before.match(/(?:^|[\s([{])@([a-zA-Z0-9_.-]{0,40})$/);
+      if (!match) return null;
+      return { query: match[1], start: caret-match[1].length-1, end: caret };
+    };
+    const closeSuggestions = () => {suggestionBox.hidden=true;suggestionBox.replaceChildren();activeQuery=null;};
+    const showSuggestions = async () => {
+      const found = findMention();
+      if (!found) {closeSuggestions();return;}
+      activeQuery=found; const token=++requestToken;
+      suggestionBox.hidden=false;
+      suggestionBox.innerHTML='<div style="padding:10px;color:#766b87;font-size:.9rem">Searching members…</div>';
+      try {
+        const client=await getClient();
+        let query=client.from('joint_profiles').select('id,username,display_name,avatar_url').neq('id',currentUser.id).limit(12);
+        if (found.query) query=query.or(`username.ilike.%${found.query.replace(/[,()]/g,'')}%,display_name.ilike.%${found.query.replace(/[,()]/g,'')}%`);
+        const {data,error}=await query;
+        if(error) throw error;
+        if(token!==requestToken || !activeQuery) return;
+        const people=(data||[]).filter(p=>p.id && (p.username||p.display_name));
+        suggestionBox.replaceChildren();
+        if(!people.length){suggestionBox.innerHTML='<div style="padding:10px;color:#766b87">No matching members</div>';return;}
+        people.forEach(person=>{
+          const button=document.createElement('button');button.type='button';
+          button.style.cssText='display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;background:#fff;text-align:left;border-radius:10px;cursor:pointer;color:#282334;';
+          const avatar=document.createElement('img');avatar.src=person.avatar_url||'';avatar.alt='';avatar.style.cssText='width:36px;height:36px;flex:0 0 36px;border-radius:50%;object-fit:cover;background:#eee;';
+          const details=document.createElement('span');details.style.cssText='display:flex;flex-direction:column;min-width:0;';
+          const name=document.createElement('strong');name.textContent=person.display_name||person.username;name.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+          const handle=document.createElement('small');handle.textContent='@'+(person.username||person.display_name||'');handle.style.cssText='color:#6d568d;';
+          details.append(name,handle);button.append(avatar,details);
+          button.addEventListener('click',()=>{
+            const latest=activeQuery||found;const handleText='@'+(person.username||person.display_name||'');
+            textInput.setRangeText(handleText+' ',latest.start,latest.end,'end');
+            selected.set(person.id,person);renderSelected();closeSuggestions();textInput.focus();
+          });
+          suggestionBox.append(button);
+        });
+      } catch(error) {
+        if(token===requestToken){suggestionBox.innerHTML='<div style="padding:10px;color:#a22">Member suggestions unavailable.</div>';console.warn('Profile mention search failed:',error);}
+      }
+    };
+    textInput.addEventListener('input',showSuggestions);
+    textInput.addEventListener('click',showSuggestions);
+    textInput.addEventListener('keyup',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key))showSuggestions();});
+    textInput.addEventListener('keydown',event=>{if(event.key==='Escape')closeSuggestions();});
+    document.addEventListener('click',event=>{if(!wrap.contains(event.target))closeSuggestions();});
+    postForm.addEventListener('joint-profile-mentions-reset',()=>{selected.clear();renderSelected();closeSuggestions();});
+    postForm.dataset.jointMentionIds = '';
+    postForm.addEventListener('submit',()=>{postForm.dataset.jointMentionIds=JSON.stringify([...selected.keys()]);});
+    renderSelected();
+  }
+
   async function initProfilePage() {
     const form = document.getElementById('profile-form');
     const postForm = document.getElementById('joint-post-form');
     const postsTarget = document.getElementById('joint-own-posts');
+    setupProfilePostMentions(document.getElementById('joint-post-text'), postForm);
     let profile;
     try {
       const client = await getClient();
@@ -1936,14 +2025,24 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           const client = await getClient();
           if (message) message.textContent = file ? 'Uploading your media…' : 'Publishing your post…';
           const mediaUrls = await uploadPostMedia(client, file);
-          const { error } = await client.from('joint_posts').insert({
+          const { data: createdPost, error } = await client.from('joint_posts').insert({
             author_id: currentUser.id,
             content: text,
             media_urls: mediaUrls,
             visibility: 'public'
-          });
+          }).select('id').single();
           if (error) throw error;
+          const mentionIds = [...new Set(JSON.parse(postForm.dataset.jointMentionIds || '[]').filter(id => id && id !== currentUser.id))];
+          if (mentionIds.length && createdPost?.id) {
+            const tagRows = mentionIds.map(user_id => ({ post_id: createdPost.id, user_id }));
+            const tagResult = await client.from('joint_post_tags').insert(tagRows);
+            if (tagResult.error) {
+              console.warn('Post published but mention tags could not be saved:', tagResult.error.message);
+              if (message) message.textContent = 'Post published, but tagged-member feed entries could not be saved. Check joint_post_tags permissions.';
+            }
+          }
           postForm.reset();
+          postForm.dispatchEvent(new Event('joint-profile-mentions-reset'));
           clearPostPreview(false);
           await renderOwnPosts(postsTarget, profile);
           if (createPanel) setPanelState(createPanel, false);
