@@ -964,7 +964,7 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
         username.style.cssText = 'color:#777486;text-decoration:none';
         const date = document.createElement('small');
         date.textContent = post.created_at ? new Date(post.created_at).toLocaleString() : '';
-        date.style.cssText = 'color:#777486'; identity.append(author); if(postAuthor.username)identity.append(username); identity.append(date); head.append(avatarLink, identity);
+        date.style.cssText = 'color:#777486'; identity.style.cssText += ';position:relative;z-index:40;pointer-events:auto'; avatarLink.style.cssText += ';z-index:40;pointer-events:auto'; [avatarLink,author,username].forEach(link=>{link.style.pointerEvents='auto';link.style.position='relative';link.style.zIndex='41';link.addEventListener('click',event=>event.stopPropagation());}); identity.append(author); if(postAuthor.username)identity.append(username); identity.append(date); head.style.position='relative';head.style.zIndex='40';head.style.pointerEvents='auto'; head.append(avatarLink, identity);
         const body = document.createElement('p');
         body.textContent = post.content || '';
         card.append(body);
@@ -1373,9 +1373,11 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
           const remove=document.createElement('button');remove.type='button';remove.dataset.delete=post.id;remove.textContent='Delete post';
           menuPanel.append(edit,remove);
         } else {
-          const report=document.createElement('button');report.type='button';report.textContent='Report post ▸';
-          const reportReasons=document.createElement('div');reportReasons.hidden=true;reportReasons.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:5px 4px 7px;margin:3px 0;border-radius:9px;background:#f7f3fc';
-          ['Sexual content','Violence','Scam','Misleading','Other'].forEach(reasonLabel=>{
+          // Keep only the reason choices here. The shared home-feed menu enhancer
+          // creates the single Report control and its expanding reason panel.
+          const reportReasons=document.createElement('div');reportReasons.className='joint-report-reasons';
+          reportReasons.hidden=true;reportReasons.style.cssText='display:none!important;grid-template-columns:minmax(0,1fr);gap:3px;padding:5px 4px 7px;margin:3px 0;border-radius:9px;background:#f7f3fc';
+          ['Sexual content','Violence','Scam','Misleading'].forEach(reasonLabel=>{
             const reasonOption=document.createElement('button');reasonOption.type='button';reasonOption.textContent=reasonLabel;
             reasonOption.style.cssText='display:block;width:100%;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#241b30;text-align:left;font:600 13px system-ui,sans-serif;cursor:pointer';
             reasonOption.addEventListener('click',async()=>{
@@ -1385,10 +1387,9 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
             });
             reportReasons.appendChild(reasonOption);
           });
-          report.addEventListener('click',()=>{reportReasons.hidden=!reportReasons.hidden;report.textContent=reportReasons.hidden?'Report post ▸':'Report post ▾';});
           const download=document.createElement('button');download.type='button';download.textContent='Download';
           download.addEventListener('click',async()=>{closePostMenu();try{const media=(Array.isArray(post.media_urls)?post.media_urls:[]).find(item=>item&&(item.url||item.src||item.path));const url=media?String(media.url||media.src||media.path):'';if(!url)throw new Error('This post has no downloadable media.');const response=await fetch(url);if(!response.ok)throw new Error('Download failed.');const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const link=document.createElement('a');link.href=objectUrl;link.download='joint-post-'+String(post.id)+((blob.type&&blob.type.includes('video'))?'.mp4':'.jpg');document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);}catch(err){window.jointAlert('Could not download post media: '+(err.message||err));}});
-          menuPanel.append(report,reportReasons,download);
+          menuPanel.append(reportReasons,download);
         }
         menuButton.addEventListener('click',()=>{const open=menuPanel.hidden;menuPanel.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));});
         const closePostMenu=()=>{menuPanel.hidden=true;menuButton.setAttribute('aria-expanded','false');};
