@@ -1104,16 +1104,18 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
           const loadActivePromotionCta=async()=>{
             try{
               const c=await getClient();
-              const q=await c.from('joint_promotions').select('id,status,budget,spent_amount,targeting,created_at').eq('post_id',post.id).eq('owner_id',post.author_id||currentUser.id).eq('status','active').order('created_at',{ascending:false}).limit(5);
+              // Public-safe RPC bypasses owner-only promotion RLS while returning only
+              // the active boost CTA label and destination (no campaign/payment details).
+              const q=await c.rpc('joint_get_active_post_promotion_cta',{p_post_id:post.id});
               if(q.error||!Array.isArray(q.data))return;
-              const campaign=q.data.find(x=>Number(x.spent_amount||0)<Number(x.budget||0)&&String(x.targeting?.promotion_button_text||'').trim()&&/^https?:\/\//i.test(String(x.targeting?.promotion_button_url||'').trim()));
+              const campaign=q.data.find(x=>String(x.button_text||'').trim()&&/^https?:\/\//i.test(String(x.button_url||'').trim()));
               if(!campaign||!mediaStage.isConnected)return;
               // Profile-only boosted-post CTA sits at the bottom-left of the media.
               const cta=document.createElement('button');cta.type='button';cta.className='joint-active-promotion-cta';
-              cta.textContent=String(campaign.targeting.promotion_button_text).trim().slice(0,40);
+              cta.textContent=String(campaign.button_text).trim().slice(0,40);
               cta.setAttribute('aria-label','Visit promotion destination');
               cta.style.cssText='position:absolute;left:10px;right:auto;bottom:48px;z-index:30;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:999px;padding:6px 11px;background:linear-gradient(135deg,#7650ec,#5124b5);box-shadow:0 3px 12px rgba(40,15,80,.28);color:#fff;font:700 12px/1.25 system-ui,sans-serif;cursor:pointer';
-              cta.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();const url=String(campaign.targeting.promotion_button_url||'').trim();if(/^https?:\/\//i.test(url))window.open(url,'_blank','noopener,noreferrer');});
+              cta.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();const url=String(campaign.button_url||'').trim();if(/^https?:\/\//i.test(url))window.open(url,'_blank','noopener,noreferrer');});
               // Compact purple AD badge on the media's upper-right, just below the post header/menu.
               if(!mediaStage.querySelector('.joint-profile-promotion-ad-badge')){
                 const adBadge=document.createElement('span');adBadge.className='joint-profile-promotion-ad-badge';adBadge.textContent='AD';
