@@ -947,18 +947,19 @@ function syncPostBoostBadge(post){
  }
  const actions=card.querySelector('.home-media-bottom');
  if(actions&&!actions.querySelector('.joint-boost-open-link')){
-  // Campaign CTA is stored in the promotion targeting metadata. Show its label only;
-  // never expose the destination URL in the visible button.
-  const campaignTargeting=post.promotionTargeting||post.activePromotion?.targeting||post.targeting||{};
-  const ctaLabel=String(post.promotionButtonText||campaignTargeting.promotion_button_text||campaignTargeting.button_text||'').trim().slice(0,40);
-  const rawCtaUrl=String(post.promotionButtonUrl||campaignTargeting.promotion_button_url||campaignTargeting.button_url||'').trim();
+  // Use the post's advertised destination first, then any URL in its caption/body.
+  const candidates=[post.adUrl,post.targetUrl,post.linkUrl,post.websiteUrl,post.callToActionUrl,post.text,post.caption,post.description,post.mediaUrl].filter(Boolean);
   let href='';
-  try{const parsed=new URL(rawCtaUrl);if(['http:','https:'].includes(parsed.protocol))href=parsed.href}catch(_){}
-  if(ctaLabel&&href){
-   const link=el('a',ctaLabel,'joint-boost-open-link');
+  for(const candidate of candidates){
+   const urls=[...String(candidate).matchAll(/(?:https?:\/\/|www\.)[^\s<>()]+/ig)].map(m=>m[0].replace(/[.,!?;:]+$/,''));
+   const raw=urls[0]||( /^https?:\/\//i.test(String(candidate).trim())?String(candidate).trim():'');
+   try{if(raw){href=new URL(raw.startsWith('www.')?'https://'+raw:raw).href;break}}catch(_){}
+  }
+  if(href){
+   const link=el('a','Open link →','joint-boost-open-link');
    link.href=href;link.target='_blank';link.rel='noopener noreferrer';
-   link.setAttribute('aria-label','Open promoted destination');
-   link.style.cssText='display:inline-flex!important;visibility:visible!important;opacity:1!important;position:relative;z-index:50;align-items:center;justify-content:center;max-width:calc(100% - 16px);box-sizing:border-box;margin:0 8px 6px;padding:6px 11px;border:0;border-radius:8px;background:linear-gradient(135deg,#7042e6,#5424b5);color:#fff;font-size:12px;font-weight:800;text-decoration:none;pointer-events:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 2px 8px rgba(84,36,181,.25)';
+   link.setAttribute('aria-label','Open boosted advertisement link');
+   link.style.cssText='display:flex!important;visibility:visible!important;opacity:1!important;position:relative;z-index:50;align-items:center;justify-content:center;width:calc(100% - 20px);box-sizing:border-box;margin:0 10px 8px;padding:9px 14px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:transparent;color:#fff;font-weight:800;text-decoration:none;pointer-events:auto';
    actions.insertBefore(link,actions.firstChild);
    link.addEventListener('click',()=>trackPostBoostEvent(post.id,'click','home'));
   }
@@ -1599,7 +1600,7 @@ async function loadSharedFeed(){try{client=await window.jointSupabaseConnection;
  if(postIds.length){try{const boostResult=await client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:postIds});if(boostResult.error)throw boostResult.error;for(const item of boostResult.data||[]){const postKey=String(item.post_id||item);if(postKey)activeBoostByPost.add(postKey)}}catch(e){console.warn('Shared boost badge status could not be loaded. Apply joint-active-boost-badge.sql:',e.message)}}
  remotePosts=(rows||[]).filter(r=>!r.visibility||!["private","deleted","hidden"].includes(String(r.visibility).toLowerCase())).map(r=>{const profile=byId.get(r.author_id||r.user_id)||{};const name=profile.display_name||"JOINT member";const initials=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";const rawMedia=Array.isArray(r.media_urls)?r.media_urls:(Array.isArray(r.media_items)?r.media_items:[]);const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):item).filter(item=>item&&item.url);const mediaUrl=r.media_url||r.image_url||r.video_url||"";const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");const boost=activeBoostByPost.has(String(r.id));return{id:r.id,authorId:r.author_id||r.user_id,author:name,initials,avatarUrl:profile.avatar_url||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(' '):(r.tags||''),Array.isArray(r.hashtags)?r.hashtags.join(' '):(r.hashtags||''),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||"",createdAt:r.created_at||"",activeBoost:!!boost,boostEndsAt:0,hasVideoMedia:mediaItems.some(item=>String(item.type||item.media_type||'').toLowerCase().startsWith('video'))||String(mediaType||'').toLowerCase().startsWith('video')||!!r.video_url,remote:true}});preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));await loadSocialState(remotePosts.map(x=>x.id));render();
  // Keep video badges synchronized with campaign status and budget exhaustion.
- const refreshSharedBoostBadges=async()=>{const ids=remotePosts.filter(post=>post.hasVideoMedia).map(post=>post.id);if(!ids.length)return;try{const result=await client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:ids});if(result.error)throw result.error;const active=new Set((result.data||[]).map(item=>String(item.post_id||item)));let targetingByPost={};try{const campaigns=await client.from('joint_promotions').select('post_id,targeting,status,created_at').in('post_id',ids).in('status',['active','running']).order('created_at',{ascending:false});if(!campaigns.error)(campaigns.data||[]).forEach(c=>{const k=String(c.post_id);if(!targetingByPost[k])targetingByPost[k]=c.targeting||{}})}catch(_){}remotePosts.forEach(post=>{if(!post.hasVideoMedia)return;post.activeBoost=active.has(String(post.id));post.promotionTargeting=targetingByPost[String(post.id)]||post.promotionTargeting||{};post.boostEndsAt=0;if(post.activeBoost)syncPostBoostBadge(post);else removePostBoostBadge(post.id)})}catch(error){console.warn('Could not refresh shared boost badges:',error.message)}};
+ const refreshSharedBoostBadges=async()=>{const ids=remotePosts.filter(post=>post.hasVideoMedia).map(post=>post.id);if(!ids.length)return;try{const result=await client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:ids});if(result.error)throw result.error;const active=new Set((result.data||[]).map(item=>String(item.post_id||item)));remotePosts.forEach(post=>{if(!post.hasVideoMedia)return;post.activeBoost=active.has(String(post.id));post.boostEndsAt=0;if(post.activeBoost)syncPostBoostBadge(post);else removePostBoostBadge(post.id)})}catch(error){console.warn('Could not refresh shared boost badges:',error.message)}};
  if(!window.__jointHomeBoostRefreshBound){window.__jointHomeBoostRefreshBound=true;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&client)refreshSharedBoostBadges()});window.addEventListener('focus',()=>{if(client)refreshSharedBoostBadges()});window.__jointHomeBoostRefreshTimer=setInterval(()=>{if(!document.hidden&&client)refreshSharedBoostBadges()},30000)}
  if(!window.__jointHomeBoostRealtime&&client.channel){window.__jointHomeBoostRealtime=client.channel('joint-home-post-boosts').on('postgres_changes',{event:'*',schema:'public',table:'joint_promotions'},()=>refreshSharedBoostBadges()).subscribe()}
 if(homeRestore){
