@@ -627,6 +627,22 @@ async function renderPosts(posts) {
           button.style.setProperty('justify-content','center','important');
         });
         bottomOverlay.appendChild(actions);
+        const attachCompactPlayerControls = () => {
+          const controlCandidates = mediaStage.querySelectorAll('.joint-video-controls,.video-controls,[class*="video-control"]');
+          controlCandidates.forEach(control => {
+            if (control === bottomOverlay || control.contains(actions) || bottomOverlay.contains(control)) return;
+            control.style.setProperty('position','relative','important');
+            control.style.setProperty('inset','auto','important');
+            control.style.setProperty('margin','0','important');
+            control.style.setProperty('background','transparent','important');
+            control.style.setProperty('border','0','important');
+            control.style.setProperty('box-shadow','none','important');
+            bottomOverlay.appendChild(control);
+          });
+        };
+        attachCompactPlayerControls();
+        const playerControlObserver = new MutationObserver(() => attachCompactPlayerControls());
+        playerControlObserver.observe(mediaStage,{childList:true,subtree:true});
         mediaStage.appendChild(bottomOverlay);
         card.appendChild(mediaStage);
       } else {
