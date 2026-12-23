@@ -448,80 +448,6 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   outline:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
 </style>
-
-<style id="joint-member-profile-post-playback-interactions-redesign">
-/* Member profile post only: compact playback strip along the bottom, engagement actions stacked on the right. */
-.mp-own-media-stage>.joint-video-player .joint-video-controls{
-  position:absolute!important;left:20px!important;right:20px!important;bottom:12px!important;
-  z-index:35!important;display:flex!important;flex-direction:row!important;
-  align-items:center!important;justify-content:flex-start!important;gap:20px!important;
-  width:auto!important;padding:0!important;margin:0!important;
-  background:transparent!important;opacity:0!important;visibility:hidden!important;
-  pointer-events:none!important;box-shadow:none!important;
-}
-.mp-own-media-stage>.joint-video-player.joint-controls-visible .joint-video-controls{
-  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
-}
-.mp-own-media-stage>.joint-video-player .joint-video-controls button{
-  flex:0 0 16px!important;width:16px!important;min-width:16px!important;
-  max-width:16px!important;height:18px!important;padding:0!important;
-  border:0!important;border-radius:0!important;background:transparent!important;
-  color:#fff!important;font-size:10px!important;font-weight:800!important;
-  line-height:18px!important;text-align:center!important;box-shadow:none!important;
-}
-.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]{
-  display:block!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;
-  height:5px!important;margin:0!important;padding:0!important;
-  accent-color:#a982ff!important;appearance:none!important;-webkit-appearance:none!important;
-  background:transparent!important;cursor:pointer!important;
-}
-.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]::-webkit-slider-runnable-track{
-  height:2px!important;background:rgba(255,255,255,.58)!important;border-radius:2px!important;
-}
-.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]::-webkit-slider-thumb{
-  -webkit-appearance:none!important;width:8px!important;height:8px!important;
-  margin-top:-3px!important;border-radius:50%!important;background:#a982ff!important;
-}
-.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]::-moz-range-track{
-  height:2px!important;background:rgba(255,255,255,.58)!important;border:0!important;border-radius:2px!important;
-}
-.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]::-moz-range-thumb{
-  width:8px!important;height:8px!important;border:0!important;border-radius:50%!important;background:#a982ff!important;
-}
-.mp-own-media-stage>.joint-video-player .joint-video-time{display:none!important}
-.mp-own-media-stage>.mp-own-media-bottom{
-  position:absolute!important;left:auto!important;right:20px!important;bottom:58px!important;
-  top:auto!important;width:auto!important;padding:0!important;background:transparent!important;
-  pointer-events:none!important;z-index:34!important;
-}
-.mp-own-media-bottom .mp-post-actions{
-  display:flex!important;flex-direction:column!important;align-items:center!important;
-  justify-content:flex-end!important;gap:12px!important;width:auto!important;
-  margin:0!important;padding:0!important;background:transparent!important;
-}
-.mp-own-media-bottom .mp-post-actions button{
-  display:flex!important;flex-direction:column!important;align-items:center!important;
-  justify-content:center!important;gap:2px!important;width:36px!important;min-width:36px!important;
-  height:auto!important;min-height:0!important;padding:0!important;border:0!important;
-  border-radius:0!important;background:transparent!important;box-shadow:none!important;
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#fff!important;
-}
-.mp-own-media-bottom .mp-post-actions button .mp-action-icon{
-  min-height:24px!important;font-size:24px!important;line-height:1!important;
-}
-.mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{
-  width:25px!important;height:25px!important;stroke:#fff!important;
-}
-.mp-own-media-bottom .mp-post-actions button .mp-action-count{
-  min-width:14px!important;height:14px!important;padding:0 2px!important;
-  background:transparent!important;font-size:10px!important;text-shadow:0 1px 4px #000!important;
-}
-@media(max-width:700px){
- .mp-own-media-stage>.joint-video-player .joint-video-controls{left:20px!important;right:20px!important;bottom:12px!important;gap:20px!important}
- .mp-own-media-stage>.mp-own-media-bottom{right:20px!important;bottom:58px!important}
- .mp-own-media-bottom .mp-post-actions{gap:12px!important}
-}
-</style>
 </head><body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
@@ -537,48 +463,48 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 .mp-own-media-stage .mp-post-avatar.mp-post-avatar-fallback{font-size:13px!important;font-weight:900!important;letter-spacing:0!important;white-space:nowrap!important;text-indent:0!important;}
 .mp-own-media-stage .mp-post-avatar>.mp-post-avatar-image{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;flex:0 0 100%!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:50%!important;margin:0!important;padding:0!important;box-sizing:border-box!important;}
 </style>
-</body></html><style id="joint-member-profile-vertical-right-post-interactions">
-/* Member profile media post: stack reactions vertically at the right,
-   leaving the slim playback controls at the bottom unobstructed. */
+</body></html>
+
+<style id="joint-member-profile-fix-vertical-post-actions-v3">
+/* Vertical member-profile media actions. JS inline layout was previously forcing a six-column grid. */
+.mp-own-media-stage{position:relative!important;overflow:hidden!important}
 .mp-own-media-stage>.mp-own-media-bottom{
-  position:absolute!important;left:auto!important;right:20px!important;bottom:72px!important;
-  width:auto!important;max-width:calc(100% - 40px)!important;padding:0!important;
-  background:transparent!important;pointer-events:none!important;z-index:30!important;
+ position:absolute!important;left:auto!important;right:20px!important;bottom:76px!important;
+ width:auto!important;max-width:calc(100% - 40px)!important;
+ padding:0!important;margin:0!important;background:transparent!important;
+ z-index:40!important;pointer-events:none!important;box-sizing:border-box!important;
 }
 .mp-own-media-bottom .mp-post-actions{
-  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;
-  gap:9px!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+ display:flex!important;flex-direction:column!important;align-items:center!important;
+ justify-content:flex-end!important;gap:8px!important;width:auto!important;
+ margin:0!important;padding:0!important;border:0!important;background:transparent!important;
 }
-.mp-own-media-bottom .mp-post-actions button{
-  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
-  gap:1px!important;width:34px!important;min-width:34px!important;height:39px!important;min-height:39px!important;
-  padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
-  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-  color:#fff!important;text-shadow:0 2px 7px #000!important;
+.mp-own-media-bottom .mp-post-actions .action{
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ width:34px!important;min-width:34px!important;height:38px!important;min-height:38px!important;
+ margin:0!important;padding:0!important;gap:1px!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;color:#fff!important;text-shadow:0 2px 5px #000!important;
+ pointer-events:auto!important;
 }
-.mp-own-media-bottom .mp-post-actions button .mp-action-icon{
-  display:flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;
-  font-size:25px!important;line-height:1!important;filter:drop-shadow(0 2px 4px #000c)!important;
+.mp-own-media-bottom .mp-post-actions .action .action-icon{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ min-height:25px!important;font-size:25px!important;line-height:1!important;
+ filter:drop-shadow(0 2px 4px #000c)!important;
 }
-.mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{
-  width:25px!important;height:25px!important;stroke:#fff!important;stroke-width:2.4!important;filter:drop-shadow(0 2px 4px #000c)!important;
+.mp-own-media-bottom .mp-post-actions .action .action-icon svg{
+ width:25px!important;height:25px!important;flex:0 0 25px!important;stroke:#fff!important;
 }
-.mp-own-media-bottom .mp-post-actions button .mp-action-count{
-  position:static!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
-  min-width:0!important;max-width:100%!important;height:auto!important;padding:0!important;margin:0!important;
-  border-radius:0!important;background:transparent!important;color:#fff!important;font-size:11px!important;
-  font-weight:900!important;line-height:1!important;text-shadow:0 2px 7px #000!important;transform:none!important;
-}
-.mp-own-media-bottom .mp-post-actions button.selected,
-.mp-own-media-bottom .mp-post-actions button.selected .mp-action-icon,
-.mp-own-media-bottom .mp-post-actions button.selected .mp-action-icon svg{
-  color:#ff416d!important;stroke:#ff416d!important;background:transparent!important;
+.mp-own-media-bottom .mp-post-actions .action .action-count{
+ display:block!important;position:static!important;min-width:0!important;height:auto!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ background:transparent!important;color:#fff!important;font-size:11px!important;font-weight:900!important;
+ line-height:1!important;text-shadow:0 2px 5px #000!important;transform:none!important;
 }
 @media(max-width:700px){
-  .mp-own-media-stage>.mp-own-media-bottom{right:20px!important;bottom:72px!important;padding:0!important}
-  .mp-own-media-bottom .mp-post-actions{gap:8px!important}
-  .mp-own-media-bottom .mp-post-actions button{width:32px!important;min-width:32px!important;height:37px!important;min-height:37px!important}
-  .mp-own-media-bottom .mp-post-actions button .mp-action-icon{font-size:24px!important;width:24px!important;height:24px!important}
-  .mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{width:24px!important;height:24px!important}
+ .mp-own-media-stage>.mp-own-media-bottom{right:20px!important;bottom:76px!important}
+ .mp-own-media-bottom .mp-post-actions{gap:7px!important}
+ .mp-own-media-bottom .mp-post-actions .action{width:32px!important;min-width:32px!important;height:36px!important;min-height:36px!important}
+ .mp-own-media-bottom .mp-post-actions .action .action-icon svg{width:24px!important;height:24px!important;flex-basis:24px!important}
 }
 </style>
