@@ -546,3 +546,55 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   .mp-own-media-stage>.mp-own-media-bottom{bottom:24px!important;}
 }
 </style>
+
+
+<style id="mp-member-profile-restore-seek-line-only">
+/* Restore the slim adjustable seek line; no outer border, panel, or outline. */
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type="range"]{
+  width:100%!important;
+  height:5px!important;
+  min-height:5px!important;
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  -webkit-appearance:none!important;
+  appearance:none!important;
+  touch-action:pan-y!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type="range"]::-webkit-slider-runnable-track{
+  height:3px!important;
+  background:rgba(235,230,245,.58)!important;
+  border:0!important;
+  border-radius:999px!important;
+  box-shadow:none!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type="range"]::-moz-range-track{
+  height:3px!important;
+  background:rgba(235,230,245,.58)!important;
+  border:0!important;
+  border-radius:999px!important;
+  box-shadow:none!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none!important;
+  appearance:none!important;
+  width:13px!important;
+  height:13px!important;
+  margin-top:-5px!important;
+  border:0!important;
+  border-radius:50%!important;
+  background:#a875f4!important;
+  box-shadow:none!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type="range"]::-moz-range-thumb{
+  width:13px!important;
+  height:13px!important;
+  border:0!important;
+  border-radius:50%!important;
+  background:#a875f4!important;
+  box-shadow:none!important;
+}
+</style>
