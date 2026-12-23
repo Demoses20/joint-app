@@ -617,103 +617,121 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 @media(max-width:700px){.mp-own-media-bottom .mp-post-actions{top:calc(50% + 20px)!important;}.mp-own-media-stage>.joint-video-player .joint-video-controls,.mp-own-media-stage>.joint-video-player .video-controls,.mp-own-media-stage>.joint-video-player [class*="video-control"],.mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{bottom:8px!important;left:10px!important;right:10px!important;}}
 </style>
 
-</body></html>
-<style id="joint-member-profile-playback-bottom-single-row">
-/* Keep the vertical post interactions on the right; reserve the bottom edge for compact playback. */
-.mp-own-media-stage .mp-own-media-bottom{
-  position:absolute!important;left:auto!important;right:8px!important;top:50%!important;bottom:auto!important;
-  width:auto!important;max-width:none!important;padding:0!important;background:transparent!important;
-  transform:translateY(-50%)!important;z-index:45!important;pointer-events:none!important;
+
+<style id="joint-member-profile-layout-repaired">
+/* Stable media-stage composition: profile header stays at the top, actions stay in a right-side rail,
+   and the player controls occupy one compact row at the bottom of the media only. */
+.mp-own-media-stage{
+  position:relative!important;display:block!important;isolation:isolate!important;
+  width:100%!important;max-width:100%!important;aspect-ratio:9/16!important;
+  max-height:82vh!important;min-height:0!important;height:auto!important;
+  overflow:hidden!important;box-sizing:border-box!important;
+  margin:10px 0 0!important;padding:0!important;background:#09070d!important;
+}
+.mp-own-media-stage>.mp-media,
+.mp-own-media-stage>video,
+.mp-own-media-stage>.joint-video-player,
+.mp-own-media-stage>img{
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;min-height:0!important;
+  object-fit:contain!important;object-position:center!important;margin:0!important;
+}
+.mp-own-media-stage>.mp-own-media-top{
+  position:absolute!important;top:8px!important;left:8px!important;right:8px!important;
+  z-index:40!important;width:auto!important;max-width:none!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:4px!important;padding:0!important;margin:0!important;
+  background:transparent!important;pointer-events:auto!important;
+}
+.mp-own-media-stage>.mp-own-media-top>.mp-own-media-identity-row{
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  flex-wrap:nowrap!important;width:100%!important;min-width:0!important;gap:8px!important;
+}
+.mp-own-media-stage>.mp-own-media-top>.mp-own-media-caption-teaser{
+  display:-webkit-box!important;position:relative!important;order:2!important;
+  align-self:flex-start!important;width:calc(100% - 46px)!important;max-width:calc(100% - 46px)!important;
+  margin:2px 0 0 42px!important;padding:0 2px!important;
+  -webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;line-clamp:2!important;
+  overflow:hidden!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;
+  line-height:1.25!important;color:#fff!important;text-shadow:0 2px 6px #000!important;
+}
+.mp-own-media-stage>.mp-own-media-bottom{
+  position:absolute!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;
+  z-index:55!important;width:100%!important;height:100%!important;max-width:none!important;
+  margin:0!important;padding:0!important;display:block!important;
+  background:transparent!important;pointer-events:none!important;box-sizing:border-box!important;
 }
 .mp-own-media-stage .mp-own-media-bottom .mp-post-actions{
-  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
-  width:auto!important;gap:7px!important;margin:0!important;padding:0!important;border:0!important;
-  background:transparent!important;transform:none!important;pointer-events:auto!important;
+  position:absolute!important;right:8px!important;left:auto!important;top:auto!important;bottom:42px!important;
+  transform:none!important;display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:flex-end!important;gap:5px!important;
+  width:44px!important;margin:0!important;padding:0!important;border:0!important;
+  background:transparent!important;pointer-events:none!important;
 }
 .mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action{
-  width:42px!important;height:44px!important;min-height:44px!important;flex:0 0 44px!important;
+  position:relative!important;display:flex!important;flex:0 0 42px!important;
+  width:42px!important;height:42px!important;min-height:42px!important;
+  padding:0!important;margin:0!important;pointer-events:auto!important;
+  flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  color:#fff!important;background:transparent!important;
+}
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action-icon{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-height:28px!important;line-height:1!important;
+}
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action-icon svg{
+  width:27px!important;height:27px!important;fill:none!important;stroke:currentColor!important;
+  stroke-width:2.4!important;stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action[data-action="share"] .action-icon svg,
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action[data-action="share"] .action-icon svg path,
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action[data-action="share"] .action-icon svg polygon,
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action[data-action="share"] .action-icon svg circle{
+  fill:currentColor!important;stroke:currentColor!important;stroke-width:2.8!important;
+}
+.mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action-count{
+  position:static!important;bottom:auto!important;left:auto!important;transform:none!important;
+  display:block!important;min-width:16px!important;height:14px!important;margin:0!important;padding:0 3px!important;
+  background:transparent!important;color:#fff!important;font-size:10px!important;font-weight:800!important;
+  line-height:14px!important;text-align:center!important;text-shadow:0 1px 4px #000!important;
 }
 .mp-own-media-stage .joint-video-controls,
 .mp-own-media-stage .video-controls,
 .mp-own-media-stage [class*="video-control"]{
-  position:absolute!important;top:auto!important;bottom:7px!important;left:8px!important;right:8px!important;
-  width:auto!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
-  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
-  justify-content:flex-start!important;gap:5px!important;padding:4px 7px!important;
-  grid-template-columns:none!important;grid-template-rows:none!important;
-  background:linear-gradient(transparent,rgba(15,8,28,.82))!important;
-  z-index:50!important;overflow:hidden!important;
+  position:absolute!important;top:auto!important;bottom:6px!important;left:7px!important;right:7px!important;
+  z-index:70!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  align-items:center!important;justify-content:flex-start!important;gap:5px!important;
+  width:auto!important;max-width:none!important;min-width:0!important;height:29px!important;min-height:29px!important;
+  margin:0!important;padding:3px 6px!important;box-sizing:border-box!important;
+  overflow:hidden!important;border:0!important;border-radius:8px!important;
+  background:rgba(12,8,20,.68)!important;box-shadow:none!important;
 }
 .mp-own-media-stage .joint-video-controls button,
 .mp-own-media-stage .video-controls button,
 .mp-own-media-stage [class*="video-control"] button{
-  flex:0 0 25px!important;width:25px!important;min-width:25px!important;height:24px!important;min-height:24px!important;
-  padding:0!important;margin:0!important;line-height:1!important;font-size:11px!important;
-}
-.mp-own-media-stage .joint-video-controls .joint-video-time,
-.mp-own-media-stage .video-controls .joint-video-time,
-.mp-own-media-stage [class*="video-control"] .joint-video-time{
-  flex:0 0 auto!important;white-space:nowrap!important;font-size:9px!important;line-height:1!important;
+  display:flex!important;flex:0 0 22px!important;width:22px!important;min-width:22px!important;
+  height:22px!important;min-height:22px!important;margin:0!important;padding:0!important;
+  align-items:center!important;justify-content:center!important;font-size:12px!important;line-height:1!important;
 }
 .mp-own-media-stage .joint-video-controls input[type="range"],
 .mp-own-media-stage .video-controls input[type="range"],
 .mp-own-media-stage [class*="video-control"] input[type="range"]{
-  display:block!important;flex:1 1 0!important;width:1px!important;min-width:18px!important;max-width:none!important;
-  height:12px!important;margin:0!important;padding:0!important;grid-column:auto!important;grid-row:auto!important;
-}
-.mp-post-actions .action[data-action="share"] .action-icon svg{
-  fill:currentColor!important;stroke:currentColor!important;stroke-width:2.8!important;
-}
-.mp-post-actions .action[data-action="share"] .action-icon svg path,
-.mp-post-actions .action[data-action="share"] .action-icon svg polygon,
-.mp-post-actions .action[data-action="share"] .action-icon svg circle{
-  fill:currentColor!important;stroke:currentColor!important;stroke-width:2.8!important;
-}
-@media(max-width:700px){
- .mp-own-media-stage .mp-own-media-bottom{right:7px!important;top:50%!important;bottom:auto!important}
- .mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{left:7px!important;right:7px!important;bottom:6px!important;gap:4px!important;padding:3px 5px!important}
-}
-</style>
-
-<style id="joint-member-profile-bottom-controls-v3">
-/* Latest screenshot request: interaction rail sits above playback; playback is one compact line at the bottom. */
-.mp-own-media-stage>.mp-own-media-bottom{position:absolute!important;inset:0!important;pointer-events:none!important;}
-.mp-own-media-bottom .mp-post-actions{
-  position:absolute!important;top:auto!important;bottom:58px!important;right:10px!important;left:auto!important;
-  transform:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;
-  justify-content:flex-end!important;gap:5px!important;width:46px!important;margin:0!important;padding:0!important;
-}
-.mp-own-media-bottom .mp-post-actions .action{pointer-events:auto!important;width:42px!important;height:44px!important;min-height:42px!important;}
-.mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{
-  position:absolute!important;top:auto!important;bottom:7px!important;left:8px!important;right:8px!important;
-  width:auto!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
-  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
-  justify-content:flex-start!important;gap:7px!important;padding:5px 7px!important;
-  height:30px!important;min-height:30px!important;z-index:60!important;
-  background:rgba(12,8,20,.62)!important;border-radius:9px!important;
-}
-.mp-own-media-stage .joint-video-controls button,.mp-own-media-stage .video-controls button,.mp-own-media-stage [class*="video-control"] button{
-  flex:0 0 22px!important;width:22px!important;min-width:22px!important;height:22px!important;min-height:22px!important;
-  margin:0!important;padding:0!important;font-size:13px!important;line-height:1!important;
-}
-.mp-own-media-stage .joint-video-controls input[type=range],.mp-own-media-stage .video-controls input[type=range],.mp-own-media-stage [class*="video-control"] input[type=range]{
-  flex:1 1 auto!important;min-width:20px!important;width:auto!important;max-width:none!important;
+  display:block!important;flex:1 1 0!important;width:1px!important;min-width:20px!important;max-width:none!important;
   height:10px!important;margin:0!important;padding:0!important;grid-column:auto!important;grid-row:auto!important;
+  accent-color:#a879ef!important;
 }
-.mp-own-media-stage .joint-video-time,.mp-own-media-stage .video-time,.mp-own-media-stage [class*="video-time"]{
+.mp-own-media-stage .joint-video-time,
+.mp-own-media-stage .video-time,
+.mp-own-media-stage [class*="video-time"]{
   flex:0 0 auto!important;width:auto!important;min-width:max-content!important;margin:0!important;
-  font-size:10px!important;line-height:1!important;white-space:nowrap!important;text-align:center!important;
-}
-.mp-post-actions .action[data-action="share"] .action-icon svg{
-  fill:currentColor!important;stroke:currentColor!important;stroke-width:3.2!important;
-}
-.mp-post-actions .action[data-action="share"] .action-icon svg path,
-.mp-post-actions .action[data-action="share"] .action-icon svg polygon,
-.mp-post-actions .action[data-action="share"] .action-icon svg circle{
-  fill:currentColor!important;stroke:currentColor!important;stroke-width:3.2!important;
+  font-size:10px!important;line-height:1!important;white-space:nowrap!important;text-align:center!important;color:#fff!important;
 }
 @media(max-width:700px){
- .mp-own-media-bottom .mp-post-actions{bottom:58px!important;right:8px!important;}
- .mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{left:7px!important;right:7px!important;bottom:6px!important;gap:5px!important;padding:4px 6px!important;height:28px!important;min-height:28px!important;}
+  .mp-own-media-stage{max-height:82vh!important}
+  .mp-own-media-stage>.mp-own-media-top{top:8px!important;left:8px!important;right:8px!important}
+  .mp-own-media-stage .mp-own-media-bottom .mp-post-actions{right:6px!important;bottom:40px!important;gap:4px!important}
+  .mp-own-media-stage .mp-own-media-bottom .mp-post-actions .action{width:40px!important;height:40px!important;min-height:40px!important;flex-basis:40px!important}
+  .mp-own-media-stage .joint-video-controls,.mp-own-media-stage .video-controls,.mp-own-media-stage [class*="video-control"]{left:6px!important;right:6px!important;bottom:5px!important;height:27px!important;min-height:27px!important;gap:4px!important;padding:3px 5px!important}
 }
 </style>
+</body></html>
