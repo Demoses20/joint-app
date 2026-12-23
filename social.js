@@ -848,17 +848,40 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
       const client = await getClient();
       let items, error;
       if (viewMode === 'tagged') {
+        // Include explicit tag-table records AND posts whose caption contains
+        // this member's @username. The latter makes the @ profile tab reliable
+        // for older posts or posts whose tag row was not persisted.
         const taggedResult = await client.from('joint_post_tags').select('post_id, created_at')
           .eq('user_id', currentUser.id).order('created_at', { ascending: false });
         if (taggedResult.error) throw taggedResult.error;
         const taggedPostIds = [...new Set((taggedResult.data || []).map(row => row.post_id).filter(Boolean))];
+        const handles = [...new Set([
+          profile?.username,
+          profile?.display_name
+        ].map(value => String(value || '').trim().replace(/^@/, '').replace(/\\s+/g, ''))
+          .filter(value => value && /^[a-zA-Z0-9_.-]{1,40}$/.test(value)))];
+        const mentionedPosts = [];
+        for (const handle of handles) {
+          const mentionResult = await client.from('joint_posts')
+            .select('id, author_id, content, media_urls, created_at, updated_at')
+            .ilike('content', `%@${handle}%`).order('created_at', { ascending: false });
+          if (mentionResult.error) throw mentionResult.error;
+          const escapedHandle = handle.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+          const mentionPattern = new RegExp(`(^|[^a-zA-Z0-9_.-])@${escapedHandle}(?=$|[^a-zA-Z0-9_.-])`, 'i');
+          mentionedPosts.push(...(mentionResult.data || []).filter(post => mentionPattern.test(String(post.content || ''))));
+        }
+        let taggedPosts = [];
         if (taggedPostIds.length) {
           const postsResult = await client.from('joint_posts')
             .select('id, author_id, content, media_urls, created_at, updated_at').in('id', taggedPostIds);
           if (postsResult.error) throw postsResult.error;
-          const byId = new Map((postsResult.data || []).map(post => [post.id, post]));
-          items = taggedPostIds.map(id => byId.get(id)).filter(Boolean);
-        } else items = [];
+          taggedPosts = postsResult.data || [];
+        }
+        const byId = new Map();
+        [...taggedPosts, ...mentionedPosts].forEach(post => {
+          if (post?.id) byId.set(String(post.id), post);
+        });
+        items = [...byId.values()].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
       } else if (showSaved) {
         const savedResult = await client.from('joint_saves').select('post_id, created_at')
           .eq('user_id', currentUser.id).order('created_at', { ascending: false });
