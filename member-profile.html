@@ -668,4 +668,17 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   background:#a875f4!important;
   box-shadow:none!important;
 }
+ 
+/* Caption stays visible below the author row on media posts; <> expands it inline. */
+.mp-own-media-stage .mp-own-media-caption.is-collapsed{
+  display:block!important;top:105px!important;left:12px!important;right:12px!important;
+  bottom:auto!important;max-height:2.9em!important;overflow:hidden!important;
+  padding:0!important;background:transparent!important;border:0!important;border-radius:0!important;
+  color:#fff!important;line-height:1.45!important;text-shadow:0 1px 4px rgba(0,0,0,.8)!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-expanded{
+  display:block!important;top:105px!important;left:12px!important;right:12px!important;
+  bottom:76px!important;max-height:none!important;overflow-y:auto!important;
+  padding:9px 10px!important;background:rgba(0,0,0,.42)!important;border-radius:10px!important;
+}
 </style>

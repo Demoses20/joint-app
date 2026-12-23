@@ -516,7 +516,7 @@ async function renderPosts(posts) {
         card.append(body);
         // Keep long captions, hashtags and URLs compact below the author row;
         // the <> control reveals the complete original text inline.
-        if (post.content.length > 115 || post.content.split(/\\s+/).length > 18) {
+        if (post.content.length > 115 || post.content.split(/\s+/).length > 18) {
           const captionToggle = document.createElement('button');
           captionToggle.type = 'button';
           captionToggle.className = 'mp-post-caption-toggle';
@@ -550,7 +550,7 @@ async function renderPosts(posts) {
         card.append(media);
       });
       const actions = document.createElement('div'); actions.className = 'actions mp-post-actions';
-      const makeAction = (icon, label, count = '0') => { const button = document.createElement('button'); button.type = 'button'; button.className = 'action'; button.dataset.action = ({'Like post':'like','Show comments':'comment','Share post':'share','Save post':'save','Unique views':'views'}[label] || ''); button.title = label; button.setAttribute('aria-label', label); const glyph = document.createElement('span'); glyph.className = 'action-icon'; glyph.setAttribute('aria-hidden', 'true'); const svgStart = '<svg xmlns="http://www.w3.org/2000/svg" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;width:27px;height:27px;flex:0 0 27px;">'; if (icon === 'bookmark') { glyph.innerHTML = svgStart + '<path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.8L6 21z"/></svg>'; } else if (icon === 'views') { glyph.innerHTML = svgStart + '<path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>'; } else if (icon === 'share') { glyph.innerHTML = svgStart + '<path d="M4.2 20.8v-4.1c0-5.1 4.1-9.2 9.2-9.2h3.1V3.1L23 9.6l-6.5 6.5v-4.4h-3.1c-3.1 0-5.6 2.5-5.6 5.6v3.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>'; } else if (icon === 'sparkle') { glyph.innerHTML = svgStart + '<path d="M12 2.8 14.6 9.4 21.2 12 14.6 14.6 12 21.2 9.4 14.6 2.8 12 9.4 9.4Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'; } else { glyph.textContent = icon; } const badge = document.createElement('span'); badge.className = 'action-count'; badge.textContent = count; button.append(glyph, badge); actions.append(button); return button; };
+      const makeAction = (icon, label, count = '0') => { const button = document.createElement('button'); button.type = 'button'; button.className = 'action'; button.dataset.action = ({'Like post':'like','Show comments':'comment','Share post':'share','Save post':'save','Unique views':'views'}[label] || ''); button.title = label; button.setAttribute('aria-label', label); const glyph = document.createElement('span'); glyph.className = 'action-icon'; glyph.setAttribute('aria-hidden', 'true'); const svgStart = '<svg xmlns="http://www.w3.org/2000/svg" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;width:27px;height:27px;flex:0 0 27px;">'; if (icon === 'bookmark') { glyph.innerHTML = svgStart + '<path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.8L6 21z"/></svg>'; } else if (icon === 'views') { glyph.innerHTML = svgStart + '<path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>'; } else if (icon === 'share') { glyph.innerHTML = svgStart + '<path d="M5.2 22.2c-.7 0-1.2-.6-1.2-1.3 0-8.1 4.6-12.6 13.2-12.6h1.2V3.2c0-.6.7-.9 1.1-.5l7.1 7.1c.3.3.3.8 0 1.1l-7.1 7.1c-.5.5-1.1.1-1.1-.5v-4.4h-1.2c-5.4 0-7.7 2.6-7.7 8.1 0 .6-.5 1-1.1 1Z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>'; } else if (icon === 'sparkle') { glyph.innerHTML = svgStart + '<path d="M12 2.8 14.6 9.4 21.2 12 14.6 14.6 12 21.2 9.4 14.6 2.8 12 9.4 9.4Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'; } else { glyph.textContent = icon; } const badge = document.createElement('span'); badge.className = 'action-count'; badge.textContent = count; button.append(glyph, badge); actions.append(button); return button; };
       const likeBtn = makeAction('❤️', 'Like post', '…');
       const commentBtn = makeAction('💬', 'Show comments', '…');
       const shareBtn = makeAction('share', 'Share post', '0');
@@ -581,13 +581,19 @@ async function renderPosts(posts) {
 
         const caption = document.createElement('div');
         caption.className = 'mp-own-media-caption';
-        caption.hidden = true;
+        caption.hidden = false;
+        caption.classList.add('is-collapsed');
         caption.textContent = post.content || 'No caption';
         const postLinks = card.querySelector('.post-link-buttons');
         if (postLinks) caption.appendChild(postLinks);
         captionToggle.addEventListener('click', () => {
-          caption.hidden = !caption.hidden;
-          captionToggle.setAttribute('aria-expanded', String(!caption.hidden));
+          const expanded = caption.classList.contains('is-expanded');
+          caption.classList.toggle('is-expanded', !expanded);
+          caption.classList.toggle('is-collapsed', expanded);
+          caption.hidden = false;
+          captionToggle.textContent = expanded ? '<>' : '×';
+          captionToggle.setAttribute('aria-expanded', String(!expanded));
+          captionToggle.setAttribute('aria-label', expanded ? 'Show full post caption' : 'Collapse post caption');
         });
 
         // Remove the normal card-flow copies before moving their nodes into the
