@@ -741,3 +741,39 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   padding:9px 10px!important;background:rgba(0,0,0,.42)!important;border-radius:10px!important;
 }
 </style>
+
+<style id="mp-member-profile-interactions-caption-spacing-tweak">
+/* Slightly larger, bolder vertical post interactions for easier visibility. */
+.mp-own-media-bottom .mp-post-actions button{
+  min-height:50px!important;height:54px!important;
+  gap:4px!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-icon{
+  font-size:1.55rem!important;font-weight:950!important;
+  min-height:29px!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{
+  width:27px!important;height:27px!important;
+  stroke-width:2.8!important;
+}
+.mp-own-media-bottom .mp-post-actions button .mp-action-count{
+  min-width:20px!important;height:17px!important;
+  font-size:11px!important;font-weight:950!important;
+}
+@media(max-width:700px){
+  .mp-own-media-bottom .mp-post-actions button{
+    min-height:48px!important;height:51px!important;
+  }
+  .mp-own-media-bottom .mp-post-actions button .mp-action-icon{
+    font-size:1.5rem!important;min-height:28px!important;
+  }
+  .mp-own-media-bottom .mp-post-actions button .mp-action-icon svg{
+    width:26px!important;height:26px!important;
+  }
+}
+/* Move the media-post caption 15px closer to the profile picture/username row. */
+.mp-own-media-stage .mp-own-media-caption.is-collapsed,
+.mp-own-media-stage .mp-own-media-caption.is-expanded{
+  top:75px!important;
+}
+</style>
