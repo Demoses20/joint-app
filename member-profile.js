@@ -594,25 +594,22 @@ async function renderPosts(posts) {
         topOverlay.style.setProperty('flex-direction','row','important');
         topOverlay.style.setProperty('align-items','center','important');
         topOverlay.style.setProperty('flex-wrap','nowrap','important');
-        const topIdentityRow = document.createElement('div');
-        topIdentityRow.className = 'mp-own-media-identity-row';
-        topIdentityRow.append(head, captionToggle);
-        if (postOptions) topIdentityRow.appendChild(postOptions);
-        topOverlay.append(topIdentityRow, captionTeaser);
+        topOverlay.append(head, captionTeaser, captionToggle);
+        if (postOptions) topOverlay.appendChild(postOptions);
         mediaStage.append(...postMediaNodes, topOverlay, caption);
         const bottomOverlay = document.createElement('div');
         bottomOverlay.className = 'mp-own-media-bottom';
         bottomOverlay.style.setProperty('position','absolute','important');
-        bottomOverlay.style.setProperty('left','auto','important');
-        bottomOverlay.style.setProperty('right','8px','important');
+        bottomOverlay.style.setProperty('left','0','important');
+        bottomOverlay.style.setProperty('right','0','important');
         bottomOverlay.style.setProperty('bottom','0','important');
         bottomOverlay.style.setProperty('z-index','35','important');
         bottomOverlay.style.setProperty('display','block','important');
         bottomOverlay.style.setProperty('visibility','visible','important');
         bottomOverlay.style.setProperty('opacity','1','important');
         bottomOverlay.style.setProperty('pointer-events','none','important');
-        actions.style.setProperty('display','flex','important');
-        actions.style.setProperty('flex-direction','column','important');
+        actions.style.setProperty('display','grid','important');
+        actions.style.setProperty('grid-template-columns','minmax(0,1fr)','important');
         actions.style.setProperty('width','auto','important');
         actions.style.setProperty('visibility','visible','important');
         actions.style.setProperty('opacity','1','important');
@@ -627,22 +624,6 @@ async function renderPosts(posts) {
           button.style.setProperty('justify-content','center','important');
         });
         bottomOverlay.appendChild(actions);
-        const attachCompactPlayerControls = () => {
-          const controlCandidates = mediaStage.querySelectorAll('.joint-video-controls,.video-controls,[class*="video-control"]');
-          controlCandidates.forEach(control => {
-            if (control === bottomOverlay || control.contains(actions) || bottomOverlay.contains(control)) return;
-            control.style.setProperty('position','relative','important');
-            control.style.setProperty('inset','auto','important');
-            control.style.setProperty('margin','0','important');
-            control.style.setProperty('background','transparent','important');
-            control.style.setProperty('border','0','important');
-            control.style.setProperty('box-shadow','none','important');
-            bottomOverlay.appendChild(control);
-          });
-        };
-        attachCompactPlayerControls();
-        const playerControlObserver = new MutationObserver(() => attachCompactPlayerControls());
-        playerControlObserver.observe(mediaStage,{childList:true,subtree:true});
         mediaStage.appendChild(bottomOverlay);
         card.appendChild(mediaStage);
       } else {
