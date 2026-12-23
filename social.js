@@ -1108,11 +1108,19 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
               if(q.error||!Array.isArray(q.data))return;
               const campaign=q.data.find(x=>Number(x.spent_amount||0)<Number(x.budget||0)&&String(x.targeting?.promotion_button_text||'').trim()&&/^https?:\/\//i.test(String(x.targeting?.promotion_button_url||'').trim()));
               if(!campaign||!mediaStage.isConnected)return;
+              // Profile-only boosted-post CTA sits at the bottom-left of the media.
               const cta=document.createElement('button');cta.type='button';cta.className='joint-active-promotion-cta';
               cta.textContent=String(campaign.targeting.promotion_button_text).trim().slice(0,40);
               cta.setAttribute('aria-label','Visit promotion destination');
-              cta.style.cssText='position:absolute;right:10px;bottom:48px;z-index:30;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:999px;padding:6px 11px;background:linear-gradient(135deg,#7650ec,#5124b5);box-shadow:0 3px 12px rgba(40,15,80,.28);color:#fff;font:700 12px/1.25 system-ui,sans-serif;cursor:pointer';
+              cta.style.cssText='position:absolute;left:10px;right:auto;bottom:48px;z-index:30;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:999px;padding:6px 11px;background:linear-gradient(135deg,#7650ec,#5124b5);box-shadow:0 3px 12px rgba(40,15,80,.28);color:#fff;font:700 12px/1.25 system-ui,sans-serif;cursor:pointer';
               cta.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();const url=String(campaign.targeting.promotion_button_url||'').trim();if(/^https?:\/\//i.test(url))window.open(url,'_blank','noopener,noreferrer');});
+              // Compact purple AD badge on the media's upper-right, just below the post header/menu.
+              if(!mediaStage.querySelector('.joint-profile-promotion-ad-badge')){
+                const adBadge=document.createElement('span');adBadge.className='joint-profile-promotion-ad-badge';adBadge.textContent='AD';
+                adBadge.setAttribute('aria-label','Advertisement · boosted post');adBadge.title='Boosted post advertisement';
+                adBadge.style.cssText='position:absolute;top:10px;right:10px;z-index:31;display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid rgba(196,155,255,.95);border-radius:7px;background:rgba(103,42,180,.48);color:#fff;font:900 10px/1.15 system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(28,10,52,.28);pointer-events:none';
+                mediaStage.appendChild(adBadge);
+              }
               mediaStage.appendChild(cta);
             }catch(err){console.warn('Active promotion CTA unavailable:',err?.message||err)}
           };
