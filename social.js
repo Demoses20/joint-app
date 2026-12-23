@@ -931,16 +931,6 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
     const previousY = window.scrollY;
     const hadContent = target.children.length > 0;
     if (!hadContent) target.innerHTML = '<div class="card muted">Loading your posts…</div>';
-    // A Supabase request can remain pending on a weak/mobile connection. Do not
-    // leave the profile permanently stuck on its initial loading placeholder.
-    const loadingGuard = setTimeout(() => {
-      if (!target.isConnected || !/Loading your posts/i.test(target.textContent || '')) return;
-      target.innerHTML = '<div class="card muted" role="status"><p>Posts are taking longer than expected. Check your connection and try again.</p><button type="button" class="btn secondary" data-joint-retry-posts>Retry loading posts</button></div>';
-      target.querySelector('[data-joint-retry-posts]')?.addEventListener('click', () => {
-        target.innerHTML = '<div class="card muted">Loading your posts…</div>';
-        renderOwnPosts(target, profile, showSaved, viewMode);
-      }, { once: true });
-    }, 25000);
     try {
       const client = await getClient();
       let items, error;
@@ -1047,7 +1037,6 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
           }
         }));
       }
-      clearTimeout(loadingGuard);
       target.innerHTML = '';
       if (!items || !items.length) {
         target.innerHTML = '<div class="card muted">No shared posts yet. Publish an update to make it available to JOINT users.</div>';
@@ -1596,13 +1585,8 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       }));
       requestAnimationFrame(() => window.scrollTo({ top: previousY, behavior: 'instant' }));
     } catch (error) {
-      clearTimeout(loadingGuard);
       console.error('JOINT shared posts load failed:', error);
-      target.innerHTML = '<div class="card muted">Could not load your posts: ' + safe(error.message) + '<br><button type="button" class="btn secondary" data-joint-retry-posts>Retry loading posts</button></div>';
-      target.querySelector('[data-joint-retry-posts]')?.addEventListener('click', () => {
-        target.innerHTML = '<div class="card muted">Loading your posts…</div>';
-        renderOwnPosts(target, profile, showSaved, viewMode);
-      }, { once: true });
+      target.innerHTML = '<div class="card muted">Could not load your posts: ' + safe(error.message) + '</div>';
     }
   }
 
