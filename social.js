@@ -674,17 +674,13 @@
     makePostSwitch('own', 'Show your posts', '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>', 'Show my posts');
     makePostSwitch('saved', 'Show saved posts', '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>', 'Show saved posts');
     makePostSwitch('tagged', 'Show posts where users tagged you', '<span style="font-weight:950;font-size:28px;line-height:1">@</span>', 'Show posts I am tagged in');
-    const activePostSwitchStyle = document.createElement('style');
-    activePostSwitchStyle.textContent = '.joint-profile-post-switch-button.active,.joint-profile-post-switch-button:hover,.joint-profile-post-switch-button:focus,.joint-profile-post-switch-button:focus-visible,.joint-profile-post-switch-button:active{color:#5424b5!important;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important}.joint-profile-post-switch-button:focus-visible{outline:0!important}';
-    root.appendChild(activePostSwitchStyle);
+    const iconStyle = document.createElement('style');
+    iconStyle.textContent = '.joint-profile-post-switch-button.active,.joint-profile-post-switch-button:hover,.joint-profile-post-switch-button:focus,.joint-profile-post-switch-button:focus-visible,.joint-profile-post-switch-button:active{color:#5424b5!important;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important}.joint-profile-post-switch-button:focus-visible{outline:0!important}';
+    root.appendChild(iconStyle);
     postSwitch.querySelector('[data-post-view="own"]').classList.add('active');
     const profileInterestsSection = root.querySelector('.joint-profile-interest-section');
     if (profileInterestsSection) profileInterestsSection.appendChild(postSwitch);
     else root.appendChild(postSwitch);
-
-    const profileInterestsSection = root.querySelector('.joint-profile-interest-section');
-    if (profileInterestsSection) profileInterestsSection.appendChild(savedToggle);
-    else root.appendChild(savedToggle);
     refreshFollowStats();
   }
 
