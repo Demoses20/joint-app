@@ -80,8 +80,9 @@
   }
   let timer;function hideControls(target){target.classList.remove('joint-controls-visible')}function showControls(target){target.classList.add('joint-controls-visible');clearTimeout(timer);timer=setTimeout(()=>hideControls(target),3000)}
   // Every direct control interaction restarts the idle-hide countdown. Video taps reveal the controls; untouched controls disappear after 3s.
-  player.addEventListener('pointerdown',e=>{if(e.target===v)showControls(player);else if(e.target.closest('.joint-video-controls'))showControls(player)},{passive:true});
-  player.addEventListener('touchstart',e=>{if(e.target===v||e.target.closest('.joint-video-controls'))showControls(player)},{passive:true});
+  // Reveal on a completed click/tap only. pointerdown/touchstart also fire
+  // when a user begins scrolling over a video, which incorrectly exposed controls.
+  // A scroll gesture normally cancels click, so scrolling leaves controls hidden.
   player.addEventListener('click',e=>{if(e.target===v||e.target.closest('.joint-video-controls'))showControls(player)},{passive:true});
   // Capture first so legacy page handlers cannot re-enable native Download/Playback speed controls.
   v.addEventListener('click',e=>{e.stopImmediatePropagation();showControls(player);if(v.paused){if(v.dataset.jointUserMuted!=='1')v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else if(v.muted&&v.dataset.jointUserMuted!=='1'){/* A tap is a user gesture: restore sound unless explicitly muted. */v.muted=false;try{sessionStorage.setItem('jointVideoAudioUnlocked','1')}catch(_){};audioUnlockHandled=true}},true);
