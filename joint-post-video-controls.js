@@ -20,8 +20,6 @@
   body.joint-personal-profile-page .joint-video-player{display:flex!important;flex-direction:column!important;overflow:visible!important;border-radius:0!important;background:transparent!important;margin:10px 0 2px!important;aspect-ratio:auto!important;height:auto!important}
   body.joint-personal-profile-page .joint-video-player>video{display:block!important;width:100%!important;height:auto!important;max-height:78vh!important;aspect-ratio:auto!important;object-fit:contain!important;border-radius:16px!important;background:#171421}
   body.joint-personal-profile-page .joint-video-controls{position:absolute!important;left:0!important;right:0!important;bottom:0!important;order:2!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;width:100%!important;box-sizing:border-box!important;padding:5px 8px 7px!important;margin:0!important;background:linear-gradient(transparent,rgba(0,0,0,.45))!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;color:#fff!important;font:10px/1.1 system-ui,sans-serif!important}
-  /* Personal profile: playback never reveals the bar by itself; only an explicit tap does. */
-  body.joint-personal-profile-page .joint-video-player.joint-controls-visible .joint-video-controls{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
   body.joint-personal-profile-page .joint-video-controls button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 24px!important;width:24px!important;min-width:24px!important;height:24px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#8b5cf61c!important;color:#6d28d9!important;font-size:10px!important;box-shadow:none!important}
   body.joint-personal-profile-page .joint-video-controls input[type=range]{display:block!important;flex:1 1 auto!important;width:auto!important;min-width:30px!important;height:12px!important;margin:0!important;accent-color:#8b5cf6!important}
   body.joint-personal-profile-page .joint-video-time{flex:0 0 auto!important;grid-column:auto!important;grid-row:auto!important;font-size:9px!important;color:#7c6892!important;opacity:.85!important;white-space:nowrap!important}
@@ -37,7 +35,10 @@
    if(buttons[1]&&video)setGlyph(buttons[1],video.muted?'mute':'sound');
   });
   document.addEventListener('play',refreshGlyphs,true);document.addEventListener('pause',refreshGlyphs,true);document.addEventListener('volumechange',refreshGlyphs,true);
-  new MutationObserver(refreshGlyphs).observe(document.body,{childList:true,subtree:true});
+  // Refresh once after initial control setup; do not observe all body mutations.
+  // refreshGlyphs writes button.innerHTML, which would retrigger a body-wide
+  // MutationObserver endlessly and freeze profile post loading and page clicks.
+  requestAnimationFrame(refreshGlyphs);
  }
 document.head.appendChild(style);
  const fmt=t=>{if(!Number.isFinite(t)||t<0)t=0;return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};

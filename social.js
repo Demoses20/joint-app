@@ -1070,10 +1070,7 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
         author.href = isOwnPost ? 'profile.html' : 'member-profile.html?id=' + encodeURIComponent(post.author_id || ''); author.textContent = ownName;
         author.style.cssText = 'font-weight:800;color:inherit;text-decoration:none';
         const identity = document.createElement('div'); identity.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:0;flex:1';
-        const username = document.createElement('a');
-        // On the personal profile's own posts, show only the display name.
-        // Keep usernames visible on other members' profile/feed posts.
-        username.textContent = (document.body.classList.contains('joint-personal-profile-page') && isOwnPost) ? '' : (postAuthor.username ? '@' + postAuthor.username : '');
+        const username = document.createElement('a'); username.textContent = postAuthor.username ? '@' + postAuthor.username : '';
         username.href = isOwnPost ? 'profile.html' : 'member-profile.html?id=' + encodeURIComponent(post.author_id || '');
         username.style.cssText = 'color:#777486;text-decoration:none';
         const date = document.createElement('small');
