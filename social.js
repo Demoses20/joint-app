@@ -1610,25 +1610,32 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
     suggestionBox.hidden = true;
     suggestionBox.style.cssText = 'position:absolute;left:0;right:0;bottom:calc(100% + 7px);z-index:1000;max-height:220px;overflow:auto;background:#fff;border:1px solid #ded2f1;border-radius:14px;box-shadow:0 8px 24px #2d17451f;padding:6px;';
     wrap.appendChild(suggestionBox);
-    const selectedBox = document.createElement('div');
-    selectedBox.className = 'joint-profile-mention-selected';
-    selectedBox.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;';
-    wrap.appendChild(selectedBox);
+    // A transparent textarea remains the real keyboard/editing control while a
+    // synchronized visual layer colors selected @mentions inline, like links/hashtags.
+    const mentionLayer = document.createElement('div');
+    mentionLayer.className = 'joint-profile-mention-text-layer';
+    mentionLayer.setAttribute('aria-hidden','true');
+    mentionLayer.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;padding:12px 13px;min-height:120px;max-height:42vh;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;border:1px solid transparent;border-radius:13px;background:transparent;color:#241b30;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;pointer-events:none;z-index:1;';
+    textInput.style.position='relative'; textInput.style.zIndex='2';
+    textInput.style.background='transparent'; textInput.style.color='transparent';
+    textInput.style.caretColor='#241b30'; textInput.style.textShadow='none';
+    textInput.style.borderColor='transparent'; textInput.style.boxShadow='none';
+    wrap.insertBefore(mentionLayer,textInput);
     const selected = new Map();
     let activeQuery = null, requestToken = 0;
     const escapeHtml = value => String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     const renderSelected = () => {
-      selectedBox.replaceChildren();
-      selected.forEach(person => {
-        const chip = document.createElement('span');
-        chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;background:#efe5ff;color:#5424b5;font-weight:800;font-size:.85rem;border:1px solid #d8c2ff;';
-        chip.textContent = '@' + (person.username || person.display_name || 'member');
-        const remove = document.createElement('button'); remove.type='button'; remove.textContent='×'; remove.setAttribute('aria-label','Remove mention');
-        remove.style.cssText='border:0;background:transparent;color:inherit;font-weight:900;padding:0 2px;cursor:pointer;';
-        remove.addEventListener('click',()=>{selected.delete(person.id);renderSelected();});
-        chip.append(remove);selectedBox.append(chip);
+      const people=[...selected.values()];
+      let rendered=escapeHtml(textInput.value);
+      people.forEach(person=>{
+        const handle='@'+(person.username||person.display_name||'member');
+        const safe=handle.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+        rendered=rendered.replace(new RegExp(safe,'g'),match=>'<span style="color:#7138d3;font-weight:750;">'+match+'</span>');
       });
+      mentionLayer.innerHTML=rendered+'<span style="opacity:0">\u200b</span>';
+      mentionLayer.scrollTop=textInput.scrollTop;
     };
+    textInput.addEventListener('scroll',()=>{mentionLayer.scrollTop=textInput.scrollTop;mentionLayer.scrollLeft=textInput.scrollLeft;});
     const findMention = () => {
       const caret = textInput.selectionStart || 0;
       const before = textInput.value.slice(0, caret);
@@ -1656,7 +1663,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         people.forEach(person=>{
           const button=document.createElement('button');button.type='button';
           button.style.cssText='display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;background:#fff;text-align:left;border-radius:10px;cursor:pointer;color:#282334;';
-          const avatar=document.createElement('img');avatar.src=person.avatar_url||'';avatar.alt='';avatar.style.cssText='width:36px;height:36px;flex:0 0 36px;border-radius:50%;object-fit:cover;background:#eee;';
+          const avatar=document.createElement('span');avatar.style.cssText='width:36px;height:36px;flex:0 0 36px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,#7138d3,#a77be8);color:#fff;font-size:15px;font-weight:800;';avatar.textContent=String(person.username||person.display_name||'J').trim().charAt(0).toUpperCase()||'J';if(person.avatar_url){const avatarImg=document.createElement('img');avatarImg.src=person.avatar_url;avatarImg.alt='';avatarImg.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%;';avatarImg.onerror=()=>avatarImg.remove();avatar.replaceChildren(avatarImg);}
           const details=document.createElement('span');details.style.cssText='display:flex;flex-direction:column;min-width:0;';
           const name=document.createElement('strong');name.textContent=person.display_name||person.username;name.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
           const handle=document.createElement('small');handle.textContent='@'+(person.username||person.display_name||'');handle.style.cssText='color:#6d568d;';
@@ -1672,7 +1679,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
         if(token===requestToken){suggestionBox.innerHTML='<div style="padding:10px;color:#a22">Member suggestions unavailable.</div>';console.warn('Profile mention search failed:',error);}
       }
     };
-    textInput.addEventListener('input',showSuggestions);
+    textInput.addEventListener('input',()=>{renderSelected();showSuggestions();});
     textInput.addEventListener('click',showSuggestions);
     textInput.addEventListener('keyup',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key))showSuggestions();});
     textInput.addEventListener('keydown',event=>{if(event.key==='Escape')closeSuggestions();});
