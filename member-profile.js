@@ -522,13 +522,13 @@ async function renderPosts(posts) {
         card.append(media);
       });
       const actions = document.createElement('div'); actions.className = 'actions mp-post-actions';
-      const makeAction = (icon, label, count = '0') => { const button = document.createElement('button'); button.type = 'button'; button.className = 'action'; button.title = label; button.setAttribute('aria-label', label); const glyph = document.createElement('span'); glyph.className = 'action-icon'; glyph.setAttribute('aria-hidden', 'true'); const svgStart = '<svg xmlns="http://www.w3.org/2000/svg" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;width:27px;height:27px;flex:0 0 27px;">'; if (icon === 'bookmark') { glyph.innerHTML = svgStart + '<path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.8L6 21z"/></svg>'; } else if (icon === 'views') { glyph.innerHTML = svgStart + '<path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>'; } else if (icon === 'share') { glyph.innerHTML = svgStart + '<path d="M14 9V5l7 7-7 7v-4C7 15 4 18 2 21c1-7 4-12 12-12Z"/></svg>'; } else { glyph.textContent = icon; } const badge = document.createElement('span'); badge.className = 'action-count'; badge.textContent = count; button.append(glyph, badge); actions.append(button); return button; };
+      const makeAction = (icon, label, count = '0') => { const button = document.createElement('button'); button.type = 'button'; button.className = 'action'; button.title = label; button.setAttribute('aria-label', label); const glyph = document.createElement('span'); glyph.className = 'action-icon'; glyph.setAttribute('aria-hidden', 'true'); const svgStart = '<svg xmlns="http://www.w3.org/2000/svg" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;width:27px;height:27px;flex:0 0 27px;">'; if (icon === 'bookmark') { glyph.innerHTML = svgStart + '<path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.8L6 21z"/></svg>'; } else if (icon === 'views') { glyph.innerHTML = svgStart + '<path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>'; } else if (icon === 'share') { glyph.innerHTML = svgStart + '<path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>'; } else { glyph.textContent = icon; } const badge = document.createElement('span'); badge.className = 'action-count'; badge.textContent = count; button.append(glyph, badge); actions.append(button); return button; };
       const likeBtn = makeAction('❤️', 'Like post', '…');
       const commentBtn = makeAction('💬', 'Show comments', '…');
       const shareBtn = makeAction('share', 'Share post', '0');
       const saveBtn = makeAction('bookmark', 'Save post', '0');
       const viewsBtn = makeAction('views', 'Unique views', '0'); viewsBtn.disabled = true;
-      const followBtn = makeAction('✦', 'Creator followers', compact(profile.follower_count || 0)); followBtn.dataset.action = 'follower-count'; followBtn.disabled = true; followBtn.setAttribute('aria-label', 'Creator followers: ' + (profile.follower_count || 0));
+      const followBtn = makeAction('✦', 'Follow creator', profile.id === me.id ? 'On' : 'Follow'); followBtn.dataset.action = 'follow'; if (profile.id === me.id) followBtn.disabled = true;
       actions.append();
       const hasPostMedia = postMediaNodes.length > 0;
       let mediaStageForLoading = null;
@@ -550,9 +550,6 @@ async function renderPosts(posts) {
         captionToggle.setAttribute('aria-expanded', 'false');
         captionToggle.style.cssText = 'appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;border:0!important;outline:0!important;background:transparent!important;background-color:transparent!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;padding:0;margin:0;text-shadow:none;cursor:pointer';
 
-        const captionTeaser = document.createElement('div');
-        captionTeaser.className = 'mp-own-media-caption-teaser';
-        captionTeaser.textContent = post.content || 'No caption';
         const caption = document.createElement('div');
         caption.className = 'mp-own-media-caption';
         caption.hidden = true;
@@ -561,7 +558,6 @@ async function renderPosts(posts) {
         if (postLinks) caption.appendChild(postLinks);
         captionToggle.addEventListener('click', () => {
           caption.hidden = !caption.hidden;
-          caption.classList.toggle('mp-caption-expanded', !caption.hidden);
           captionToggle.setAttribute('aria-expanded', String(!caption.hidden));
         });
 
@@ -594,7 +590,7 @@ async function renderPosts(posts) {
         topOverlay.style.setProperty('flex-direction','row','important');
         topOverlay.style.setProperty('align-items','center','important');
         topOverlay.style.setProperty('flex-wrap','nowrap','important');
-        topOverlay.append(head, captionTeaser, captionToggle);
+        topOverlay.append(head, captionToggle);
         if (postOptions) topOverlay.appendChild(postOptions);
         mediaStage.append(...postMediaNodes, topOverlay, caption);
         const bottomOverlay = document.createElement('div');
@@ -609,8 +605,8 @@ async function renderPosts(posts) {
         bottomOverlay.style.setProperty('opacity','1','important');
         bottomOverlay.style.setProperty('pointer-events','none','important');
         actions.style.setProperty('display','grid','important');
-        actions.style.setProperty('grid-template-columns','minmax(0,1fr)','important');
-        actions.style.setProperty('width','auto','important');
+        actions.style.setProperty('grid-template-columns','repeat(6,minmax(0,1fr))','important');
+        actions.style.setProperty('width','100%','important');
         actions.style.setProperty('visibility','visible','important');
         actions.style.setProperty('opacity','1','important');
         actions.querySelectorAll('.action').forEach(button => {
@@ -659,7 +655,7 @@ async function renderPosts(posts) {
         likeBtn.querySelector('.action-icon').textContent = '❤️'; likeBtn.querySelector('.action-count').textContent = compact(likes.count || 0); likeBtn.title = mine.data ? 'Unlike post' : 'Like post'; likeBtn.setAttribute('aria-label', likeBtn.title);
         likeBtn.classList.toggle('selected', !!mine.data); commentBtn.querySelector('.action-count').textContent = compact(comments.count || 0); commentBtn.title = 'Show comments';
         saveBtn.querySelector('.action-count').textContent = compact(saves.count || 0); saveBtn.classList.toggle('selected', !!mySave.data); saveBtn.title = mySave.data ? 'Remove saved post' : 'Save post';
-        followBtn.querySelector('.action-count').textContent = compact(follows.count || profile.follower_count || 0); followBtn.classList.remove('selected'); followBtn.title = 'Creator followers'; followBtn.setAttribute('aria-label', 'Creator followers: ' + (follows.count || profile.follower_count || 0));
+        followBtn.querySelector('.action-count').textContent = profile.id === me.id ? 'On' : (myFollow.data ? 'On' : 'Follow'); followBtn.classList.toggle('selected', !!myFollow.data); followBtn.title = myFollow.data ? 'Unfollow creator' : 'Follow creator';
         viewsBtn.querySelector('.action-count').textContent=compact(postViews.count||0);
         shareBtn.querySelector('.action-count').textContent=compact(postShares.count||0);
       }
