@@ -315,7 +315,7 @@
     #joint-own-posts .joint-own-media-bottom .joint-profile-action-row{
       display:flex!important;flex-direction:column!important;align-items:center!important;
       justify-content:flex-end!important;gap:9px!important;width:auto!important;
-      transform:translate(110px,250px)!important;
+      transform:translate(125px,250px)!important;
     }
     #joint-own-posts .joint-own-media-bottom .joint-profile-action{
       display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
