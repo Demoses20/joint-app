@@ -603,10 +603,8 @@ async function renderPosts(posts) {
         const bottomOverlay = document.createElement('div');
         bottomOverlay.className = 'mp-own-media-bottom';
         bottomOverlay.style.setProperty('position','absolute','important');
-        bottomOverlay.style.setProperty('left','0','important');
-        bottomOverlay.style.setProperty('right','0','important');
-        bottomOverlay.style.setProperty('width','100%','important');
-        bottomOverlay.style.setProperty('max-width','100%','important');
+        bottomOverlay.style.setProperty('left','auto','important');
+        bottomOverlay.style.setProperty('right','8px','important');
         bottomOverlay.style.setProperty('bottom','0','important');
         bottomOverlay.style.setProperty('z-index','35','important');
         bottomOverlay.style.setProperty('display','block','important');
@@ -629,22 +627,6 @@ async function renderPosts(posts) {
           button.style.setProperty('justify-content','center','important');
         });
         bottomOverlay.appendChild(actions);
-        const attachCompactPlayerControls = () => {
-          const controlCandidates = mediaStage.querySelectorAll('.joint-video-controls,.video-controls,[class*="video-control"]');
-          controlCandidates.forEach(control => {
-            if (control === bottomOverlay || control.contains(actions) || bottomOverlay.contains(control)) return;
-            control.style.setProperty('position','relative','important');
-            control.style.setProperty('inset','auto','important');
-            control.style.setProperty('margin','0','important');
-            control.style.setProperty('background','transparent','important');
-            control.style.setProperty('border','0','important');
-            control.style.setProperty('box-shadow','none','important');
-            bottomOverlay.appendChild(control);
-          });
-        };
-        attachCompactPlayerControls();
-        const playerControlObserver = new MutationObserver(() => attachCompactPlayerControls());
-        playerControlObserver.observe(mediaStage,{childList:true,subtree:true});
         mediaStage.appendChild(bottomOverlay);
         card.appendChild(mediaStage);
       } else {
