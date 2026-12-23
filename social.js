@@ -292,13 +292,21 @@
       border:0!important;border-radius:50%!important;clip-path:circle(50%)!important;object-fit:cover!important;
     }
     @media(max-width:700px){
-      #joint-own-posts{width:100vw!important;max-width:100vw!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding:0!important;box-sizing:border-box!important;background:transparent!important;border:0!important;box-shadow:none!important;}
-      #joint-own-posts>.joint-user-post{display:block!important;width:100vw!important;max-width:100vw!important;margin:0 0 12px!important;padding:0!important;
-        border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;box-sizing:border-box!important;overflow:visible!important;}
-      #joint-own-posts .joint-own-media-stage{width:100vw!important;max-width:100vw!important;margin:0!important;
-        left:0!important;transform:none!important;border-radius:0!important;background:transparent!important;}
-      #joint-own-posts .joint-own-media-stage .joint-post-media{width:100vw!important;max-width:100vw!important;
-        object-fit:contain!important;background:transparent!important;}
+      /* This stylesheet is injected after profile.html, so it must not reintroduce
+         the old calc-margin breakout that misaligns the feed inside main.page. */
+      main.page:has(#joint-own-posts){overflow-x:visible!important;}
+      #joint-own-posts{display:block!important;position:relative!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;
+        width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;
+        box-sizing:border-box!important;background:transparent!important;border:0!important;box-shadow:none!important;}
+      #joint-own-posts>.joint-user-post,#joint-own-posts .joint-user-post{display:block!important;position:relative!important;
+        left:auto!important;transform:none!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;
+        margin:0 0 12px!important;padding:0!important;border:0!important;border-left:0!important;border-right:0!important;
+        border-radius:0!important;background:transparent!important;box-shadow:none!important;box-sizing:border-box!important;overflow:visible!important;}
+      #joint-own-posts .joint-own-media-stage{display:block!important;position:relative!important;left:auto!important;right:auto!important;transform:none!important;
+        width:100vw!important;max-width:100vw!important;min-width:100vw!important;margin:0!important;padding:0!important;
+        box-sizing:border-box!important;border:0!important;border-radius:0!important;background:transparent!important;overflow:hidden!important;}
+      #joint-own-posts .joint-own-media-stage .joint-post-media{display:block!important;width:100vw!important;max-width:100vw!important;min-width:100vw!important;
+        box-sizing:border-box!important;object-fit:contain!important;background:transparent!important;border:0!important;border-radius:0!important;}
     }
   `;
   document.head.appendChild(jointOwnMediaStyle);
