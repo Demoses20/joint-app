@@ -504,3 +504,45 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   outline:1px solid #d8c6ff!important;outline-offset:2px!important;
 }
 </style>
+
+
+<style id="mp-member-profile-clean-playback-and-raised-actions">
+/* Remove the outlined/boxed appearance around the playback strip without
+   changing its working one-line layout or player behavior. */
+.mp-own-media-stage>.joint-video-player .joint-video-controls{
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  border-radius:0!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls button,
+.mp-own-media-stage>.joint-video-player .joint-video-controls input,
+.mp-own-media-stage>.joint-video-player .joint-video-controls .joint-video-time{
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]{
+  -webkit-appearance:none!important;
+  appearance:none!important;
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]::-webkit-slider-runnable-track{
+  height:3px!important;border:0!important;border-radius:999px!important;
+  box-shadow:none!important;
+}
+.mp-own-media-stage>.joint-video-player .joint-video-controls input[type=range]::-moz-range-track{
+  height:3px!important;border:0!important;border-radius:999px!important;
+  box-shadow:none!important;
+}
+/* Raise the vertical love/comment/share/save/view/star stack slightly. */
+.mp-own-media-stage>.mp-own-media-bottom{
+  bottom:24px!important;
+}
+@media(max-width:700px){
+  .mp-own-media-stage>.mp-own-media-bottom{bottom:24px!important;}
+}
+</style>
