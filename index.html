@@ -871,14 +871,19 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 #feed .home-media-caption [data-mention]:hover{
   color:#D8B4FE!important;text-decoration:underline!important;
 }
-/* Keep the three-dot menu and its download/report popup above caption overlays. */
+/* Keep the three-dot menu and its popup above every caption layer.
+   Raise the whole top overlay (not just the menu child) to escape its
+   lower stacking context, then give the popup the highest local layer. */
+#feed .home-media-stage > .home-media-top{
+  position:absolute!important;z-index:2000!important;isolation:isolate!important;
+}
 #feed .home-media-stage .post-head,
 #feed .home-media-stage .post-menu-wrap{
-  position:relative!important;z-index:300!important;
+  position:relative!important;z-index:2001!important;
 }
 #feed .home-media-stage .report-menu{
   position:absolute!important;top:42px!important;right:0!important;
-  z-index:9999!important;isolation:isolate!important;
+  z-index:2147483647!important;isolation:isolate!important;
 }
 #feed .home-media-stage .report-menu[hidden]{display:none!important}
 
