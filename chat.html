@@ -49,17 +49,29 @@
 
 <section class="card">
 <h2 style="margin-top:0">Active now</h2><p class="jchat-active-caption">Members currently active in JOINT chat</p>
-<input id="jchat-member-search" class="jchat-search" type="search" placeholder="Search active members by name or username" autocomplete="off">
+<div class="jchat-search-composer"><input id="jchat-member-search" class="jchat-search" type="search" placeholder="Search active members by name or username" autocomplete="off"><button type="button" class="jchat-round-action" data-focus-search="jchat-member-search" aria-label="Focus active member search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4 15 20 11 13 4 12Z M11 13 20 4" /></svg></button></div>
 <div id="jchat-members" class="jchat-list-scroll"><p class="jchat-status">Loading members…</p></div>
 </section>
 <section class="card" style="margin-top:18px">
 <h2 style="margin-top:0">Your conversations</h2>
-<input id="jchat-conversation-search" class="jchat-search" type="search" placeholder="Search your conversations" autocomplete="off">
+<div class="jchat-search-composer"><input id="jchat-conversation-search" class="jchat-search" type="search" placeholder="Search your conversations" autocomplete="off"><button type="button" class="jchat-round-action" data-focus-search="jchat-conversation-search" aria-label="Focus conversation search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4 15 20 11 13 4 12Z M11 13 20 4" /></svg></button></div>
 <div id="jchat-conversations" class="jchat-list-scroll"><p class="jchat-status">Loading conversations…</p></div>
 </section>
 <p id="jchat-status" class="jchat-status" role="status" aria-live="polite"></p>
 </main>
-
+<style id="joint-private-chat-polish">
+:root{--joint-purple:#7138d0;--joint-purple-deep:#5122a7;--joint-lilac:#f3edff;--joint-line:#d9c5ff}
+.jchat-wrap{max-width:760px;padding:12px 14px 90px}.jchat-wrap .card{border:1px solid #e8defa;border-radius:22px;box-shadow:0 8px 26px rgba(72,37,130,.08);padding:18px}
+.jchat-search-composer{display:flex;align-items:center;gap:8px;margin:8px 0 14px}.jchat-search{flex:1;min-width:0;margin:0!important;border:1px solid #ded2f5!important;border-radius:999px!important;background:#fbf9ff!important;padding:11px 15px!important;box-shadow:inset 0 1px 2px rgba(50,20,90,.04)}
+.jchat-round-action{width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:linear-gradient(145deg,#8651e8,#5b2bb8);color:white;display:grid;place-items:center;box-shadow:0 4px 12px #6d3ac433;cursor:pointer}.jchat-round-action svg{width:21px;height:21px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.jchat-person{padding:12px!important;gap:12px!important;border:1px solid transparent;border-radius:17px;margin:4px 0;transition:background .15s,border .15s}.jchat-person:active,.jchat-person:hover{background:#faf7ff;border-color:#e4d5ff}
+.jchat-profile-link{cursor:pointer}.jchat-avatar{border:2.5px solid #8b55e8!important;padding:2px!important;box-sizing:border-box!important;box-shadow:0 0 0 2px #eee4ff,0 3px 10px #5931a51c}.jchat-avatar-wrap .jchat-avatar{border-color:#8b55e8!important}
+.jchat-person-main h3{font-size:1rem}.jchat-message-preview{font-size:.88rem;color:#69627a!important}.jchat-unread{margin-left:7px;padding:0!important;width:23px;height:23px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:linear-gradient(145deg,#8b55e8,#5b2bb8);color:#fff;font-size:12px;box-shadow:0 3px 8px #6330b52a}
+.jchat-person-main{pointer-events:none}.jchat-profile-link{flex:1}.jchat-menu{border-radius:14px;box-shadow:0 12px 30px #29144a24;border-color:#e4d7fa}.jchat-menu button{padding:10px 14px}
+.jchat-person .jchat-button,.jchat-menu-button{display:none!important}
+.jchat-longpress-menu{position:absolute;z-index:30;right:10px;top:calc(100% - 5px);background:#fff;border:1px solid #e0d1f8;border-radius:15px;box-shadow:0 12px 30px #29144a26;padding:6px;min-width:155px}.jchat-longpress-menu button{display:block;width:100%;border:0;background:transparent;color:#35224f;text-align:left;padding:10px;border-radius:9px;font-weight:650}.jchat-longpress-menu button:hover{background:#f3ebff}.jchat-person{position:relative;touch-action:pan-y}
+@media(max-width:520px){.jchat-wrap .card{padding:14px}.jchat-person{padding:10px!important}.jchat-round-action{width:39px;height:39px;flex-basis:39px}}
+</style>
 <script src="navigation.js"></script>
 <script src="supabase.js"></script>
 <script src="chat-backend.js?v=20261209-live-message-fix2"></script>
