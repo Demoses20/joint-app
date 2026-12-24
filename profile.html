@@ -119,8 +119,15 @@
   flex:1 1 auto!important;width:auto!important;min-width:0!important;gap:8px!important;
   margin:0!important;padding:0!important;
 }
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-input-shell{
+  position:relative!important;
+  padding-left:38px!important;
+  box-sizing:border-box!important;
+}
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-composer-avatar{
+  position:absolute!important;left:38px!important;top:50%!important;transform:translate(-80px,-50%)!important;
   order:0!important;align-self:center!important;margin:0!important;flex:0 0 30px!important;
+  z-index:2!important;
 }
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) textarea{
   order:1!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;
