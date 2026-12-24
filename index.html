@@ -1267,13 +1267,17 @@ if(homeMediaNodes.length){
   const showPromotionCta=async()=>{
    try{
     const db=await window.jointSupabaseConnection;
-    const result=await db.from("joint_promotions").select("id,status,budget,spent_amount,targeting,created_at").eq("post_id",p.id).eq("status","active").order("created_at",{ascending:false}).limit(5);
-    if(result.error||!Array.isArray(result.data))return;
-    const campaign=result.data.find(x=>Number(x.spent_amount||0)<Number(x.budget||0)&&String(x.targeting?.promotion_button_text||"").trim()&&/^https?:\/\//i.test(String(x.targeting?.promotion_button_url||"").trim()));
-    if(!campaign||!mediaStage.isConnected)return;
+    // Use the public-safe Supabase RPC: direct joint_promotions reads are owner-only
+    // under RLS, so viewers other than the campaign owner cannot load the CTA.
+    const result=await db.rpc("joint_get_active_post_promotion_cta",{p_post_id:p.id});
+    if(result.error||!result.data)return;
+    const campaign=Array.isArray(result.data)?result.data[0]:result.data;
+    const buttonText=String(campaign?.button_text||campaign?.promotion_button_text||"").trim();
+    const buttonUrl=String(campaign?.button_url||campaign?.promotion_button_url||"").trim();
+    if(!buttonText||!/^https?:\/\//i.test(buttonUrl)||!mediaStage.isConnected)return;
     card.querySelector(".post-link-buttons")?.remove();
-    const cta=document.createElement("a");cta.className="joint-home-promotion-cta";cta.textContent=String(campaign.targeting.promotion_button_text).trim();
-    cta.href=String(campaign.targeting.promotion_button_url).trim();cta.target="_blank";cta.rel="noopener noreferrer";cta.setAttribute("aria-label","Open promoted post destination");
+    const cta=document.createElement("a");cta.className="joint-home-promotion-cta";cta.textContent=buttonText;
+    cta.href=buttonUrl;cta.target="_blank";cta.rel="noopener noreferrer";cta.setAttribute("aria-label","Open promoted post destination");
     cta.style.cssText="position:absolute;left:12px;bottom:58px;z-index:35;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:calc(100% - 24px);padding:7px 13px;border:1px solid rgba(255,255,255,.92);border-radius:9px;background:linear-gradient(135deg,#8b35f5 0%,#6720c9 52%,#4b149f 100%);box-shadow:0 3px 14px rgba(38,8,88,.42),inset 0 1px 0 rgba(255,255,255,.3);color:#fff;font:800 12px/1.2 system-ui,sans-serif;text-decoration:none;text-shadow:0 1px 2px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer";
     cta.addEventListener("click",ev=>{ev.stopPropagation();trackPostBoostEvent(p.id,"click","promotion_cta")});
     mediaStage.appendChild(cta);
