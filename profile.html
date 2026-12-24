@@ -108,6 +108,30 @@
 #joint-own-posts .joint-comment-form button[aria-label="Post comment"]{width:38px!important;height:38px!important;min-width:38px!important;flex:0 0 38px!important;border-radius:50%!important;background:linear-gradient(145deg,#8b5cf6,#6d28d9 60%,#5520b5)!important;color:#fff!important;box-shadow:0 3px 9px rgba(91,33,182,.28)!important;}
 #joint-own-posts .joint-comment-reaction-row .joint-comment-reaction-picker:not([hidden]){padding:5px 7px!important;background:linear-gradient(145deg,#fff,#f6efff)!important;border:1px solid #d7c2f6!important;box-shadow:0 6px 20px rgba(54,27,92,.2)!important;}
 #joint-own-posts .joint-comment-reaction-row .joint-comment-reaction-picker button{width:30px!important;height:30px!important;min-width:30px!important;border:1px solid #eadcfb!important;background:#f0e6ff!important;border-radius:50%!important;}
+
+/* Final personal-profile comment composer alignment: avatar at the true leading edge and generous separation before send. */
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft){
+  gap:10px!important;
+  justify-content:flex-start!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-input-shell{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  flex:1 1 auto!important;width:auto!important;min-width:0!important;gap:8px!important;
+  margin:0!important;padding:0!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-composer-avatar{
+  order:0!important;align-self:center!important;margin:0!important;flex:0 0 30px!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) textarea{
+  order:1!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;
+  text-align:left!important;margin:0!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Add sticker, upload or gift"]{
+  order:2!important;flex:0 0 30px!important;margin:0 12px 0 2px!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Post comment"]{
+  order:3!important;margin-left:0!important;flex:0 0 38px!important;
+}
 </style><script defer src="./joint-error-handler.js"></script>
 <style id="joint-profile-dialog-layer-fix">#joint-app-dialog-backdrop{z-index:2147483646!important}</style>
 <style id="joint-profile-post-layout-correction">
