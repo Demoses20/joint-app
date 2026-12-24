@@ -177,6 +177,53 @@
       background:transparent!important;
       box-shadow:none!important;
     }
+
+    /* Final override: caption expansion is transparent text, not a bordered card. */
+    .mp-own-media-stage .mp-own-media-caption,
+    .mp-own-media-stage .mp-own-media-caption[aria-expanded],
+    .mp-own-media-stage .mp-own-media-caption[style],
+    .mp-own-media-stage [class*="caption"][class*="expand"],
+    .mp-own-media-stage [class*="caption"][class*="panel"],
+    .mp-own-media-stage [class*="caption"][class*="overlay"],
+    .mp-own-media-stage [class*="caption"][class*="card"]{
+      background:transparent!important;background-color:transparent!important;
+      border:0!important;border-color:transparent!important;outline:0!important;
+      box-shadow:none!important;border-radius:0!important;
+      backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    }
+    .mp-own-media-stage .mp-own-media-caption::before,
+    .mp-own-media-stage .mp-own-media-caption::after,
+    .mp-own-media-stage [class*="caption"][class*="expand"]::before,
+    .mp-own-media-stage [class*="caption"][class*="expand"]::after,
+    .mp-own-media-stage [class*="caption"][class*="panel"]::before,
+    .mp-own-media-stage [class*="caption"][class*="panel"]::after{
+      content:none!important;display:none!important;background:transparent!important;
+      border:0!important;box-shadow:none!important;
+    }
+    .mp-own-media-stage .mp-post-avatar{
+      width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+      max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
+      box-sizing:border-box!important;padding:0!important;margin:0!important;
+      border:1.5px solid #8b35e8!important;outline:0!important;outline-offset:0!important;
+      box-shadow:none!important;border-radius:50%!important;overflow:hidden!important;
+      display:block!important;position:relative!important;line-height:0!important;
+    }
+    .mp-own-media-stage .mp-post-avatar::before,
+    .mp-own-media-stage .mp-post-avatar::after,
+    .mp-own-media-stage .mp-post-avatar .mp-avatar-frame::before,
+    .mp-own-media-stage .mp-post-avatar .mp-avatar-frame::after{
+      content:none!important;display:none!important;border:0!important;outline:0!important;box-shadow:none!important;
+    }
+    .mp-own-media-stage .mp-post-avatar .mp-avatar-frame,
+    .mp-own-media-stage .mp-post-avatar img,
+    .mp-own-media-stage .mp-post-avatar>.mp-post-avatar-image,
+    .mp-own-media-stage .mp-post-avatar .mp-post-avatar-image{
+      width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+      max-width:100%!important;max-height:100%!important;flex:none!important;
+      display:block!important;box-sizing:border-box!important;object-fit:cover!important;
+      object-position:center!important;padding:0!important;margin:0!important;
+      border:0!important;outline:0!important;box-shadow:none!important;border-radius:50%!important;
+    }
   `;
   document.head.appendChild(mpProfilePolish);
   document.addEventListener('click', event => {
