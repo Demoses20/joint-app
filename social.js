@@ -1134,13 +1134,33 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
           body.hidden=true;
           const top=document.createElement('div');top.className='joint-own-media-top';
           const captionToggle=document.createElement('button');captionToggle.type='button';captionToggle.className='joint-own-media-caption-toggle';captionToggle.textContent='<> ';captionToggle.setAttribute('aria-label','Show post caption');captionToggle.setAttribute('aria-expanded','false');
-          const caption=document.createElement('div');caption.className='joint-own-media-caption joint-caption-collapsed';caption.hidden=false;
-          const captionText=String(post.content||'No caption');const captionPattern=new RegExp('(https?://[^\\\\s]+|#[\\\\p{L}\\\\p{N}_]+)','gu');let captionCursor=0;
-          for(const match of captionText.matchAll(captionPattern)){if(match.index>captionCursor)caption.appendChild(document.createTextNode(captionText.slice(captionCursor,match.index)));const token=match[0];if(token.startsWith('#')){const tag=document.createElement('span');tag.className='joint-caption-hashtag';tag.textContent=token;caption.appendChild(tag);}else{const link=document.createElement('a');link.className='joint-caption-url';link.href=token;link.target='_blank';link.rel='noopener noreferrer';link.textContent=token;caption.appendChild(link);}captionCursor=match.index+token.length;}if(captionCursor<captionText.length)caption.appendChild(document.createTextNode(captionText.slice(captionCursor)));
+          const caption=document.createElement('div');caption.className='joint-own-media-caption';caption.hidden=false;
+          const captionRaw=String(post.content||'No caption');
+          const captionEscaped=captionRaw.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+          const captionLinked=captionEscaped
+            .replace(/(https?:\/\/[^\s<]+)/gi,'<a class="joint-caption-url" href="$1" target="_blank" rel="noopener noreferrer">$1</a>')
+            .replace(/(^|\s)(#[\p{L}\p{N}_]+)/gu,'$1<span class="joint-caption-hashtag">$2</span>')
+            .replace(/(^|\s)(@[\p{L}\p{N}_.-]+)/gu,'$1<span class="joint-caption-mention">$2</span>');
+          caption.innerHTML=captionLinked;
           const postLinks=card.querySelector('.post-link-buttons');if(postLinks){caption.appendChild(postLinks);if(postLinks.parentNode===card)postLinks.remove();}
-          captionToggle.textContent='<> ';captionToggle.setAttribute('aria-label','Expand post caption');
-          captionToggle.onclick=()=>{const expanded=caption.classList.toggle('joint-caption-expanded');caption.classList.toggle('joint-caption-collapsed',!expanded);captionToggle.setAttribute('aria-expanded',String(expanded));captionToggle.setAttribute('aria-label',expanded?'Collapse post caption':'Expand post caption');};
-          top.append(head,captionToggle);mediaStage.append(top,caption);card.appendChild(mediaStage);jointHoldVideoStageUntilReady(mediaStage,mediaStage.querySelectorAll("video"));
+          captionToggle.onclick=()=>{caption.classList.toggle('is-expanded');captionToggle.setAttribute('aria-expanded',String(caption.classList.contains('is-expanded')));captionToggle.setAttribute('aria-label',caption.classList.contains('is-expanded')?'Collapse post caption':'Expand post caption');};
+          top.append(head,captionToggle);mediaStage.append(top,caption);card.appendChild(mediaStage);
+          if(!document.getElementById('joint-caption-menu-refresh-style')){
+            const captionStyle=document.createElement('style');captionStyle.id='joint-caption-menu-refresh-style';
+            captionStyle.textContent=`
+              #joint-own-posts .joint-own-media-caption{position:absolute!important;top:105px!important;left:14px!important;right:14px!important;bottom:auto!important;max-height:none!important;height:auto!important;overflow:hidden!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;color:#fff!important;white-space:pre-wrap!important;line-height:1.45!important;font-size:.93rem!important;text-shadow:0 2px 6px rgba(0,0,0,.85)!important;display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;pointer-events:auto!important}
+              #joint-own-posts .joint-own-media-caption[hidden]{display:none!important}
+              #joint-own-posts .joint-own-media-caption.is-expanded{display:block!important;-webkit-line-clamp:unset!important;max-height:55%!important;overflow-y:auto!important;overscroll-behavior:contain!important}
+              #joint-own-posts .joint-own-media-caption .joint-caption-url{color:#5bd6ff!important;text-decoration:none!important}
+              #joint-own-posts .joint-own-media-caption .joint-caption-hashtag{color:#c9a4ff!important}
+              #joint-own-posts .joint-own-media-caption .joint-caption-mention{color:#8bd4ff!important}
+              #joint-own-posts .joint-own-media-top{position:relative!important;z-index:30!important}
+              #joint-own-posts .joint-post-menu-wrap{position:relative!important;z-index:2147483000!important}
+              #joint-own-posts .joint-post-menu-popover{z-index:2147483647!important;isolation:isolate!important}
+              #joint-own-posts .joint-own-media-caption-toggle{position:relative!important;z-index:31!important}
+            `;
+            document.head.appendChild(captionStyle);
+          }jointHoldVideoStageUntilReady(mediaStage,mediaStage.querySelectorAll("video"));
         } else {card.insertBefore(head,body);}
         const viewCount = Number(metrics.views[post.id] || 0);
 
