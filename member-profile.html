@@ -901,3 +901,35 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   color:#b78aff!important;
 }
 </style>
+
+
+<style id="mp-member-profile-caption-authoritative-state-fix">
+/* One final member-profile-only caption state rule. Override older appended fixes. */
+.mp-own-media-stage .mp-own-media-caption,
+.mp-own-media-stage .mp-own-media-caption.is-collapsed,
+.mp-own-media-stage .mp-own-media-caption.is-expanded {
+  color:#fff!important; background:transparent!important; border:0!important;
+  border-radius:0!important; box-shadow:none!important; backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important; padding:0!important;
+  left:12px!important; right:12px!important; top:75px!important; bottom:auto!important;
+  width:auto!important; max-width:calc(100% - 24px)!important; height:auto!important;
+  white-space:pre-wrap!important; overflow-wrap:anywhere!important;
+  overflow-x:visible!important; overflow-y:visible!important;
+  touch-action:pan-y!important; -webkit-overflow-scrolling:auto!important;
+  line-height:1.45!important; text-shadow:0 1px 4px rgba(0,0,0,.8)!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-collapsed {
+  display:-webkit-box!important; max-height:2.9em!important; overflow:hidden!important;
+  -webkit-box-orient:vertical!important; -webkit-line-clamp:2!important; line-clamp:2!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-expanded {
+  display:block!important; max-height:none!important; overflow:visible!important;
+  -webkit-line-clamp:unset!important; line-clamp:unset!important;
+}
+.mp-own-media-stage .mp-own-media-caption a,
+.mp-own-media-stage .mp-own-media-caption .hashtag,
+.mp-own-media-stage .mp-own-media-caption .post-link-buttons a {
+  color:#b78aff!important; border:0!important; border-radius:0!important;
+  background:transparent!important; box-shadow:none!important; padding:0!important;
+}
+</style>

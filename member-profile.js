@@ -596,14 +596,14 @@ async function renderPosts(posts) {
           caption.hidden = false;
           // Keep the collapsed caption at two lines, but fully release all
           // clamp/height/overflow limits when expanded so the page can scroll.
-          caption.style.setProperty('display', expanded ? '-webkit-box' : 'block', 'important');
-          caption.style.setProperty('max-height', expanded ? '3.3em' : 'none', 'important');
+          caption.style.setProperty('display', expanded ? 'block' : '-webkit-box', 'important');
+          caption.style.setProperty('max-height', expanded ? 'none' : '3.3em', 'important');
           caption.style.setProperty('height', 'auto', 'important');
-          caption.style.setProperty('overflow', expanded ? 'hidden' : 'visible', 'important');
+          caption.style.setProperty('overflow', expanded ? 'visible' : 'hidden', 'important');
           caption.style.setProperty('overflow-y', 'visible', 'important');
           caption.style.setProperty('overflow-x', 'visible', 'important');
-          caption.style.setProperty('-webkit-line-clamp', expanded ? '2' : 'unset', 'important');
-          caption.style.setProperty('line-clamp', expanded ? '2' : 'unset', 'important');
+          caption.style.setProperty('-webkit-line-clamp', expanded ? 'unset' : '2', 'important');
+          caption.style.setProperty('line-clamp', expanded ? 'unset' : '2', 'important');
           caption.style.setProperty('color', '#fff', 'important');
           caption.style.setProperty('touch-action', 'pan-y', 'important');
           captionToggle.textContent = '<>';
