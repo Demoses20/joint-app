@@ -825,6 +825,63 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
  #feed .home-media-bottom .actions .action{width:51px!important;min-width:51px!important;height:51px!important;min-height:51px!important;flex-basis:51px!important}
  #feed .home-media-stage>.joint-video-player .joint-video-controls{bottom:19px!important}
 }
+
+/* JOINT home-feed caption/link/menu refinement */
+#feed .home-media-caption,
+#feed .home-media-caption.expanded{
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+#feed .home-media-caption.expanded{
+  top:68px!important;left:12px!important;right:74px!important;bottom:auto!important;
+  z-index:45!important;max-height:62vh!important;overflow-y:auto!important;
+  overflow-x:hidden!important;padding:0!important;
+  background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;
+}
+#feed .home-media-caption .post-link-buttons{
+  display:block!important;margin:5px 0 0!important;padding:0!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+#feed .home-media-caption .post-link-buttons a,
+#feed .home-media-caption a,
+#feed .home-media-caption .hashtag,
+#feed .home-media-caption .mention,
+#feed .home-media-caption .user-mention,
+#feed .home-media-caption [data-mention],
+#feed .home-media-caption .link-card{
+  display:inline!important;padding:0!important;margin:0 3px 0 0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;color:#C084FC!important;
+  font-weight:850!important;text-decoration:none!important;
+  text-shadow:0 0 9px rgba(192,132,252,.22)!important;
+  overflow-wrap:anywhere!important;
+}
+#feed .home-media-caption .post-link-buttons a{
+  display:inline!important;align-self:auto!important;justify-content:initial!important;
+  width:auto!important;min-height:0!important;line-height:inherit!important;
+}
+#feed .home-media-caption .post-link-buttons a:hover,
+#feed .home-media-caption a:hover,
+#feed .home-media-caption .hashtag:hover,
+#feed .home-media-caption .mention:hover,
+#feed .home-media-caption .user-mention:hover,
+#feed .home-media-caption [data-mention]:hover{
+  color:#D8B4FE!important;text-decoration:underline!important;
+}
+/* Keep the three-dot menu and its download/report popup above caption overlays. */
+#feed .home-media-stage .post-head,
+#feed .home-media-stage .post-menu-wrap{
+  position:relative!important;z-index:300!important;
+}
+#feed .home-media-stage .report-menu{
+  position:absolute!important;top:42px!important;right:0!important;
+  z-index:9999!important;isolation:isolate!important;
+}
+#feed .home-media-stage .report-menu[hidden]{display:none!important}
+
 </style>
 
 </head>
