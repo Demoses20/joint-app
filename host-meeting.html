@@ -1,5 +1,50 @@
 <!doctype html><html lang="en"><head><script src="joint-dialogs.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#6938d1"><title>Host a meeting — JOINT</title><link rel="stylesheet" href="style.css">
-<style>.host-page{max-width:950px;margin:auto;padding:22px 15px 110px}.host-hero{background:linear-gradient(135deg,#5424b5,#6938d1,#9869f1);color:white;padding:23px;border-radius:20px;margin-bottom:20px}.host-hero h1{color:white;margin:0 0 8px}.host-hero p{line-height:1.7;margin:0}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field{min-width:0}.field.full{grid-column:1/-1}#code-field[hidden]{display:none!important}.field label{display:block;font-weight:700;margin-bottom:7px}.field input,.field select,.field textarea{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}.field textarea{min-height:100px;resize:vertical}.choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.visibility-choice{border:1px solid var(--line);border-radius:14px;padding:15px;display:flex;gap:10px;align-items:flex-start}.visibility-choice:has(input:checked){border-color:#6938d1;background:#f6f0ff}.visibility-choice input{margin-top:4px;flex:0 0 auto}.visibility-choice strong{display:block}.visibility-choice small{display:block;color:var(--muted);line-height:1.5;margin-top:5px}.host-note{background:#fff5d9;color:#755719;padding:13px;border-radius:12px;line-height:1.6;margin-top:16px}.host-result{display:none;background:#e8f7ed;color:#237547;border-radius:12px;padding:16px;margin-top:16px;line-height:1.7;overflow-wrap:anywhere}.host-result a{color:inherit;text-decoration:underline}.host-result code{overflow-wrap:anywhere}@media(max-width:600px){.form-grid,.choice-grid{grid-template-columns:minmax(0,1fr)}.host-page{padding-left:12px;padding-right:12px}}</style><script defer src="./joint-error-handler.js"></script>
+
+<style>
+.host-page{max-width:900px;margin:auto;padding:14px 12px 92px;color:#20143d}
+.host-page .grid.two{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;align-items:start}
+.host-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:112px;padding:17px 19px;margin:0 0 13px;border:1px solid #9c77f7;border-radius:17px;background:linear-gradient(112deg,#39108f 0%,#6120d2 52%,#8c50f4 100%);color:#fff;box-shadow:0 8px 22px #5520b51c}
+.host-hero:before{content:"";position:absolute;z-index:-1;width:210px;height:210px;right:6%;top:-125px;border-radius:50%;background:#c7a8ff2c}
+.host-hero-copy{max-width:70%;min-width:0}
+.host-kicker{display:block;margin-bottom:5px;color:#e2d4ff;font-size:.65rem;font-weight:850;letter-spacing:1.25px}
+.host-hero h1{color:#fff;font-size:clamp(1.35rem,5vw,2rem);line-height:1.12;margin:0 0 6px;font-weight:850}
+.host-hero p{color:#f3ebff;line-height:1.4;font-size:.86rem;margin:0;max-width:440px}
+.host-hero-art{position:relative;flex:0 0 108px;width:108px;height:86px;display:grid;place-items:center}
+.host-art-glow{position:absolute;width:90px;height:70px;border-radius:22px;background:#d9c4ff55;filter:blur(4px)}
+.host-art-screen{position:relative;width:83px;height:62px;border:2px solid #f1e9ff;border-radius:13px;background:linear-gradient(145deg,#b99aff,#6c2bd5);box-shadow:0 5px 15px #23065b55;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:9px 8px 18px}
+.host-art-person{display:grid;place-items:center;border-radius:8px;background:#f7f1ff;color:#6d2acb;font-size:18px;line-height:1}
+.host-art-caption{position:absolute;bottom:5px;left:0;right:0;color:#fff;font-size:7px;font-weight:900;letter-spacing:1px;text-align:center;line-height:1.05}
+.host-art-bubble{position:absolute;right:0;bottom:0;width:29px;height:29px;border-radius:10px;border:2px solid #fff;background:#e5d7ff;color:#6120c6;display:grid;place-items:center;font-size:12px;box-shadow:0 4px 10px #23065b45}
+.host-page .card{padding:15px;border:1px solid #e2d8f7;border-radius:15px;background:linear-gradient(180deg,#fff 0%,#fcfaff 100%);box-shadow:0 4px 14px #35106d0a}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field{min-width:0}.field.full{grid-column:1/-1}
+#code-field[hidden]{display:none!important}
+.field label{display:block;font-weight:750;font-size:.84rem;color:#2d1a50;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;min-width:0;padding:9px 11px;border:1px solid #d9c9f2;border-radius:9px;background:#fff;color:#24143e;font:inherit;font-size:.86rem;box-sizing:border-box;outline-color:#7133d5}
+.field textarea{min-height:72px;resize:vertical}
+.field small,.field .muted{font-size:.72rem;line-height:1.35;color:#78698f}
+.choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.visibility-choice{border:1px solid #dfd2f5;border-radius:11px;padding:10px;display:flex;gap:8px;align-items:flex-start;background:#fff}
+.visibility-choice:has(input:checked){border-color:#7436da;background:#f5efff;box-shadow:0 0 0 1px #7436da15}
+.visibility-choice input{margin-top:3px;flex:0 0 auto;accent-color:#6928cf}
+.visibility-choice strong{display:block;font-size:.8rem;color:#301650}
+.visibility-choice small{display:block;color:#79668e;line-height:1.35;margin-top:3px;font-size:.7rem}
+.host-note{background:#fff5d9;color:#755719;padding:10px;border-radius:10px;line-height:1.45;margin-top:12px;font-size:.8rem}
+.host-result{display:none;background:#e8f7ed;color:#237547;border-radius:10px;padding:12px;margin-top:12px;line-height:1.5;overflow-wrap:anywhere;font-size:.82rem}
+.host-result a{color:inherit;text-decoration:underline}.host-result code{overflow-wrap:anywhere}
+.host-page .icon-box{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#eee4ff,#d9c4ff);color:#5f20c5;font-weight:850}
+.host-page aside h2{font-size:1.15rem;margin:9px 0 12px;color:#29164a}
+.feature-list{display:grid;gap:11px}.feature{display:grid;grid-template-columns:32px minmax(0,1fr);gap:9px;align-items:start}
+.feature .icon-box{width:31px;height:31px;font-size:.8rem}
+.feature strong{display:block;color:#321b55;font-size:.82rem;margin:2px 0 3px}
+.feature p{font-size:.76rem;line-height:1.45;color:#78698e;margin:0}
+.host-page .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px!important}
+.host-page .actions button,.host-page .actions .btn{min-height:38px;padding:9px 15px;border-radius:10px;background:linear-gradient(135deg,#803ff0,#5515c5);color:#fff;border:1px solid #6b2bd7;font-size:.82rem;font-weight:800;box-shadow:0 4px 10px #6120c51c}
+.host-page .actions .btn.ghost{background:#fff;color:#6120c5;border-color:#d8c6f5;box-shadow:none}
+@media(max-width:650px){.host-page .grid.two{grid-template-columns:minmax(0,1fr)}.host-page{padding:10px 10px 88px}.host-hero{min-height:100px;padding:14px 15px;border-radius:15px}.host-hero-copy{max-width:72%}.host-hero-art{flex-basis:90px;width:90px;height:76px}.host-art-screen{transform:scale(.9)}.form-grid{gap:9px}.host-page .card{padding:12px}.field input,.field select,.field textarea{padding:9px}.choice-grid{gap:7px}.visibility-choice{padding:9px 8px}}
+@media(max-width:380px){.host-hero-art{flex-basis:72px;width:72px}.host-hero-copy{max-width:75%}.host-kicker{font-size:.58rem}.choice-grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
 <nav class="main-nav" aria-label="Main navigation">
@@ -7,7 +52,7 @@
 </nav><div class="top-actions"><a class="btn secondary desktop-only" href="host-meeting.html">＋ Host</a><a class="avatar" href="profile.html" title="Open your profile" aria-label="Open your profile">JM</a></div>
 </div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html" class="active"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
-<main class="host-page"><section class="host-hero"><h1>Host a meeting</h1><p>Create a public meeting people can discover, or a private meeting for invited participants.</p></section>
+<main class="host-page"><section class="host-hero"><div class="host-hero-copy"><span class="host-kicker">JOINT · CONNECT &amp; COLLABORATE</span><h1>Host a meeting</h1><p>Create a public room or a private session and bring people together.</p></div><div class="host-hero-art" aria-hidden="true"><div class="host-art-glow"></div><div class="host-art-screen"><span class="host-art-person">●</span><span class="host-art-person">●</span><span class="host-art-person">●</span><div class="host-art-caption">LIVE<br>MEETING</div></div><div class="host-art-bubble">▶</div></div></section>
 <div class="grid two"><section class="card"><form id="meeting-form"><div class="form-grid">
 <div class="field full"><label for="meeting-title">Meeting title *</label><input id="meeting-title" required maxlength="120" placeholder="e.g. Beginner Graphic Design Study Group"></div>
 <div class="field full"><label for="meeting-description">Description / topic</label><textarea id="meeting-description" maxlength="1200" placeholder="What will participants discuss or learn?"></textarea></div>
@@ -21,7 +66,7 @@
 <div class="field full" id="code-field" hidden><label for="meeting-code">Private invitation code *</label><input id="meeting-code" minlength="4" maxlength="24" autocomplete="off" placeholder="Create a code (at least 4 characters)"><small class="muted">You can share this code with invited members. They only need to verify it once on this device.</small></div>
 <div class="field full"><label>Meeting tools</label><div class="check-row"><label><input type="checkbox" id="tool-chat" checked> Chat</label><label><input type="checkbox" id="tool-materials" checked> Shared materials</label><label><input type="checkbox" id="tool-qa" checked> Q&amp;A</label><label><input type="checkbox" id="tool-hand" checked> Raise hand</label></div></div>
 </div><div class="actions" style="margin-top:18px"><button type="submit">Create meeting</button><a class="btn ghost" href="meetings.html">Cancel</a></div><div id="meeting-success" class="host-result" role="status"></div></form></section>
-<aside class="card"><div class="icon-box">🛡️</div><h2>Host controls</h2><div class="feature-list"><div class="feature"><div class="icon-box">1</div><div><strong>Control access</strong><p>Public meetings are discoverable. Private meetings are limited to invited participants.</p></div></div><div class="feature"><div class="icon-box">2</div><div><strong>Share safely</strong><p>For private meetings, share both the meeting link and code only with invited participants.</p></div></div><div class="feature"><div class="icon-box">3</div><div><strong>Live room tools</strong><p>Room chat, shared media, participant list and host moderation are available. Live audio/video uses browser peer connections and works best on reliable networks; some networks require a TURN service.</p></div></div></div></aside></div></main><script src="navigation.js"></script>
+<aside class="card"><div class="icon-box">🛡️</div><h2>Host controls</h2><div class="feature-list"><div class="feature"><div class="icon-box">1</div><div><strong>Control access</strong><p>Public meetings are discoverable. Private meetings are limited to invited participants.</p></div></div><div class="feature"><div class="icon-box">2</div><div><strong>Share safely</strong><p>For private meetings, share only the code and click the Invite button to invite friends to the meeting.</p></div></div><div class="feature"><div class="icon-box">3</div><div><strong>Live room tools</strong><p>Room chat, shared media, participant list and host moderation are available.</p></div></div></div></aside></div></main><script src="navigation.js"></script>
 <script src="meeting-backend.js"></script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
 </body></html>
