@@ -142,7 +142,7 @@
     #joint-own-posts .joint-own-media-top .joint-post-menu-wrap{margin-left:auto;flex:0 0 auto}
     #joint-own-posts .joint-own-media-top .joint-post-menu{width:38px;height:38px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(12px);color:#fff;font-size:24px}
     #joint-own-posts .joint-own-media-caption-toggle{flex:0 0 auto;width:36px;height:36px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);color:#fff;font-weight:900;border:0;box-shadow:none}
-    #joint-own-posts .joint-own-media-caption{position:absolute;z-index:6;top:58px;left:10px;right:10px;max-height:34%;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(15,12,20,.48);backdrop-filter:blur(14px);color:#fff;white-space:pre-wrap;line-height:1.45;font-size:.93rem}
+    #joint-own-posts .joint-own-media-caption{position:absolute;z-index:6;top:8px;left:10px;right:10px;max-height:34%;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(15,12,20,.48);backdrop-filter:blur(14px);color:#fff;white-space:pre-wrap;line-height:1.45;font-size:.93rem}
     #joint-own-posts .joint-own-media-bottom{position:absolute;z-index:5;left:0;right:0;bottom:0;padding:28px 6px 8px;background:linear-gradient(0deg,rgba(0,0,0,.58),rgba(0,0,0,0));}
     #joint-own-posts .joint-own-media-bottom .joint-profile-interactions{margin:0!important;padding:0!important;border:0!important}
     #joint-own-posts .joint-own-media-bottom .joint-profile-action-row{display:flex;align-items:center;justify-content:space-around;gap:4px;width:100%;}
@@ -859,7 +859,7 @@
       link.className = 'link-card';
       link.textContent = urls.length > 1 ? 'Open link ' + (index + 1) + ' →' : 'Open link →';
       link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;align-self:start;padding:10px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);backdrop-filter:blur(10px);color:#fff;font-weight:800;text-decoration:none';
+      link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;align-self:start;padding:4px 0;border-radius:0;border:0;background:transparent;backdrop-filter:none;color:#B879FF;font-weight:900;text-decoration:none;text-shadow:0 1px 3px rgba(0,0,0,.45)';
       box.appendChild(link);
     });
     container.appendChild(box);
