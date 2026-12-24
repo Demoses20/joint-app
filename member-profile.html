@@ -933,3 +933,25 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   background:transparent!important; box-shadow:none!important; padding:0!important;
 }
 </style>
+
+<style id="mp-member-profile-caption-collapse-clipping-fix">
+/* Final fix: collapsed caption is clipped inside its own post-screen area. */
+.mp-own-media-stage .mp-own-media-caption.is-collapsed {
+  display:block!important; position:absolute!important;
+  left:12px!important; right:58px!important; width:auto!important;
+  min-width:0!important; max-width:none!important; box-sizing:border-box!important;
+  height:2.9em!important; min-height:0!important; max-height:2.9em!important;
+  overflow:hidden!important; overflow-x:hidden!important; overflow-y:hidden!important;
+  clip-path:inset(0)!important; white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important; word-break:break-word!important;
+  -webkit-line-clamp:2!important; line-clamp:2!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-expanded {
+  display:block!important; position:absolute!important;
+  left:12px!important; right:58px!important; width:auto!important;
+  min-width:0!important; max-width:none!important; box-sizing:border-box!important;
+  height:auto!important; max-height:none!important; overflow:visible!important;
+  clip-path:none!important; white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important; word-break:break-word!important;
+}
+</style>
