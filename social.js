@@ -9,9 +9,15 @@
     @keyframes jointCommentStickerMotion{0%,100%{transform:translateY(0) rotate(-4deg) scale(1)}50%{transform:translateY(-5px) rotate(4deg) scale(1.12)}}.joint-comment-animated-emoji{display:inline-block;transform-origin:center;animation:jointCommentStickerMotion 1.15s ease-in-out infinite;will-change:transform;}
     @keyframes jointCommentPostedOnce{0%{opacity:.72;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
     .joint-comment-posted-once{animation:jointCommentPostedOnce .38s ease-out 1 both;}
-    .comment-sticker,.joint-comment-sticker-media,.jconv-sticker-message,.room-sticker-message{display:block!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;box-sizing:border-box!important;border:0!important;border-radius:8px!important;padding:0!important;margin:2px 0!important;flex:0 0 100px!important;}
+    .comment-sticker,.joint-comment-sticker-media,.jconv-sticker-message,.room-sticker-message{display:block!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;box-sizing:border-box!important;border:0!important;border-radius:0!important;clip-path:none!important;-webkit-clip-path:none!important;mask:none!important;-webkit-mask:none!important;padding:0!important;margin:2px 0!important;flex:0 0 100px!important;}
     .joint-gift-comment-card .joint-comment-sticker-media,.joint-gift-comment-card .joint-comment-animated-emoji{cursor:zoom-in!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
     .joint-gift-comment-card .joint-comment-sticker-media{width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;flex:0 0 100px!important;}
+    /* High-specificity hard override for sticker media rendered in comment/reply cards or detached sheets. */
+    body img.comment-sticker,body video.comment-sticker,
+    body img.joint-comment-sticker-media,body video.joint-comment-sticker-media,
+    body img.jconv-sticker-message,body video.jconv-sticker-message,
+    body img.room-sticker-message,body video.room-sticker-message,
+    body .joint-gift-comment-card img,body .joint-gift-comment-card video{border-radius:0!important;clip-path:none!important;-webkit-clip-path:none!important;mask:none!important;-webkit-mask:none!important;}
     
     
     
@@ -1479,7 +1485,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
    media.loading='lazy';
    media.decoding='async';
  }
- media.style.cssText='display:block;width:100px;height:100px;min-width:100px;min-height:100px;max-width:100px;max-height:100px;aspect-ratio:1/1;box-sizing:border-box;object-fit:cover;object-position:center center;border:0;border-radius:0;padding:0;margin:2px 0;flex:0 0 100px;background:transparent';
+ media.style.cssText='display:block;width:100px;height:100px;min-width:100px;min-height:100px;max-width:100px;max-height:100px;aspect-ratio:1/1;box-sizing:border-box;object-fit:cover;object-position:center center;border:0;border-radius:0;clip-path:none;-webkit-clip-path:none;mask:none;-webkit-mask:none;padding:0;margin:2px 0;flex:0 0 100px;background:transparent';
  media.src=stickerUrl;
  giftWrap.appendChild(media);
  if(stickerIsVideo){
