@@ -395,7 +395,19 @@
     const target=$('room-pending-preview');if(!target||!pendingRoomAttachment)return;
     target.replaceChildren();target.hidden=false;
     const item=pendingRoomAttachment,thumb=document.createElement('div');thumb.className='room-pending-thumb';
-    if(item.kind==='audio'){thumb.classList.add('room-pending-audio');thumb.textContent='♫';}
+    if(item.kind==='audio'){
+      thumb.classList.add('room-pending-audio');
+      const play=document.createElement('button');play.type='button';play.className='room-voice-play';play.setAttribute('aria-label','Play voice note preview');play.title='Play voice note';play.textContent='▶';
+      const preview=$('room-voice-preview');
+      if(preview&&item.file){
+        if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);
+        voicePreviewUrl=URL.createObjectURL(item.file);preview.src=voicePreviewUrl;preview.hidden=true;
+        const sync=()=>{play.textContent=preview.paused?'▶':'Ⅱ';play.setAttribute('aria-label',preview.paused?'Play voice note preview':'Pause voice note preview');play.title=preview.paused?'Play voice note':'Pause voice note';};
+        play.addEventListener('click',async()=>{try{if(preview.paused)await preview.play();else preview.pause();sync();}catch(e){setStatus('upload-status','Could not play the voice note preview.',true);}});
+        preview.addEventListener('play',sync);preview.addEventListener('pause',sync);preview.addEventListener('ended',sync);sync();
+      }
+      thumb.append(play);
+    }
     else if(item.kind==='sticker'&&item.mediaType.startsWith('video/')){const v=document.createElement('video');v.src=item.url;v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.className='room-pending-thumb';thumb.replaceWith(v);}
     else if(item.kind==='sticker'||item.kind==='image'){const img=document.createElement('img');img.src=item.url;img.alt=item.kind==='sticker'?'Sticker preview':'Image preview';img.className='room-pending-thumb';thumb.replaceWith(img);}
     else if(item.kind==='video'&&item.posterUrl){const img=document.createElement('img');img.src=item.posterUrl;img.alt='Video thumbnail';img.className='room-pending-thumb';thumb.replaceWith(img);}
