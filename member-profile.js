@@ -178,52 +178,25 @@
       box-shadow:none!important;
     }
 
-    /* Final override: caption expansion is transparent text, not a bordered card. */
-    .mp-own-media-stage .mp-own-media-caption,
-    .mp-own-media-stage .mp-own-media-caption[aria-expanded],
-    .mp-own-media-stage .mp-own-media-caption[style],
-    .mp-own-media-stage [class*="caption"][class*="expand"],
-    .mp-own-media-stage [class*="caption"][class*="panel"],
-    .mp-own-media-stage [class*="caption"][class*="overlay"],
-    .mp-own-media-stage [class*="caption"][class*="card"]{
-      background:transparent!important;background-color:transparent!important;
-      border:0!important;border-color:transparent!important;outline:0!important;
-      box-shadow:none!important;border-radius:0!important;
-      backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    /* Caption toggle ported from social.js/index.html: no caption panel/card. */
+    .mp-own-media-stage .mp-own-media-caption{
+      position:absolute!important;top:65px!important;left:14px!important;right:14px!important;
+      bottom:auto!important;max-height:none!important;height:auto!important;overflow:hidden!important;
+      padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+      background:transparent!important;background-color:transparent!important;box-shadow:none!important;
+      backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#fff!important;
+      white-space:pre-wrap!important;line-height:1.45!important;font-size:.93rem!important;
+      text-shadow:0 2px 6px rgba(0,0,0,.85)!important;display:-webkit-box!important;
+      -webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;pointer-events:auto!important;
     }
-    .mp-own-media-stage .mp-own-media-caption::before,
-    .mp-own-media-stage .mp-own-media-caption::after,
-    .mp-own-media-stage [class*="caption"][class*="expand"]::before,
-    .mp-own-media-stage [class*="caption"][class*="expand"]::after,
-    .mp-own-media-stage [class*="caption"][class*="panel"]::before,
-    .mp-own-media-stage [class*="caption"][class*="panel"]::after{
-      content:none!important;display:none!important;background:transparent!important;
-      border:0!important;box-shadow:none!important;
+    .mp-own-media-stage .mp-own-media-caption[hidden]{display:none!important}
+    .mp-own-media-stage .mp-own-media-caption.is-expanded{
+      display:block!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;
+      max-height:55%!important;overflow-y:auto!important;overscroll-behavior:contain!important;
     }
-    .mp-own-media-stage .mp-post-avatar{
-      width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
-      max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
-      box-sizing:border-box!important;padding:0!important;margin:0!important;
-      border:1.5px solid #8b35e8!important;outline:0!important;outline-offset:0!important;
-      box-shadow:none!important;border-radius:50%!important;overflow:hidden!important;
-      display:block!important;position:relative!important;line-height:0!important;
-    }
-    .mp-own-media-stage .mp-post-avatar::before,
-    .mp-own-media-stage .mp-post-avatar::after,
-    .mp-own-media-stage .mp-post-avatar .mp-avatar-frame::before,
-    .mp-own-media-stage .mp-post-avatar .mp-avatar-frame::after{
-      content:none!important;display:none!important;border:0!important;outline:0!important;box-shadow:none!important;
-    }
-    .mp-own-media-stage .mp-post-avatar .mp-avatar-frame,
-    .mp-own-media-stage .mp-post-avatar img,
-    .mp-own-media-stage .mp-post-avatar>.mp-post-avatar-image,
-    .mp-own-media-stage .mp-post-avatar .mp-post-avatar-image{
-      width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
-      max-width:100%!important;max-height:100%!important;flex:none!important;
-      display:block!important;box-sizing:border-box!important;object-fit:cover!important;
-      object-position:center!important;padding:0!important;margin:0!important;
-      border:0!important;outline:0!important;box-shadow:none!important;border-radius:50%!important;
-    }
+    .mp-own-media-stage .mp-own-media-caption .joint-caption-url{color:#5bd6ff!important;text-decoration:none!important}
+    .mp-own-media-stage .mp-own-media-caption .joint-caption-hashtag{color:#c9a4ff!important}
+    .mp-own-media-stage .mp-own-media-caption .joint-caption-mention{color:#8bd4ff!important}
   `;
   document.head.appendChild(mpProfilePolish);
   document.addEventListener('click', event => {
@@ -405,30 +378,6 @@
     }
     $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button>';
   }
-
-  async function refreshProfileLiveIndicator() {
-    const actions=$('mp-actions');
-    if(!actions||!profile||profile.id===me?.id)return;
-    let link=actions.querySelector('.mp-profile-live-indicator');
-    try{
-      const {data,error}=await client.from('joint_live_sessions')
-        .select('id,host_user_id,status,started_at,ended_at').eq('host_user_id',profile.id).eq('status','live').is('ended_at',null)
-        .order('started_at',{ascending:false}).limit(1).maybeSingle();
-      if(error||!data){
-        link?.remove();
-        return;
-      }
-      if(!link){
-        link=document.createElement('a');
-        link.className='mp-profile-live-indicator';
-        link.setAttribute('aria-label','View this member’s active live stream');
-        link.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE</span>';
-        actions.appendChild(link);
-      }
-      link.href='live.html?session='+encodeURIComponent(data.id);
-    }catch(_){link?.remove();}
-  }
-  let profileLiveRefreshTimer=null;
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
     try {
@@ -448,8 +397,6 @@
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();
-      void refreshProfileLiveIndicator();
-      if(!profileLiveRefreshTimer)profileLiveRefreshTimer=setInterval(()=>void refreshProfileLiveIndicator(),10000);
       if (p.id !== me.id) {
         const profileFollowBtn = document.getElementById('mp-profile-follow');
         const profileFollowLabel = profileFollowBtn?.querySelector('.mp-contact-label');
@@ -655,32 +602,17 @@ async function renderPosts(posts) {
         const caption = document.createElement('div');
         caption.className = 'mp-own-media-caption';
         caption.hidden = false;
-        caption.classList.add('is-collapsed');
+        // Match the proven index.html/social.js caption behavior:
+        // show two lines by default, expand the same caption node inline,
+        // and collapse it back without creating any overlay/card.
         caption.textContent = post.content || 'No caption';
         const postLinks = card.querySelector('.post-link-buttons');
         if (postLinks) caption.appendChild(postLinks);
-        caption.style.cssText = 'position:absolute;top:75px;left:12px;right:12px;bottom:auto;padding:0;margin:0;background:transparent;border:0;outline:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;white-space:pre-wrap;overflow-wrap:anywhere;color:#fff;line-height:1.45;font-size:.93rem;text-shadow:0 1px 4px rgba(0,0,0,.8);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;max-height:2.9em;overflow:hidden';
         captionToggle.addEventListener('click', () => {
-          const expanded = caption.classList.contains('is-expanded');
-          caption.classList.toggle('is-expanded', !expanded);
-          caption.classList.toggle('is-collapsed', expanded);
-          caption.hidden = false;
-          if (expanded) {
-            caption.style.display = '-webkit-box';
-            caption.style.webkitLineClamp = '2';
-            caption.style.lineClamp = '2';
-            caption.style.maxHeight = '2.9em';
-            caption.style.overflow = 'hidden';
-          } else {
-            caption.style.display = 'block';
-            caption.style.webkitLineClamp = 'unset';
-            caption.style.lineClamp = 'unset';
-            caption.style.maxHeight = 'none';
-            caption.style.overflow = 'visible';
-          }
-          captionToggle.textContent = expanded ? '<>' : '×';
-          captionToggle.setAttribute('aria-expanded', String(!expanded));
-          captionToggle.setAttribute('aria-label', expanded ? 'Show full post caption' : 'Collapse post caption');
+          const expanded = caption.classList.toggle('is-expanded');
+          captionToggle.textContent = expanded ? '×' : '<>';
+          captionToggle.setAttribute('aria-expanded', String(expanded));
+          captionToggle.setAttribute('aria-label', expanded ? 'Collapse full caption' : 'Expand full caption');
         });
 
         // Remove the normal card-flow copies before moving their nodes into the
