@@ -12,12 +12,23 @@
     .comment-sticker,.joint-comment-sticker-media,.jconv-sticker-message,.room-sticker-message{display:block!important;width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;box-sizing:border-box!important;border:0!important;border-radius:0!important;clip-path:none!important;-webkit-clip-path:none!important;mask:none!important;-webkit-mask:none!important;padding:0!important;margin:2px 0!important;flex:0 0 100px!important;}
     .joint-gift-comment-card .joint-comment-sticker-media,.joint-gift-comment-card .joint-comment-animated-emoji{cursor:zoom-in!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
     .joint-gift-comment-card .joint-comment-sticker-media{width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center center!important;flex:0 0 100px!important;}
-    /* High-specificity hard override for sticker media rendered in comment/reply cards or detached sheets. */
-    body img.comment-sticker,body video.comment-sticker,
-    body img.joint-comment-sticker-media,body video.joint-comment-sticker-media,
-    body img.jconv-sticker-message,body video.jconv-sticker-message,
-    body img.room-sticker-message,body video.room-sticker-message,
-    body .joint-gift-comment-card img,body .joint-gift-comment-card video{border-radius:0!important;clip-path:none!important;-webkit-clip-path:none!important;mask:none!important;-webkit-mask:none!important;}
+    /* Square media frame for posted stickers in comments AND nested replies. */
+    html body .joint-gift-comment-card img,
+    html body .joint-gift-comment-card video,
+    html body img.comment-sticker,html body video.comment-sticker,
+    html body img.joint-comment-sticker-media,html body video.joint-comment-sticker-media,
+    html body img.jconv-sticker-message,html body video.jconv-sticker-message,
+    html body img.room-sticker-message,html body video.room-sticker-message,
+    html body [data-joint-comment-sticker] img,html body [data-joint-comment-sticker] video{
+      display:block!important;width:100px!important;height:100px!important;
+      min-width:100px!important;min-height:100px!important;max-width:100px!important;max-height:100px!important;
+      aspect-ratio:1/1!important;box-sizing:border-box!important;object-fit:fill!important;object-position:center!important;
+      border:0!important;border-radius:0!important;clip-path:none!important;-webkit-clip-path:none!important;
+      mask:none!important;-webkit-mask:none!important;overflow:hidden!important;padding:0!important;
+      margin:2px 0!important;flex:0 0 100px!important;transform:none!important;
+    }
+    html body .joint-gift-comment-card,
+    html body .joint-gift-comment-card *:not(img):not(video){clip-path:none!important;-webkit-clip-path:none!important;mask:none!important;-webkit-mask:none!important;}
     
     
     
@@ -1485,9 +1496,23 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
    media.loading='lazy';
    media.decoding='async';
  }
- media.style.cssText='display:block;width:100px;height:100px;min-width:100px;min-height:100px;max-width:100px;max-height:100px;aspect-ratio:1/1;box-sizing:border-box;object-fit:cover;object-position:center center;border:0;border-radius:0;clip-path:none;-webkit-clip-path:none;mask:none;-webkit-mask:none;padding:0;margin:2px 0;flex:0 0 100px;background:transparent';
+ media.style.cssText='display:block;width:100px;height:100px;min-width:100px;min-height:100px;max-width:100px;max-height:100px;aspect-ratio:1/1;box-sizing:border-box;object-fit:fill;object-position:center center;border:0;border-radius:0;clip-path:none;-webkit-clip-path:none;mask:none;-webkit-mask:none;padding:0;margin:2px 0;flex:0 0 100px;background:transparent;overflow:hidden;transform:none';
+ // Inline !important is intentional: the shared site media/player CSS can be injected later.
+ const forceSquareCommentSticker=()=>{
+   if(!media.isConnected)return;
+   for(const [prop,val] of Object.entries({display:'block',width:'100px',height:'100px',minWidth:'100px',minHeight:'100px',maxWidth:'100px',maxHeight:'100px',aspectRatio:'1 / 1',boxSizing:'border-box',objectFit:'fill',objectPosition:'center center',border:'0',borderRadius:'0',clipPath:'none',webkitClipPath:'none',mask:'none',webkitMask:'none',padding:'0',margin:'2px 0',flex:'0 0 100px',background:'transparent',overflow:'hidden',transform:'none'}))media.style.setProperty(prop.replace(/[A-Z]/g,m=>'-'+m.toLowerCase()),val,'important');
+   const wrapper=media.parentElement;
+   if(wrapper&&wrapper.classList.contains('joint-gift-comment-card')){
+     wrapper.style.setProperty('align-items','flex-start','important');
+     wrapper.style.setProperty('overflow','visible','important');
+     wrapper.style.setProperty('clip-path','none','important');
+     wrapper.style.setProperty('-webkit-clip-path','none','important');
+   }
+ };
+ forceSquareCommentSticker();
  media.src=stickerUrl;
  giftWrap.appendChild(media);
+ if(!stickerIsVideo){media.addEventListener('load',forceSquareCommentSticker);}
  if(stickerIsVideo){
    // Social comments must render sticker clips as compact media, never through
    // the shared full-size post-video player (which adds a 16:9 dark wrapper).
@@ -1521,6 +1546,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
      media.style.setProperty('padding','0','important');
      media.style.setProperty('flex','0 0 100px','important');
      media.style.setProperty('transform','none','important');
+     forceSquareCommentSticker();
    };
    normalizeSocialCommentSticker();
    // The shared video controller can initialize after the comment is painted.
