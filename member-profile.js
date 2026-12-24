@@ -365,7 +365,7 @@
     let link=actions.querySelector('.mp-profile-live-indicator');
     try{
       const {data,error}=await client.from('joint_live_sessions')
-        .select('id').eq('host_user_id',profile.id).eq('status','live')
+        .select('id,host_user_id,status,started_at,ended_at').eq('host_user_id',profile.id).eq('status','live').is('ended_at',null)
         .order('started_at',{ascending:false}).limit(1).maybeSingle();
       if(error||!data){
         link?.remove();
