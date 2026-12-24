@@ -841,9 +841,16 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
 .mp-own-media-stage .mp-own-media-caption.is-expanded{
-  padding:0!important;overflow-y:auto!important;
+  padding:0!important;max-height:none!important;height:auto!important;
+  overflow:visible!important;overflow-y:visible!important;overflow-x:visible!important;
+  touch-action:pan-y!important;-webkit-overflow-scrolling:auto!important;
+  color:inherit!important;
 }
-.mp-own-media-stage .mp-own-media-caption.is-collapsed{padding:0!important;overflow:hidden!important;}
+.mp-own-media-stage .mp-own-media-caption.is-collapsed{
+  padding:0!important;overflow:hidden!important;max-height:3.3em!important;
+  touch-action:pan-y!important;color:inherit!important;
+}
+.mp-post-text{color:inherit!important;touch-action:pan-y!important;}
 .mp-post-text a,.mp-post a[href^="http"],.mp-post-text .hashtag,
 .mp-post-text a.hashtag,.mp-post-text a[href*="tag"],
 .mp-post .post-link-buttons .link-card{

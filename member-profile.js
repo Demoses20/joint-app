@@ -531,6 +531,9 @@ async function renderPosts(posts) {
             body.style.webkitLineClamp = expanded ? '2' : 'unset';
             body.style.lineClamp = expanded ? '2' : 'unset';
             body.style.maxHeight = expanded ? '3.3em' : 'none';
+            body.style.overflow = expanded ? 'hidden' : 'visible';
+            body.style.height = 'auto';
+            body.style.touchAction = 'pan-y';
             captionToggle.textContent = '<>';
             captionToggle.setAttribute('aria-label', expanded ? 'Show full caption' : 'Collapse caption');
           });
@@ -591,6 +594,15 @@ async function renderPosts(posts) {
           caption.classList.toggle('is-expanded', !expanded);
           caption.classList.toggle('is-collapsed', expanded);
           caption.hidden = false;
+          caption.style.maxHeight = expanded ? '3.3em' : 'none';
+          caption.style.height = 'auto';
+          caption.style.overflow = expanded ? 'hidden' : 'visible';
+          caption.style.overflowY = 'visible';
+          caption.style.overflowX = 'visible';
+          caption.style.display = expanded ? '-webkit-box' : 'block';
+          caption.style.webkitLineClamp = expanded ? '2' : 'unset';
+          caption.style.lineClamp = expanded ? '2' : 'unset';
+          caption.style.touchAction = 'pan-y';
           captionToggle.textContent = '<>';
           captionToggle.setAttribute('aria-expanded', String(!expanded));
           captionToggle.setAttribute('aria-label', expanded ? 'Show full post caption' : 'Collapse post caption');
