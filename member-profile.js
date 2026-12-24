@@ -594,15 +594,18 @@ async function renderPosts(posts) {
           caption.classList.toggle('is-expanded', !expanded);
           caption.classList.toggle('is-collapsed', expanded);
           caption.hidden = false;
-          caption.style.maxHeight = expanded ? '3.3em' : 'none';
-          caption.style.height = 'auto';
-          caption.style.overflow = expanded ? 'hidden' : 'visible';
-          caption.style.overflowY = 'visible';
-          caption.style.overflowX = 'visible';
-          caption.style.display = expanded ? '-webkit-box' : 'block';
-          caption.style.webkitLineClamp = expanded ? '2' : 'unset';
-          caption.style.lineClamp = expanded ? '2' : 'unset';
-          caption.style.touchAction = 'pan-y';
+          // Keep the collapsed caption at two lines, but fully release all
+          // clamp/height/overflow limits when expanded so the page can scroll.
+          caption.style.setProperty('display', expanded ? '-webkit-box' : 'block', 'important');
+          caption.style.setProperty('max-height', expanded ? '3.3em' : 'none', 'important');
+          caption.style.setProperty('height', 'auto', 'important');
+          caption.style.setProperty('overflow', expanded ? 'hidden' : 'visible', 'important');
+          caption.style.setProperty('overflow-y', 'visible', 'important');
+          caption.style.setProperty('overflow-x', 'visible', 'important');
+          caption.style.setProperty('-webkit-line-clamp', expanded ? '2' : 'unset', 'important');
+          caption.style.setProperty('line-clamp', expanded ? '2' : 'unset', 'important');
+          caption.style.setProperty('color', '#fff', 'important');
+          caption.style.setProperty('touch-action', 'pan-y', 'important');
           captionToggle.textContent = '<>';
           captionToggle.setAttribute('aria-expanded', String(!expanded));
           captionToggle.setAttribute('aria-label', expanded ? 'Show full post caption' : 'Collapse post caption');

@@ -645,6 +645,40 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 }
 </style>
 
+
+<style id="mp-member-profile-caption-expansion-final-fix">
+/* Final member-profile-only caption rules: expanded text is fully readable,
+   unclamped and transparent; it must not become its own scroll container. */
+.mp-own-media-stage .mp-own-media-caption,
+.mp-own-media-stage .mp-own-media-caption.is-collapsed,
+.mp-own-media-stage .mp-own-media-caption.is-expanded{
+  position:absolute!important;left:12px!important;right:12px!important;top:75px!important;
+  bottom:auto!important;width:auto!important;max-width:calc(100% - 24px)!important;
+  box-sizing:border-box!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  color:#fff!important;font-weight:700!important;line-height:1.45!important;
+  white-space:pre-wrap!important;overflow-wrap:anywhere!important;
+  overflow-x:visible!important;overflow-y:visible!important;
+  height:auto!important;touch-action:pan-y!important;
+  -webkit-overflow-scrolling:auto!important;text-shadow:0 1px 4px rgba(0,0,0,.8)!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-collapsed{
+  display:-webkit-box!important;max-height:2.9em!important;overflow:hidden!important;
+  -webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;line-clamp:2!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-expanded{
+  display:block!important;max-height:none!important;overflow:visible!important;
+  -webkit-line-clamp:unset!important;line-clamp:unset!important;
+}
+.mp-own-media-stage .mp-own-media-caption a,
+.mp-own-media-stage .mp-own-media-caption .hashtag,
+.mp-own-media-stage .mp-own-media-caption .post-link-buttons a{
+  color:#b78aff!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;padding:0!important;
+}
+</style>
+
 </body></html>
 
 <!-- Member profile post playback controls: keep play, mute, seek and time on one compact row.
