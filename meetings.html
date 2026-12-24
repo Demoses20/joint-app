@@ -43,6 +43,25 @@
 .meeting-card-with-host .joined-card-menu-item{display:block;width:100%;min-height:32px;padding:7px 9px!important;border:0!important;border-radius:7px;background:transparent!important;color:#5a1bbd;text-align:left;font-size:.74rem!important;font-weight:750;box-shadow:none!important;white-space:normal}
 .meeting-card-with-host .joined-card-menu-item:hover{background:#f1e9ff!important}
 @media(max-width:420px){.meeting-card-with-host .meeting-host-avatar{left:9px;width:40px;height:40px;min-width:40px;min-height:40px;top:48px}.meeting-card-with-host .meeting-card-banner,.meeting-card-with-host .meeting-banner-link img{height:58px;max-height:58px}}
+
+/* Improve contrast of the Delete action on hosted meeting cards. */
+.meeting-page .meeting-card [data-delete-meeting],
+.meeting-page .meeting-card button[data-delete-meeting]{
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  background:linear-gradient(135deg,#8544f8 0%,#5515c8 100%)!important;
+  border:1px solid #6b2bd7!important;
+  opacity:1!important;
+  text-shadow:0 1px 1px #35107855;
+}
+.meeting-page .meeting-card [data-delete-meeting]:hover{
+  background:linear-gradient(135deg,#7332e6 0%,#4510ae 100%)!important;
+}
+.meeting-page .meeting-card [data-delete-meeting]:disabled{
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  opacity:.78!important;
+}
 </style><script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
