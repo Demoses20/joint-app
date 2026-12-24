@@ -371,6 +371,44 @@
   .settings-intro p { font-size: 15px; }
 }
 
+
+/* Premium purple settings refresh — visual-only overrides, existing IDs and handlers retained. */
+:root{--joint-violet:#6900d8;--joint-purple:#7d19ed;--joint-deep:#26005a;--joint-ink:#17122e;--joint-muted:#554d6b;--joint-lilac:#f0e5ff;--joint-line:#e4d7fb}
+body{background:linear-gradient(180deg,#f5edff 0%,#fff 48%,#f6f0ff 100%);color:var(--joint-ink)}
+.settings-page{max-width:900px;padding:14px 12px 96px}
+.joint-settings-hero{position:relative;display:flex;align-items:center;justify-content:space-between;overflow:hidden;min-height:170px;margin:0 -12px 14px;padding:24px 28px;border-radius:0 0 25px 25px;background:linear-gradient(118deg,#5100b7 0%,#7c16e9 48%,#a344ff 100%);color:#fff;box-shadow:0 12px 28px #6e1ad533}
+.joint-settings-hero:after{content:"";position:absolute;left:-5%;right:-5%;bottom:-34px;height:65px;background:#ffffff25;border-radius:50%;transform:rotate(-4deg)}
+.joint-settings-hero .eyebrow{color:#ead8ff;font-weight:850;letter-spacing:2px;font-size:12px}
+.joint-settings-hero h1{color:#fff;font-size:clamp(30px,7vw,46px);font-weight:900;line-height:1;margin:10px 0}
+.joint-settings-hero p{color:#fff!important;max-width:440px;font-size:16px;margin:0;line-height:1.45}
+.joint-settings-hero-art{position:relative;display:grid;place-items:center;flex:0 0 118px;width:118px;height:118px;border-radius:28px;background:linear-gradient(145deg,#c783ff,#6700c7);box-shadow:inset 0 2px 12px #fff8,0 10px 22px #25004b55;transform:rotate(7deg);color:#fff}
+.joint-settings-hero-art span{font-size:84px;line-height:1;text-shadow:0 5px 10px #31006b88}
+.joint-settings-hero-art b{position:absolute;font-size:27px;background:#7a14dc;border:3px solid #e9cfff;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;box-shadow:0 4px 10px #30005c66}
+.joint-settings-account-card{padding:16px 18px;background:#fff;border:1px solid #e8dcff;border-radius:22px;box-shadow:0 8px 24px #4b188a12}
+.joint-settings-brand-mark{width:54px;height:54px;border-radius:15px;background:linear-gradient(145deg,#8d35ff,#4d00b9);font-size:31px;box-shadow:0 5px 12px #6900d822}
+.joint-settings-account-brand{font-size:23px;color:#4b00b8;letter-spacing:-.5px}
+.joint-settings-live{padding:9px 15px;background:#ee183d;font-size:12px;box-shadow:0 4px 10px #e91d3d22}
+.joint-settings-avatar{width:56px;height:56px;border:4px solid #ead8ff;box-shadow:0 0 0 2px #8a32eb;border-radius:50%;font-size:17px}
+.joint-settings-signout{padding:11px 16px;border:1px solid #ddd3ed;border-radius:13px;font-size:14px;color:#35254e}
+.joint-settings-account-links{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:0;padding:12px 0 0}
+.joint-settings-account-links a{display:flex;align-items:center;justify-content:center;gap:7px;padding:12px 8px;background:#f0e5ff;border-radius:13px;color:#5b0bc4;font-size:14px}
+.settings-grid{display:flex;flex-direction:column;gap:13px}
+.settings-card{background:#fff;border:1px solid #e6d9fb;border-radius:22px;padding:18px;box-shadow:0 7px 22px #3d176c0c}
+.settings-card h2{color:#1b1433;font-size:21px;font-weight:850;letter-spacing:-.3px}
+.settings-card p,.settings-check{color:#403852}
+.settings-button{background:linear-gradient(100deg,#6800d4,#851af0);box-shadow:0 4px 12px #6700d41c;border-radius:13px;font-weight:800}
+.settings-button.secondary{background:#eee1ff;color:#5600b8;border:1px solid #e0caff;box-shadow:none}
+.setting-field input,.setting-field select{border-color:#ded0f6;background:#fcfaff;color:#21183a}
+.settings-check input{accent-color:#7600e5}
+.summary-row{background:#f4ebff;border:1px solid #e9d9ff}
+#diamond-wallet-settings-card{background:linear-gradient(120deg,#fff 0%,#fbf5ff 100%)}
+#terms-settings-card{background:#fff}
+#tdm-store-settings-card .settings-button{background:linear-gradient(100deg,#ffc34b,#ff9b20)!important;color:#3c2500!important;box-shadow:0 4px 12px #e99b2522}
+/* Save and reset stay compact and side-by-side on narrow screens. */
+#settings-form>.settings-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}
+#settings-form>.settings-actions .settings-button{width:100%;min-width:0;padding:10px 8px;font-size:13px;min-height:42px}
+@media(max-width:430px){.joint-settings-hero{min-height:155px;padding:22px 18px}.joint-settings-hero-art{flex-basis:86px;width:86px;height:86px;border-radius:23px}.joint-settings-hero-art span{font-size:64px}.joint-settings-hero-art b{width:35px;height:35px;font-size:22px}.joint-settings-account-card{padding:12px}.joint-settings-account-brand{font-size:19px}.joint-settings-brand-mark{width:44px;height:44px;font-size:26px}.joint-settings-avatar{width:46px;height:46px}.joint-settings-signout{padding:9px 10px}.joint-settings-account-links a{font-size:12px;padding:10px 4px}.settings-card{padding:15px;border-radius:18px}}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
@@ -416,13 +454,13 @@
 
 <main class="settings-page">
 
-  <div class="page-heading settings-intro">
-    <div class="eyebrow">Make JOINT yours</div>
-    <h1>Settings</h1>
-    <p class="subtitle">
-      Choose your language, country, currency, privacy,
-      and communication preferences.
-    </p>
+  <div class="page-heading settings-intro joint-settings-hero">
+    <div class="joint-settings-hero-copy">
+      <div class="eyebrow">MAKE JOINT YOURS</div>
+      <h1>Settings</h1>
+      <p class="subtitle">Manage your account, privacy, security and preferences.</p>
+    </div>
+    <div class="joint-settings-hero-art" aria-hidden="true"><span>⚙</span><b>J</b></div>
   </div>
 
 
@@ -433,9 +471,9 @@
     <a class="joint-settings-avatar" href="profile.html" title="Open profile" aria-label="Open profile">JM</a>
     <button type="button" id="joint-settings-signout" class="joint-settings-signout">Sign out</button>
     <nav class="joint-settings-account-links" aria-label="Account pages">
-      <a href="my-learning.html">My novus</a>
-      <a href="profile.html">Profile</a>
-      <a href="notifications.html">Notifications</a>
+      <a href="my-learning.html"><span aria-hidden="true">▱</span> My novus</a>
+      <a href="profile.html"><span aria-hidden="true">♙</span> Profile</a>
+      <a href="notifications.html"><span aria-hidden="true">♧</span> Notifications</a>
     </nav>
   </section>
 
