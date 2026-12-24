@@ -101,6 +101,7 @@ body:has(.mp-wrap){background:radial-gradient(ellipse at 12% 0%,#f0e8ff 0%,trans
 .mp-post .post-link-buttons .link-card{padding:2px 7px!important;font-size:.78rem!important;line-height:1.15!important}
 .mp-post .post-link-buttons .link-card small{font-size:.72em!important;line-height:1.1!important}
 
+ .mp-own-media-caption-toggle{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style><style>
 .mp-comment-panel{max-height:300px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-top:8px!important;margin-top:8px!important}
 .mp-comment{padding:7px 0!important;font-weight:700!important;line-height:1.35!important}
@@ -828,4 +829,28 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 .mp-own-media-stage .mp-own-media-caption.is-expanded{
   top:75px!important;
 }
+</style>
+
+<style id="joint-member-post-avatar-40px">
+.mp-post-head .mp-post-avatar{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+ max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;
+ aspect-ratio:1/1!important;overflow:hidden!important;border-radius:50%!important;
+ box-sizing:border-box!important;padding:0!important;line-height:1!important;
+}
+.mp-post-head .mp-post-avatar>.mp-post-avatar-image{
+ display:block!important;width:100%!important;height:100%!important;min-width:100%!important;
+ min-height:100%!important;max-width:100%!important;max-height:100%!important;
+ flex:0 0 100%!important;object-fit:cover!important;object-position:center!important;
+ border:0!important;border-radius:50%!important;margin:0!important;padding:0!important;
+ box-sizing:border-box!important;
+}
+.mp-post-head .mp-post-avatar .joint-verified-avatar-tick{position:absolute!important;right:0!important;bottom:0!important}
+.mp-post-text a,.mp-post-text .hashtag,.mp-post-text a.hashtag,.mp-post-text a[href*="tag"],.mp-post a[href^="http"],.mp-post .post-link-buttons .link-card{
+ color:#6d28d9!important;background:transparent!important;border:0!important;border-radius:0!important;
+ box-shadow:none!important;padding:0!important;margin:0 3px 0 0!important;text-decoration:none!important;
+ font-weight:800!important;overflow-wrap:anywhere!important;
+}
+.mp-post-text a:hover,.mp-post .post-link-buttons .link-card:hover{color:#4c16a8!important;text-decoration:underline!important}
 </style>
