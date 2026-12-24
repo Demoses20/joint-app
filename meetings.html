@@ -25,6 +25,24 @@
 .meeting-card .meeting-host-avatar{width:26px;height:26px;top:6px;right:6px}
 .meeting-card .joined-card-menu{top:6px;left:6px}
 @media(max-width:420px){.meeting-grid{grid-auto-columns:calc(50% - 4px);gap:7px}.meeting-card-banner,.meeting-card img{height:58px;max-height:58px}.meeting-grid>.meeting-card{padding:7px}}
+
+/* Host profile photo: circular avatar overlapping the lower edge of the meeting banner. */
+.meeting-card.meeting-card-with-host{position:relative;overflow:visible;padding-top:7px}
+.meeting-card-with-host .meeting-card-banner,
+.meeting-card-with-host .meeting-banner-link img{height:58px;max-height:58px;width:100%;object-fit:cover;display:block}
+.meeting-card-with-host .meeting-host-avatar{position:absolute;z-index:4;top:48px;right:auto;left:12px;width:44px;height:44px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:50%;background:linear-gradient(145deg,#8d4cff,#4d13c7);border:3px solid #fff;box-shadow:0 3px 9px #3b147c36;text-decoration:none}
+.meeting-card-with-host .meeting-host-avatar img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;margin:0!important}
+.meeting-card-with-host .meeting-host-avatar span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;color:#fff;font-size:.82rem;font-weight:850}
+.meeting-card-with-host .meeting-label{display:inline-block;margin-top:27px}
+.meeting-card-with-host h3{margin-top:5px}
+/* Borderless transparent purple three-dot action, retaining the existing menu behavior. */
+.meeting-card-with-host .joined-card-menu{position:absolute;z-index:6;top:5px;left:5px}
+.meeting-card-with-host .joined-card-menu-trigger{width:30px;height:30px;min-height:30px;padding:0!important;display:grid;place-items:center;background:transparent!important;border:0!important;border-radius:50%;box-shadow:none!important;color:#6726d5;font-size:22px;font-weight:900;line-height:1;letter-spacing:1px;cursor:pointer}
+.meeting-card-with-host .joined-card-menu-trigger:hover,.meeting-card-with-host .joined-card-menu-trigger[aria-expanded=true]{background:#eee5ff80!important;color:#4b12bd}
+.meeting-card-with-host .joined-card-menu-popover{position:absolute;top:31px;left:0;z-index:10;min-width:145px;padding:5px;border:1px solid #d9c7fa;border-radius:10px;background:#fff;box-shadow:0 8px 22px #32116d25}
+.meeting-card-with-host .joined-card-menu-item{display:block;width:100%;min-height:32px;padding:7px 9px!important;border:0!important;border-radius:7px;background:transparent!important;color:#5a1bbd;text-align:left;font-size:.74rem!important;font-weight:750;box-shadow:none!important;white-space:normal}
+.meeting-card-with-host .joined-card-menu-item:hover{background:#f1e9ff!important}
+@media(max-width:420px){.meeting-card-with-host .meeting-host-avatar{left:9px;width:40px;height:40px;min-width:40px;min-height:40px;top:48px}.meeting-card-with-host .meeting-card-banner,.meeting-card-with-host .meeting-banner-link img{height:58px;max-height:58px}}
 </style><script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
