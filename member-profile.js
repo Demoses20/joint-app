@@ -177,26 +177,6 @@
       background:transparent!important;
       box-shadow:none!important;
     }
-
-    /* Caption toggle ported from social.js/index.html: no caption panel/card. */
-    .mp-own-media-stage .mp-own-media-caption{
-      position:absolute!important;top:65px!important;left:14px!important;right:14px!important;
-      bottom:auto!important;max-height:none!important;height:auto!important;overflow:hidden!important;
-      padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
-      background:transparent!important;background-color:transparent!important;box-shadow:none!important;
-      backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#fff!important;
-      white-space:pre-wrap!important;line-height:1.45!important;font-size:.93rem!important;
-      text-shadow:0 2px 6px rgba(0,0,0,.85)!important;display:-webkit-box!important;
-      -webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;pointer-events:auto!important;
-    }
-    .mp-own-media-stage .mp-own-media-caption[hidden]{display:none!important}
-    .mp-own-media-stage .mp-own-media-caption.is-expanded{
-      display:block!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;
-      max-height:55%!important;overflow-y:auto!important;overscroll-behavior:contain!important;
-    }
-    .mp-own-media-stage .mp-own-media-caption .joint-caption-url{color:#5bd6ff!important;text-decoration:none!important}
-    .mp-own-media-stage .mp-own-media-caption .joint-caption-hashtag{color:#c9a4ff!important}
-    .mp-own-media-stage .mp-own-media-caption .joint-caption-mention{color:#8bd4ff!important}
   `;
   document.head.appendChild(mpProfilePolish);
   document.addEventListener('click', event => {
@@ -602,17 +582,18 @@ async function renderPosts(posts) {
         const caption = document.createElement('div');
         caption.className = 'mp-own-media-caption';
         caption.hidden = false;
-        // Match the proven index.html/social.js caption behavior:
-        // show two lines by default, expand the same caption node inline,
-        // and collapse it back without creating any overlay/card.
+        caption.classList.add('is-collapsed');
         caption.textContent = post.content || 'No caption';
         const postLinks = card.querySelector('.post-link-buttons');
         if (postLinks) caption.appendChild(postLinks);
         captionToggle.addEventListener('click', () => {
-          const expanded = caption.classList.toggle('is-expanded');
-          captionToggle.textContent = expanded ? '×' : '<>';
-          captionToggle.setAttribute('aria-expanded', String(expanded));
-          captionToggle.setAttribute('aria-label', expanded ? 'Collapse full caption' : 'Expand full caption');
+          const expanded = caption.classList.contains('is-expanded');
+          caption.classList.toggle('is-expanded', !expanded);
+          caption.classList.toggle('is-collapsed', expanded);
+          caption.hidden = false;
+          captionToggle.textContent = expanded ? '<>' : '×';
+          captionToggle.setAttribute('aria-expanded', String(!expanded));
+          captionToggle.setAttribute('aria-label', expanded ? 'Show full post caption' : 'Collapse post caption');
         });
 
         // Remove the normal card-flow copies before moving their nodes into the

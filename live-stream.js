@@ -3,8 +3,6 @@
   'use strict';
   const jointCompactCount=value=>{const n=Math.max(0,Number(value)||0);if(n>=1e9)return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))};
   const $ = (id) => document.getElementById(id);
-  const livePageParams=new URLSearchParams(location.search);
-  const profileTargetSessionId=livePageParams.get('session');
   const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
@@ -228,10 +226,9 @@
       const {data,error}=await state.db.auth.getUser();
       if(error || !data?.user) throw new Error('Please sign in to JOINT before hosting or joining a live stream.');
       state.user=data.user;
-      if(profileTargetSessionId)state.targetSessionId=profileTargetSessionId;
       // Session restoration is best-effort and must never block unrelated Live
       // features such as public discovery, search, join requests, or recaps.
-      try{if(!profileTargetSessionId){await restoreHostSessionOnReturn(); if(!state.session) await restoreGuestSessionOnReturn();}}
+      try{await restoreHostSessionOnReturn(); if(!state.session) await restoreGuestSessionOnReturn();}
       catch(recoveryError){
         console.warn('JOINT Live session recovery could not complete; continuing normal initialization:',recoveryError);
         state.restoreAttempted=false;
@@ -1845,9 +1842,7 @@
   });
   // Recover an already-running host or guest session on page return/reload.
   // The host and guest are restored from their existing live session.
-  init().then(async()=>{
-    if(profileTargetSessionId&&!state.session){state.targetSessionId=profileTargetSessionId;try{await join('viewer');}catch(error){show('join-notice',error?.message||'That member is not currently live. The stream may have ended.',true);}}
-  }).catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
+  init().catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
       state.wasDocumentHidden=true;
