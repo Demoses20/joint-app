@@ -659,11 +659,25 @@ async function renderPosts(posts) {
         caption.textContent = post.content || 'No caption';
         const postLinks = card.querySelector('.post-link-buttons');
         if (postLinks) caption.appendChild(postLinks);
+        caption.style.cssText = 'position:absolute;top:75px;left:12px;right:12px;bottom:auto;padding:0;margin:0;background:transparent;border:0;outline:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;white-space:pre-wrap;overflow-wrap:anywhere;color:#fff;line-height:1.45;font-size:.93rem;text-shadow:0 1px 4px rgba(0,0,0,.8);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;max-height:2.9em;overflow:hidden';
         captionToggle.addEventListener('click', () => {
           const expanded = caption.classList.contains('is-expanded');
           caption.classList.toggle('is-expanded', !expanded);
           caption.classList.toggle('is-collapsed', expanded);
           caption.hidden = false;
+          if (expanded) {
+            caption.style.display = '-webkit-box';
+            caption.style.webkitLineClamp = '2';
+            caption.style.lineClamp = '2';
+            caption.style.maxHeight = '2.9em';
+            caption.style.overflow = 'hidden';
+          } else {
+            caption.style.display = 'block';
+            caption.style.webkitLineClamp = 'unset';
+            caption.style.lineClamp = 'unset';
+            caption.style.maxHeight = 'none';
+            caption.style.overflow = 'visible';
+          }
           captionToggle.textContent = expanded ? '<>' : '×';
           captionToggle.setAttribute('aria-expanded', String(!expanded));
           captionToggle.setAttribute('aria-label', expanded ? 'Show full post caption' : 'Collapse post caption');
