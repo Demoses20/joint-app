@@ -455,6 +455,60 @@ body{background:linear-gradient(180deg,#f5edff 0%,#fff 48%,#f6f0ff 100%);color:v
 #settings-form>.settings-actions .settings-button{width:100%!important;font-size:12px!important}
 @media(max-width:380px){.joint-settings-account-brand strong{font-size:14px}.joint-settings-brand-mark{width:34px!important;height:34px!important}.joint-settings-live{padding:6px 7px!important}.joint-settings-avatar{width:34px!important;height:34px!important;flex-basis:34px!important}.joint-settings-signout{padding:7px 6px!important;font-size:10px!important}.preference-summary{grid-template-columns:1fr!important}}
 
+
+/* Refined compact hero and decorative card artwork */
+.joint-settings-hero{
+  min-height:116px!important;height:auto!important;padding:14px 16px!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  background:linear-gradient(112deg,#4d00b8 0%,#7100dc 44%,#8b20ef 72%,#a344f6 100%)!important;
+  gap:10px!important;position:relative!important
+}
+.joint-settings-hero-copy{position:relative;z-index:1;flex:1;min-width:0}
+.joint-settings-hero .eyebrow{font-size:10px!important;letter-spacing:1.5px!important}
+.joint-settings-hero h1{font-size:clamp(25px,6vw,34px)!important;margin:4px 0 6px!important}
+.joint-settings-hero p{font-size:13px!important;line-height:1.28!important;max-width:300px!important}
+.joint-settings-hero-art{position:relative!important;z-index:1;flex:0 0 62px!important;width:62px!important;height:62px!important;border-radius:17px!important;
+ background:linear-gradient(145deg,#d5a1ff,#7410df 55%,#4d00a8)!important;box-shadow:inset 0 2px 10px #fff9,0 6px 15px #27005a55!important}
+.joint-settings-hero-art span{font-size:43px!important}
+.joint-settings-hero-art b{width:27px!important;height:27px!important;font-size:17px!important}
+.joint-settings-account-card{gap:12px!important}
+.joint-settings-account-brand,.joint-settings-live,.joint-settings-avatar,.joint-settings-signout{margin-right:2px!important}
+.joint-settings-account-links{gap:8px!important}
+.joint-settings-account-links a{padding:9px 5px!important;gap:6px!important}
+.settings-illustrated-card,.account-preferences-card{position:relative!important;overflow:hidden!important;padding-right:115px!important;min-height:118px}
+.settings-card-art{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:92px;height:88px;display:grid;place-items:center;pointer-events:none}
+.tdm-art{background:radial-gradient(ellipse at center,#f0dcff 0%,#faf5ff 64%,transparent 70%)}
+.tdm-bag{position:relative;width:57px;height:53px;border-radius:8px 8px 12px 12px;background:linear-gradient(145deg,#a34aff,#6d00d7 60%,#43009d);box-shadow:0 8px 13px #6200bb40;display:grid;place-items:center;transform:rotate(-4deg)}
+.tdm-bag:before{content:"";position:absolute;top:-17px;width:29px;height:25px;border:5px solid #7900df;border-bottom:0;border-radius:18px 18px 0 0}
+.tdm-bag span{color:#fff;font-weight:950;font-size:15px;letter-spacing:.3px;text-shadow:0 1px 4px #30005b}
+.tdm-mini-bag{position:absolute;width:28px;height:27px;left:6px;bottom:7px;border-radius:5px;background:linear-gradient(145deg,#c47aff,#6d00c7);border:1px solid #e5caff;box-shadow:0 4px 8px #5c00a633}
+.tdm-mini-bag:before{content:"";position:absolute;top:-9px;left:7px;width:12px;height:12px;border:3px solid #8b20df;border-bottom:0;border-radius:9px 9px 0 0}
+.password-art{background:radial-gradient(ellipse at center,#f0dcff,#faf5ff 67%,transparent 72%)}
+.password-stars{position:absolute;top:5px;color:#a24cff;font-size:14px;letter-spacing:2px;text-shadow:0 1px 5px #a24cff55}
+.password-lock{position:relative;width:54px;height:43px;margin-top:20px;border-radius:9px;background:linear-gradient(145deg,#c28aff,#7500d8 60%,#4c00a7);box-shadow:0 7px 13px #5d00b744;border:2px solid #e5c9ff;display:grid;place-items:center}
+.password-lock:before{content:"";position:absolute;width:29px;height:28px;top:-25px;border:6px solid #8a22e9;border-bottom:0;border-radius:17px 17px 0 0}
+.password-lock i{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;top:11px}
+.password-lock b{color:#fff;font-size:12px;letter-spacing:1px;margin-top:13px}
+.preferences-art{background:radial-gradient(ellipse at center,#f0dcff,#faf5ff 67%,transparent 72%)}
+.pref-globe{font-size:58px;line-height:1;color:#7d18df;text-shadow:0 4px 8px #6c00c933}
+.pref-gear{position:absolute;right:5px;bottom:8px;color:#fff;background:linear-gradient(145deg,#b879ff,#6500ce);border:2px solid #ead4ff;border-radius:50%;width:33px;height:33px;display:grid;place-items:center;font-size:20px}
+.pref-coins{position:absolute;left:7px;bottom:8px;background:linear-gradient(145deg,#ffc95a,#f09a19);color:#4b2c00;border-radius:50%;width:27px;height:27px;display:grid;place-items:center;font-weight:900;box-shadow:0 3px 7px #e39a2b55}
+.account-preferences-card .preference-summary{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+.account-preferences-card .summary-row{padding:9px!important;min-width:0;font-size:12px!important;line-height:1.3!important}
+.account-preferences-card .summary-row strong{font-size:12px!important}
+.country-region-disclosure summary{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important}
+.country-region-disclosure summary .disclosure-chevron{font-size:25px!important;color:#6900d8!important;line-height:1!important}
+.country-region-disclosure[open] .country-region-fields{padding-top:5px}
+@media(max-width:430px){
+ .joint-settings-hero{min-height:106px!important;padding:12px 14px!important}
+ .joint-settings-hero-art{flex-basis:55px!important;width:55px!important;height:55px!important}
+ .settings-illustrated-card,.account-preferences-card{padding-right:98px!important}
+ .settings-card-art{right:8px;width:82px;height:80px}
+ .account-preferences-card .preference-summary{grid-template-columns:1fr!important}
+ .account-preferences-card .summary-row{padding:7px 9px!important}
+ .joint-settings-account-card{gap:7px!important}
+}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
@@ -685,7 +739,8 @@ body{background:linear-gradient(180deg,#f5edff 0%,#fff 48%,#f6f0ff 100%);color:v
       </section>
 
       <!-- CHANGE LOGIN PASSWORD -->
-      <section class="settings-card" id="change-password-settings-card">
+      <section class="settings-card settings-illustrated-card" id="change-password-settings-card">
+        <div class="settings-card-art password-art" aria-hidden="true"><span class="password-stars">✦ ✦ ✦ ✦</span><div class="password-lock"><i></i><b>••••</b></div></div>
         <h2>🔑 Login password</h2>
         <p>Secure your JOINT sign-in with a new password.</p>
         <details id="change-password-input-card" style="margin-top:18px">
@@ -714,7 +769,8 @@ body{background:linear-gradient(180deg,#f5edff 0%,#fff 48%,#f6f0ff 100%);color:v
       </section>
 
             <!-- TDM STORE -->
-      <section class="settings-card" id="tdm-store-settings-card">
+      <section class="settings-card settings-illustrated-card" id="tdm-store-settings-card">
+        <div class="settings-card-art tdm-art" aria-hidden="true"><div class="tdm-bag"><span>TDM</span><i></i></div><div class="tdm-mini-bag"></div></div>
         <h2>🛍️ TDM Store</h2>
         <p>Discover products and shop at TDM Store.</p>
         <a class="settings-button" href="https://tdmmanufacturing.com" target="_blank" rel="noopener noreferrer" style="background:#f6b35e;color:#4b321b;min-height:40px;padding:9px 14px;font-size:14px;width:auto;display:inline-flex">SHOP ON TDM STORE</a>
@@ -724,7 +780,8 @@ body{background:linear-gradient(180deg,#f5edff 0%,#fff 48%,#f6f0ff 100%);color:v
 
       <!-- ACCOUNT -->
 
-      <section class="settings-card">
+      <section class="settings-card account-preferences-card">
+        <div class="settings-card-art preferences-art" aria-hidden="true"><span class="pref-globe">◎</span><span class="pref-gear">⚙</span><span class="pref-coins">₦</span></div>
         <h2>👤 Account preferences</h2>
 
         <p>
