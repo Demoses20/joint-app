@@ -139,6 +139,15 @@
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Post comment"]{
   order:3!important;margin-left:0!important;flex:0 0 38px!important;
 }
+/* Comment/reply animated sticker media: fixed square display, never circular. */
+#joint-own-posts .joint-comment-sticker-media,
+#joint-own-posts .joint-own-comment-list .comment-sticker,
+#joint-own-posts .joint-own-comment-list .room-sticker-message{
+  width:100px!important;height:100px!important;min-width:100px!important;min-height:100px!important;
+  max-width:100px!important;max-height:100px!important;aspect-ratio:1/1!important;
+  object-fit:cover!important;object-position:center!important;border-radius:0!important;
+  clip-path:none!important;overflow:hidden!important;
+}
 </style><script defer src="./joint-error-handler.js"></script>
 <style id="joint-profile-dialog-layer-fix">#joint-app-dialog-backdrop{z-index:2147483646!important}</style>
 <style id="joint-profile-post-layout-correction">

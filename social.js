@@ -1479,7 +1479,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
    media.loading='lazy';
    media.decoding='async';
  }
- media.style.cssText='display:block;width:100px;height:100px;min-width:100px;min-height:100px;max-width:100px;max-height:100px;aspect-ratio:1/1;box-sizing:border-box;object-fit:contain;object-position:center center;border:0;border-radius:8px;padding:0;margin:2px 0;flex:0 0 100px;background:transparent';
+ media.style.cssText='display:block;width:100px;height:100px;min-width:100px;min-height:100px;max-width:100px;max-height:100px;aspect-ratio:1/1;box-sizing:border-box;object-fit:cover;object-position:center center;border:0;border-radius:0;padding:0;margin:2px 0;flex:0 0 100px;background:transparent';
  media.src=stickerUrl;
  giftWrap.appendChild(media);
  if(stickerIsVideo){
@@ -1510,7 +1510,7 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
      media.style.setProperty('object-position','center','important');
      media.style.setProperty('background','transparent','important');
      media.style.setProperty('border','0','important');
-     media.style.setProperty('border-radius','8px','important');
+     media.style.setProperty('border-radius','0','important');
      media.style.setProperty('margin','2px 0','important');
      media.style.setProperty('padding','0','important');
      media.style.setProperty('flex','0 0 100px','important');
