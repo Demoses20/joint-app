@@ -1,49 +1,13 @@
 <!doctype html>
 <html lang="en"><head><script src="joint-dialogs.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#6938d1"><title>Meetings — JOINT</title><link rel="stylesheet" href="style.css">
 <style>
-.meeting-page{max-width:1100px;margin:auto;padding:16px 12px 110px}.meeting-hero{background:linear-gradient(135deg,#5424b5,#6938d1,#9869f1);color:white;padding:17px;border-radius:16px;margin-bottom:12px}.meeting-hero h1{color:white;margin:0 0 8px}.meeting-hero p{line-height:1.7;margin:0}.meeting-search{display:flex;gap:8px;margin:10px 0}.meeting-search input{flex:1;min-width:0;padding:13px;border:1px solid var(--line);border-radius:12px;background:white}.meeting-section{margin:16px 0}.meeting-section h2{margin:0 0 14px}.meeting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:9px}.meeting-scroll{max-height:390px;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:auto;touch-action:pan-y;padding:2px 6px 8px 2px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}.meeting-scroll .meeting-card{margin-bottom:12px}.meeting-card-banner{display:block;width:100%;max-height:220px;aspect-ratio:16/7;object-fit:cover;border-radius:12px;margin:0 0 14px;background:#f0e8ff}.meeting-banner-link{display:block}.meeting-profile-link{color:#5424b5;font-weight:700;text-decoration:underline;text-underline-offset:2px}.meeting-profile-link:focus-visible,.participant-name-link:focus-visible,.participant-profile-link:focus-visible{outline:2px solid #6938d1;outline-offset:3px;border-radius:8px}
-.joined-card-menu{position:absolute;top:12px;left:12px;z-index:5}
-.joined-card-menu-trigger{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#fff;color:#292333;font-size:23px;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 5px #21163318}
-.joined-card-menu-trigger:focus-visible,.joined-card-menu-item:focus-visible{outline:2px solid #6938d1;outline-offset:3px}
-.joined-card-menu-popover{position:absolute;top:42px;left:0;min-width:145px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #21163325}
-.joined-card-menu-popover[hidden]{display:none}
-.joined-card-menu-item{display:block;width:100%;padding:10px 12px;border:0;border-radius:7px;background:#fff;color:#b42318;text-align:left;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
-.joined-card-menu-item:hover{background:#fff1f0}
-.meeting-card{background:white;border:1px solid var(--line);border-radius:13px;padding:12px;min-width:0}.meeting-card-with-host{position:relative;padding-top:58px}.meeting-host-avatar{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#f0e8ff;color:#5424b5;font-weight:800;text-decoration:none;border:2px solid #fff;box-shadow:0 1px 5px #21163325}.meeting-host-avatar img{width:100%;height:100%;object-fit:cover}.meeting-host-avatar:focus-visible{outline:2px solid #6938d1;outline-offset:3px}.meeting-card h3{margin:8px 0}.meeting-card p{line-height:1.6}.meeting-card .muted{font-size:.9rem}.meeting-label{display:inline-block;background:#f0e8ff;color:#5424b5;border-radius:999px;padding:6px 10px;font-weight:700;font-size:.8rem}.meeting-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.meeting-actions .btn{flex:1}.meeting-empty{padding:20px;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted);background:white}.meeting-notice{padding:13px 15px;background:#fff5d9;color:#755719;border-radius:12px;line-height:1.6;margin-top:18px}.inline-join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}.inline-join input{min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px}@media(max-width:560px){.meeting-search{flex-direction:column}.inline-join{grid-template-columns:1fr}.meeting-page{padding-left:12px;padding-right:12px}}
-
-/* Compact meeting UI: presentation-only sizing; all existing controls and handlers remain intact. */
-.meeting-page .card{padding:14px;border-radius:14px}
-.meeting-hero{padding:13px 15px;margin-bottom:10px}
-.meeting-hero h1{margin-bottom:4px;font-size:clamp(1.45rem,5vw,2rem)}
-.meeting-hero p,.meeting-page .muted{line-height:1.45}
-.meeting-page h2{font-size:1.25rem}
-.meeting-search{gap:7px;margin:8px 0}
-.meeting-search input,.inline-join input{padding:9px 11px;border-radius:10px;min-height:42px}
-.meeting-page button,.meeting-page .btn{padding:9px 13px;min-height:40px;border-radius:10px;line-height:1.2}
-.meeting-section{margin:12px 0}
-.meeting-section h2{margin-bottom:7px}
-.meeting-card{padding:10px}
-.meeting-card-with-host{padding-top:48px}
-.meeting-card-banner{max-height:145px;margin-bottom:8px;border-radius:10px}
-.meeting-card h3{margin:5px 0;font-size:1.05rem}
-.meeting-card p{line-height:1.4;margin:6px 0}
-.meeting-label{padding:4px 8px;font-size:.75rem}
-.meeting-actions{gap:6px;margin-top:9px}
-.meeting-actions .btn{padding:8px 10px}
-.meeting-empty{padding:12px}
-@media(max-width:560px){
- .meeting-search{flex-direction:row;align-items:stretch}
- .meeting-search input{min-width:0}
- .meeting-page .card{padding:12px}
- .meeting-card-banner{max-height:125px}
- .meeting-actions .btn{flex:1 1 auto}
-}
-/* Compact public-meeting search composer with integrated submit arrow. */
-.meeting-search{position:relative;display:block;width:100%;margin:8px 0}
-.meeting-search input{display:block;width:100%;box-sizing:border-box;padding:8px 43px 8px 11px;min-height:38px;height:38px;border-radius:10px;font-size:1rem}
-.meeting-search button[type="submit"]{position:absolute;right:2px;top:2px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:#6938d1;font-size:25px;font-weight:800;line-height:1;display:grid;place-items:center;box-shadow:none;cursor:pointer}
-.meeting-search button[type="submit"]:hover{background:#f0e8ff}
-.meeting-search button[type="submit"]:focus-visible{outline:2px solid #6938d1;outline-offset:1px}
+.meeting-page{max-width:1080px;margin:auto;padding:12px 12px 100px;color:#21163b}
+.meeting-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;margin:0 0 10px;border:1px solid #8c62f6;border-radius:17px;color:#fff;background:linear-gradient(112deg,#25056c 0%,#4b13c4 48%,#792bfa 78%,#9a6aff 100%);box-shadow:0 8px 24px #5122b32b}
+.meeting-hero:before{content:"";position:absolute;width:240px;height:170px;right:-50px;top:-65px;border-radius:50%;background:radial-gradient(circle,#d4b8ff70 0,#8d5cff20 48%,transparent 70%);pointer-events:none}
+.meeting-hero-copy{position:relative;z-index:1;min-width:0}.meeting-brandline{display:flex;align-items:center;gap:8px;font-weight:900;letter-spacing:.4px;font-size:13px;color:#e9ddff;margin-bottom:5px}.meeting-brand-mark{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#fff;color:#5420c9;font-size:17px;font-weight:950;box-shadow:0 3px 9px #17034a40}.meeting-hero h1{font-size:clamp(1.4rem,4.8vw,2rem);line-height:1.05;margin:0 0 5px;color:#fff;letter-spacing:-.7px}.meeting-hero p{margin:0;max-width:370px;font-size:.88rem;line-height:1.4;color:#eee5ff}.meeting-hero-art{flex:0 0 105px;width:105px;height:82px;display:grid;place-items:center;position:relative;color:#fff}.meeting-hero-art svg{width:100%;height:100%;filter:drop-shadow(0 5px 10px #16004480)}
+.meeting-discover{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:11px 12px;background:linear-gradient(135deg,#fff,#f5efff);border:1px solid #e1d4ff;border-radius:15px;box-shadow:0 5px 16px #49229c12;margin-bottom:10px}.meeting-discover-head{display:flex;align-items:center;gap:9px}.meeting-icon{width:35px;height:35px;flex:0 0 35px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#7e37ff,#4b0dc5);color:white;box-shadow:inset 0 1px 1px #ffffff60,0 3px 8px #6125c32b}.meeting-icon svg{width:20px;height:20px}.meeting-discover h2{margin:0;font-size:1rem;color:#25134e;letter-spacing:-.3px}.meeting-discover p{margin:2px 0 0;font-size:.78rem;line-height:1.35;color:#716485}.meeting-search{position:relative;display:flex;gap:0;margin:0;width:100%}.meeting-search input{width:100%;min-width:0;height:40px;padding:8px 48px 8px 12px;border:1px solid #d9c9fb;border-radius:12px;background:#fff;color:#27164c;box-shadow:inset 0 1px 3px #4420800b;font-size:.88rem}.meeting-search input:focus{outline:2px solid #9b74ff;outline-offset:1px}.meeting-search button[type=submit]{position:absolute;right:3px;top:3px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#8a4aff,#4e12c9);color:#fff;box-shadow:0 3px 7px #5120b33b;cursor:pointer}.meeting-search button svg{width:17px;height:17px}
+.meeting-section{margin:9px 0}.meeting-section h2{margin:0;font-size:1rem}.meeting-accordion{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;min-height:57px;text-align:left;border:1px solid #e4dafa;border-radius:14px;background:linear-gradient(115deg,#fff 0%,#faf7ff 70%,#f0e8ff 100%);color:#24144b;box-shadow:0 4px 12px #47219b0d}.meeting-accordion:hover{background:linear-gradient(115deg,#fff,#f0e7ff)}.meeting-accordion .meeting-icon{width:34px;height:34px;flex-basis:34px;background:linear-gradient(145deg,#9a69ff,#5b1bd0)}.meeting-accordion-copy{flex:1;min-width:0}.meeting-accordion-title{display:block;font-size:.94rem;font-weight:850;line-height:1.2}.meeting-accordion-desc{display:block;margin-top:3px;font-size:.74rem;font-weight:500;line-height:1.3;color:#746487}.meeting-chevron{width:24px;height:24px;display:grid;place-items:center;color:#6726d5;transition:transform .18s ease;flex:0 0 24px}.meeting-accordion[aria-expanded=true] .meeting-chevron{transform:rotate(90deg)}.meeting-chevron svg{width:18px;height:18px}.meeting-panel{padding:8px 0 2px}.meeting-grid{display:grid;grid-auto-flow:column;grid-auto-columns:calc(50% - 5px);grid-template-columns:none;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#b99aff #f2eaff;-webkit-overflow-scrolling:touch}.meeting-grid .meeting-card{scroll-snap-align:start;margin:0;min-width:0;padding:9px;border:1px solid #e3d8f8;border-radius:12px;background:linear-gradient(160deg,#fff 0%,#fbf8ff 100%);box-shadow:0 3px 10px #32116d0c}.meeting-scroll{max-height:none;overflow:visible;padding:0}.meeting-card-banner{max-height:90px;aspect-ratio:16/7;border-radius:9px;margin:0 0 7px}.meeting-card h3{font-size:.88rem;line-height:1.25;margin:5px 0;color:#29144f}.meeting-card p{font-size:.75rem;line-height:1.35;margin:5px 0;color:#756486}.meeting-card .muted{font-size:.7rem}.meeting-label{font-size:.68rem;padding:4px 7px;background:#eee5ff;color:#5d20c6}.meeting-actions{gap:5px;margin-top:8px}.meeting-page .meeting-actions .btn,.meeting-page .meeting-card button{min-height:30px;padding:6px 8px;border-radius:8px;font-size:.72rem;line-height:1.1}.meeting-actions .btn{flex:1 1 auto}.meeting-empty{padding:12px;border:1px dashed #d7c5f5;border-radius:11px;text-align:center;color:#76658b;background:#fbf8ff;font-size:.8rem}.meeting-host-avatar{width:30px;height:30px;top:8px;right:8px}.meeting-card-with-host{padding-top:40px}.joined-card-menu{top:8px;left:8px}.joined-card-menu-trigger{width:28px;height:28px;font-size:18px}.meeting-create-panel .card{padding:12px;border:1px solid #d9c7ff;border-radius:13px;background:linear-gradient(140deg,#fff,#f7f0ff)}.meeting-create-panel p{margin:0 0 10px;font-size:.8rem;line-height:1.4;color:#706080}.meeting-page .btn{background:linear-gradient(135deg,#8745ff,#4e10c7);box-shadow:0 4px 10px #5b1dc32b}.meeting-page .btn:hover{background:linear-gradient(135deg,#7430e9,#3d0aab)}.meeting-page button:focus-visible,.meeting-page a:focus-visible{outline:2px solid #a889ff;outline-offset:2px}
+@media(max-width:420px){.meeting-page{padding-left:10px;padding-right:10px}.meeting-hero{padding:12px 13px}.meeting-hero-art{flex-basis:82px;width:82px;height:70px}.meeting-hero p{font-size:.8rem}.meeting-grid{grid-auto-columns:calc(50% - 4px)}.meeting-accordion{padding:9px 10px}.meeting-accordion-desc{font-size:.7rem}}
 </style><script defer src="./joint-error-handler.js"></script>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
@@ -53,18 +17,42 @@
 </div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html" class="active"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
 <main class="meeting-page">
-<section class="meeting-hero"><h1>Meetings</h1><p>Find public discussions, return to active rooms, or start your own meeting.</p></section>
-<section class="card">
-<h2 style="margin-top:0">🔎 Discover public meetings</h2><p class="muted">Explore open conversations and join a room that interests you.</p>
-<form id="meeting-search-form" class="meeting-search"><input id="meeting-search" type="search" placeholder="Paste public meeting invitation link / URL" aria-label="Search public meetings"><button type="submit" aria-label="Search public meetings" title="Search public meetings">↑</button></form>
-<div class="meeting-scroll" aria-label="Scrollable public meeting results"><div id="public-meetings" class="meeting-grid"></div></div><p id="public-empty" class="meeting-empty" hidden>No public meetings match your search yet.</p>
+<section class="meeting-hero" aria-label="JOINT meetings">
+<div class="meeting-hero-copy"><div class="meeting-brandline"><span class="meeting-brand-mark">J</span> JOINT</div><h1>Meetings</h1><p>Host, join, and discover live discussions, training, and community rooms.</p></div>
+<div class="meeting-hero-art" aria-hidden="true"><svg viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="meetGlow" x1="8" y1="10" x2="108" y2="80"><stop stop-color="#fff"/><stop offset="1" stop-color="#c9a6ff"/></linearGradient></defs><path d="M17 17C17 10 23 5 30 5H82C89 5 95 11 95 18V64C95 71 89 76 82 76H30C23 76 17 71 17 64V17Z" fill="#ffffff20" stroke="url(#meetGlow)" stroke-width="3"/><path d="M95 28L111 18C115 16 118 19 118 24V58C118 63 115 66 111 63L95 53" fill="#c5a0ff55" stroke="#e8d8ff" stroke-width="2.5"/><circle cx="43" cy="33" r="9" fill="#fff"/><circle cx="66" cy="29" r="11" fill="#fff"/><circle cx="82" cy="36" r="7" fill="#fff"/><path d="M27 56C27 46 35 42 43 42C51 42 59 47 59 56V61H27V56Z" fill="#fff"/><path d="M48 55C48 43 57 39 66 39C75 39 84 45 84 55V62H48V55Z" fill="#fff"/><path d="M72 54C72 46 78 44 83 44C89 44 94 48 94 55V61H72V54Z" fill="#fff"/></svg></div>
 </section>
-<section class="meeting-section"><h2>✉️ Invited meetings</h2><p class="muted">Invitations waiting for you.</p><div class="meeting-scroll" aria-label="Scrollable invited meetings"><div id="invited-meetings" class="meeting-grid"></div></div><p id="invited-empty" class="meeting-empty" hidden>No meeting invitations yet.</p></section>
-<section class="meeting-section"><h2>▶️ Joined meetings</h2><p class="muted">Your recently joined rooms, ready to reopen.</p><div class="meeting-scroll" aria-label="Scrollable joined meetings"><div id="joined-meetings" class="meeting-grid"></div></div><p id="joined-empty" class="meeting-empty" hidden>No joined meetings yet.</p></section>
-<section class="meeting-section"><h2>🎤 Meetings you host</h2><p class="muted">Rooms and sessions you manage.</p><div class="meeting-scroll" aria-label="Scrollable meetings you host"><div id="active-meetings" class="meeting-grid"></div></div><p id="active-empty" class="meeting-empty" hidden>No hosted meetings yet.</p></section>
-<section class="meeting-section"><h2>＋ Host a meeting</h2><div class="card"><p>Create a public meeting people can discover, or a private meeting that requires an invitation code.</p><a class="btn" href="host-meeting.html">＋ Create meeting</a></div></section>
-
+<section class="meeting-discover">
+<div class="meeting-discover-head"><span class="meeting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></span><div><h2>Discover public meetings</h2><p>Find open rooms and join conversations that interest you.</p></div></div>
+<form id="meeting-search-form" class="meeting-search"><input id="meeting-search" type="search" placeholder="Search or paste a public meeting link…" aria-label="Search public meetings"><button type="submit" aria-label="Search public meetings" title="Search public meetings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14 0M13 6l6 6-6 6"/></svg></button></form>
+<div class="meeting-panel"><div class="meeting-scroll" aria-label="Scrollable public meeting results"><div id="public-meetings" class="meeting-grid"></div></div><p id="public-empty" class="meeting-empty" hidden>No public meetings match your search yet.</p></div>
+</section>
+<section class="meeting-section">
+<button class="meeting-accordion" type="button" aria-expanded="false" aria-controls="invited-panel"><span class="meeting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></span><span class="meeting-accordion-copy"><span class="meeting-accordion-title">Invited meetings</span><span class="meeting-accordion-desc">Invitations waiting for you.</span></span><span class="meeting-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 5 7 7-7 7"/></svg></span></button>
+<div class="meeting-panel" id="invited-panel" hidden><div class="meeting-scroll" aria-label="Scrollable invited meetings"><div id="invited-meetings" class="meeting-grid"></div></div><p id="invited-empty" class="meeting-empty" hidden>No meeting invitations yet.</p></div>
+</section>
+<section class="meeting-section">
+<button class="meeting-accordion" type="button" aria-expanded="false" aria-controls="joined-panel"><span class="meeting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M5 3.5 20 12 5 20.5z"/></svg></span><span class="meeting-accordion-copy"><span class="meeting-accordion-title">Joined meetings</span><span class="meeting-accordion-desc">Your rooms, ready to reopen.</span></span><span class="meeting-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 5 7 7-7 7"/></svg></span></button>
+<div class="meeting-panel" id="joined-panel" hidden><div class="meeting-scroll" aria-label="Scrollable joined meetings"><div id="joined-meetings" class="meeting-grid"></div></div><p id="joined-empty" class="meeting-empty" hidden>No joined meetings yet.</p></div>
+</section>
+<section class="meeting-section">
+<button class="meeting-accordion" type="button" aria-expanded="false" aria-controls="hosted-panel"><span class="meeting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg></span><span class="meeting-accordion-copy"><span class="meeting-accordion-title">Meetings you host</span><span class="meeting-accordion-desc">Rooms and sessions you manage.</span></span><span class="meeting-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 5 7 7-7 7"/></svg></span></button>
+<div class="meeting-panel" id="hosted-panel" hidden><div class="meeting-scroll" aria-label="Scrollable meetings you host"><div id="active-meetings" class="meeting-grid"></div></div><p id="active-empty" class="meeting-empty" hidden>No hosted meetings yet.</p></div>
+</section>
+<section class="meeting-section">
+<button class="meeting-accordion" type="button" aria-expanded="false" aria-controls="create-panel"><span class="meeting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="meeting-accordion-copy"><span class="meeting-accordion-title">Create a meeting</span><span class="meeting-accordion-desc">Start a public room or private session.</span></span><span class="meeting-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 5 7 7-7 7"/></svg></span></button>
+<div class="meeting-panel meeting-create-panel" id="create-panel" hidden><div class="card"><p>Create a public meeting people can discover, or a private meeting that requires an invitation code.</p><a class="btn" href="host-meeting.html">＋ Host a meeting</a></div></div>
+</section>
 </main><script src="navigation.js"></script>
 <script src="meeting-backend.js?v=20261031-host-chat-lock-1"></script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
+<script>
+document.querySelectorAll(".meeting-accordion").forEach(function(button){
+  button.addEventListener("click",function(){
+    var panel=document.getElementById(button.getAttribute("aria-controls"));
+    var expanded=button.getAttribute("aria-expanded")==="true";
+    button.setAttribute("aria-expanded",String(!expanded));
+    panel.hidden=expanded;
+  });
+});
+</script>
 </body></html>
