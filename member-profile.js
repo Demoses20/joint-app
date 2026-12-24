@@ -531,7 +531,7 @@ async function renderPosts(posts) {
             body.style.webkitLineClamp = expanded ? '2' : 'unset';
             body.style.lineClamp = expanded ? '2' : 'unset';
             body.style.maxHeight = expanded ? '3.3em' : 'none';
-            captionToggle.textContent = expanded ? '<>' : '×';
+            captionToggle.textContent = '<>';
             captionToggle.setAttribute('aria-label', expanded ? 'Show full caption' : 'Collapse caption');
           });
           card.append(captionToggle);
@@ -591,7 +591,7 @@ async function renderPosts(posts) {
           caption.classList.toggle('is-expanded', !expanded);
           caption.classList.toggle('is-collapsed', expanded);
           caption.hidden = false;
-          captionToggle.textContent = expanded ? '<>' : '×';
+          captionToggle.textContent = '<>';
           captionToggle.setAttribute('aria-expanded', String(!expanded));
           captionToggle.setAttribute('aria-label', expanded ? 'Show full post caption' : 'Collapse post caption');
         });

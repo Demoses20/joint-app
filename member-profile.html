@@ -829,3 +829,34 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
   top:75px!important;
 }
 </style>
+
+
+<style id="mp-member-profile-caption-clean-text-only">
+/* Member profile only: expandable caption stays transparent and borderless. */
+.mp-own-media-stage .mp-own-media-caption,
+.mp-own-media-stage .mp-own-media-caption.is-collapsed,
+.mp-own-media-stage .mp-own-media-caption.is-expanded,
+.mp-post-text{
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-expanded{
+  padding:0!important;overflow-y:auto!important;
+}
+.mp-own-media-stage .mp-own-media-caption.is-collapsed{padding:0!important;overflow:hidden!important;}
+.mp-post-text a,.mp-post a[href^="http"],.mp-post-text .hashtag,
+.mp-post-text a.hashtag,.mp-post-text a[href*="tag"],
+.mp-post .post-link-buttons .link-card{
+  color:#b78aff!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  padding:0!important;text-decoration:none!important;
+}
+.mp-post .post-link-buttons .link-card{display:inline!important;font-weight:800!important;}
+.mp-post-text a:hover,.mp-post .post-link-buttons .link-card:hover{
+  color:#d4baff!important;background:transparent!important;text-decoration:underline!important;
+}
+.mp-post .mp-post-caption-toggle{
+  border:0!important;background:transparent!important;box-shadow:none!important;
+  color:#b78aff!important;
+}
+</style>
