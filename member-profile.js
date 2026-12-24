@@ -358,50 +358,30 @@
     }
     $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button>';
   }
-  // A live badge is shown only while this member owns a session currently marked live.
-  // Polling also removes the badge shortly after the stream ends, without stale profile state.
-  async function installProfileLiveBadge(profileId) {
-    if (!profileId || profileId === me?.id) return;
-    const actions = $('mp-actions');
-    if (!actions) return;
-    let badge = document.getElementById('mp-profile-live-button');
-    if (!badge) {
-      badge = document.createElement('a');
-      badge.id = 'mp-profile-live-button';
-      badge.className = 'mp-button mp-profile-live-button';
-      badge.textContent = '🔴 Live';
-      badge.style.cssText = 'display:none;align-items:center;gap:6px;background:transparent!important;border:0!important;box-shadow:none!important;color:#e11d48!important;font-weight:900;text-decoration:none;padding:8px 10px;cursor:pointer';
-      badge.setAttribute('aria-label', 'Open this member’s active live stream screen');
-      const style = document.createElement('style');
-      style.textContent = '#mp-profile-live-button{color:#e11d48!important;background:transparent!important;border:0!important;box-shadow:none!important}#mp-profile-live-button .live-dot{color:#ef233c}';
-      document.head.append(style);
-      const follow = actions.querySelector('#mp-profile-follow');
-      if (follow) follow.insertAdjacentElement('afterend', badge);
-      else actions.append(badge);
-    }
-    const refresh = async () => {
-      try {
-        const { data, error } = await client.from('joint_live_sessions')
-          .select('id,room_code,status,started_at')
-          .eq('host_user_id', profileId).eq('status', 'live')
-          .order('started_at', { ascending: false }).limit(1).maybeSingle();
-        if (error) throw error;
-        if (!data) { badge.style.display = 'none'; badge.removeAttribute('href'); return; }
-        // live.html supports the room-code join flow; use the active room's unique code.
-        // Redirect to the JOINT Live screen with this stream's room reference; do not call join() or auto-connect.\n        badge.href = 'live.html?code=' + encodeURIComponent(data.room_code || '');
-        badge.dataset.liveSessionId = data.id;
-        badge.style.display = 'inline-flex';
-      } catch (error) {
-        console.warn('Could not check member live status:', error?.message || error);
-        badge.style.display = 'none';
-      }
-    };
-    await refresh();
-    if (window.__jointMemberProfileLivePoll) clearInterval(window.__jointMemberProfileLivePoll);
-    window.__jointMemberProfileLivePoll = setInterval(refresh, 8000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  }
 
+  async function refreshProfileLiveIndicator() {
+    const actions=$('mp-actions');
+    if(!actions||!profile||profile.id===me?.id)return;
+    let link=actions.querySelector('.mp-profile-live-indicator');
+    try{
+      const {data,error}=await client.from('joint_live_sessions')
+        .select('id').eq('host_user_id',profile.id).eq('status','live')
+        .order('started_at',{ascending:false}).limit(1).maybeSingle();
+      if(error||!data){
+        link?.remove();
+        return;
+      }
+      if(!link){
+        link=document.createElement('a');
+        link.className='mp-profile-live-indicator';
+        link.setAttribute('aria-label','View this member’s active live stream');
+        link.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE</span>';
+        actions.appendChild(link);
+      }
+      link.href='live.html?session='+encodeURIComponent(data.id);
+    }catch(_){link?.remove();}
+  }
+  let profileLiveRefreshTimer=null;
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
     try {
@@ -421,7 +401,9 @@
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();
-      if (p.id !== me.id) { installProfileLiveBadge(p.id);
+      void refreshProfileLiveIndicator();
+      if(!profileLiveRefreshTimer)profileLiveRefreshTimer=setInterval(()=>void refreshProfileLiveIndicator(),10000);
+      if (p.id !== me.id) {
         const profileFollowBtn = document.getElementById('mp-profile-follow');
         const profileFollowLabel = profileFollowBtn?.querySelector('.mp-contact-label');
         let profileIsFollowing = false;

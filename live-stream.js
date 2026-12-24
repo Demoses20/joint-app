@@ -1842,7 +1842,14 @@
   });
   // Recover an already-running host or guest session on page return/reload.
   // The host and guest are restored from their existing live session.
-  init().catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
+  const profileTargetSessionId=new URLSearchParams(location.search).get('session');
+  init().then(()=>{
+    if(profileTargetSessionId&&!state.session){
+      state.targetSessionId=profileTargetSessionId;
+      const joinForm=$('live-join-form');
+      if(joinForm)joinForm.requestSubmit();
+    }
+  }).catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
       state.wasDocumentHidden=true;
