@@ -132,6 +132,24 @@
 .class-section-title{display:flex;align-items:center;min-width:0;margin:4px 0 10px}
 .class-section-title h2{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:1.08rem;line-height:1.2;margin:0}
 @media(max-width:650px){.novus-icon-controls .library-tab,.novus-icon-controls .novus-categories button,.novus-icon-controls .library-tab.active,.novus-icon-controls .novus-categories button.active{height:29px;border-radius:8px}.novus-icon-controls .library-tab svg,.novus-icon-controls .novus-categories button svg{width:19px;height:19px}.class-section-title h2{font-size:1rem}}
+
+/* Novus final alignment: library tabs and category icons use identical compact frames */
+.novus-icon-controls .library-tab,
+.novus-icon-controls .novus-categories button,
+.novus-icon-controls .library-tab.active,
+.novus-icon-controls .novus-categories button.active,
+.novus-icon-controls .novus-categories button[aria-pressed="true"]{
+  height:29px!important;min-height:29px!important;max-height:29px!important;
+  padding:0!important;box-sizing:border-box!important;align-self:center!important;
+}
+.novus-icon-controls .library-tab svg,
+.novus-icon-controls .novus-categories button svg{
+  width:19px!important;height:19px!important;max-width:19px!important;max-height:19px!important;
+}
+.novus-icon-controls .library-tab span,
+.novus-icon-controls .library-tab .control-count,
+.novus-icon-controls #host-tab-caption{display:none!important}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -210,4 +228,23 @@
  function restore(){if(!overlay||!original)return;parent.insertBefore(original,next);overlay.remove();overlay=null;original=null;document.body.style.overflow='';}
  document.addEventListener('keydown',e=>{if(e.key==='Escape')restore()});
 })();
-</script></body></html>
+</script>
+<script>
+/* Novus heading guard: the learning renderer/cache used to replace the discovery title. */
+(function(){
+ const heading=document.getElementById('results-heading');
+ const tabs=document.getElementById('library-tabs');
+ if(!heading||!tabs)return;
+ const trending='❤️‍🔥 Trending on Novus';
+ const enforce=()=>{
+   const active=tabs.querySelector('[data-view="discover"].active');
+   if(active && heading.textContent.trim()!=='Trending on Novus' && heading.textContent.trim()!==trending){
+     heading.textContent=trending;
+   }
+ };
+ new MutationObserver(enforce).observe(heading,{childList:true,characterData:true,subtree:true});
+ tabs.addEventListener('click',()=>setTimeout(enforce,0));
+ enforce();
+})();
+</script>
+</body></html>
