@@ -955,27 +955,34 @@
  }
  function rebuildMore(){
    if(!more)return;
-   // More to explore is reserved for hosted spaces. Content cards stay in
-   // Trending on Novus; never duplicate them into the space-discovery row.
-   const cards=[...results.querySelectorAll(':scope > .course-card')];
+   // Explore is a dedicated hosted-space list. Rebuild it from the live source
+   // cards only, never from the whole mixed Novus results collection.
+   const cards=[...results.querySelectorAll(':scope > .course-card')].filter(isHostedSpace);
    more.replaceChildren();
    cards.forEach(card=>{
-     const hosted=isHostedSpace(card);
-     card.dataset.novusHostedSpace=hosted?'1':'0';
-     card.style.display=hosted?'none':'';
-     if(!hosted)return;
      const clone=card.cloneNode(true);
      clone.removeAttribute('data-novus-compact-ready');
      clone.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
      clone.dataset.novusMoreClone='1';
+     clone.hidden=false;clone.removeAttribute('aria-hidden');clone.style.removeProperty('display');clone.style.removeProperty('visibility');
      prepareCard(clone);
      more.append(clone);
    });
+   more.hidden=cards.length===0;
+   moreSection.hidden=cards.length===0;
  }
  function apply(){
    results.classList.add('novus-horizontal-cards');
    const cards=[...results.querySelectorAll(':scope > .course-card')];
-   cards.forEach(prepareCard);
+   // Trending on Novus contains content only; keep hosted-space originals in
+   // the DOM for routing/data integrity, but suppress their preview cards here.
+   cards.forEach(card=>{
+     const hosted=isHostedSpace(card);
+     card.dataset.novusListKind=hosted?'space':'content';
+     card.hidden=hosted;
+     if(hosted)card.style.setProperty('display','none','important');else card.style.removeProperty('display');
+     prepareCard(card);
+   });
    rebuildMore();
  }
  let applyQueued=false;
@@ -1043,7 +1050,7 @@
    const record=id?records.find(item=>item&&String(item.id||item.entity_id||item.engagement_id||'')===id):null;
    if(record&&(record.school_entity===true||record.is_hosted_space===true||record.entity_type==='hosted_space'||record.entity_type==='school'))return true;
    const hints=[card.dataset.engagementType,card.dataset.entityType,card.dataset.contentType,card.dataset.novusContentType,card.dataset.schoolEntity,card.dataset.hostedSpace,full.dataset.engagementType,full.dataset.entityType,full.dataset.contentType,record&&record.entity_type,record&&record.type].join(' ').toLowerCase();
-   if(/hosted.?space|school.?entity|organization.?space|space.?profile/.test(hints))return true;
+   if(/hosted.?space|school.?entity|organization.?space|space.?profile|(^|\s)school(\s|$)|(^|\s)institute(\s|$)|(^|\s)enterprise(\s|$)/.test(hints))return true;
    return !!full.querySelector('.hosted-content-list,.space-content-list,[data-hosted-content-list]') && /hosted space|available experiences and content|space content/i.test(full.textContent||'');
  }
  function openNativeMainCard(card){
