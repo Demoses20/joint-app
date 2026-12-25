@@ -1149,6 +1149,15 @@
  setup('novus-more-results','.class-section-title',true);
 })();
 </script>
+
+<script id="novus-one-indicator-across-all-11-icons">
+(function(){
+ const root=document.querySelector('.novus-icon-controls'); if(!root)return;
+ const all=()=>root.querySelectorAll('.library-tabs .library-tab, .novus-categories button');
+ function normalize(clicked){ all().forEach(btn=>{ const on=btn===clicked; btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); btn.classList.remove('loading','is-loading'); btn.removeAttribute('aria-busy'); }); }
+ root.addEventListener('click',function(e){ const btn=e.target.closest('.library-tabs .library-tab, .novus-categories button'); if(!btn||!root.contains(btn))return; window.setTimeout(()=>normalize(btn),0); },true);
+})();
+</script>
 </body></html>
 <style id="novus-category-exclusive-active-fix">
 .novus-categories button{position:relative;transition:background-color .12s ease,color .12s ease;overflow:visible}
