@@ -1041,6 +1041,13 @@
    return !!full.querySelector('.hosted-content-list,.space-content-list,[data-hosted-content-list]') && /hosted space|available experiences and content|space content/i.test(full.textContent||'');
  }
  function openNativeHostedSpace(card){
+   // Bypass the intermediate Novus wrapper popup and invoke the exact backend
+   // detail renderer used by the card's native View details button. This opens
+   // the full hosted-space modal with its attached items and native behavior.
+   if(typeof card?.__jointOpenHostedSpaceDetail==='function'){
+     card.__jointOpenHostedSpaceDetail();
+     return true;
+   }
    const full=card?.querySelector(':scope > .novus-full-content');
    if(!full)return false;
    // IMPORTANT: hosted-space preview View must skip the generic Novus detail
