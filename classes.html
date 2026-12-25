@@ -73,6 +73,31 @@
  .composer-icon{width:32px;height:34px;flex-basis:32px}
 }
 
+
+
+/* Novus premium visual refresh — scoped to classes.html only */
+.novus-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:118px;padding:16px 18px!important;border-radius:17px!important;background:linear-gradient(112deg,#25105d 0%,#5b18c8 52%,#9b4dff 100%)!important;box-shadow:0 8px 24px rgba(74,25,160,.2);overflow:hidden;position:relative}
+.novus-hero:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 20%,rgba(255,255,255,.2),transparent 35%);pointer-events:none}
+.novus-hero-copy{position:relative;z-index:1;max-width:68%}.novus-hero h1{font-size:clamp(1.35rem,5.5vw,1.9rem)!important;font-weight:900!important;letter-spacing:-.035em}.novus-hero p{font-size:.91rem!important;font-weight:600;line-height:1.38!important;color:#f4eaff}
+.novus-hero-art{position:relative;z-index:1;flex:0 0 94px;height:85px;border-radius:14px;background:linear-gradient(145deg,#d9c0ff,#8e44ef);display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);overflow:hidden}
+.novus-hero-art strong{font-size:49px;line-height:1;color:#fff;text-shadow:0 4px 14px #5421a9;font-weight:950}.novus-orbit{position:absolute;right:8px;top:5px;font-size:22px;color:#fff}.novus-hero-people{position:absolute;left:5px;bottom:4px;color:#4e16a8;font-size:18px;opacity:.8}
+.search-panel{padding:5px!important;border:0!important;background:transparent!important;box-shadow:none!important;margin-bottom:7px!important}
+.search-composer{border:0!important;background:linear-gradient(110deg,#fff,#f5efff)!important;box-shadow:0 3px 14px rgba(57,25,112,.1)!important;border-radius:999px!important;padding:4px 5px 4px 13px!important;min-height:43px!important}
+.search-composer input{font-weight:600!important;color:#21143b!important;font-size:.88rem!important}
+.composer-icon.filter-plus{font-size:24px!important;color:#6425d4!important;width:29px!important;height:31px!important;flex-basis:29px!important}
+.search-arrow{width:35px!important;height:35px!important;flex:0 0 35px!important;border-radius:50%!important;background:linear-gradient(145deg,#792bf0,#4b13b5)!important;color:#fff!important;box-shadow:0 3px 8px #7a39cf55}
+.search-arrow svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.library-tabs{gap:5px!important;margin:8px 0 11px!important}.library-tab{border:0!important;border-radius:12px!important;background:linear-gradient(145deg,#f5edff,#e9ddff)!important;color:#31175f!important;font-weight:850!important;box-shadow:0 2px 7px #5420a00c;min-height:49px!important}.library-tab.active{background:linear-gradient(135deg,#7627e8,#4c12b8)!important;color:#fff!important;box-shadow:0 4px 11px #6d2ad444!important;position:relative}.library-tab.active:after{content:"";position:absolute;bottom:4px;width:15px;height:3px;border-radius:5px;background:#fff}
+.novus-categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px}
+.novus-category{border:0;background:linear-gradient(145deg,#f7f1ff,#ece2ff);color:#5a20b7;border-radius:12px;min-height:52px;padding:6px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:21px;font-weight:900;cursor:pointer}
+.novus-category span{font-size:.65rem;color:#27163f;font-weight:800;white-space:nowrap}.novus-category.active{background:linear-gradient(135deg,#6e25d8,#4b13b2);color:#fff;box-shadow:0 4px 10px #6425c533}.novus-category.active span{color:#fff}
+.novus-see-all{border:0;background:transparent;color:#6921ce;font-size:.85rem;font-weight:900;padding:4px 0;white-space:nowrap}
+.novus-horizontal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:1px 1px 7px;scrollbar-width:thin}
+.novus-horizontal .course-card{flex:0 0 205px;width:205px;max-width:205px;scroll-snap-align:start;padding:11px!important;border:1px solid #e5d8f7!important;border-radius:13px!important;box-shadow:0 3px 12px #3e17610d!important}
+.novus-horizontal .course-card h3{font-size:.92rem;line-height:1.25}.novus-horizontal .course-card p{font-size:.79rem;line-height:1.4}.novus-horizontal .course-card .course-buttons{gap:5px}.novus-horizontal .course-card .btn{font-size:.75rem!important}
+.section-panel{border:0!important;background:transparent!important;padding:5px 0 10px!important}.class-section-title h2{font-size:1.08rem!important;font-weight:900;color:#201139}.classes-page .course-card{border:1px solid #e5d8f7!important;border-radius:14px!important;box-shadow:0 3px 12px #3e17610d;background:linear-gradient(180deg,#fff,#fdfbff)}
+.course-badge{background:linear-gradient(120deg,#efe3ff,#e3d2ff)!important;color:#4d159e!important;font-weight:900!important}.course-price{color:#5b19c1!important}.course-card h3{color:#24123f;font-weight:900}
+@media(max-width:650px){.novus-hero{min-height:105px!important}.novus-hero-art{flex-basis:78px;height:74px}.novus-hero-art strong{font-size:42px}.novus-categories{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.novus-category{min-height:47px}.novus-horizontal .course-card{flex-basis:190px;width:190px;max-width:190px}.classes-page .course-grid{grid-template-columns:minmax(0,1fr)!important;gap:7px!important}.classes-page .course-card{border:1px solid #e5d8f7!important;border-radius:13px!important;margin:0 1px!important;padding:12px!important}}
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -91,13 +116,13 @@
 <div class="top-actions"><a class="btn secondary desktop-only" href="host-school.html">＋ Host</a><a class="avatar" href="profile.html" title="Open your profile" aria-label="Open your profile">JM</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html" class="active"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
 <main class="classes-page">
-<section class="classes-hero"><h1>Novus · Explore more</h1><p>Discover courses, films, creators and programmes. Subscribe to explore premium experiences across JOINT.</p></section>
+<section class="classes-hero novus-hero"><div class="novus-hero-copy"><h1>Explore Novus</h1><p>Discover creators, courses, programs, films, enterprise and more on JOINT.</p></div><div class="novus-hero-art" aria-hidden="true"><span class="novus-orbit">✦</span><span class="novus-hero-people">◉　◉</span><strong>N</strong></div></section>
 <section class="search-panel">
 <form id="class-search-form">
   <div class="search-composer">
     <input id="class-search" type="search" placeholder="Search spaces, courses, films, programmes or creators…" aria-label="Search Novus">
     <button type="button" id="novus-filter-toggle" class="composer-icon filter-plus" aria-label="Open search filters" aria-expanded="false">＋</button>
-    <button type="submit" class="composer-icon search-arrow" aria-label="Search Novus">↑</button>
+    <button type="submit" class="composer-icon search-arrow" aria-label="Search Novus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-7.8 18-2.5-7-7.7-2.5Z"/><path d="m10.7 14 4.2-4.2"/></svg></button>
   </div>
   <div id="novus-filter-popover" class="filter-popover" hidden>
     <div class="filter-popover-head"><strong>Refine your discovery</strong><span>Choose any filters</span></div>
@@ -137,4 +162,31 @@
 </script><script src="social.js"></script><script src="learning-engagement.js?v=20261216-novus-actions2"></script><script src="upload-plus-ui.js" defer></script><script src="operation-loading-bar.js" defer></script>
 <script src="auto-linkify.js" defer></script>
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
-</body></html>
+<script>
+(function(){
+ const cards=()=>Array.from(document.querySelectorAll('#course-results .course-card'));
+ const strip=document.getElementById('novus-trending');
+ function buildTrending(){if(!strip)return;strip.innerHTML='';cards().slice(0,8).forEach((card,i)=>{const clone=card.cloneNode(true);clone.dataset.novusClone='1';clone.querySelectorAll('button').forEach((btn,j)=>btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const original=card.querySelectorAll('button')[j];if(original)original.click();else card.click()}));strip.appendChild(clone)});}
+ function filterCategory(cat){document.querySelectorAll('.novus-category').forEach(b=>b.classList.toggle('active',b.dataset.category===cat));cards().forEach(card=>{const text=(card.innerText||'').toLowerCase();const show=cat==='all'||text.includes(cat)||({creator:['creator','host','profile'],course:['course','lesson','class'],film:['film','media','video'],enterprise:['institute','enterprise','school'],technology:['technology','ai'],program:['program','live','event']}[cat]||[]).some(x=>text.includes(x));card.style.display=show?'':'none';});buildTrending();}
+ document.getElementById('novus-categories')?.addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(b)filterCategory(b.dataset.category);});
+ document.querySelectorAll('.novus-see-all').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.scroll)?.scrollIntoView({behavior:'smooth',block:'start'})));
+ document.getElementById('novus-more-categories')?.addEventListener('click',()=>{document.querySelectorAll('.novus-category').forEach(b=>b.hidden=false);});
+ const target=document.getElementById('course-results');if(target){new MutationObserver(()=>buildTrending()).observe(target,{childList:true,subtree:true});setTimeout(buildTrending,900);setTimeout(buildTrending,2200);}
+})();
+</script><script>
+(function(){
+ const cats=document.getElementById('novus-categories');
+ if(!cats)return;
+ cats.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-category="creator"]');if(!btn)return;
+  let modal=document.getElementById('novus-creators-modal');
+  if(!modal){modal=document.createElement('div');modal.id='novus-creators-modal';modal.style.cssText='position:fixed;inset:0;z-index:9999;background:#170b2dbb;display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
+   modal.innerHTML='<div style="width:min(100%,520px);max-height:78vh;overflow:auto;background:#fff;border-radius:20px;padding:16px;box-shadow:0 18px 60px #0005"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong style="font-size:1.1rem;color:#30105e">Creators on Novus</strong><button type="button" aria-label="Close" style="border:0;background:#f0e5ff;color:#5920b6;border-radius:50%;width:34px;height:34px;font-size:20px">×</button></div><div class="creator-list"></div></div>';
+   modal.querySelector('button').addEventListener('click',()=>modal.remove());modal.addEventListener('click',ev=>{if(ev.target===modal)modal.remove()});document.body.appendChild(modal);
+   const list=modal.querySelector('.creator-list');
+   document.querySelectorAll('#course-results .course-card').forEach(card=>{const text=(card.innerText||'').toLowerCase();if(!/creator|host|follow|followers/.test(text))return;const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee5f8';const avatar=document.createElement('div');avatar.textContent='✦';avatar.style.cssText='width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#7627e8,#4c12b8);color:#fff;font-weight:900;flex-shrink:0';const info=document.createElement('div');info.style.cssText='min-width:0;flex:1';const name=document.createElement('strong');name.textContent=(card.querySelector('h3')?.textContent||'JOINT Creator').trim();name.style.cssText='display:block;color:#30105e;font-size:.9rem';const content=document.createElement('small');content.textContent=(card.querySelector('p')?.textContent||'Creator content').trim();content.style.cssText='display:block;color:#665777;font-size:.76rem;margin-top:3px';info.append(name,content);const visit=document.createElement('button');visit.textContent='Visit';visit.style.cssText='border:0;border-radius:999px;background:#6420c8;color:#fff;font-weight:800;padding:8px 12px';visit.addEventListener('click',()=>{const action=card.querySelector('button,.btn');if(action)action.click();else card.scrollIntoView({behavior:"smooth"});modal.remove()});row.append(avatar,info,visit);list.appendChild(row);});
+   if(!list.children.length)list.innerHTML='<p style="color:#665777">Creator profiles and hosted content will appear here as they are available in Novus.</p>';
+  }else modal.style.display='flex';
+ });
+})();
+</script></body></html>
