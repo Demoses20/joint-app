@@ -175,6 +175,22 @@ async function openCourseCheckout(item,db,uid,enroll,saved,refresh){
  showDetailModal(modal)
 }
 async function openDetail(item, db, uid, enroll, saved, refresh) {
+  // Free content should open straight into its full detail/learning view.
+  // Quietly create the free enrollment first, instead of showing a separate
+  // "Get access free" step and a success alert in between.
+  const freeItem = Number(item.price || 0) <= 0;
+  const currentStatus = enroll.get(item.id);
+  const hasAccess = ['joined', 'enrolled', 'completed'].includes(currentStatus);
+  if (freeItem && !hasAccess && currentStatus !== 'pending_payment') {
+    try {
+      const result = await db.from('joint_course_enrollments').insert({ user_id: uid, course_id: item.id, status: 'joined' });
+      if (result.error && !/duplicate|unique/i.test(String(result.error.message || result.error.code || ''))) throw result.error;
+      enroll.set(item.id, 'joined');
+    } catch (error) {
+      window.jointAlert('Could not activate free access: ' + (error.message || String(error)));
+      return;
+    }
+  }
   const modal = ensureDetailModal();
   const box = $('learning-detail-content');
   // Reuse the original full Novus detail popup as the preview's destination.
