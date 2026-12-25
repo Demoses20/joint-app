@@ -1226,6 +1226,57 @@
 })();
 </script>
 
+
+<style id="novus-popup-large-horizontal-banner-and-circular-logo">
+/* Popup media only: leave the compact preview cards untouched. */
+.novus-detail-sheet .novus-full-content img:not(.novus-card-logo):not([class*="avatar"]):not([class*="profile"]){
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  min-height:145px!important;
+  max-height:250px!important;
+  aspect-ratio:16/6!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  border-radius:16px!important;
+  background:linear-gradient(135deg,#321078,#6c22db,#a24af3)!important;
+  box-shadow:0 7px 22px rgba(75,25,145,.22)!important;
+}
+.novus-detail-sheet .novus-full-content img.novus-card-logo,
+.novus-detail-sheet .novus-full-content .novus-card-logo{
+  display:block!important;
+  width:clamp(76px,22vw,104px)!important;
+  height:clamp(76px,22vw,104px)!important;
+  min-width:76px!important;
+  min-height:76px!important;
+  max-width:104px!important;
+  max-height:104px!important;
+  aspect-ratio:1/1!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  border-radius:50%!important;
+  border:3px solid #fff!important;
+  outline:2px solid #d9c0ff!important;
+  box-shadow:0 7px 20px rgba(75,25,145,.25)!important;
+  background:linear-gradient(135deg,#321078,#7c2de5,#a24af3)!important;
+}
+.novus-detail-sheet .novus-full-content img:not(.novus-card-logo):not([class*="avatar"]):not([class*="profile"]) + img.novus-card-logo{
+  margin-top:-42px!important;
+  position:relative!important;
+  z-index:2!important;
+}
+@media(max-width:600px){
+ .novus-detail-sheet .novus-full-content img:not(.novus-card-logo):not([class*="avatar"]):not([class*="profile"]){
+   min-height:130px!important;max-height:205px!important;aspect-ratio:16/7!important;border-radius:14px!important
+ }
+ .novus-detail-sheet .novus-full-content img.novus-card-logo,
+ .novus-detail-sheet .novus-full-content .novus-card-logo{
+   width:82px!important;height:82px!important;min-width:82px!important;min-height:82px!important;max-width:82px!important;max-height:82px!important;border-width:3px!important
+ }
+}
+</style>
+
 </body></html>
 <style id="novus-category-exclusive-active-fix">
 .novus-categories button{position:relative;transition:background-color .12s ease,color .12s ease;overflow:visible}
