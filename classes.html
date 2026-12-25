@@ -150,6 +150,92 @@
 .novus-icon-controls .library-tab .control-count,
 .novus-icon-controls #host-tab-caption{display:none!important}
 
+
+/* Novus horizontal compact discovery cards: 3 previews visible, detail actions stay in popup */
+#course-results.novus-horizontal-cards{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  scroll-snap-type:x mandatory!important;padding:2px 2px 10px!important;
+  scrollbar-width:thin;overscroll-behavior-x:contain;
+}
+#course-results.novus-horizontal-cards>.course-card,
+#novus-more-results>.course-card{
+  flex:0 0 calc((100% - 16px)/3)!important;width:calc((100% - 16px)/3)!important;
+  min-width:calc((100% - 16px)/3)!important;max-width:calc((100% - 16px)/3)!important;
+  box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+  gap:5px!important;padding:7px!important;margin:0!important;
+  border:1px solid #e5d9f5!important;border-radius:13px!important;
+  background:linear-gradient(155deg,#fff,#f8f2ff)!important;
+  box-shadow:0 2px 8px rgba(52,20,90,.08)!important;scroll-snap-align:start!important;
+  min-height:0!important;overflow:hidden!important;cursor:pointer!important;
+}
+#course-results.novus-horizontal-cards>.course-card .course-badge,
+#novus-more-results>.course-card .course-badge{
+  order:0!important;align-self:flex-start!important;display:inline-flex!important;
+  min-height:0!important;width:auto!important;max-width:100%!important;
+  padding:3px 6px!important;border-radius:7px!important;font-size:.58rem!important;
+  line-height:1.1!important;white-space:nowrap!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+#course-results.novus-horizontal-cards>.course-card img,
+#novus-more-results>.course-card img{
+  order:1!important;width:100%!important;height:75px!important;max-height:75px!important;
+  object-fit:cover!important;border-radius:10px!important;margin:0!important;
+}
+#course-results.novus-horizontal-cards>.course-card h3,
+#novus-more-results>.course-card h3{
+  order:3!important;font-size:.68rem!important;line-height:1.18!important;
+  font-weight:900!important;display:-webkit-box!important;-webkit-line-clamp:2!important;
+  -webkit-box-orient:vertical!important;overflow:hidden!important;min-height:2.35em!important;
+}
+#course-results.novus-horizontal-cards>.course-card p,
+#novus-more-results>.course-card p{
+  order:4!important;font-size:.58rem!important;line-height:1.25!important;
+  display:-webkit-box!important;-webkit-line-clamp:2!important;
+  -webkit-box-orient:vertical!important;overflow:hidden!important;max-height:2.5em!important;
+}
+#course-results.novus-horizontal-cards>.course-card .course-meta,
+#novus-more-results>.course-card .course-meta{
+  order:5!important;font-size:.55rem!important;line-height:1.2!important;
+  display:-webkit-box!important;-webkit-line-clamp:1!important;
+  -webkit-box-orient:vertical!important;overflow:hidden!important;
+}
+#course-results.novus-horizontal-cards>.course-card .course-price,
+#novus-more-results>.course-card .course-price{order:6!important;font-size:.62rem!important}
+#course-results.novus-horizontal-cards>.course-card .course-buttons,
+#novus-more-results>.course-card .course-buttons{display:none!important}
+.novus-card-logo{order:2!important;width:25px!important;height:25px!important;
+  flex:0 0 25px!important;object-fit:cover!important;border-radius:50%!important;
+  border:2px solid #fff!important;box-shadow:0 1px 4px #32145a25!important;
+  margin-top:-15px!important;align-self:flex-start!important;background:#f1e6ff!important;
+}
+.novus-open-card{order:7!important;align-self:stretch!important;width:100%!important;
+  min-height:23px!important;padding:4px 5px!important;border:0!important;
+  border-radius:7px!important;background:linear-gradient(135deg,#6420d1,#8d38ef)!important;
+  color:#fff!important;font-size:.58rem!important;font-weight:850!important;line-height:1!important;
+}
+.novus-more-section{margin:12px 0 18px!important}
+.novus-more-section .class-section-title{margin-bottom:8px!important}
+#novus-more-results{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  scroll-snap-type:x mandatory!important;padding:2px 2px 10px!important;
+  scrollbar-width:thin;overscroll-behavior-x:contain}
+.novus-detail-sheet .novus-open-card{display:none!important}
+.novus-detail-sheet .course-card{width:100%!important;max-width:none!important;min-width:0!important;
+  display:flex!important;flex-direction:column!important;gap:9px!important;padding:12px!important}
+.novus-detail-sheet .course-card img{width:100%!important;height:auto!important;max-height:260px!important;object-fit:contain!important;border-radius:12px!important}
+.novus-detail-sheet .course-card .course-badge{font-size:.78rem!important;padding:5px 9px!important}
+.novus-detail-sheet .course-card h3{font-size:1.1rem!important}
+.novus-detail-sheet .course-card p{font-size:.9rem!important;display:block!important;max-height:none!important}
+.novus-detail-sheet .course-card .course-buttons{display:flex!important;flex-wrap:wrap!important;gap:7px!important}
+@media(max-width:650px){
+ #course-results.novus-horizontal-cards>.course-card,#novus-more-results>.course-card{
+  flex-basis:calc((100% - 16px)/3)!important;width:calc((100% - 16px)/3)!important;
+  min-width:calc((100% - 16px)/3)!important;max-width:calc((100% - 16px)/3)!important;
+  padding:6px!important;border-radius:11px!important}
+ #course-results.novus-horizontal-cards>.course-card img,#novus-more-results>.course-card img{height:63px!important;max-height:63px!important}
+}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -247,4 +333,87 @@
  enforce();
 })();
 </script>
+
+<script>
+/* Novus compact-card presentation; preserve the full existing card and its action buttons in the popup. */
+(function(){
+ const results=document.getElementById('course-results');
+ if(!results)return;
+ let moreSection=document.getElementById('novus-more-section');
+ if(!moreSection){
+   moreSection=document.createElement('section');
+   moreSection.id='novus-more-section';
+   moreSection.className='section-panel novus-more-section';
+   moreSection.innerHTML='<div class="class-section-title"><h2>✦ More to explore</h2></div><div id="novus-more-results" aria-label="More Novus content"></div>';
+   results.closest('.section-panel')?.after(moreSection);
+ }
+ const more=document.getElementById('novus-more-results');
+ function prepareCard(card){
+   if(card.dataset.novusCompactReady)return;
+   card.dataset.novusCompactReady='1';
+   const imgs=[...card.querySelectorAll('img')];
+   // Keep the first artwork as the compact card banner; turn the following image into a round creator/space logo.
+   if(imgs.length>1){imgs[1].classList.add('novus-card-logo');}
+   const buttons=card.querySelector('.course-buttons');
+   const open=document.createElement('button');
+   open.type='button';open.className='novus-open-card';open.textContent='Open';
+   open.setAttribute('aria-label','Open full Novus content details');
+   card.append(open);
+   card.setAttribute('tabindex','0');
+   card.setAttribute('role','button');
+   card.setAttribute('aria-label','Open content details: '+(card.querySelector('h3')?.textContent||'Novus content'));
+ }
+ function rebuildMore(){
+   if(!more)return;
+   const cards=[...results.querySelectorAll(':scope > .course-card')];
+   more.replaceChildren();
+   cards.forEach(card=>{
+     const clone=card.cloneNode(true);
+     clone.removeAttribute('data-novus-compact-ready');
+     clone.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+     clone.dataset.novusMoreClone='1';
+     prepareCard(clone);
+     more.append(clone);
+   });
+ }
+ function apply(){
+   results.classList.add('novus-horizontal-cards');
+   const cards=[...results.querySelectorAll(':scope > .course-card')];
+   cards.forEach(prepareCard);
+   rebuildMore();
+ }
+ new MutationObserver(()=>{apply();}).observe(results,{childList:true,subtree:true});
+ apply();
+ // Keep the clone row in sync after backend filters/search change.
+ document.getElementById('class-search-form')?.addEventListener('submit',()=>setTimeout(apply,80));
+ document.getElementById('library-tabs')?.addEventListener('click',()=>setTimeout(apply,80));
+ document.querySelector('.novus-categories')?.addEventListener('click',()=>setTimeout(apply,80));
+ // Click or keyboard activate compact previews; show a full-detail popup copy, retaining all actions.
+ function openDetails(card){
+   const overlay=document.createElement('div');overlay.className='novus-detail-overlay';
+   const sheet=document.createElement('div');sheet.className='novus-detail-sheet';
+   const close=document.createElement('button');close.className='novus-detail-close';close.type='button';close.textContent='×';
+   close.setAttribute('aria-label','Close details');
+   const full=card.cloneNode(true);full.removeAttribute('role');full.removeAttribute('tabindex');
+   full.querySelector('.novus-open-card')?.remove();
+   full.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+   sheet.append(close,full);overlay.append(sheet);document.body.append(overlay);document.body.style.overflow='hidden';
+   const dismiss=()=>{overlay.remove();document.body.style.overflow='';};
+   close.addEventListener('click',dismiss);overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
+   document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){dismiss();document.removeEventListener('keydown',esc);}});
+ }
+ document.addEventListener('click',e=>{
+   const card=e.target.closest('#course-results .course-card,#novus-more-results .course-card');
+   if(!card)return;
+   if(e.target.closest('.course-buttons'))return;
+   if(e.target.closest('.novus-open-card')||!e.target.closest('a,button,input,select,textarea')){openDetails(card);e.preventDefault();}
+ });
+ document.addEventListener('keydown',e=>{
+   if(e.key!=='Enter'&&e.key!==' ')return;
+   const card=e.target.closest?.('#course-results .course-card,#novus-more-results .course-card');
+   if(card&&!e.target.closest('button,a,input,select,textarea')){e.preventDefault();openDetails(card);}
+ });
+})();
+</script>
+
 </body></html>
