@@ -184,26 +184,23 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
   box.append(title);
   if(item.verified_organization){const badge=node('span','✓ Verified organization','joint-verified-badge');badge.setAttribute('aria-label','Approved organization');badge.style.cssText='display:inline-flex;align-items:center;white-space:nowrap;margin:0 0 10px;padding:5px 9px;border-radius:999px;background:#e8f7ee;color:#137a3f;font-size:12px;font-weight:800;border:1px solid #bce7cb';box.append(badge)}
   const bannerUrl = item.banner_url || item.banner_display_url || '';
-  if (item.school_entity && (item.logo_display_url || bannerUrl)) {
-    const media = node('div');
-    media.style.cssText = 'display:flex;align-items:center;gap:12px;margin:8px 0 14px;min-width:0;width:100%;max-width:100%;flex-wrap:nowrap;box-sizing:border-box';
-    if (item.logo_display_url) {
-      const logo = node('img'); logo.src = item.logo_display_url; logo.alt = (item.host_name || item.title || 'School') + ' logo';
-      logo.style.cssText = 'width:clamp(112px,30vw,168px);height:clamp(112px,30vw,168px);flex:0 0 clamp(112px,30vw,168px);object-fit:contain;border-radius:50%;background:#fff;border:2px solid #e5d8fb;padding:5px;box-shadow:0 5px 18px rgba(84,36,181,.14)';
+  const logoUrl = item.logo_display_url || item.logo_url || '';
+  if (logoUrl || bannerUrl) {
+    // Shared large brand header for both hosted spaces and individual content.
+    // Inline styles are applied directly to rendered image nodes to prevent legacy CSS shrinking them.
+    const media = node('div', undefined, 'joint-detail-brand-header');
+    media.style.cssText = 'display:flex!important;align-items:center!important;gap:12px!important;margin:8px 0 16px!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;flex-flow:row nowrap!important;overflow:hidden!important';
+    if (logoUrl) {
+      const logo = node('img'); logo.src = logoUrl; logo.alt = (item.host_name || item.title || 'Host') + ' logo';
+      logo.style.cssText = 'display:block!important;width:clamp(100px,32vw,150px)!important;height:clamp(100px,32vw,150px)!important;min-width:clamp(100px,32vw,150px)!important;max-width:clamp(100px,32vw,150px)!important;flex:0 0 clamp(100px,32vw,150px)!important;object-fit:contain!important;object-position:center!important;border-radius:50%!important;background:#fff!important;border:3px solid #e5d8fb!important;padding:5px!important;box-sizing:border-box!important;box-shadow:0 5px 18px rgba(84,36,181,.18)!important';
       logo.onerror = function () { logo.remove(); }; media.append(logo);
     }
     if (bannerUrl) {
       const img = node('img'); img.src = bannerUrl; img.alt = (item.title || '') + ' banner';
-      img.style.cssText = 'display:block;width:calc(100% - clamp(124px,32vw,180px));height:clamp(112px,30vw,168px);min-width:0;flex:1 1 0;object-fit:cover;object-position:center;border-radius:14px;box-shadow:0 5px 18px rgba(84,36,181,.16)';
+      img.style.cssText = 'display:block!important;width:auto!important;height:clamp(100px,32vw,150px)!important;min-width:0!important;max-width:none!important;flex:1 1 0!important;object-fit:cover!important;object-position:center!important;border-radius:14px!important;box-shadow:0 5px 18px rgba(84,36,181,.18)!important;margin:0!important';
       img.onerror = function () { img.remove(); }; media.append(img);
     }
     box.append(media);
-  } else if (bannerUrl) {
-    const img = node('img');
-    img.src = bannerUrl; img.alt = (item.title || '') + ' banner';
-    img.style.cssText = 'width:100%;max-height:260px;object-fit:cover;border-radius:13px;margin-bottom:12px';
-    img.onerror = function () { img.remove(); };
-    box.append(img);
   }
   box.append(node('span', (item.category || 'Experience'), 'course-badge'));
   if (item.description) box.append(node('p', item.description));
