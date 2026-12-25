@@ -227,16 +227,35 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
     if (!related.length) list.append(node('p', 'No published experiences are currently available here.'));
     related.forEach(function (entry) {
       const row = node('article', undefined, 'course-card');
-      row.style.cssText = 'box-sizing:border-box;margin:8px;padding:12px;background:#fff;border:1px solid #e8def6;border-radius:12px;min-width:0;overflow-wrap:anywhere';
-      row.append(node('h4', entry.title));
-      row.append(node('p', entry.description || ''));
-      row.append(node('p', Number(entry.price) > 0 ? 'Paid · ' + new Intl.NumberFormat(undefined, { style: 'currency', currency: entry.currency || 'NGN' }).format(entry.price) : 'Free to join', 'course-meta'));
+      row.style.cssText = 'box-sizing:border-box;margin:8px;padding:10px;background:linear-gradient(145deg,#fff 0%,#faf7ff 100%);border:1px solid #d9c8f6;border-radius:14px;min-width:0;overflow-wrap:anywhere;box-shadow:0 3px 12px rgba(74,35,140,.08)';
+      const contentBanner = entry.banner_url || entry.banner_display_url ||
+        (entry.content && entry.content.course && (entry.content.course.banner_url || entry.content.course.banner_display_url)) || '';
+      if (contentBanner) {
+        const banner = node('img');
+        banner.src = contentBanner;
+        banner.alt = (entry.title || 'Experience') + ' banner';
+        banner.loading = 'lazy';
+        banner.style.cssText = 'display:block;width:100%;height:76px;object-fit:cover;border-radius:10px;margin:0 0 9px;background:#eee8fb';
+        banner.onerror = function () { banner.remove(); };
+        row.append(banner);
+      }
+      const heading = node('h4', entry.title);
+      heading.style.cssText = 'margin:5px 0 7px;font-size:1rem;line-height:1.25;color:#241344';
+      row.append(heading);
+      if (entry.description) {
+        const description = node('p', entry.description);
+        description.style.cssText = 'margin:0 0 7px;font-size:.88rem;line-height:1.35;color:#5b526e';
+        row.append(description);
+      }
+      const price = node('p', Number(entry.price) > 0 ? 'Paid · ' + new Intl.NumberFormat(undefined, { style: 'currency', currency: entry.currency || 'NGN' }).format(entry.price) : 'Free to join', 'course-meta');
+      price.style.cssText = 'margin:0 0 8px;font-size:.85rem;font-weight:700;color:#6b35c9';
+      row.append(price);
       const button = node('button', 'View details', 'btn');
       button.type = 'button';
+      button.style.cssText = 'display:block;width:100%;min-height:38px;padding:8px 12px;border:0;border-radius:9px;background:linear-gradient(135deg,#7138d4 0%,#5723b5 100%);color:#fff;font-weight:800;font-size:.92rem;line-height:1.15;box-shadow:0 2px 5px rgba(75,35,145,.18)';
       button.onclick = async function () {
-        // In the hosted-space detail popup, paid content should skip its
-        // separate "Get access" detail screen and open the existing wallet
-        // PIN/payment checkout directly. Free content keeps its full details.
+        // Paid content in hosted-space details opens the wallet PIN/payment
+        // checkout directly; free content retains its normal details view.
         if (Number(entry.price) > 0) {
           closeDetail();
           await openCourseCheckout(entry, db, uid, enroll, saved, refresh);
