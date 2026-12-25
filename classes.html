@@ -1406,3 +1406,59 @@
 .novus-icon-controls .library-tab.is-loading::before,
 .novus-icon-controls .novus-categories button.is-loading::before{display:none!important}
 </style>
+
+<style id="novus-main-detail-brand-stack-layout">
+/* Main full-detail popup only: keep the banner full-width and stack its circular
+   logo beneath it. Prevent the logo from being placed in the engagement footer. */
+.novus-detail-sheet .novus-popup-brand-stack{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+  gap:0!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  margin:0 0 12px!important;padding:0!important;overflow:visible!important;
+  box-sizing:border-box!important;order:-100!important;
+}
+.novus-detail-sheet .novus-popup-brand-stack img.novus-popup-banner{
+  display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  height:clamp(150px,38vw,230px)!important;min-height:150px!important;max-height:230px!important;
+  flex:none!important;aspect-ratio:16/7!important;object-fit:cover!important;
+  margin:0!important;border-radius:15px!important;position:relative!important;z-index:1!important;
+}
+.novus-detail-sheet .novus-popup-brand-stack img.novus-popup-logo{
+  display:block!important;width:clamp(92px,25vw,124px)!important;height:clamp(92px,25vw,124px)!important;
+  min-width:92px!important;min-height:92px!important;max-width:124px!important;max-height:124px!important;
+  flex:none!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center!important;
+  border-radius:50%!important;border:4px solid #fff!important;outline:3px solid #d9c0ff!important;
+  background:#fff!important;box-shadow:0 6px 20px rgba(75,25,145,.25)!important;
+  margin:-48px 0 0 14px!important;position:relative!important;z-index:5!important;
+}
+.novus-detail-sheet .novus-full-content{min-width:0!important;max-width:100%!important;overflow-x:hidden!important}
+.novus-detail-sheet .novus-full-content *{max-width:100%;box-sizing:border-box}
+@media(max-width:600px){
+ .novus-detail-sheet .novus-popup-brand-stack img.novus-popup-banner{height:clamp(145px,42vw,205px)!important;min-height:145px!important;max-height:205px!important}
+ .novus-detail-sheet .novus-popup-brand-stack img.novus-popup-logo{width:96px!important;height:96px!important;min-width:96px!important;min-height:96px!important;max-width:96px!important;max-height:96px!important;margin-top:-46px!important}
+}
+</style>
+<script id="novus-main-detail-brand-stack-dom-repair">
+(function(){
+ const LOGO=/logo|brand.?mark|host.?icon|space.?icon/i;
+ const BANNER=/banner|cover|header|hero/i;
+ function repair(sheet){
+  const full=sheet.querySelector('.novus-full-content');if(!full)return;
+  const imgs=[...full.querySelectorAll('img')];
+  const usable=imgs.filter(img=>{const s=(img.currentSrc||img.src||'').trim();return s&&!/data:image\/svg|blank|placeholder/i.test(s)});
+  let banner=usable.find(img=>img.classList.contains('novus-popup-banner')||BANNER.test((img.alt||'')+' '+img.className+' '+img.getAttribute('src')));
+  if(!banner){banner=usable.filter(img=>!LOGO.test((img.alt||'')+' '+img.className)).sort((a,b)=>((b.naturalWidth||b.width||0)/(b.naturalHeight||b.height||1))-((a.naturalWidth||a.width||0)/(a.naturalHeight||a.height||1)))[0];}
+  let logo=usable.find(img=>img.classList.contains('novus-popup-logo')||LOGO.test((img.alt||'')+' '+img.className+' '+img.getAttribute('src')));
+  if(!logo){logo=usable.find(img=>img!==banner&&!/avatar|profile|user.?photo|author/i.test((img.alt||'')+' '+img.className));}
+  if(!banner&&!logo)return;
+  let stack=full.querySelector(':scope > .novus-popup-brand-stack');
+  if(!stack){stack=document.createElement('div');stack.className='novus-popup-brand-stack';full.insertBefore(stack,full.firstChild);}
+  if(banner){banner.classList.add('novus-popup-banner');if(banner.parentElement!==stack)stack.appendChild(banner);}
+  if(logo&&logo!==banner){logo.classList.add('novus-popup-logo');if(logo.parentElement!==stack)stack.appendChild(logo);}
+  /* Avoid repeated moves while still catching delayed image/card rendering. */
+ }
+ function run(){document.querySelectorAll('.novus-detail-sheet').forEach(repair);}
+ const observer=new MutationObserver(()=>run());
+ function start(){run();observer.observe(document.body,{childList:true,subtree:true});document.addEventListener('click',()=>setTimeout(run,80),true);}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+</script>
