@@ -794,24 +794,37 @@
   return wanted.some(t=>t.length>2&&(title===t||title.split(' ').includes(t)));
  }
  function applyFilter(){
-  const cards=document.querySelectorAll('#course-results .course-card,#novus-more-results .course-card');
-  let visible=0;
-  cards.forEach(card=>{
+  window.__jointNovusActiveCategory=activeCategory;
+  const trending=document.querySelectorAll('#course-results .course-card');
+  const spaces=document.querySelectorAll('#novus-more-results .course-card');
+  let trendingVisible=0,spacesVisible=0;
+  // Trending originals are content only. Hosted-space originals are kept
+  // hidden in the source list; their visible Explore cards are separate clones.
+  trending.forEach(card=>{
+   if(card.dataset.novusListKind==='space')return;
    const match=!activeCategory||cardMatches(card,activeCategory);
    card.hidden=!match;
-   // The Novus card layout CSS sets display:flex!important. A normal inline
-   // display:none is weaker and gets overridden, so force visibility with
-   // matching important priority while preserving the horizontal card layout.
+   if(match)card.style.removeProperty('display');
+   else card.style.setProperty('display','none','important');
+   card.setAttribute('aria-hidden',String(!match));
+   if(match)trendingVisible++;
+  });
+  spaces.forEach(card=>{
+   const match=!activeCategory||cardMatches(card,activeCategory);
+   card.hidden=!match;
    if(match)card.style.setProperty('display','flex','important');
    else card.style.setProperty('display','none','important');
    card.setAttribute('aria-hidden',String(!match));
-   if(match)visible++;
+   if(match)spacesVisible++;
   });
   const empty=document.getElementById('course-empty');
-  if(empty&&activeCategory){empty.hidden=visible>0;empty.textContent='No '+activeCategory.toLowerCase()+' content found.';}
+  if(empty&&activeCategory){empty.hidden=trendingVisible>0;empty.textContent='No '+activeCategory.toLowerCase()+' content found.';}
+  const moreEmpty=document.getElementById('novus-more-empty');
+  if(moreEmpty){moreEmpty.hidden=!activeCategory||spacesVisible>0;moreEmpty.textContent='No '+activeCategory.toLowerCase()+' hosted spaces found.';}
   const heading=document.getElementById('results-heading');
   if(heading)heading.textContent=activeCategory?activeCategory+' on Novus':'❤️‍🔥 Trending on Novus';
  }
+ window.__jointApplyNovusCategoryFilter=applyFilter;
  function setSingleActive(btn){
   selectedButton=btn;
   controlRoot?.querySelectorAll('.library-tab,.novus-categories button').forEach(x=>{
@@ -934,7 +947,7 @@
    moreSection=document.createElement('section');
    moreSection.id='novus-more-section';
    moreSection.className='section-panel novus-more-section';
-   moreSection.innerHTML='<div class="class-section-title"><h2>✦ More to explore</h2></div><div id="novus-more-results" aria-label="More Novus content"></div>';
+   moreSection.innerHTML='<div class="class-section-title"><h2>✦ More to explore</h2></div><div id="novus-more-results" aria-label="More hosted spaces"></div><div id="novus-more-empty" class="classes-empty" hidden></div>';
    results.closest('.section-panel')?.after(moreSection);
  }
  const more=document.getElementById('novus-more-results');
@@ -970,6 +983,9 @@
    });
    more.hidden=cards.length===0;
    moreSection.hidden=cards.length===0;
+   // Category icons filter both lists in their own section. Reapply after
+   // cloning because a fresh clone starts with the default visible state.
+   if(typeof window.__jointApplyNovusCategoryFilter==='function')window.__jointApplyNovusCategoryFilter();
  }
  function apply(){
    results.classList.add('novus-horizontal-cards');
