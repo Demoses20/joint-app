@@ -817,33 +817,42 @@
    x.removeAttribute('aria-busy');
   });
  }
- controlRoot?.addEventListener('click',e=>{
-  const btn=e.target.closest('.library-tab,.novus-categories button');
-  if(!btn||!controlRoot.contains(btn))return;
-  e.preventDefault();
-  e.stopPropagation();
-  e.stopImmediatePropagation();
-  setSingleActive(btn);
-  if(btn.matches('[data-category]')){
-   activeCategory=btn.dataset.category||'';
+ // Keep the page's existing category/tab handlers intact. The previous capture
+ // listener used stopImmediatePropagation(), which swallowed the app's own
+ // click handlers and could leave its category render state locked.
+ categoryNav?.addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-category]');
+  if(!btn||!categoryNav.contains(btn))return;
+  activeCategory=btn.dataset.category||'';
+  // Let JOINT's native click/render handlers finish first, then apply filtering
+  // to the newly rendered card list without cancelling their event.
+  window.setTimeout(()=>{
+   setSingleActive(btn);
    applyFilter();
    if(activeCategory==='Creators')openCreators();
-  }else{
-   activeCategory='';
-   applyFilter();
-  }
- },true);
+  },0);
+ });
+ // Library tabs keep their original working behavior; only normalize the
+ // active visual state across all 11 category icons when a category is chosen.
+ categoryNav?.addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-category]');
+  if(btn&&categoryNav.contains(btn))setSingleActive(btn);
+ });
  // Watch only actual card insertion/removal. Observing all of body caused a
  // self-triggering loop: applyFilter rewrites the heading/empty-state text,
  // which generated more mutations and locked the page on category clicks.
  const resultsRoot=document.querySelector('#course-results')||document.querySelector('#novus-more-results');
  if(resultsRoot){
+  let observerQueued=false;
   const observer=new MutationObserver(records=>{
-   if(!activeCategory)return;
+   if(!activeCategory||observerQueued)return;
    const cardsAdded=records.some(record=>[...record.addedNodes,...record.removedNodes].some(node=>
     node.nodeType===1&&(node.matches?.('.course-card')||node.querySelector?.('.course-card'))
    ));
-   if(cardsAdded)applyFilter();
+   if(cardsAdded){
+    observerQueued=true;
+    window.setTimeout(()=>{observerQueued=false;applyFilter();},50);
+   }
   });
   observer.observe(resultsRoot,{childList:true,subtree:true});
  }
