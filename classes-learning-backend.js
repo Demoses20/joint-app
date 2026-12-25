@@ -12,19 +12,12 @@ async function trackPromotionOnce(db,uid,id,type,source,metadata={}){
  finally{promotionTrackPending.delete(key)}
 }
 async function init(){
- /* JOINT_COURSE_RESULTS_CACHE_V1: cached cards are a visual first paint only.
-    Fresh authenticated data and handlers are rebuilt by the existing classes() flow. */
+ /* Novus course results are always rendered from the current live query.
+    Disable and clear any legacy localStorage result cache so old cards never flash. */
  const courseCacheKey='joint_course_results_v1:'+location.pathname;
- try {
-   const cached=JSON.parse(localStorage.getItem(courseCacheKey)||'null');
-   const box=$('course-results');
-   if(box&&cached&&typeof cached.html==='string'&&cached.html.length<2000000){
-     box.innerHTML=cached.html;
-     box.dataset.jointCachedCourses='1';
-     const heading=$('results-heading'); if(heading&&cached.heading)heading.textContent=cached.heading;
-     const empty=$('course-empty'); if(empty)empty.hidden=true;
-   }
- } catch(cacheError) { console.warn('JOINT course cache could not be restored.',cacheError); }
+ try { localStorage.removeItem(courseCacheKey); } catch(_) {}
+ const initialResults=$('course-results');
+ if(initialResults){initialResults.replaceChildren();delete initialResults.dataset.jointCachedCourses;}
 
  if(!document.getElementById('joint-learning-compact-buttons-css')){const st=document.createElement('style');st.id='joint-learning-compact-buttons-css';st.textContent='.course-card .course-buttons .btn,.course-card .course-buttons .course-share-btn{min-height:40px!important;height:auto;padding:7px 10px!important;line-height:1.2;font-size:.84rem;box-sizing:border-box}.course-card .course-buttons{gap:7px}.course-card .course-buttons>*{min-width:0}.joint-engage-comment-form{margin-top:12px}.joint-engage-comment-list{margin-bottom:4px}.course-card .btn{border-radius:10px!important;font-weight:700!important}.joint-lesson-video-player{min-height:220px!important;width:100%!important}.joint-lesson-video-player video{min-height:220px!important}@media(max-width:520px){.joint-lesson-video-player,.joint-lesson-video-player video{min-height:190px!important}}';document.head.append(st)}
  try{
@@ -742,7 +735,7 @@ async function classes(db,uid){
 
 
  function setupLocationFilters(){const geo=window.JOINT_GEO_DATA||{},countries=geo.countries||[],country=$('filter-country'),state=$('filter-state');if(!country||!state)return;countries.forEach(([code,name])=>country.add(new Option(name,name)));function fill(){const selected=country.value,code=countries.find(x=>x[1]===selected)?.[0]||'',rows=(geo.states||{})[code]||[],old=state.value;state.replaceChildren(new Option('Any state or province',''));rows.forEach(name=>state.add(new Option(name,name)));if(old&&rows.includes(old))state.value=old;}country.addEventListener('change',()=>{fill();render()});fill();}
- setupLocationFilters();$('class-search-form').addEventListener('submit',e=>{e.preventDefault();render()});['class-search','filter-country','filter-state'].forEach(id=>$(id).addEventListener('input',render));const params=new URLSearchParams(location.search);if(params.get('school'))$('class-search').value=params.get('school');if(params.get('q'))$('class-search').value=params.get('q');$('library-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){if(b.dataset.view==='host'){location.href='host-dashboard.html';return}view=b.dataset.view;render()}});await render();const courseId=params.get('course'),schoolId=params.get('schoolId'),classId=params.get('class');if(courseId){const found=all.find(x=>!x.school_entity&&!x.class_entity&&String(x.id)===courseId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(classId){const found=all.find(x=>x.class_entity&&String(x.original_class_id)===classId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(schoolId){const found=all.find(x=>x.school_entity&&String(x.application_id)===schoolId);if(found)openDetail(found,db,uid,enroll,saved,render);else{$('class-search').value=schoolId;render()}}
+ setupLocationFilters();$('class-search-form').addEventListener('submit',e=>{e.preventDefault();render()});['class-search','filter-country','filter-state'].forEach(id=>$(id).addEventListener('input',render));const params=new URLSearchParams(location.search);if(params.get('school'))$('class-search').value=params.get('school');if(params.get('q'))$('class-search').value=params.get('q');$('library-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){if(b.dataset.view==='host'){location.href='host-dashboard.html';return}view=b.dataset.view;const results=$('course-results');if(results){results.replaceChildren();delete results.dataset.jointCachedCourses;}const empty=$('course-empty');if(empty){empty.hidden=false;empty.textContent='Refreshing results…';}render()}});await render();const courseId=params.get('course'),schoolId=params.get('schoolId'),classId=params.get('class');if(courseId){const found=all.find(x=>!x.school_entity&&!x.class_entity&&String(x.id)===courseId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(classId){const found=all.find(x=>x.class_entity&&String(x.original_class_id)===classId);if(found)openDetail(found,db,uid,enroll,saved,render)}else if(schoolId){const found=all.find(x=>x.school_entity&&String(x.application_id)===schoolId);if(found)openDetail(found,db,uid,enroll,saved,render);else{$('class-search').value=schoolId;render()}}
 }
 async function learning(db,uid){
  const {data:en,error}=await db.from('joint_course_enrollments').select('course_id,status,created_at').eq('user_id',uid).in('status',['joined','enrolled','completed','pending_payment']).order('created_at',{ascending:false});
