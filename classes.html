@@ -982,40 +982,24 @@
  function openDetails(card){
    const overlay=document.createElement('div');overlay.className='novus-detail-overlay';
    const sheet=document.createElement('div');sheet.className='novus-detail-sheet';
+   sheet.style.cssText='display:block;position:relative;width:min(96vw,760px);max-width:96vw;max-height:88vh;overflow-y:auto;overflow-x:hidden;background:#fff;color:#211b2b;border-radius:22px;padding:16px;box-sizing:border-box;box-shadow:0 18px 60px rgba(0,0,0,.28)';
    const close=document.createElement('button');close.className='novus-detail-close';close.type='button';close.textContent='×';
-   close.setAttribute('aria-label','Close details');
-   const full=card.cloneNode(true);full.removeAttribute('role');full.removeAttribute('tabindex');
+   close.setAttribute('aria-label','Close details');close.style.cssText='position:sticky;top:0;float:right;z-index:5;border:0;border-radius:50%;width:42px;height:42px;background:#f0e8ff;color:#5424b5;font-size:26px;cursor:pointer';
+   // Preview cards now keep their original full card DOM inside a hidden source wrapper.
+   // Clone that source, not the compact preview shell (which otherwise produces an empty modal).
+   const source=card.querySelector(':scope > .novus-full-content');
+   const full=source?source.cloneNode(true):card.cloneNode(true);
+   full.classList.remove('novus-full-content','novus-hidden-preview-engagement');
+   full.style.cssText='display:block!important;visibility:visible!important;opacity:1!important;position:static!important;width:100%;height:auto;max-height:none;overflow:visible;background:#fff;color:#211b2b;padding:0;margin:0;border:0;box-sizing:border-box';
+   full.removeAttribute('role');full.removeAttribute('tabindex');
    full.querySelector('.novus-open-card')?.remove();
    full.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+   full.querySelectorAll('.novus-hidden-preview-engagement').forEach(el=>{el.classList.remove('novus-hidden-preview-engagement');el.style.display='flex';el.style.visibility='visible'});
+   full.querySelectorAll('button,a').forEach(el=>{el.style.visibility='visible';el.style.opacity='1'});
    sheet.append(close,full);overlay.append(sheet);document.body.append(overlay);document.body.style.overflow='hidden';
    const dismiss=()=>{overlay.remove();document.body.style.overflow='';};
    close.addEventListener('click',dismiss);overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
    document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){dismiss();document.removeEventListener('keydown',esc);}});
-   /* A DOM clone keeps the complete card markup but drops its inline JS handlers.
-      Proxy popup action taps to the live source card so join/enroll, message,
-      save/follow and engagement controls execute the existing app workflows. */
-   const sourceId=card.dataset.engagementId||card.dataset.courseId||card.dataset.id;
-   const sourceOwner=card.dataset.engagementOwner||'';
-   const source=(card.closest('#course-results')?card:[...document.querySelectorAll('#course-results .course-card')].find(candidate=>
-     ((sourceId && (candidate.dataset.engagementId===sourceId || candidate.dataset.courseId===sourceId || candidate.dataset.id===sourceId)) ||
-       (!sourceId && sourceOwner && candidate.dataset.engagementOwner===sourceOwner && candidate.querySelector('h3')?.textContent===card.querySelector('h3')?.textContent)
-   )));
-   full.querySelectorAll('button').forEach((popupButton,index)=>{
-     if(popupButton.classList.contains('novus-open-card'))return;
-     popupButton.addEventListener('click',ev=>{
-       if(!source)return;
-       const label=(popupButton.textContent||'').trim();
-       const sourceButtons=[...source.querySelectorAll('button')];
-       const match=sourceButtons.find(b=>(b.textContent||'').trim()===label) || sourceButtons[index];
-       if(match){ev.preventDefault();match.click();}
-     });
-   });
-   full.querySelectorAll('a').forEach(popupLink=>{
-     const href=popupLink.getAttribute('href');
-     if(!href)return;
-     const sourceLink=source&&[...source.querySelectorAll('a')].find(a=>a.getAttribute('href')===href);
-     if(sourceLink)popupLink.addEventListener('click',ev=>{ev.preventDefault();sourceLink.click();});
-   });
  }
  document.addEventListener('click',e=>{
    const card=e.target.closest('#course-results .course-card,#novus-more-results .course-card');
