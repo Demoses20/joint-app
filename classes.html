@@ -1277,6 +1277,87 @@
 }
 </style>
 
+
+<script id="novus-popup-image-role-repair">
+/* Repair popup image roles after cloning original cards. Existing generic selectors
+   were excluding avatar/logo-class images, leaving them at their tiny source sizes. */
+(function(){
+ function classifyPopupImages(sheet){
+   const full=sheet.querySelector('.novus-full-content');
+   if(!full)return;
+   const imgs=[...full.querySelectorAll('img')].filter(img=>{
+     const src=(img.currentSrc||img.src||'').trim();
+     return src && !/data:image\/svg|blank|placeholder/i.test(src);
+   });
+   imgs.forEach(img=>{
+     const hint=((img.alt||'')+' '+(img.className||'')+' '+(img.getAttribute('src')||'')).toLowerCase();
+     if(/logo|brand.?mark|host.?icon|space.?icon/.test(hint))img.classList.add('novus-popup-logo');
+     else if(/banner|cover|header|hero/.test(hint))img.classList.add('novus-popup-banner');
+   });
+   const unclassified=imgs.filter(img=>!img.classList.contains('novus-popup-logo')&&!img.classList.contains('novus-popup-banner')&&!/avatar|profile|user.?photo|author/i.test((img.className||'')+' '+(img.alt||'')));
+   unclassified.forEach(img=>{
+     const w=img.naturalWidth||img.width||0,h=img.naturalHeight||img.height||0;
+     if(w&&h&&w/h>=1.35)img.classList.add('novus-popup-banner');
+     else if(w&&h&&w/h<=1.25)img.classList.add('novus-popup-logo');
+   });
+   /* A recognizable horizontal image is always the banner; keep profile portraits
+      out of that role. If source metadata is absent, prefer the widest image. */
+   let banners=imgs.filter(img=>img.classList.contains('novus-popup-banner'));
+   if(!banners.length){
+     const wide=imgs.filter(img=>(img.naturalWidth||img.width||0)>(img.naturalHeight||img.height||0)*1.25);
+     if(wide.length)wide.sort((a,b)=>(b.naturalWidth||b.width||0)-(a.naturalWidth||a.width||0))[0].classList.add('novus-popup-banner');
+   }
+   let logos=imgs.filter(img=>img.classList.contains('novus-popup-logo'));
+   if(!logos.length){
+     const candidates=imgs.filter(img=>!img.classList.contains('novus-popup-banner')&&!/avatar|profile|user.?photo|author/i.test((img.className||'')+' '+(img.alt||'')));
+     if(candidates.length)candidates[0].classList.add('novus-popup-logo');
+   }
+ }
+ const observer=new MutationObserver(()=>document.querySelectorAll('.novus-detail-sheet').forEach(classifyPopupImages));
+ observer.observe(document.body,{childList:true,subtree:true});
+ document.addEventListener('click',()=>setTimeout(()=>document.querySelectorAll('.novus-detail-sheet').forEach(classifyPopupImages),30),true);
+})();
+</script>
+<style id="novus-popup-image-sizing-final-override">
+/* Highest-specificity popup-only correction; never changes compact preview cards. */
+.novus-detail-sheet .novus-full-content img.novus-popup-banner,
+.novus-detail-sheet .novus-full-content img[class*="banner"],
+.novus-detail-sheet .novus-full-content img[class*="cover"]{
+ display:block!important;width:100%!important;max-width:100%!important;
+ height:clamp(150px,34vw,235px)!important;min-height:150px!important;max-height:235px!important;
+ aspect-ratio:16/7!important;object-fit:cover!important;object-position:center!important;
+ border-radius:16px!important;margin:8px 0 12px!important;position:relative!important;
+ z-index:1!important;box-sizing:border-box!important;
+}
+.novus-detail-sheet .novus-full-content img.novus-popup-logo,
+.novus-detail-sheet .novus-full-content img[class*="logo"],
+.novus-detail-sheet .novus-full-content img[class*="avatar"],
+.novus-detail-sheet .novus-full-content img[class*="profile"]{
+ display:block!important;width:clamp(76px,22vw,112px)!important;height:clamp(76px,22vw,112px)!important;
+ min-width:76px!important;min-height:76px!important;max-width:112px!important;max-height:112px!important;
+ flex:0 0 auto!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center!important;
+ border-radius:50%!important;border:3px solid #fff!important;outline:2px solid #d9c0ff!important;
+ box-shadow:0 6px 20px rgba(75,25,145,.24)!important;background:#f1e8ff!important;
+ position:relative!important;z-index:3!important;box-sizing:border-box!important;
+}
+.novus-detail-sheet .novus-full-content img.novus-popup-banner + img.novus-popup-logo{
+ margin-top:-38px!important;margin-left:12px!important;
+}
+@media(max-width:600px){
+ .novus-detail-sheet .novus-full-content img.novus-popup-banner,
+ .novus-detail-sheet .novus-full-content img[class*="banner"],
+ .novus-detail-sheet .novus-full-content img[class*="cover"]{
+  height:clamp(145px,42vw,205px)!important;min-height:145px!important;max-height:205px!important;
+ }
+ .novus-detail-sheet .novus-full-content img.novus-popup-logo,
+ .novus-detail-sheet .novus-full-content img[class*="logo"],
+ .novus-detail-sheet .novus-full-content img[class*="avatar"],
+ .novus-detail-sheet .novus-full-content img[class*="profile"]{
+  width:88px!important;height:88px!important;min-width:88px!important;min-height:88px!important;max-width:88px!important;max-height:88px!important;
+ }
+}
+</style>
+
 </body></html>
 <style id="novus-category-exclusive-active-fix">
 .novus-categories button{position:relative;transition:background-color .12s ease,color .12s ease;overflow:visible}
