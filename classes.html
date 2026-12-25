@@ -985,8 +985,8 @@
    sheet.style.cssText='display:block;position:relative;width:min(96vw,760px);max-width:96vw;max-height:88vh;overflow-y:auto;overflow-x:hidden;background:#fff;color:#211b2b;border-radius:22px;padding:16px;box-sizing:border-box;box-shadow:0 18px 60px rgba(0,0,0,.28)';
    const close=document.createElement('button');close.className='novus-detail-close';close.type='button';close.textContent='×';
    close.setAttribute('aria-label','Close details');close.style.cssText='position:sticky;top:0;float:right;z-index:5;border:0;border-radius:50%;width:42px;height:42px;background:#f0e8ff;color:#5424b5;font-size:26px;cursor:pointer';
-   // Preview cards now keep their original full card DOM inside a hidden source wrapper.
-   // Clone that source, not the compact preview shell (which otherwise produces an empty modal).
+   // Open the original main card DOM retained in the hidden source wrapper.
+   // No duplicate/rebuilt detail-card renderer is used here.
    const source=card.querySelector(':scope > .novus-full-content');
    // Move the real full-detail DOM into the modal instead of cloneNode().
    // Cloning loses element-bound listeners and strips the original card's live action behavior.
@@ -1007,16 +1007,32 @@
    close.addEventListener('click',dismiss);overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
    document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){dismiss();document.removeEventListener('keydown',esc);}});
  }
+ // Preview cards in the “More to explore” row are display-only duplicates.
+ // Resolve them back to the original result card so View always opens the
+ // original, fully functional main card (not a copied/rebuilt detail card).
+ function resolveMainCard(card){
+   if(!card||!card.closest('#novus-more-results'))return card;
+   const mainCards=[...document.querySelectorAll('#course-results > .course-card')];
+   const type=card.dataset.engagementType||'';
+   const id=card.dataset.engagementId||'';
+   if(id){
+     const exact=mainCards.find(main=>(main.dataset.engagementId||'')===id&&(!type||!main.dataset.engagementType||main.dataset.engagementType===type));
+     if(exact)return exact;
+   }
+   const title=(card.querySelector(':scope > .novus-clean-preview .novus-clean-title')?.textContent||card.querySelector('h3')?.textContent||'').replace(/[✓✔]/g,'').trim().toLowerCase();
+   if(title){const match=mainCards.find(main=>((main.querySelector(':scope > .novus-clean-preview .novus-clean-title')?.textContent||main.querySelector('h3')?.textContent||'').replace(/[✓✔]/g,'').trim().toLowerCase()===title));if(match)return match;}
+   return card;
+ }
  document.addEventListener('click',e=>{
    const card=e.target.closest('#course-results .course-card,#novus-more-results .course-card');
    if(!card)return;
    if(e.target.closest('.course-buttons'))return;
-   if(e.target.closest('.novus-open-card')||!e.target.closest('a,button,input,select,textarea')){openDetails(card);e.preventDefault();}
+   if(e.target.closest('.novus-open-card')||!e.target.closest('a,button,input,select,textarea')){openDetails(resolveMainCard(card));e.preventDefault();}
  });
  document.addEventListener('keydown',e=>{
    if(e.key!=='Enter'&&e.key!==' ')return;
    const card=e.target.closest?.('#course-results .course-card,#novus-more-results .course-card');
-   if(card&&!e.target.closest('button,a,input,select,textarea')){e.preventDefault();openDetails(card);}
+   if(card&&!e.target.closest('button,a,input,select,textarea')){e.preventDefault();openDetails(resolveMainCard(card));}
  });
 })();
 </script>
