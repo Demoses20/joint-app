@@ -452,6 +452,62 @@
  }
 }
 
+
+/* Final Novus card sizing/edge override: same flush banner treatment in both rows,
+   wider horizontal cards with a slim divider instead of broad gutters. */
+#course-results.novus-horizontal-cards,
+#novus-more-results{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  overflow-x:auto!important;overflow-y:hidden!important;gap:7px!important;
+  padding:0 2px 5px!important;scroll-snap-type:x proximity!important;
+  box-sizing:border-box!important;
+}
+#course-results.novus-horizontal-cards>.course-card.novus-clean-card,
+#novus-more-results>.course-card.novus-clean-card{
+  flex:0 0 44vw!important;width:44vw!important;min-width:44vw!important;
+  max-width:44vw!important;margin:0!important;padding:0!important;
+  border-radius:12px!important;overflow:hidden!important;box-sizing:border-box!important;
+  scroll-snap-align:start!important;
+}
+#course-results .novus-clean-card>.novus-clean-preview,
+#novus-more-results .novus-clean-card>.novus-clean-preview{
+  display:flex!important;flex-direction:column!important;gap:5px!important;
+  width:100%!important;min-width:0!important;margin:0!important;padding:0 5px 6px!important;
+  border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;
+}
+#course-results .novus-clean-preview>.novus-clean-banner,
+#novus-more-results .novus-clean-preview>.novus-clean-banner{
+  display:block!important;flex:0 0 auto!important;width:calc(100% + 10px)!important;
+  max-width:none!important;height:108px!important;max-height:108px!important;
+  margin:0 -5px 2px!important;padding:0!important;object-fit:cover!important;
+  border:0!important;border-radius:12px 12px 0 0!important;
+  clip-path:inset(0 0 0 0 round 12px 12px 0 0)!important;box-sizing:border-box!important;
+}
+#course-results .novus-clean-preview>.novus-clean-title,
+#novus-more-results .novus-clean-preview>.novus-clean-title{
+  margin:0!important;padding:0 1px!important;width:100%!important;box-sizing:border-box!important;
+}
+#course-results .novus-clean-preview>.novus-clean-description,
+#novus-more-results .novus-clean-preview>.novus-clean-description{
+  margin:0!important;padding:0 1px!important;width:100%!important;box-sizing:border-box!important;
+}
+#course-results .novus-clean-preview>.novus-clean-view,
+#novus-more-results .novus-clean-preview>.novus-clean-view{
+  margin:0!important;width:100%!important;align-self:stretch!important;box-sizing:border-box!important;
+}
+@media(max-width:650px){
+ #course-results.novus-horizontal-cards>.course-card.novus-clean-card,
+ #novus-more-results>.course-card.novus-clean-card{
+   flex:0 0 44vw!important;width:44vw!important;min-width:44vw!important;
+   max-width:44vw!important;
+ }
+ #course-results .novus-clean-preview>.novus-clean-banner,
+ #novus-more-results .novus-clean-preview>.novus-clean-banner{
+   height:108px!important;max-height:108px!important;
+   border-radius:12px 12px 0 0!important;
+ }
+}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
