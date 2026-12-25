@@ -181,7 +181,7 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
   const freeItem = Number(item.price || 0) <= 0;
   const currentStatus = enroll.get(item.id);
   const hasAccess = ['joined', 'enrolled', 'completed'].includes(currentStatus);
-  if (freeItem && !hasAccess && currentStatus !== 'pending_payment') {
+  if (freeItem && !item.school_entity && !hasAccess && currentStatus !== 'pending_payment') {
     try {
       const result = await db.from('joint_course_enrollments').insert({ user_id: uid, course_id: item.id, status: 'joined' });
       if (result.error && !/duplicate|unique/i.test(String(result.error.message || result.error.code || ''))) throw result.error;
