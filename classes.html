@@ -799,7 +799,12 @@
   cards.forEach(card=>{
    const match=!activeCategory||cardMatches(card,activeCategory);
    card.hidden=!match;
-   card.style.display=match?'':'none';
+   // The Novus card layout CSS sets display:flex!important. A normal inline
+   // display:none is weaker and gets overridden, so force visibility with
+   // matching important priority while preserving the horizontal card layout.
+   if(match)card.style.setProperty('display','flex','important');
+   else card.style.setProperty('display','none','important');
+   card.setAttribute('aria-hidden',String(!match));
    if(match)visible++;
   });
   const empty=document.getElementById('course-empty');
