@@ -8,6 +8,8 @@
 
   function isAction(el) {
     if (!el || !el.matches) return false;
+    // Category switching is instant local filtering, not a network operation; keep the icon row free of progress strips.
+    if (el.closest('.novus-icon-controls .novus-categories, .novus-categories')) return false;
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
     if (el.matches('input[type="file"]')) return false;
     // School / institute / course cards use a stable compact layout: never
