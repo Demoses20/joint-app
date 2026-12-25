@@ -697,6 +697,16 @@
     flex-basis: 68px !important;
   }
 }
+
+.novus-creators-sheet{width:min(100%,430px)!important;padding:16px!important}
+.novus-creators-list{display:flex;flex-direction:column;gap:9px;max-height:68vh;overflow:auto}
+.novus-creator-row{display:flex;align-items:center;gap:11px;padding:9px;border:1px solid #e7def5;border-radius:12px;background:#faf7ff;min-width:0}
+.novus-creator-avatar{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#6925d3;color:#fff;font-weight:900;text-decoration:none}
+.novus-creator-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.novus-creator-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.novus-creator-username{font-weight:850;color:#321452;font-size:.84rem;overflow-wrap:anywhere}
+.novus-creator-space{color:#6323c7;font-size:.78rem;font-weight:750;text-decoration:none;overflow-wrap:anywhere}
+.novus-creator-space:active,.novus-creator-space:hover{text-decoration:underline}
 </style>
 
 </head><body><header class="topbar"><div class="topbar-inner">
@@ -758,12 +768,19 @@
 <script>
 (function(){
  const cat=document.querySelector('.novus-categories');let activeCategory='';
- cat?.addEventListener('click',e=>{const b=e.target.closest('button[data-category]');if(!b)return;activeCategory=b.dataset.category;cat.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('#course-results .course-card').forEach(card=>{const badge=card.querySelector('.course-badge');const txt=(badge?.textContent||'').toLowerCase()+' '+(card.textContent||'').toLowerCase();card.hidden=activeCategory&&!txt.includes(activeCategory.toLowerCase().replace(/s$/,''));});});
- const more=document.getElementById('novus-more-categories');more?.addEventListener('click',()=>{cat.querySelectorAll('button[data-category]').forEach(b=>b.hidden=false);more.textContent='All categories';});
- const results=document.getElementById('course-results');let overlay=null,original=null,parent=null,next=null;
- results?.addEventListener('click',e=>{if(e.target.closest('button,a,input,select,textarea'))return;const card=e.target.closest('.course-card');if(!card)return;parent=card.parentNode;next=card.nextSibling;original=card;overlay=document.createElement('div');overlay.className='novus-detail-overlay';const sheet=document.createElement('div');sheet.className='novus-detail-sheet';const close=document.createElement('button');close.className='novus-detail-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','Close details');close.onclick=restore;sheet.append(close,card);overlay.append(sheet);overlay.addEventListener('click',ev=>{if(ev.target===overlay)restore()});document.body.append(overlay);document.body.style.overflow='hidden';});
- function restore(){if(!overlay||!original)return;parent.insertBefore(original,next);overlay.remove();overlay=null;original=null;document.body.style.overflow='';}
- document.addEventListener('keydown',e=>{if(e.key==='Escape')restore()});
+ const categoryTerms={Courses:['course','class','lesson','learning'],Films:['film','media','movie','video'],Institute:['institute','enterprise','school','organization','organisation'],Technology:['technology','tech','ai','artificial intelligence'],Programs:['program','programme','live','event','broadcast']};
+ function cardMatches(card,category){if(!category)return true;const text=((card.querySelector('.course-badge')?.textContent||'')+' '+(card.querySelector('h3')?.textContent||'')+' '+(card.querySelector('p')?.textContent||'')).toLowerCase();const terms=categoryTerms[category]||[category.toLowerCase().replace(/s$/,'')];return terms.some(term=>text.includes(term));}
+ function applyCategory(){document.querySelectorAll('#course-results .course-card,#novus-more-results .course-card').forEach(card=>{card.hidden=!cardMatches(card,activeCategory);});}
+ cat?.addEventListener('click',e=>{const b=e.target.closest('button[data-category]');if(!b)return;const category=b.dataset.category;if(category==='Creators'){openCreators();return;}activeCategory=category;cat.querySelectorAll('button').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b));});applyCategory();});
+ document.getElementById('class-search-form')?.addEventListener('submit',()=>setTimeout(applyCategory,100));
+ document.getElementById('library-tabs')?.addEventListener('click',()=>setTimeout(()=>{activeCategory='';cat?.querySelectorAll('button').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-pressed');});cat?.querySelector('[data-category]')?.classList.add('active');applyCategory();},100));
+ function openCreators(){
+  const items=window.__jointNovusOwnerItems||window.__jointLearningItems||[];const hosted=items.filter(x=>x&&x.owner_id&&x.status==='published');const owners=new Map();hosted.forEach(x=>{const id=String(x.owner_id);if(!owners.has(id))owners.set(id,{id,spaces:[]});owners.get(id).spaces.push(x);});
+  const overlay=document.createElement('div');overlay.className='novus-detail-overlay';const sheet=document.createElement('div');sheet.className='novus-detail-sheet novus-creators-sheet';sheet.innerHTML='<button type="button" class="novus-detail-close" aria-label="Close creators">×</button><h2 style="margin:4px 0 12px;color:#35145f;font-size:1.05rem">Novus Creators</h2><div class="novus-creators-list"><p class="course-meta">Loading creator profiles…</p></div>';overlay.append(sheet);document.body.append(overlay);document.body.style.overflow='hidden';
+  const close=()=>{overlay.remove();document.body.style.overflow='';};sheet.querySelector('.novus-detail-close').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  const list=sheet.querySelector('.novus-creators-list');
+  (async()=>{let profiles=[];try{const db=window.__jointNovusDb;const ids=[...owners.keys()];if(db&&ids.length){const r=await db.from('joint_profiles').select('*').in('id',ids);if(!r.error)profiles=r.data||[];}}catch(err){console.warn('Novus creator profiles could not be loaded',err)}const profileMap=new Map(profiles.map(p=>[String(p.id),p]));list.replaceChildren();if(!owners.size){list.innerHTML='<p class="course-meta">No published hosted content found yet.</p>';return;}owners.forEach(owner=>{const profile=profileMap.get(owner.id)||{};const name=profile.full_name||profile.display_name||profile.username||profile.name||'JOINT Creator';const row=document.createElement('div');row.className='novus-creator-row';const avatar=document.createElement('a');avatar.className='novus-creator-avatar';avatar.href='member-profile.html?id='+encodeURIComponent(owner.id);avatar.title='View '+name+' profile';const img=document.createElement('img');img.src=profile.avatar_url||profile.profile_photo_url||profile.photo_url||profile.avatar||'';img.alt=name;img.onerror=()=>{img.remove();avatar.textContent=(name.trim().charAt(0)||'J').toUpperCase();};if(img.src)avatar.append(img);else avatar.textContent=(name.trim().charAt(0)||'J').toUpperCase();const info=document.createElement('div');info.className='novus-creator-info';const username=document.createElement('div');username.className='novus-creator-username';username.textContent=profile.username?'@'+profile.username:name;info.append(username);owner.spaces.forEach(space=>{const link=document.createElement('a');link.className='novus-creator-space';link.textContent=space.title||'Hosted space';let url='classes.html?';if(space.school_entity)url+='schoolId='+encodeURIComponent(space.application_id||space.id);else if(space.class_entity)url+='class='+encodeURIComponent(space.original_class_id||String(space.id).replace(/^school-class:/,''))+'&schoolId='+encodeURIComponent(space.application_id||'');else url+='course='+encodeURIComponent(space.id);link.href=url;info.append(link);});row.append(avatar,info);list.append(row);});})();
+ }
 })();
 </script>
 <script>
