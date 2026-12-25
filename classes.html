@@ -1078,7 +1078,7 @@
     const full=card.querySelector(':scope > .novus-full-content');
     if(!full)return;
     full.querySelectorAll('.novus-open-card').forEach(btn=>btn.remove());
-    full.querySelectorAll('.novus-card-logo').forEach(img=>img.remove());
+    // Preserve the hosted-space/content logo in the full-detail popup.
     full.querySelectorAll('.course-interactions,.interaction-counts,.engagement-row,.course-stats').forEach(row=>{
       row.classList.add('novus-hidden-preview-engagement');
     });
@@ -1183,6 +1183,49 @@
  root.addEventListener('click',function(e){ const btn=e.target.closest('.library-tabs .library-tab, .novus-categories button'); if(!btn||!root.contains(btn))return; window.setTimeout(()=>normalize(btn),0); },true);
 })();
 </script>
+
+<style id="novus-detail-card-quality-and-scroll-fix">
+/* Popup-only polish: compact preview cards remain unchanged. */
+.novus-detail-overlay{z-index:99999!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:12px!important;box-sizing:border-box!important;background:rgba(24,12,48,.78)!important;backdrop-filter:blur(5px)!important}
+.novus-detail-sheet{width:min(94vw,680px)!important;max-width:680px!important;max-height:84dvh!important;overflow-y:auto!important;overflow-x:hidden!important;padding:14px!important;border:1px solid #e5d8fb!important;background:linear-gradient(180deg,#fff 0%,#fcf9ff 100%)!important;box-shadow:0 24px 70px rgba(35,12,76,.38)!important;scrollbar-width:thin!important;scrollbar-color:#9b70e8 #f4edff!important;overscroll-behavior:contain!important}
+.novus-detail-sheet .novus-full-content{display:flex!important;flex-direction:column!important;gap:10px!important;min-width:0!important}
+.novus-detail-sheet .novus-full-content img:not(.novus-card-logo){width:100%!important;max-width:100%!important;height:auto!important;max-height:245px!important;aspect-ratio:16/7!important;object-fit:cover!important;object-position:center!important;border-radius:14px!important;background:#20103f!important;box-shadow:0 5px 18px rgba(79,35,150,.14)!important}
+.novus-detail-sheet .novus-full-content img.novus-card-logo{display:block!important;width:58px!important;height:58px!important;max-width:58px!important;max-height:58px!important;aspect-ratio:1!important;object-fit:cover!important;border-radius:14px!important;border:2px solid #e5d5ff!important;box-shadow:0 4px 12px rgba(88,37,174,.18)!important}
+.novus-detail-sheet .novus-full-content .course-badge,.novus-detail-sheet .novus-full-content .pill,.novus-detail-sheet .novus-full-content .badge{background:linear-gradient(135deg,#f2e8ff,#e8d8ff)!important;color:#5120a8!important;border:1px solid #e0ccff!important}
+.novus-detail-sheet .novus-full-content h1,.novus-detail-sheet .novus-full-content h2,.novus-detail-sheet .novus-full-content h3{color:#24133e!important;font-weight:850!important;line-height:1.25!important;overflow-wrap:anywhere!important}
+.novus-detail-sheet .novus-full-content p,.novus-detail-sheet .novus-full-content .course-meta{color:#5f5870!important;line-height:1.55!important;overflow-wrap:anywhere!important}
+.novus-detail-sheet .novus-full-content .course-buttons,.novus-detail-sheet .novus-full-content .course-interactions,.novus-detail-sheet .novus-full-content .interaction-counts,.novus-detail-sheet .novus-full-content .engagement-row,.novus-detail-sheet .novus-full-content .course-stats{display:flex!important;visibility:visible!important;opacity:1!important;flex-wrap:wrap!important;gap:7px!important;align-items:center!important;padding:10px 0!important;border-top:1px solid #eee5fb!important}
+.novus-detail-sheet .novus-full-content button,.novus-detail-sheet .novus-full-content .btn{visibility:visible!important;opacity:1!important;min-height:38px!important;border-radius:11px!important}
+/* If a hosted space contains multiple attached items, keep that item list compact and scrollable inside the popup. */
+.novus-detail-sheet .novus-full-content .hosted-content-list,.novus-detail-sheet .novus-full-content .space-content-list,.novus-detail-sheet .novus-full-content .course-content-list,.novus-detail-sheet .novus-full-content [data-hosted-content-list]{max-height:34dvh!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;padding:7px!important;border:1px solid #e8ddf7!important;border-radius:13px!important;background:#faf7ff!important;scrollbar-width:thin!important;scrollbar-color:#9b70e8 #f4edff!important}
+.novus-detail-sheet .novus-full-content .hosted-content-list .course-card,.novus-detail-sheet .novus-full-content .space-content-list .course-card,.novus-detail-sheet .novus-full-content .course-content-list .course-card,.novus-detail-sheet .novus-full-content [data-hosted-content-list] .course-card{margin:0 0 8px!important;padding:10px!important;border:1px solid #e6daf7!important;border-radius:12px!important;background:#fff!important;box-shadow:0 3px 10px rgba(70,30,130,.06)!important}
+.novus-detail-sheet .novus-full-content .hosted-content-list .course-card:last-child,.novus-detail-sheet .novus-full-content .space-content-list .course-card:last-child,.novus-detail-sheet .novus-full-content .course-content-list .course-card:last-child,.novus-detail-sheet .novus-full-content [data-hosted-content-list] .course-card:last-child{margin-bottom:0!important}
+.novus-detail-sheet .novus-full-content .novus-hidden-preview-engagement{display:flex!important;visibility:visible!important;height:auto!important;max-height:none!important;overflow:visible!important}
+@media(max-width:600px){.novus-detail-overlay{padding:9px!important}.novus-detail-sheet{width:96vw!important;max-height:86dvh!important;padding:12px!important;border-radius:20px!important}.novus-detail-sheet .novus-full-content img:not(.novus-card-logo){max-height:190px!important;aspect-ratio:16/8!important}.novus-detail-sheet .novus-full-content img.novus-card-logo{width:50px!important;height:50px!important;max-width:50px!important;max-height:50px!important}}
+</style>
+<script id="novus-popup-restore-interactions-and-hosted-items">
+(function(){
+ function normalizePopup(sheet){
+   if(!sheet)return;
+   sheet.querySelectorAll('.novus-full-content').forEach(full=>{
+     full.querySelectorAll('.novus-hidden-preview-engagement').forEach(el=>{
+       el.classList.remove('novus-hidden-preview-engagement');
+       el.style.removeProperty('display');el.style.removeProperty('visibility');el.style.removeProperty('height');el.style.removeProperty('max-height');el.style.removeProperty('overflow');
+     });
+     // Keep original action controls and data attributes intact for the app's delegated handlers.
+     full.querySelectorAll('.course-buttons button,.course-interactions button,.interaction-counts button,.engagement-row button,button[data-action],a[data-action]').forEach(el=>{
+       el.style.setProperty('pointer-events','auto','important');el.style.setProperty('visibility','visible','important');el.style.setProperty('opacity','1','important');
+     });
+     const nested=[...full.querySelectorAll('.hosted-content-list,.space-content-list,.course-content-list,[data-hosted-content-list]')];
+     nested.forEach(list=>{list.style.setProperty('overflow-y','auto','important');list.style.setProperty('max-height','34dvh','important');});
+   });
+ }
+ const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){normalizePopup(n);n.querySelectorAll?.('.novus-detail-sheet').forEach(normalizePopup);}}));
+ observer.observe(document.body,{childList:true,subtree:true});
+ document.addEventListener('click',e=>{const sheet=e.target.closest('.novus-detail-sheet');if(sheet)normalizePopup(sheet);},true);
+})();
+</script>
+
 </body></html>
 <style id="novus-category-exclusive-active-fix">
 .novus-categories button{position:relative;transition:background-color .12s ease,color .12s ease;overflow:visible}
