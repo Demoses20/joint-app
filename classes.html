@@ -621,6 +621,46 @@
 #novus-more-results.novus-expanded-cards>.course-card.novus-clean-card{
   width:100%!important;min-width:0!important;max-width:100%!important;flex:none!important;
 }
+
+/* Root-cause fix: the Trending row had older card-image rules applying
+   internal preview padding, negative banner margins, and four-corner clip paths.
+   Override those legacy rules only for Trending; keep More to explore unchanged. */
+#course-results.novus-horizontal-cards > .course-card.novus-clean-card{
+  padding:0!important;margin:0!important;overflow:hidden!important;
+  border-radius:12px!important;box-sizing:border-box!important;
+}
+#course-results.novus-horizontal-cards > .course-card.novus-clean-card > .novus-clean-preview{
+  display:flex!important;flex-direction:column!important;gap:0!important;
+  width:100%!important;min-width:0!important;padding:0!important;margin:0!important;
+  overflow:hidden!important;box-sizing:border-box!important;
+}
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-banner{
+  display:block!important;flex:0 0 auto!important;
+  width:100%!important;min-width:100%!important;max-width:100%!important;
+  height:104px!important;max-height:104px!important;
+  margin:0!important;padding:0!important;border:0!important;
+  border-radius:12px 12px 0 0!important;clip-path:none!important;
+  object-fit:cover!important;box-sizing:border-box!important;
+}
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-title{
+  width:100%!important;margin:0!important;padding:7px 8px 0!important;
+  border-radius:0!important;box-sizing:border-box!important;
+}
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-description{
+  width:100%!important;margin:0!important;padding:4px 8px 8px!important;
+  border-radius:0!important;box-sizing:border-box!important;
+}
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-view{
+  width:calc(100% - 16px)!important;margin:0 8px 8px!important;
+  align-self:center!important;box-sizing:border-box!important;
+}
+@media(max-width:650px){
+ #course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-banner{
+   height:104px!important;max-height:104px!important;
+   border-radius:12px 12px 0 0!important;clip-path:none!important;
+ }
+}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
