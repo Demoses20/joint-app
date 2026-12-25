@@ -820,6 +820,9 @@
  controlRoot?.addEventListener('click',e=>{
   const btn=e.target.closest('.library-tab,.novus-categories button');
   if(!btn||!controlRoot.contains(btn))return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.stopImmediatePropagation();
   setSingleActive(btn);
   if(btn.matches('[data-category]')){
    activeCategory=btn.dataset.category||'';
@@ -830,8 +833,20 @@
    applyFilter();
   }
  },true);
- const observer=new MutationObserver(()=>{if(activeCategory)applyFilter();});
- observer.observe(document.body,{childList:true,subtree:true});
+ // Watch only actual card insertion/removal. Observing all of body caused a
+ // self-triggering loop: applyFilter rewrites the heading/empty-state text,
+ // which generated more mutations and locked the page on category clicks.
+ const resultsRoot=document.querySelector('#course-results')||document.querySelector('#novus-more-results');
+ if(resultsRoot){
+  const observer=new MutationObserver(records=>{
+   if(!activeCategory)return;
+   const cardsAdded=records.some(record=>[...record.addedNodes,...record.removedNodes].some(node=>
+    node.nodeType===1&&(node.matches?.('.course-card')||node.querySelector?.('.course-card'))
+   ));
+   if(cardsAdded)applyFilter();
+  });
+  observer.observe(resultsRoot,{childList:true,subtree:true});
+ }
  function openCreators(){
   const items=window.__jointNovusOwnerItems||window.__jointLearningItems||[];
   const hosted=items.filter(x=>x&&x.owner_id&&x.status==='published'),owners=new Map();
