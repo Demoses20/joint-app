@@ -236,6 +236,39 @@
  #course-results.novus-horizontal-cards>.course-card img,#novus-more-results>.course-card img{height:63px!important;max-height:63px!important}
 }
 
+
+/* Clean, short Novus card preview */
+#course-results.novus-horizontal-cards>.course-card.novus-clean-card,
+#novus-more-results>.course-card.novus-clean-card{
+  justify-content:flex-start!important;gap:7px!important;min-height:0!important;
+  height:auto!important;padding:7px!important;
+}
+.novus-clean-preview{display:flex!important;flex-direction:column!important;gap:7px!important;width:100%!important;min-width:0!important}
+.novus-clean-banner{display:block!important;order:0!important;width:100%!important;height:92px!important;
+  max-height:92px!important;object-fit:cover!important;border-radius:9px!important;margin:0!important}
+.novus-clean-title{order:1!important;font-size:.72rem!important;font-weight:900!important;
+  line-height:1.18!important;margin:0!important;min-height:0!important;max-height:2.36em!important;
+  display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;
+  overflow:hidden!important;overflow-wrap:anywhere!important}
+.novus-clean-description{order:2!important;font-size:.62rem!important;line-height:1.25!important;
+  margin:0!important;max-height:2.5em!important;min-height:0!important;
+  display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;
+  overflow:hidden!important;color:#6d647e!important}
+.novus-clean-view{order:3!important;align-self:stretch!important;width:100%!important;
+  min-height:27px!important;padding:5px 6px!important;margin:0!important;
+  border:0!important;border-radius:8px!important;background:linear-gradient(135deg,#6420d1,#8d38ef)!important;
+  color:#fff!important;font-size:.64rem!important;font-weight:900!important;line-height:1!important}
+.novus-full-content{display:none!important}
+.novus-detail-sheet .novus-clean-preview{display:none!important}
+.novus-detail-sheet .novus-full-content{display:flex!important;flex-direction:column!important;gap:8px!important}
+.novus-detail-sheet .novus-full-content .novus-open-card{display:none!important}
+.novus-detail-sheet .novus-full-content .novus-card-logo{display:none!important}
+@media(max-width:650px){
+ .novus-clean-banner{height:78px!important;max-height:78px!important}
+ .novus-clean-title{font-size:.68rem!important}
+ .novus-clean-description{font-size:.58rem!important}
+}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -413,6 +446,56 @@
    const card=e.target.closest?.('#course-results .course-card,#novus-more-results .course-card');
    if(card&&!e.target.closest('button,a,input,select,textarea')){e.preventDefault();openDetails(card);}
  });
+})();
+</script>
+
+
+<script>
+/* Clean Novus preview cards to banner + title + short description + one View button.
+   Original card contents are retained intact in a hidden detail wrapper for the popup. */
+(function(){
+ const results=document.getElementById('course-results');
+ if(!results)return;
+ function compact(card){
+   if(card.dataset.novusPreviewClean==='1')return;
+   const banner=card.querySelector('img');
+   const title=card.querySelector('h3');
+   const desc=card.querySelector('p');
+   const preview=document.createElement('div');
+   preview.className='novus-clean-preview';
+   if(banner){
+     const img=banner.cloneNode(true);
+     img.removeAttribute('id');img.removeAttribute('style');
+     img.className='novus-clean-banner';
+     preview.append(img);
+   }
+   const name=document.createElement('h3');
+   name.className='novus-clean-title';
+   name.textContent=(title?.textContent||'Novus content').trim();
+   preview.append(name);
+   const short=document.createElement('p');
+   short.className='novus-clean-description';
+   short.textContent=(desc?.textContent||'').trim();
+   preview.append(short);
+   const view=document.createElement('button');
+   view.type='button';view.className='novus-open-card novus-clean-view';
+   view.textContent='View';view.setAttribute('aria-label','View full content');
+   preview.append(view);
+   const full=document.createElement('div');
+   full.className='novus-full-content';
+   while(card.firstChild)full.append(card.firstChild);
+   card.append(preview,full);
+   card.dataset.novusPreviewClean='1';
+   card.classList.add('novus-clean-card');
+ }
+ function apply(){
+   results.querySelectorAll(':scope > .course-card').forEach(compact);
+   document.getElementById('novus-more-results')?.querySelectorAll(':scope > .course-card').forEach(compact);
+ }
+ apply();
+ new MutationObserver(()=>setTimeout(apply,0)).observe(results,{childList:true,subtree:true});
+ const more=document.getElementById('novus-more-results');
+ if(more)new MutationObserver(()=>setTimeout(apply,0)).observe(more,{childList:true,subtree:true});
 })();
 </script>
 
