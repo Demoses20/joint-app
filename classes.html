@@ -709,57 +709,6 @@
 .novus-creator-space:active,.novus-creator-space:hover{text-decoration:underline}
 </style>
 
-<style id="novus-popup-artwork-fix">
-/* Novus popup artwork correction: normalize banner and overlay a prominent circular host/content logo.
-   This intentionally affects only the opened detail popup, never compact preview cards. */
-.novus-detail-sheet .novus-full-content{
-  position:relative!important;
-  padding-top:0!important;
-}
-.novus-detail-sheet .novus-full-content img:not(.novus-card-logo){
-  display:block!important;
-  width:100%!important;
-  height:auto!important;
-  min-height:150px!important;
-  max-height:260px!important;
-  aspect-ratio:16/6!important;
-  object-fit:cover!important;
-  object-position:center!important;
-  border-radius:14px!important;
-  margin:0 0 14px!important;
-  flex:0 0 auto!important;
-}
-.novus-detail-sheet .novus-full-content img.novus-card-logo{
-  display:block!important;
-  visibility:visible!important;
-  opacity:1!important;
-  position:absolute!important;
-  z-index:4!important;
-  top:112px!important;
-  left:14px!important;
-  width:clamp(76px,22vw,112px)!important;
-  height:clamp(76px,22vw,112px)!important;
-  min-width:clamp(76px,22vw,112px)!important;
-  min-height:clamp(76px,22vw,112px)!important;
-  max-width:none!important;
-  max-height:none!important;
-  aspect-ratio:1/1!important;
-  object-fit:cover!important;
-  object-position:center!important;
-  border-radius:50%!important;
-  border:5px solid #fff!important;
-  background:#fff!important;
-  box-shadow:0 4px 16px rgba(35,12,65,.28)!important;
-  margin:0!important;
-  flex:0 0 auto!important;
-}
-@media(max-width:650px){
- .novus-detail-sheet .novus-full-content img:not(.novus-card-logo){
-   min-height:135px!important;max-height:230px!important;
- }
- .novus-detail-sheet .novus-full-content img.novus-card-logo{top:100px!important;left:12px!important}
-}
-</style>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
 <nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html" class="active">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav>
@@ -1039,16 +988,22 @@
    // Preview cards now keep their original full card DOM inside a hidden source wrapper.
    // Clone that source, not the compact preview shell (which otherwise produces an empty modal).
    const source=card.querySelector(':scope > .novus-full-content');
-   const full=source?source.cloneNode(true):card.cloneNode(true);
-   full.classList.remove('novus-full-content','novus-hidden-preview-engagement');
-   full.style.cssText='display:block!important;visibility:visible!important;opacity:1!important;position:static!important;width:100%;height:auto;max-height:none;overflow:visible;background:#fff;color:#211b2b;padding:0;margin:0;border:0;box-sizing:border-box';
+   // Move the real full-detail DOM into the modal instead of cloneNode().
+   // Cloning loses element-bound listeners and strips the original card's live action behavior.
+   // Keeping .novus-full-content also allows the popup-only CSS to target the right element;
+   // removing that class was bypassing all banner/logo/interaction sizing rules.
+   const full=source||card.cloneNode(true);
+   const placeholder=source?document.createComment('Novus full detail content restore point'):null;
+   if(source)source.parentNode.insertBefore(placeholder,source);
+   full.classList.add('novus-full-content');
+   full.classList.remove('novus-hidden-preview-engagement');
+   full.style.cssText='display:flex!important;visibility:visible!important;opacity:1!important;position:static!important;flex-direction:column!important;gap:10px!important;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;background:#fff;color:#211b2b;padding:0;margin:0;border:0;box-sizing:border-box';
    full.removeAttribute('role');full.removeAttribute('tabindex');
    full.querySelector('.novus-open-card')?.remove();
-   full.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
-   full.querySelectorAll('.novus-hidden-preview-engagement').forEach(el=>{el.classList.remove('novus-hidden-preview-engagement');el.style.display='flex';el.style.visibility='visible'});
-   full.querySelectorAll('button,a').forEach(el=>{el.style.visibility='visible';el.style.opacity='1'});
+   full.querySelectorAll('.novus-hidden-preview-engagement').forEach(el=>{el.classList.remove('novus-hidden-preview-engagement');el.style.removeProperty('display');el.style.removeProperty('visibility');el.style.removeProperty('height');el.style.removeProperty('max-height');el.style.removeProperty('overflow')});
+   full.querySelectorAll('button,a').forEach(el=>{el.style.setProperty('visibility','visible','important');el.style.setProperty('opacity','1','important');el.style.setProperty('pointer-events','auto','important')});
    sheet.append(close,full);overlay.append(sheet);document.body.append(overlay);document.body.style.overflow='hidden';
-   const dismiss=()=>{overlay.remove();document.body.style.overflow='';};
+   const dismiss=()=>{if(placeholder&&placeholder.parentNode){placeholder.parentNode.insertBefore(full,placeholder);placeholder.remove();}overlay.remove();document.body.style.overflow='';};
    close.addEventListener('click',dismiss);overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
    document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){dismiss();document.removeEventListener('keydown',esc);}});
  }
@@ -1271,7 +1226,7 @@
      nested.forEach(list=>{list.style.setProperty('overflow-y','auto','important');list.style.setProperty('max-height','34dvh','important');});
    });
  }
- const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){normalizePopup(n);n.querySelectorAll?.('.novus-detail-sheet').forEach(normalizePopup);}}));
+ const observer=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){normalizePopup(n);n.querySelectorAll?.('.novus-detail-sheet').forEach(normalizePopup);}})));
  observer.observe(document.body,{childList:true,subtree:true});
  document.addEventListener('click',e=>{const sheet=e.target.closest('.novus-detail-sheet');if(sheet)normalizePopup(sheet);},true);
 })();
@@ -1409,6 +1364,26 @@
 }
 </style>
 
+<style id="novus-real-detail-dom-popup-override">
+/* Fix the real View Details popup: it now holds the original live full-detail DOM.
+   These popup-scoped rules override earlier hidden-logo/full-content preview rules. */
+.novus-detail-sheet>.novus-full-content,
+.novus-detail-sheet .novus-full-content{display:flex!important;visibility:visible!important;opacity:1!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;flex-direction:column!important;gap:10px!important;width:100%!important;box-sizing:border-box!important}
+.novus-detail-sheet .novus-full-content img.novus-card-logo,
+.novus-detail-sheet .novus-full-content img.novus-popup-logo,
+.novus-detail-sheet .novus-full-content .novus-card-logo img,
+.novus-detail-sheet .novus-full-content img[class*="logo"]{display:block!important;visibility:visible!important;opacity:1!important;width:clamp(82px,22vw,112px)!important;height:clamp(82px,22vw,112px)!important;min-width:82px!important;min-height:82px!important;max-width:112px!important;max-height:112px!important;aspect-ratio:1!important;object-fit:cover!important;border-radius:50%!important;position:relative!important;z-index:4!important}
+.novus-detail-sheet .novus-full-content img.novus-popup-banner,
+.novus-detail-sheet .novus-full-content img[class*="banner"],
+.novus-detail-sheet .novus-full-content img[class*="cover"]{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;height:clamp(145px,34vw,235px)!important;min-height:145px!important;max-height:235px!important;aspect-ratio:16/7!important;object-fit:cover!important;border-radius:16px!important;position:relative!important;z-index:1!important}
+.novus-detail-sheet .novus-full-content .course-buttons,
+.novus-detail-sheet .novus-full-content .course-interactions,
+.novus-detail-sheet .novus-full-content .interaction-counts,
+.novus-detail-sheet .novus-full-content .engagement-row,
+.novus-detail-sheet .novus-full-content .course-stats{display:flex!important;visibility:visible!important;opacity:1!important;flex-wrap:wrap!important;gap:8px!important}
+.novus-detail-sheet .novus-full-content button,
+.novus-detail-sheet .novus-full-content a{visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+</style>
 </body></html>
 <style id="novus-category-exclusive-active-fix">
 .novus-categories button{position:relative;transition:background-color .12s ease,color .12s ease;overflow:visible}
