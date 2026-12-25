@@ -1038,27 +1038,27 @@
    if(record&&(record.school_entity===true||record.is_hosted_space===true||record.entity_type==='hosted_space'||record.entity_type==='school'))return true;
    const hints=[card.dataset.engagementType,card.dataset.entityType,card.dataset.contentType,card.dataset.novusContentType,card.dataset.schoolEntity,card.dataset.hostedSpace,full.dataset.engagementType,full.dataset.entityType,full.dataset.contentType,record&&record.entity_type,record&&record.type].join(' ').toLowerCase();
    if(/hosted.?space|school.?entity|organization.?space|space.?profile/.test(hints))return true;
-   // Backend-rendered host cards do not always carry the hosted-space type
-   // attributes. Their original action row is a reliable signature: View
-   // details + Message admin, unlike ordinary published-content cards.
-   const actionText=full.querySelector(':scope > .course-buttons')?.textContent||full.querySelector('.course-buttons')?.textContent||'';
-   if(/view details/i.test(actionText)&&/message admin/i.test(actionText))return true;
    return !!full.querySelector('.hosted-content-list,.space-content-list,[data-hosted-content-list]') && /hosted space|available experiences and content|space content/i.test(full.textContent||'');
  }
- function openNativeHostedSpace(card){
+ function openNativeMainCard(card){
    const full=card?.querySelector(':scope > .novus-full-content');
    if(!full)return false;
-   // IMPORTANT: hosted-space preview View must skip the generic Novus detail
-   // sheet entirely. Trigger the host-space's own top-level native action,
-   // not a nested View details button belonging to one of its attached items.
-   const isNestedContent=el=>!!el.closest('.hosted-content-list,.space-content-list,.course-content-list,[data-hosted-content-list],.course-card .course-card');
-   const matches=el=>/^(view details|open space|view space|explore space|open details|view hosted space)$/i.test((el.textContent||el.getAttribute('aria-label')||'').trim()) && !el.classList.contains('novus-open-card') && !/message admin/i.test(el.textContent||'');
-   const topLevel=[...full.querySelectorAll(':scope > .course-buttons button,:scope > .course-buttons a,:scope > button[data-action],:scope > a[data-action]')].filter(matches);
-   const mainAction=topLevel[0]||[...full.querySelectorAll('.course-buttons button,.course-buttons a,button[data-action],a[data-action]')].find(el=>matches(el)&&!isNestedContent(el));
-   if(mainAction){mainAction.click();return true;}
-   // Last resort: use a native action on the host card itself, but never open
-   // the preview-generated Novus popup as a substitute for the host view.
-   const fallback=[...full.querySelectorAll('button,a')].find(el=>matches(el)&&!isNestedContent(el));
+   // Preview View must invoke the source card's own native action for BOTH
+   // hosted spaces and content. Do not manufacture the shared Novus middle
+   // popup (openDetails) as an intermediate screen.
+   const nested=el=>!!el.closest('.hosted-content-list,.space-content-list,.course-content-list,[data-hosted-content-list]');
+   const text=el=>(el.textContent||el.getAttribute('aria-label')||el.title||'').trim().replace(/\s+/g,' ').toLowerCase();
+   const candidates=[...full.querySelectorAll(':scope > .course-buttons button,:scope > .course-buttons a,:scope > button[data-action],:scope > a[data-action]')];
+   const all=[...candidates,...full.querySelectorAll('.course-buttons button,.course-buttons a,button[data-action],a[data-action]')];
+   const unique=[...new Set(all)];
+   // Prefer the main card's exact detail/open action; avoid admin-message,
+   // payment/enrolment and actions belonging to content nested in a space.
+   const preferred=unique.find(el=>!nested(el)&&!el.classList.contains('novus-open-card')&&!/message admin|join|enrol|enroll|pay|subscribe|bookmark|share|like|comment/i.test(text(el))&&/^(view details|open details|view space|open space|view hosted space|view content|read more|continue|open|details)$/.test(text(el)));
+   if(preferred){preferred.click();return true;}
+   // Some older content cards use a nonstandard label; their top-level
+   // primary action is still the original working route. Never pick admin
+   // contact or nested hosted-space content buttons.
+   const fallback=candidates.find(el=>!nested(el)&&!el.classList.contains('novus-open-card')&&!/message admin|bookmark|share|like|comment|close/i.test(text(el)));
    if(fallback){fallback.click();return true;}
    return false;
  }
@@ -1069,14 +1069,10 @@
    if(e.target.closest('.novus-open-card')){
      e.preventDefault();e.stopPropagation();
      const main=resolveMainCard(card);
-     // Check both the resolved source and the clicked card. Some backend
-     // records omit hosted-space flags, so the original View details /
-     // Message admin action row must still route around Novus openDetails().
-     if(isHostedSpace(main)||isHostedSpace(card)){
-       if(openNativeHostedSpace(main||card))return;
-       return; // never fall back to the unwanted first Novus popup
-     }
-     openDetails(main);return;
+     // Spaces and content now both route to the original main-card action.
+     // The shared intermediate Novus popup is never used by preview View.
+     if(openNativeMainCard(main))return;
+     return; // fail closed: don't resurrect the unwanted middle popup
    }
    if(!e.target.closest('a,button,input,select,textarea')){openDetails(resolveMainCard(card));e.preventDefault();}
  });
