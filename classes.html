@@ -112,6 +112,18 @@
 .novus-detail-sheet .course-card{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;box-shadow:none!important;padding:8px!important;cursor:default}
 .novus-detail-sheet .course-card .course-badge{min-height:0;display:inline-flex;align-self:flex-start}
 @media(max-width:420px){.novus-categories{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.novus-categories button{font-size:.66rem;padding:9px 2px}.course-card{grid-template-columns:65px minmax(0,1fr);padding:9px!important}.course-card .course-badge{font-size:.62rem}}
+
+
+/* Novus compact icon-only navigation controls */
+.novus-icon-controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0 18px;align-items:center}
+.novus-icon-controls .library-tabs,.novus-icon-controls .novus-categories{display:contents}
+.novus-icon-controls .library-tab,.novus-icon-controls .novus-categories button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;position:relative;min-width:0;width:100%;height:48px;padding:0;border:0;border-radius:15px;background:linear-gradient(145deg,#f2eaff,#e7d8ff);color:#5b20c8;font-size:1.45rem;font-weight:900;box-shadow:0 2px 7px rgba(76,30,150,.08);transition:transform .15s,background .15s,box-shadow .15s}
+.novus-icon-controls .library-tab.active,.novus-icon-controls .novus-categories button.active,.novus-icon-controls .novus-categories button[aria-pressed="true"]{background:linear-gradient(135deg,#6516d7,#8b35f0);color:#fff;box-shadow:0 5px 13px rgba(95,28,199,.24);transform:translateY(-1px)}
+.novus-icon-controls button:focus-visible{outline:3px solid #b58aff;outline-offset:2px}
+.novus-icon-controls .control-count{position:absolute;display:none!important}
+.novus-icon-controls #host-tab-caption{display:none!important}
+@media(max-width:650px){.novus-icon-controls{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:11px 0 16px}.novus-icon-controls .library-tab,.novus-icon-controls .novus-categories button{height:45px;border-radius:13px;font-size:1.3rem}}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -149,16 +161,17 @@
   </div>
 </form>
 </section>
+<div class="novus-icon-controls" aria-label="Novus quick navigation">
 <nav class="library-tabs" id="library-tabs" aria-label="Your Novus library">
-<button class="library-tab active" data-view="discover" type="button">✦ Explore <span>All content</span></button>
-<button class="library-tab" data-view="saved" type="button">▱ Saved <span id="saved-count">0</span></button>
-<button class="library-tab" data-view="enrolled" type="button">◇ Paid <span id="enrolled-count">0</span></button>
-<button class="library-tab" data-view="joined" type="button">✓ Joined <span id="joined-count">0</span></button>
-<button class="library-tab" data-view="host" type="button">▣ Host <span id="host-tab-caption">Dashboard</span></button>
+<button class="library-tab active" data-view="discover" type="button" aria-label="Explore all Novus content" title="Explore">✦</button>
+<button class="library-tab" data-view="saved" type="button" aria-label="Saved content" title="Saved">▱<span id="saved-count" class="control-count">0</span></button>
+<button class="library-tab" data-view="enrolled" type="button" aria-label="Paid content" title="Paid">◇<span id="enrolled-count" class="control-count">0</span></button>
+<button class="library-tab" data-view="joined" type="button" aria-label="Joined content" title="Joined">✓<span id="joined-count" class="control-count">0</span></button>
+<button class="library-tab" data-view="host" type="button" aria-label="Host dashboard and manage spaces" title="Host dashboard">▣<span id="host-tab-caption" class="control-count">Dashboard</span></button>
 </nav>
 <nav class="novus-categories" aria-label="Novus categories">
-<button data-category="Creators">♣ Creators</button><button data-category="Courses">🎓 Courses</button><button data-category="Films">▣ Films & Media</button><button data-category="Institute">▤ Institutes & Enterprise</button><button data-category="Technology">✧ Technology & AI</button><button data-category="Programs">◉ Live & Programs</button><button id="novus-more-categories">••• More</button>
-</nav>
+<button data-category="Creators" aria-label="Creators" title="Creators">♧</button><button data-category="Courses" aria-label="Courses" title="Courses">🎓</button><button data-category="Films" aria-label="Films and media" title="Films & Media">▣</button><button data-category="Institute" aria-label="Institutes and enterprise" title="Institutes & Enterprise">▤</button><button data-category="Technology" aria-label="Technology and AI" title="Technology & AI">✧</button><button data-category="Programs" aria-label="Live and programs" title="Live & Programs">◉</button><button id="novus-more-categories" aria-label="More categories" title="More categories">⠿</button>
+</nav></div>
 <section class="section-panel"><div class="class-section-title"><h2 id="results-heading">Promoted & top-ranked on Novus</h2></div>
 <div id="course-results" class="course-grid"></div><div id="course-empty" class="classes-empty" hidden></div></section>
 </main><script src="navigation.js"></script><script src="geo-data.js"></script>
@@ -171,7 +184,7 @@
  close?.addEventListener('click',()=>setOpen(false));
  form?.addEventListener('submit',()=>setOpen(false));
  document.addEventListener('keydown',e=>{if(e.key==='Escape')setOpen(false)});
- const updateHost=()=>{const items=window.__jointLearningItems||[];const owned=items.some(x=>x&&x.school_entity&&String(x.owner_id||'')===String(window.__jointCurrentUserId||''));const tab=document.querySelector('[data-view="host"]');const cap=document.getElementById('host-tab-caption');if(tab){const first=Array.from(tab.childNodes).find(n=>n.nodeType===Node.TEXT_NODE);if(first)first.textContent=owned?'MANAGE ':'HOST ';}if(cap)cap.textContent=owned?'my spaces':'my space & content';};
+ const updateHost=()=>{const items=window.__jointLearningItems||[];const owned=items.some(x=>x&&x.school_entity&&String(x.owner_id||'')===String(window.__jointCurrentUserId||''));const tab=document.querySelector('[data-view="host"]');const cap=document.getElementById('host-tab-caption');if(tab){tab.setAttribute('aria-label',owned?'Manage my hosted spaces':'Host content and manage spaces');tab.title=owned?'Manage my spaces':'Host dashboard';}if(cap)cap.textContent=owned?'my spaces':'my space & content';};
  const observer=new MutationObserver(()=>{if(Array.isArray(window.__jointLearningItems)){updateHost();observer.disconnect();}});
  observer.observe(document.documentElement,{childList:true,subtree:true});
  window.addEventListener('joint:novus-data-ready',updateHost);
