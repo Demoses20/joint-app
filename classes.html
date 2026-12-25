@@ -1041,14 +1041,20 @@
    return !!full.querySelector('.hosted-content-list,.space-content-list,[data-hosted-content-list]') && /hosted space|available experiences and content|space content/i.test(full.textContent||'');
  }
  function openNativeHostedSpace(card){
-   const full=card.querySelector(':scope > .novus-full-content');
+   const full=card?.querySelector(':scope > .novus-full-content');
    if(!full)return false;
-   // Hosted spaces already have a native full space/details action. Invoke it
-   // directly so users skip the extra preview-derived popup and land in the
-   // original space view where its attached content/actions are interactive.
-   const candidates=[...full.querySelectorAll('.course-buttons button,.course-buttons a,button[data-action],a[data-action],button, a')];
-   const native=candidates.find(el=>/^(view details|open space|view space|explore space|open details|view hosted space)$/i.test((el.textContent||el.getAttribute('aria-label')||'').trim()) && !el.classList.contains('novus-open-card'));
-   if(native){native.click();return true;}
+   // IMPORTANT: hosted-space preview View must skip the generic Novus detail
+   // sheet entirely. Trigger the host-space's own top-level native action,
+   // not a nested View details button belonging to one of its attached items.
+   const isNestedContent=el=>!!el.closest('.hosted-content-list,.space-content-list,.course-content-list,[data-hosted-content-list],.course-card .course-card');
+   const matches=el=>/^(view details|open space|view space|explore space|open details|view hosted space)$/i.test((el.textContent||el.getAttribute('aria-label')||'').trim()) && !el.classList.contains('novus-open-card') && !/message admin/i.test(el.textContent||'');
+   const topLevel=[...full.querySelectorAll(':scope > .course-buttons button,:scope > .course-buttons a,:scope > button[data-action],:scope > a[data-action]')].filter(matches);
+   const mainAction=topLevel[0]||[...full.querySelectorAll('.course-buttons button,.course-buttons a,button[data-action],a[data-action]')].find(el=>matches(el)&&!isNestedContent(el));
+   if(mainAction){mainAction.click();return true;}
+   // Last resort: use a native action on the host card itself, but never open
+   // the preview-generated Novus popup as a substitute for the host view.
+   const fallback=[...full.querySelectorAll('button,a')].find(el=>matches(el)&&!isNestedContent(el));
+   if(fallback){fallback.click();return true;}
    return false;
  }
  document.addEventListener('click',e=>{
@@ -1058,7 +1064,12 @@
    if(e.target.closest('.novus-open-card')){
      e.preventDefault();e.stopPropagation();
      const main=resolveMainCard(card);
-     if(isHostedSpace(main)&&openNativeHostedSpace(main))return;
+     if(isHostedSpace(main)){
+       // Hosted-space View goes straight to its existing full space popup.
+       // Do not create the extra Novus preview/detail popup first.
+       if(openNativeHostedSpace(main))return;
+       return; // fail closed rather than displaying the wrong duplicate popup
+     }
      openDetails(main);return;
    }
    if(!e.target.closest('a,button,input,select,textarea')){openDetails(resolveMainCard(card));e.preventDefault();}
