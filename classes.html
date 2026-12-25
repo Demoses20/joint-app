@@ -568,6 +568,59 @@
  }
 }
 
+
+/* Final Novus heading/banner and responsive card spacing overrides */
+#course-results.novus-horizontal-cards,
+#novus-more-results{
+  gap:4px!important;
+  padding:0 2px 5px!important;
+}
+#course-results.novus-horizontal-cards>.course-card.novus-clean-card,
+#novus-more-results>.course-card.novus-clean-card{
+  flex:0 0 calc(50% - 2px)!important;
+  width:calc(50% - 2px)!important;min-width:calc(50% - 2px)!important;
+  max-width:calc(50% - 2px)!important;
+  padding:0!important;overflow:hidden!important;
+}
+#course-results .novus-clean-card>.novus-clean-preview,
+#novus-more-results .novus-clean-card>.novus-clean-preview{
+  padding:0 7px 7px!important;gap:5px!important;overflow:hidden!important;
+}
+#course-results .novus-clean-preview>.novus-clean-banner,
+#novus-more-results .novus-clean-preview>.novus-clean-banner{
+  display:block!important;width:calc(100% + 14px)!important;max-width:none!important;
+  margin:0 -7px 3px!important;padding:0!important;
+  border-radius:11px 11px 0 0!important;
+  clip-path:inset(0 0 0 0 round 11px 11px 0 0)!important;
+  object-fit:cover!important;box-sizing:border-box!important;
+}
+#course-results .novus-clean-preview>.novus-clean-banner{
+  height:104px!important;max-height:104px!important;
+}
+#novus-more-results .novus-clean-preview>.novus-clean-banner{
+  height:68px!important;max-height:68px!important;
+}
+#course-results .novus-clean-preview>.novus-clean-title,
+#novus-more-results .novus-clean-preview>.novus-clean-title,
+#course-results .novus-clean-preview>.novus-clean-description,
+#novus-more-results .novus-clean-preview>.novus-clean-description{
+  padding:0 1px!important;margin:0!important;width:100%!important;
+}
+#course-results .novus-clean-preview>.novus-clean-view,
+#novus-more-results .novus-clean-preview>.novus-clean-view{
+  width:100%!important;margin:0!important;align-self:stretch!important;
+}
+.class-section-title{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important}
+.novus-view-more{border:0!important;background:transparent!important;color:#6421c8!important;font-weight:700!important;font-size:13px!important;padding:5px 2px!important;white-space:nowrap!important}
+.novus-more-section .class-section-title h2::first-letter{color:#16a34a!important}
+#course-results.novus-expanded-cards,#novus-more-results.novus-expanded-cards{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  overflow:visible!important;gap:8px!important;scroll-snap-type:none!important;
+}
+#course-results.novus-expanded-cards>.course-card.novus-clean-card,
+#novus-more-results.novus-expanded-cards>.course-card.novus-clean-card{
+  width:100%!important;min-width:0!important;max-width:100%!important;flex:none!important;
+}
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
@@ -882,4 +935,29 @@
 })();
 </script>
 
+
+<script>
+/* Novus heading View more toggles from a horizontal two-card viewport to a full two-column listing. */
+(function(){
+ function setup(id,headingSelector,greenStar){
+  const row=document.getElementById(id);if(!row)return;
+  const heading=row.closest('.section-panel,.novus-more-section')?.querySelector('.class-section-title');
+  if(!heading)return;
+  if(greenStar){
+    const h=heading.querySelector('h2');
+    if(h&&!h.dataset.greenExplore){h.dataset.greenExplore='1';h.innerHTML=h.innerHTML.replace(/^✦/,'<span style="color:#16a34a">✦</span>');}
+  }
+  if(heading.querySelector('.novus-view-more'))return;
+  const btn=document.createElement('button');btn.type='button';btn.className='novus-view-more';btn.textContent='View more ›';
+  btn.setAttribute('aria-expanded','false');heading.append(btn);
+  btn.addEventListener('click',()=>{
+    const expanded=row.classList.toggle('novus-expanded-cards');
+    btn.textContent=expanded?'View less ‹':'View more ›';
+    btn.setAttribute('aria-expanded',String(expanded));
+  });
+ }
+ setup('course-results','.class-section-title',false);
+ setup('novus-more-results','.class-section-title',true);
+})();
+</script>
 </body></html>
