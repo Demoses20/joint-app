@@ -709,6 +709,57 @@
 .novus-creator-space:active,.novus-creator-space:hover{text-decoration:underline}
 </style>
 
+<style id="novus-popup-artwork-fix">
+/* Novus popup artwork correction: normalize banner and overlay a prominent circular host/content logo.
+   This intentionally affects only the opened detail popup, never compact preview cards. */
+.novus-detail-sheet .novus-full-content{
+  position:relative!important;
+  padding-top:0!important;
+}
+.novus-detail-sheet .novus-full-content img:not(.novus-card-logo){
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:150px!important;
+  max-height:260px!important;
+  aspect-ratio:16/6!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  border-radius:14px!important;
+  margin:0 0 14px!important;
+  flex:0 0 auto!important;
+}
+.novus-detail-sheet .novus-full-content img.novus-card-logo{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:absolute!important;
+  z-index:4!important;
+  top:112px!important;
+  left:14px!important;
+  width:clamp(76px,22vw,112px)!important;
+  height:clamp(76px,22vw,112px)!important;
+  min-width:clamp(76px,22vw,112px)!important;
+  min-height:clamp(76px,22vw,112px)!important;
+  max-width:none!important;
+  max-height:none!important;
+  aspect-ratio:1/1!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  border-radius:50%!important;
+  border:5px solid #fff!important;
+  background:#fff!important;
+  box-shadow:0 4px 16px rgba(35,12,65,.28)!important;
+  margin:0!important;
+  flex:0 0 auto!important;
+}
+@media(max-width:650px){
+ .novus-detail-sheet .novus-full-content img:not(.novus-card-logo){
+   min-height:135px!important;max-height:230px!important;
+ }
+ .novus-detail-sheet .novus-full-content img.novus-card-logo{top:100px!important;left:12px!important}
+}
+</style>
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
 <nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html" class="active">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav>
