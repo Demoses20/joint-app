@@ -972,7 +972,13 @@
    cards.forEach(prepareCard);
    rebuildMore();
  }
- new MutationObserver(()=>{apply();}).observe(results,{childList:true,subtree:true});
+ let applyQueued=false;
+ const scheduleApply=()=>{if(applyQueued)return;applyQueued=true;requestAnimationFrame(()=>{applyQueued=false;apply();});};
+ const cardObserver=new MutationObserver(records=>{
+   const changed=records.some(record=>[...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1&&(node.matches?.(':scope > .course-card')||node.matches?.('.course-card')||node.querySelector?.('.course-card'))));
+   if(changed)scheduleApply();
+ });
+ cardObserver.observe(results,{childList:true});
  apply();
  // Keep the clone row in sync after backend filters/search change.
  document.getElementById('class-search-form')?.addEventListener('submit',()=>setTimeout(apply,80));
@@ -1023,11 +1029,39 @@
    if(title){const match=mainCards.find(main=>((main.querySelector(':scope > .novus-clean-preview .novus-clean-title')?.textContent||main.querySelector('h3')?.textContent||'').replace(/[✓✔]/g,'').trim().toLowerCase()===title));if(match)return match;}
    return card;
  }
+ function isHostedSpace(card){
+   if(!card)return false;
+   const full=card.querySelector(':scope > .novus-full-content')||card;
+   const id=String(card.dataset.engagementId||card.dataset.entityId||card.dataset.id||'');
+   const records=[...(window.__jointLearningItems||[]),...(window.__jointNovusOwnerItems||[])];
+   const record=id?records.find(item=>item&&String(item.id||item.entity_id||item.engagement_id||'')===id):null;
+   if(record&&(record.school_entity===true||record.is_hosted_space===true||record.entity_type==='hosted_space'||record.entity_type==='school'))return true;
+   const hints=[card.dataset.engagementType,card.dataset.entityType,card.dataset.contentType,card.dataset.novusContentType,card.dataset.schoolEntity,card.dataset.hostedSpace,full.dataset.engagementType,full.dataset.entityType,full.dataset.contentType,record&&record.entity_type,record&&record.type].join(' ').toLowerCase();
+   if(/hosted.?space|school.?entity|organization.?space|space.?profile/.test(hints))return true;
+   return !!full.querySelector('.hosted-content-list,.space-content-list,[data-hosted-content-list]') && /hosted space|available experiences and content|space content/i.test(full.textContent||'');
+ }
+ function openNativeHostedSpace(card){
+   const full=card.querySelector(':scope > .novus-full-content');
+   if(!full)return false;
+   // Hosted spaces already have a native full space/details action. Invoke it
+   // directly so users skip the extra preview-derived popup and land in the
+   // original space view where its attached content/actions are interactive.
+   const candidates=[...full.querySelectorAll('.course-buttons button,.course-buttons a,button[data-action],a[data-action],button, a')];
+   const native=candidates.find(el=>/^(view details|open space|view space|explore space|open details|view hosted space)$/i.test((el.textContent||el.getAttribute('aria-label')||'').trim()) && !el.classList.contains('novus-open-card'));
+   if(native){native.click();return true;}
+   return false;
+ }
  document.addEventListener('click',e=>{
    const card=e.target.closest('#course-results .course-card,#novus-more-results .course-card');
    if(!card)return;
    if(e.target.closest('.course-buttons'))return;
-   if(e.target.closest('.novus-open-card')||!e.target.closest('a,button,input,select,textarea')){openDetails(resolveMainCard(card));e.preventDefault();}
+   if(e.target.closest('.novus-open-card')){
+     e.preventDefault();e.stopPropagation();
+     const main=resolveMainCard(card);
+     if(isHostedSpace(main)&&openNativeHostedSpace(main))return;
+     openDetails(main);return;
+   }
+   if(!e.target.closest('a,button,input,select,textarea')){openDetails(resolveMainCard(card));e.preventDefault();}
  });
  document.addEventListener('keydown',e=>{
    if(e.key!=='Enter'&&e.key!==' ')return;
