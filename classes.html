@@ -408,6 +408,50 @@
  }
 }
 
+
+/* Novus banner override: flush edge-to-edge image with square lower edge;
+   put spacing on text/button content instead of the preview wrapper. */
+#course-results.novus-horizontal-cards>.course-card.novus-clean-card,
+#novus-more-results>.course-card.novus-clean-card{
+  padding:0!important;border-radius:12px!important;overflow:hidden!important;
+  box-sizing:border-box!important;
+}
+#course-results .novus-clean-card>.novus-clean-preview,
+#novus-more-results .novus-clean-card>.novus-clean-preview{
+  display:flex!important;flex-direction:column!important;gap:0!important;
+  width:100%!important;min-width:0!important;padding:0!important;margin:0!important;
+  box-sizing:border-box!important;overflow:hidden!important;
+}
+#course-results .novus-clean-preview>.novus-clean-banner,
+#novus-more-results .novus-clean-preview>.novus-clean-banner{
+  display:block!important;flex:0 0 auto!important;width:100%!important;
+  max-width:100%!important;height:82px!important;max-height:82px!important;
+  margin:0!important;padding:0!important;object-fit:cover!important;
+  border:0!important;border-radius:12px 12px 0 0!important;
+  box-sizing:border-box!important;
+}
+#course-results .novus-clean-preview>.novus-clean-title,
+#novus-more-results .novus-clean-preview>.novus-clean-title{
+  width:100%!important;box-sizing:border-box!important;padding:6px 6px 0!important;
+  margin:0!important;border-radius:0!important;
+}
+#course-results .novus-clean-preview>.novus-clean-description,
+#novus-more-results .novus-clean-preview>.novus-clean-description{
+  width:100%!important;box-sizing:border-box!important;padding:0 6px 6px!important;
+  margin:0!important;border-radius:0!important;
+}
+#course-results .novus-clean-preview>.novus-clean-view,
+#novus-more-results .novus-clean-preview>.novus-clean-view{
+  width:calc(100% - 12px)!important;box-sizing:border-box!important;
+  align-self:center!important;margin:0 6px 7px!important;
+}
+@media(max-width:650px){
+ #course-results .novus-clean-preview>.novus-clean-banner,
+ #novus-more-results .novus-clean-preview>.novus-clean-banner{
+   height:76px!important;max-height:76px!important;border-radius:12px 12px 0 0!important;
+ }
+}
+
 </style>
 <meta name="description" content="Explore schools, courses and training on JOINT. Search learning communities, discover programmes and connect with educators and learners.">
 <link rel="canonical" href="https://myjointapp.com/classes.html">
