@@ -181,7 +181,13 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
   const freeItem = Number(item.price || 0) <= 0;
   const currentStatus = enroll.get(item.id);
   const hasAccess = ['joined', 'enrolled', 'completed'].includes(currentStatus);
-  if (freeItem && !item.school_entity && !hasAccess && currentStatus !== 'pending_payment') {
+  // Hosted-space directory entries are virtual display objects (their IDs use
+  // the `school-entity:` prefix), not course enrollment rows. Opening a space
+  // must show its original main detail modal directly and must never submit that
+  // synthetic ID to joint_course_enrollments, whose course_id expects a UUID.
+  // Actual free content items still activate enrollment silently before their
+  // full content detail opens, avoiding the extra free-access popup.
+  if (freeItem && !item.school_entity && !item.class_entity && !hasAccess && currentStatus !== 'pending_payment') {
     try {
       const result = await db.from('joint_course_enrollments').insert({ user_id: uid, course_id: item.id, status: 'joined' });
       if (result.error && !/duplicate|unique/i.test(String(result.error.message || result.error.code || ''))) throw result.error;
