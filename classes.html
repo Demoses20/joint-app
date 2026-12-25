@@ -748,7 +748,7 @@
 <section class="section-panel"><div class="class-section-title"><h2 id="results-heading">❤️‍🔥 Trending on Novus</h2></div>
 <div id="course-results" class="course-grid"></div><div id="course-empty" class="classes-empty" hidden></div></section>
 </main><script src="navigation.js"></script><script src="geo-data.js"></script>
-<script src="classes-learning-backend.js?v=20261225-category-search-fix"></script>
+<script src="classes-learning-backend.js?v=20261225-category-switch-reset-fix"></script>
 <script>
 (function(){
  const toggle=document.getElementById('novus-filter-toggle'),panel=document.getElementById('novus-filter-popover'),close=document.getElementById('novus-filter-close'),form=document.getElementById('class-search-form');
@@ -842,6 +842,22 @@
  categoryNav?.addEventListener('click',e=>{
   const btn=e.target.closest('button[data-category]');
   if(btn&&categoryNav.contains(btn))setSingleActive(btn);
+ });
+ // Switching back to the first five library tabs must clear the category
+ // filter left by the second-row category buttons. Reset after the existing
+ // library-tab renderer finishes so newly rendered cards are shown unfiltered.
+ const libraryNav=document.getElementById('library-tabs');
+ libraryNav?.addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-view]');
+  if(!btn||!libraryNav.contains(btn))return;
+  activeCategory='';
+  window.setTimeout(()=>{
+   setSingleActive(btn);
+   document.querySelectorAll('#course-results .course-card,#novus-more-results .course-card').forEach(card=>{
+    card.hidden=false;card.removeAttribute('aria-hidden');card.style.removeProperty('display');
+   });
+   applyFilter();
+  },80);
  });
  // Watch only actual card insertion/removal. Observing all of body caused a
  // self-triggering loop: applyFilter rewrites the heading/empty-state text,
