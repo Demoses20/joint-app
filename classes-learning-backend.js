@@ -186,15 +186,15 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
   const bannerUrl = item.banner_url || item.banner_display_url || '';
   if (item.school_entity && (item.logo_display_url || bannerUrl)) {
     const media = node('div');
-    media.style.cssText = 'display:flex;align-items:center;gap:12px;margin:8px 0 14px;min-width:0';
+    media.style.cssText = 'display:flex;align-items:center;gap:12px;margin:8px 0 14px;min-width:0;width:100%;max-width:100%;flex-wrap:nowrap;box-sizing:border-box';
     if (item.logo_display_url) {
       const logo = node('img'); logo.src = item.logo_display_url; logo.alt = (item.host_name || item.title || 'School') + ' logo';
-      logo.style.cssText = 'width:78px;height:78px;flex:0 0 78px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #eee5fb;padding:5px';
+      logo.style.cssText = 'width:clamp(112px,30vw,168px);height:clamp(112px,30vw,168px);flex:0 0 clamp(112px,30vw,168px);object-fit:contain;border-radius:50%;background:#fff;border:2px solid #e5d8fb;padding:5px;box-shadow:0 5px 18px rgba(84,36,181,.14)';
       logo.onerror = function () { logo.remove(); }; media.append(logo);
     }
     if (bannerUrl) {
       const img = node('img'); img.src = bannerUrl; img.alt = (item.title || '') + ' banner';
-      img.style.cssText = 'width:calc(100% - 90px);height:110px;min-width:0;flex:1;object-fit:cover;border-radius:13px';
+      img.style.cssText = 'display:block;width:calc(100% - clamp(124px,32vw,180px));height:clamp(112px,30vw,168px);min-width:0;flex:1 1 0;object-fit:cover;object-position:center;border-radius:14px;box-shadow:0 5px 18px rgba(84,36,181,.16)';
       img.onerror = function () { img.remove(); }; media.append(img);
     }
     box.append(media);
