@@ -177,6 +177,16 @@ async function openCourseCheckout(item,db,uid,enroll,saved,refresh){
 async function openDetail(item, db, uid, enroll, saved, refresh) {
   const modal = ensureDetailModal();
   const box = $('learning-detail-content');
+  // Reuse the original full Novus detail popup as the preview's destination.
+  // Reset the engagement mount between items so the previous item's reactions/comments
+  // cannot remain attached when opening another space or content card.
+  const oldEngagement = box.querySelector(':scope > .joint-learning-engagement');
+  if (oldEngagement) oldEngagement.remove();
+  delete box.dataset.jointEngagementMounted;
+  box.dataset.learningEngagement = '1';
+  box.dataset.engagementType = item.school_entity ? 'school' : (item.class_entity ? 'class' : 'course');
+  box.dataset.engagementId = String(item.school_entity ? (item.application_id || item.id) : (item.class_entity ? (item.original_class_id || String(item.id).replace(/^school-class:/, '')) : item.id));
+  box.dataset.engagementOwner = String(item.owner_id || item.ownerId || '');
   box.replaceChildren();
   const title = node('h2', item.title || 'Experience');
   title.id = 'learning-detail-title';
@@ -184,23 +194,26 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
   box.append(title);
   if(item.verified_organization){const badge=node('span','✓ Verified organization','joint-verified-badge');badge.setAttribute('aria-label','Approved organization');badge.style.cssText='display:inline-flex;align-items:center;white-space:nowrap;margin:0 0 10px;padding:5px 9px;border-radius:999px;background:#e8f7ee;color:#137a3f;font-size:12px;font-weight:800;border:1px solid #bce7cb';box.append(badge)}
   const bannerUrl = item.banner_url || item.banner_display_url || '';
-  const logoUrl = item.logo_display_url || item.logo_url || '';
-  if (logoUrl || bannerUrl) {
-    // Shared large brand header for both hosted spaces and individual content.
-    // Inline styles are applied directly to rendered image nodes to prevent legacy CSS shrinking them.
-    const media = node('div', undefined, 'joint-detail-brand-header');
-    media.style.cssText = 'display:flex!important;align-items:center!important;gap:10px!important;margin:10px 0 18px!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;flex-flow:row nowrap!important;overflow:visible!important;padding:0!important';
-    if (bannerUrl) {
-      const img = node('img'); img.src = bannerUrl; img.alt = (item.title || '') + ' banner';
-      img.style.cssText = 'display:block!important;width:100%!important;height:clamp(145px,38vw,230px)!important;min-width:0!important;max-width:100%!important;flex:1 1 100%!important;object-fit:cover!important;object-position:center!important;border-radius:16px!important;box-shadow:0 7px 22px rgba(84,36,181,.22)!important;margin:0!important;order:1!important';
-      img.onerror = function () { img.remove(); }; media.append(img);
-    }
-    if (logoUrl) {
-      const logo = node('img'); logo.src = logoUrl; logo.alt = (item.host_name || item.title || 'Host') + ' logo';
-      logo.style.cssText = 'display:block!important;width:clamp(92px,25vw,132px)!important;height:clamp(92px,25vw,132px)!important;min-width:clamp(92px,25vw,132px)!important;min-height:clamp(92px,25vw,132px)!important;max-width:132px!important;max-height:132px!important;flex:0 0 clamp(92px,25vw,132px)!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;background:#fff!important;border:4px solid #fff!important;outline:3px solid #d9c0ff!important;padding:2px!important;box-sizing:border-box!important;box-shadow:0 7px 22px rgba(84,36,181,.25)!important;position:relative!important;z-index:2!important;order:0!important;margin-right:-18px!important';
+  if (item.school_entity && (item.logo_display_url || bannerUrl)) {
+    const media = node('div');
+    media.style.cssText = 'display:flex;align-items:center;gap:12px;margin:8px 0 14px;min-width:0';
+    if (item.logo_display_url) {
+      const logo = node('img'); logo.src = item.logo_display_url; logo.alt = (item.host_name || item.title || 'School') + ' logo';
+      logo.style.cssText = 'width:78px;height:78px;flex:0 0 78px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #eee5fb;padding:5px';
       logo.onerror = function () { logo.remove(); }; media.append(logo);
     }
+    if (bannerUrl) {
+      const img = node('img'); img.src = bannerUrl; img.alt = (item.title || '') + ' banner';
+      img.style.cssText = 'width:calc(100% - 90px);height:110px;min-width:0;flex:1;object-fit:cover;border-radius:13px';
+      img.onerror = function () { img.remove(); }; media.append(img);
+    }
     box.append(media);
+  } else if (bannerUrl) {
+    const img = node('img');
+    img.src = bannerUrl; img.alt = (item.title || '') + ' banner';
+    img.style.cssText = 'width:100%;max-height:260px;object-fit:cover;border-radius:13px;margin-bottom:12px';
+    img.onerror = function () { img.remove(); };
+    box.append(img);
   }
   box.append(node('span', (item.category || 'Experience'), 'course-badge'));
   if (item.description) box.append(node('p', item.description));
@@ -210,10 +223,11 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
     const list = node('div');
     const related = (window.__jointLearningItems || []).filter(function (entry) { return entry.application_id === item.application_id && !entry.school_entity; });
     list.append(node('h3', 'Available experiences and content'));
+    list.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;min-width:0;max-height:min(42vh,360px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 3px 8px;margin:10px 0;border:1px solid #eee5fb;border-radius:14px;background:#fbf8ff';
     if (!related.length) list.append(node('p', 'No published experiences are currently available here.'));
     related.forEach(function (entry) {
       const row = node('article', undefined, 'course-card');
-      row.style.margin = '10px 0';
+      row.style.cssText = 'box-sizing:border-box;margin:8px;padding:12px;background:#fff;border:1px solid #e8def6;border-radius:12px;min-width:0;overflow-wrap:anywhere';
       row.append(node('h4', entry.title));
       row.append(node('p', entry.description || ''));
       row.append(node('p', Number(entry.price) > 0 ? 'Paid · ' + new Intl.NumberFormat(undefined, { style: 'currency', currency: entry.currency || 'NGN' }).format(entry.price) : 'Free to join', 'course-meta'));
