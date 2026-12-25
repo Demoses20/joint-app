@@ -1038,6 +1038,11 @@
    if(record&&(record.school_entity===true||record.is_hosted_space===true||record.entity_type==='hosted_space'||record.entity_type==='school'))return true;
    const hints=[card.dataset.engagementType,card.dataset.entityType,card.dataset.contentType,card.dataset.novusContentType,card.dataset.schoolEntity,card.dataset.hostedSpace,full.dataset.engagementType,full.dataset.entityType,full.dataset.contentType,record&&record.entity_type,record&&record.type].join(' ').toLowerCase();
    if(/hosted.?space|school.?entity|organization.?space|space.?profile/.test(hints))return true;
+   // Backend-rendered host cards do not always carry the hosted-space type
+   // attributes. Their original action row is a reliable signature: View
+   // details + Message admin, unlike ordinary published-content cards.
+   const actionText=full.querySelector(':scope > .course-buttons')?.textContent||full.querySelector('.course-buttons')?.textContent||'';
+   if(/view details/i.test(actionText)&&/message admin/i.test(actionText))return true;
    return !!full.querySelector('.hosted-content-list,.space-content-list,[data-hosted-content-list]') && /hosted space|available experiences and content|space content/i.test(full.textContent||'');
  }
  function openNativeHostedSpace(card){
@@ -1057,24 +1062,6 @@
    if(fallback){fallback.click();return true;}
    return false;
  }
- // Capture hosted-space preview View clicks before other Novus handlers can
- // route them into the generated intermediate detail sheet. The original
- // backend-owned "View details" button remains the only hosted-space opener.
- document.addEventListener('click',e=>{
-   const view=e.target.closest('.novus-open-card');
-   if(!view)return;
-   const card=view.closest('#course-results .course-card,#novus-more-results .course-card');
-   if(!card)return;
-   const main=resolveMainCard(card);
-   if(!isHostedSpace(main)&&!isHostedSpace(card))return;
-   e.preventDefault();
-   e.stopPropagation();
-   if(typeof e.stopImmediatePropagation==='function')e.stopImmediatePropagation();
-   // Open the existing native learning-detail modal directly; never create
-   // the Novus-generated first popup for a hosted space.
-   openNativeHostedSpace(main||card);
- },true);
-
  document.addEventListener('click',e=>{
    const card=e.target.closest('#course-results .course-card,#novus-more-results .course-card');
    if(!card)return;
@@ -1082,17 +1069,16 @@
    if(e.target.closest('.novus-open-card')){
      e.preventDefault();e.stopPropagation();
      const main=resolveMainCard(card);
+     // Check both the resolved source and the clicked card. Some backend
+     // records omit hosted-space flags, so the original View details /
+     // Message admin action row must still route around Novus openDetails().
      if(isHostedSpace(main)||isHostedSpace(card)){
-       openNativeHostedSpace(main||card);
-       return;
+       if(openNativeHostedSpace(main||card))return;
+       return; // never fall back to the unwanted first Novus popup
      }
      openDetails(main);return;
    }
-   if(!e.target.closest('a,button,input,select,textarea')){
-     const main=resolveMainCard(card);
-     if(isHostedSpace(main)||isHostedSpace(card)){openNativeHostedSpace(main||card);e.preventDefault();return;}
-     openDetails(main);e.preventDefault();
-   }
+   if(!e.target.closest('a,button,input,select,textarea')){openDetails(resolveMainCard(card));e.preventDefault();}
  });
  document.addEventListener('keydown',e=>{
    if(e.key!=='Enter'&&e.key!==' ')return;
