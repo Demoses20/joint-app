@@ -955,9 +955,15 @@
  }
  function rebuildMore(){
    if(!more)return;
+   // More to explore is reserved for hosted spaces. Content cards stay in
+   // Trending on Novus; never duplicate them into the space-discovery row.
    const cards=[...results.querySelectorAll(':scope > .course-card')];
    more.replaceChildren();
    cards.forEach(card=>{
+     const hosted=isHostedSpace(card);
+     card.dataset.novusHostedSpace=hosted?'1':'0';
+     card.style.display=hosted?'none':'';
+     if(!hosted)return;
      const clone=card.cloneNode(true);
      clone.removeAttribute('data-novus-compact-ready');
      clone.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
