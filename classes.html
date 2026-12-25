@@ -991,6 +991,31 @@
    const dismiss=()=>{overlay.remove();document.body.style.overflow='';};
    close.addEventListener('click',dismiss);overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
    document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){dismiss();document.removeEventListener('keydown',esc);}});
+   /* A DOM clone keeps the complete card markup but drops its inline JS handlers.
+      Proxy popup action taps to the live source card so join/enroll, message,
+      save/follow and engagement controls execute the existing app workflows. */
+   const sourceId=card.dataset.engagementId||card.dataset.courseId||card.dataset.id;
+   const sourceOwner=card.dataset.engagementOwner||'';
+   const source=(card.closest('#course-results')?card:[...document.querySelectorAll('#course-results .course-card')].find(candidate=>
+     ((sourceId && (candidate.dataset.engagementId===sourceId || candidate.dataset.courseId===sourceId || candidate.dataset.id===sourceId)) ||
+       (!sourceId && sourceOwner && candidate.dataset.engagementOwner===sourceOwner && candidate.querySelector('h3')?.textContent===card.querySelector('h3')?.textContent)
+   )));
+   full.querySelectorAll('button').forEach((popupButton,index)=>{
+     if(popupButton.classList.contains('novus-open-card'))return;
+     popupButton.addEventListener('click',ev=>{
+       if(!source)return;
+       const label=(popupButton.textContent||'').trim();
+       const sourceButtons=[...source.querySelectorAll('button')];
+       const match=sourceButtons.find(b=>(b.textContent||'').trim()===label) || sourceButtons[index];
+       if(match){ev.preventDefault();match.click();}
+     });
+   });
+   full.querySelectorAll('a').forEach(popupLink=>{
+     const href=popupLink.getAttribute('href');
+     if(!href)return;
+     const sourceLink=source&&[...source.querySelectorAll('a')].find(a=>a.getAttribute('href')===href);
+     if(sourceLink)popupLink.addEventListener('click',ev=>{ev.preventDefault();sourceLink.click();});
+   });
  }
  document.addEventListener('click',e=>{
    const card=e.target.closest('#course-results .course-card,#novus-more-results .course-card');
