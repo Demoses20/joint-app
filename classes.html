@@ -673,6 +673,32 @@
 <meta property="og:image" content="https://myjointapp.com/icon-512.png">
 
 <script defer src="./joint-error-handler.js"></script>
+
+<style id="novus-trending-compact-banner-height-final">
+/* Trending-only: shorten banner height without squeezing title, description, or View. */
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-banner {
+  height: 78px !important; max-height: 78px !important; min-height: 78px !important;
+  width: 100% !important; flex: 0 0 78px !important; object-fit: cover !important;
+  margin: 0 !important; border-radius: 12px 12px 0 0 !important; display: block !important;
+}
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-title,
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-description,
+#course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-view {
+  flex-shrink: 0 !important; min-height: fit-content !important;
+}
+#course-results.novus-horizontal-cards > .course-card.novus-clean-card,
+#course-results.novus-horizontal-cards > .course-card.novus-clean-card > .novus-clean-preview {
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  overflow: visible !important; align-self: start !important;
+}
+@media (max-width: 650px) {
+  #course-results.novus-horizontal-cards .novus-clean-preview > .novus-clean-banner {
+    height: 68px !important; max-height: 68px !important; min-height: 68px !important;
+    flex-basis: 68px !important;
+  }
+}
+</style>
+
 </head><body><header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>
 <nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html" class="active">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav>
