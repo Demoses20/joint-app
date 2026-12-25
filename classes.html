@@ -1139,6 +1139,9 @@
    const isVerified=/\bverified\b/i.test(card.textContent)||card.querySelector('.verified,.verification-badge,[aria-label*="verified" i]');
    name.textContent=rawTitle.replace(/[✓✔]\s*verified\b/ig,'').replace(/\bverified\b/ig,'').replace(/[|/·]+\s*$/,'').trim()||'Novus content';
    if(isVerified){const tick=document.createElement('span');tick.className='novus-verified-tick';tick.textContent='✓';tick.setAttribute('aria-label','Verified');name.append(' ',tick);}
+   // Carry the active promotion badge from the original backend card into the compact Novus preview.
+   const sourceAd=card.querySelector(':scope > h3 .joint-novus-ad-badge');
+   if(sourceAd){const ad=sourceAd.cloneNode(true);ad.className='novus-clean-ad-badge';ad.textContent='AD';ad.title='Active paid promotion';ad.setAttribute('aria-label','Advertisement');ad.style.cssText='display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;margin-left:3px!important;padding:3px 7px!important;border:0!important;border-radius:7px!important;background:rgba(20,145,75,.14)!important;color:#168344!important;font-size:11px!important;font-weight:900!important;line-height:1!important;letter-spacing:.04em!important;white-space:nowrap!important';name.append(' ',ad);}
    preview.append(name);
    const short=document.createElement('p');
    short.className='novus-clean-description';
