@@ -767,40 +767,96 @@
 <script src="joint-comment-media-viewer.js?v=20261128"></script>
 <script>
 (function(){
- const cat=document.querySelector('.novus-categories');let activeCategory='';
- const categoryTerms={Courses:['course','courses','class','classes','lesson','learning'],Films:['film','films','media','movie','movies','video'],Institute:['institute','institutes','enterprise','enterprises','school','schools','organization','organisation','university'],Technology:['technology','technologies','tech','ai','artificial intelligence'],Programs:['program','programs','programme','programmes','live','event','broadcast','stream']};
- const norm=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
- function cardMatches(card,category){if(!category)return true;const badge=norm(card.querySelector('.course-badge,.pill')?.textContent),stored=norm(card.dataset.novusCategory||''),type=norm(card.dataset.novusContentType||card.dataset.engagementType||''),title=norm(card.querySelector('h3,h4')?.textContent||''),text=norm(title+' '+[...card.querySelectorAll('p,.course-meta')].map(x=>x.textContent).join(' '));const terms=(categoryTerms[category]||[norm(category)]).map(norm);const fields=[stored,type,badge];if(fields.some(f=>terms.some(t=>f===t||f.split(' ').includes(t)||t.split(' ').includes(f))))return true;return terms.some(t=>t.length>2&&(title.includes(t)||text.includes(t)));}
- function applyCategory(){
-  document.querySelectorAll('.course-card').forEach(card=>{
-    const section=card.closest('#course-results,#novus-more-results,.section-panel,.novus-section');
-    if(!section)return;
-    card.hidden=!!activeCategory&&!cardMatches(card,activeCategory);
+ const controlRoot=document.querySelector('.novus-icon-controls');
+ const categoryNav=document.querySelector('.novus-categories');
+ let selectedButton=null, activeCategory='';
+ const terms={
+  Courses:['course','courses','class','classes','lesson','lessons','training','learning'],
+  Films:['film','films','media','movie','movies','video','documentary'],
+  Institute:['institute','institutes','enterprise','enterprises','school','schools','organization','organisation','university','college'],
+  Technology:['technology','technologies','tech','ai','artificial intelligence','software','digital'],
+  Programs:['program','programs','programme','programmes','live','event','broadcast','stream']
+ };
+ const normalize=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
+ function cardMatches(card,category){
+  if(!category)return true;
+  const wanted=(terms[category]||[category]).map(normalize);
+  const exactFields=[
+   card.dataset.category,card.dataset.contentCategory,card.dataset.novusCategory,
+   card.dataset.contentType,card.dataset.novusContentType,card.dataset.entityType,
+   card.dataset.engagementType,
+   card.querySelector('[data-category]')?.dataset.category,
+   card.querySelector('.category,.course-category,.content-type,.course-badge,.pill,.badge')?.textContent
+  ].map(normalize).filter(Boolean);
+  if(exactFields.some(v=>wanted.some(t=>v===t||v.split(' ').includes(t))))return true;
+  const title=normalize(card.querySelector('h1,h2,h3,h4,.course-title,.card-title')?.textContent);
+  // Match category terms in title or explicit category labels only, not generic descriptions.
+  return wanted.some(t=>t.length>2&&(title===t||title.split(' ').includes(t)));
+ }
+ function applyFilter(){
+  const cards=document.querySelectorAll('#course-results .course-card,#novus-more-results .course-card');
+  let visible=0;
+  cards.forEach(card=>{
+   const match=!activeCategory||cardMatches(card,activeCategory);
+   card.hidden=!match;
+   card.style.display=match?'':'none';
+   if(match)visible++;
   });
-}const categoryObserver=new MutationObserver(()=>{if(activeCategory)applyCategory();});categoryObserver.observe(document.body,{childList:true,subtree:true});
- cat?.addEventListener('click',e=>{
-  const b=e.target.closest('button[data-category]');if(!b)return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  activeCategory=b.dataset.category||'';
-  document.querySelectorAll('.library-tab').forEach(x=>x.classList.remove('active'));
-  cat.querySelectorAll('button[data-category]').forEach(x=>x.classList.remove('active'));
-  b.classList.add('active');
-  cat.querySelectorAll('button[data-category]').forEach(x=>{
-    x.classList.toggle('active',x===b);
-    x.setAttribute('aria-pressed',String(x===b));
-    x.classList.remove('loading','is-loading');
+  const empty=document.getElementById('course-empty');
+  if(empty&&activeCategory){empty.hidden=visible>0;empty.textContent='No '+activeCategory.toLowerCase()+' content found.';}
+  const heading=document.getElementById('results-heading');
+  if(heading)heading.textContent=activeCategory?activeCategory+' on Novus':'❤️‍🔥 Trending on Novus';
+ }
+ function setSingleActive(btn){
+  selectedButton=btn;
+  controlRoot?.querySelectorAll('.library-tab,.novus-categories button').forEach(x=>{
+   const active=x===btn;
+   x.classList.toggle('active',active);
+   x.setAttribute('aria-pressed',String(active));
+   x.classList.remove('loading','is-loading');
+   x.removeAttribute('aria-busy');
   });
-  applyCategory();
-  if(activeCategory==='Creators')openCreators();
-});
- document.getElementById('class-search-form')?.addEventListener('submit',()=>setTimeout(applyCategory,100));
- document.getElementById('library-tabs')?.addEventListener('click',()=>setTimeout(()=>{activeCategory='';cat?.querySelectorAll('button').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-pressed');});cat?.querySelector('[data-category]')?.classList.add('active');applyCategory();},100));
+ }
+ controlRoot?.addEventListener('click',e=>{
+  const btn=e.target.closest('.library-tab,.novus-categories button');
+  if(!btn||!controlRoot.contains(btn))return;
+  setSingleActive(btn);
+  if(btn.matches('[data-category]')){
+   activeCategory=btn.dataset.category||'';
+   applyFilter();
+   if(activeCategory==='Creators')openCreators();
+  }else{
+   activeCategory='';
+   applyFilter();
+  }
+ },true);
+ const observer=new MutationObserver(()=>{if(activeCategory)applyFilter();});
+ observer.observe(document.body,{childList:true,subtree:true});
  function openCreators(){
-  const items=window.__jointNovusOwnerItems||window.__jointLearningItems||[];const hosted=items.filter(x=>x&&x.owner_id&&x.status==='published');const owners=new Map();hosted.forEach(x=>{const id=String(x.owner_id);if(!owners.has(id))owners.set(id,{id,spaces:[]});owners.get(id).spaces.push(x);});
-  const overlay=document.createElement('div');overlay.className='novus-detail-overlay';const sheet=document.createElement('div');sheet.className='novus-detail-sheet novus-creators-sheet';sheet.innerHTML='<button type="button" class="novus-detail-close" aria-label="Close creators">×</button><h2 style="margin:4px 0 10px;color:#35145f;font-size:1.05rem">Novus Creators</h2><input class="novus-creators-search" type="search" placeholder="Search creators…" aria-label="Search creators" style="width:100%;box-sizing:border-box;height:34px;border:1px solid #dfd2f4;border-radius:10px;padding:0 10px;margin:0 0 10px;font-size:.78rem;background:#fff;color:#321452"><div class="novus-creators-list"><p class="course-meta">Loading creator profiles…</p></div>';overlay.append(sheet);document.body.append(overlay);document.body.style.overflow='hidden';
-  const close=()=>{overlay.remove();document.body.style.overflow='';};sheet.querySelector('.novus-detail-close').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
-  const list=sheet.querySelector('.novus-creators-list');const creatorSearch=sheet.querySelector('.novus-creators-search');creatorSearch.addEventListener('input',()=>{const q=creatorSearch.value.trim().toLowerCase();list.querySelectorAll('.novus-creator-row').forEach(row=>{row.hidden=!row.dataset.search.includes(q);});});
-  (async()=>{let profiles=[];try{const db=window.__jointNovusDb;const ids=[...owners.keys()];if(db&&ids.length){const r=await db.from('joint_profiles').select('*').in('id',ids);if(!r.error)profiles=r.data||[];}}catch(err){console.warn('Novus creator profiles could not be loaded',err)}const profileMap=new Map(profiles.map(p=>[String(p.id),p]));list.replaceChildren();if(!owners.size){list.innerHTML='<p class="course-meta">No published hosted content found yet.</p>';return;}owners.forEach(owner=>{const profile=profileMap.get(owner.id)||{};const name=profile.full_name||profile.display_name||profile.username||profile.name||'JOINT Creator';const row=document.createElement('div');row.className='novus-creator-row';row.dataset.search=(name+' '+(profile.username||'')+' '+owner.spaces.map(s=>s.title||'').join(' ')).toLowerCase();const avatar=document.createElement('a');avatar.className='novus-creator-avatar';avatar.href='member-profile.html?id='+encodeURIComponent(owner.id);avatar.title='View '+name+' profile';const img=document.createElement('img');img.src=profile.avatar_url||profile.profile_photo_url||profile.photo_url||profile.avatar||'';img.alt=name;img.onerror=()=>{img.remove();avatar.textContent=(name.trim().charAt(0)||'J').toUpperCase();};if(img.src)avatar.append(img);else avatar.textContent=(name.trim().charAt(0)||'J').toUpperCase();const info=document.createElement('div');info.className='novus-creator-info';const username=document.createElement('div');username.className='novus-creator-username';username.textContent=profile.username?'@'+profile.username:name;info.append(username);owner.spaces.forEach(space=>{const link=document.createElement('a');link.className='novus-creator-space';link.textContent=space.title||'Hosted space';let url='classes.html?';if(space.school_entity)url+='schoolId='+encodeURIComponent(space.application_id||space.id);else if(space.class_entity)url+='class='+encodeURIComponent(space.original_class_id||String(space.id).replace(/^school-class:/,''))+'&schoolId='+encodeURIComponent(space.application_id||'');else url+='course='+encodeURIComponent(space.id);link.href=url;info.append(link);});row.append(avatar,info);list.append(row);});})();
+  const items=window.__jointNovusOwnerItems||window.__jointLearningItems||[];
+  const hosted=items.filter(x=>x&&x.owner_id&&x.status==='published'),owners=new Map();
+  hosted.forEach(x=>{const id=String(x.owner_id);if(!owners.has(id))owners.set(id,{id,spaces:[]});owners.get(id).spaces.push(x);});
+  const overlay=document.createElement('div');overlay.className='novus-detail-overlay';
+  const sheet=document.createElement('div');sheet.className='novus-detail-sheet novus-creators-sheet';
+  sheet.innerHTML='<button type="button" class="novus-detail-close" aria-label="Close creators">×</button><h2 style="margin:4px 0 10px;color:#35145f;font-size:1.05rem">Novus Creators</h2><input class="novus-creators-search" type="search" placeholder="Search creators…" aria-label="Search creators" style="width:100%;box-sizing:border-box;height:34px;border:1px solid #dfd2f4;border-radius:10px;padding:0 10px;margin:0 0 10px;font-size:.78rem;background:#fff;color:#321452"><div class="novus-creators-list"><p class="course-meta">Loading creators…</p></div>';
+  overlay.append(sheet);document.body.append(overlay);document.body.style.overflow='hidden';
+  const close=()=>{overlay.remove();document.body.style.overflow='';};
+  sheet.querySelector('.novus-detail-close').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  const list=sheet.querySelector('.novus-creators-list'),search=sheet.querySelector('.novus-creators-search');
+  search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();list.querySelectorAll('.novus-creator-row').forEach(row=>row.hidden=!row.dataset.search.includes(q));});
+  (async()=>{let profiles=[];try{const db=window.__jointNovusDb,ids=[...owners.keys()];if(db&&ids.length){const r=await db.from('joint_profiles').select('*').in('id',ids);if(!r.error)profiles=r.data||[];}}catch(err){console.warn('Creator profiles unavailable',err);}
+   const map=new Map(profiles.map(p=>[String(p.id),p]));list.replaceChildren();
+   if(!owners.size){list.innerHTML='<p class="course-meta">No hosted creators found.</p>';return;}
+   owners.forEach(owner=>{const p=map.get(owner.id)||{},name=p.full_name||p.display_name||p.username||p.name||'JOINT Creator';
+    const row=document.createElement('div');row.className='novus-creator-row';row.dataset.search=(name+' '+(p.username||'')+' '+owner.spaces.map(s=>s.title||'').join(' ')).toLowerCase();
+    const avatar=document.createElement('a');avatar.className='novus-creator-avatar';avatar.href='member-profile.html?id='+encodeURIComponent(owner.id);
+    const img=document.createElement('img');img.src=p.avatar_url||p.profile_photo_url||p.photo_url||p.avatar||'';img.alt=name;img.onerror=()=>{img.remove();avatar.textContent=(name[0]||'J').toUpperCase();};
+    if(img.src)avatar.append(img);else avatar.textContent=(name[0]||'J').toUpperCase();
+    const info=document.createElement('div');info.className='novus-creator-info';const username=document.createElement('div');username.className='novus-creator-username';username.textContent=p.username?'@'+p.username:name;info.append(username);
+    owner.spaces.forEach(space=>{const link=document.createElement('a');link.className='novus-creator-space';link.textContent=space.title||'Hosted space';link.href='classes.html?course='+encodeURIComponent(space.id);info.append(link);});
+    row.append(avatar,info);list.append(row);
+   });
+  })();
  }
 })();
 </script>
@@ -1070,4 +1126,19 @@
 .novus-categories button.active{background:#6822d8!important;color:#fff!important;box-shadow:none!important}
 .novus-categories button.active::after{content:none!important;display:none!important}
 .novus-categories button.loading::before,.novus-categories button.is-loading::before{display:none!important}.novus-categories button::before,.novus-categories button::after{pointer-events:none}
+</style>
+
+<style id="novus-single-shared-category-indicator">
+.novus-icon-controls .library-tab,
+.novus-icon-controls .novus-categories button{position:relative!important}
+.novus-icon-controls .library-tab.active::after,
+.novus-icon-controls .novus-categories button.active::after,
+.novus-icon-controls .library-tab.active::before,
+.novus-icon-controls .novus-categories button.active::before{content:none!important;display:none!important}
+.novus-icon-controls .library-tab.active,
+.novus-icon-controls .novus-categories button.active{background:linear-gradient(135deg,#6516d7,#8b35f0)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 4px 12px #6822d833!important}
+.novus-icon-controls .library-tab.loading::before,
+.novus-icon-controls .novus-categories button.loading::before,
+.novus-icon-controls .library-tab.is-loading::before,
+.novus-icon-controls .novus-categories button.is-loading::before{display:none!important}
 </style>
