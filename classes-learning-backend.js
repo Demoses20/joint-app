@@ -189,16 +189,16 @@ async function openDetail(item, db, uid, enroll, saved, refresh) {
     // Shared large brand header for both hosted spaces and individual content.
     // Inline styles are applied directly to rendered image nodes to prevent legacy CSS shrinking them.
     const media = node('div', undefined, 'joint-detail-brand-header');
-    media.style.cssText = 'display:flex!important;align-items:center!important;gap:12px!important;margin:8px 0 16px!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;flex-flow:row nowrap!important;overflow:hidden!important';
-    if (logoUrl) {
-      const logo = node('img'); logo.src = logoUrl; logo.alt = (item.host_name || item.title || 'Host') + ' logo';
-      logo.style.cssText = 'display:block!important;width:clamp(100px,32vw,150px)!important;height:clamp(100px,32vw,150px)!important;min-width:clamp(100px,32vw,150px)!important;max-width:clamp(100px,32vw,150px)!important;flex:0 0 clamp(100px,32vw,150px)!important;object-fit:contain!important;object-position:center!important;border-radius:50%!important;background:#fff!important;border:3px solid #e5d8fb!important;padding:5px!important;box-sizing:border-box!important;box-shadow:0 5px 18px rgba(84,36,181,.18)!important';
-      logo.onerror = function () { logo.remove(); }; media.append(logo);
-    }
+    media.style.cssText = 'display:flex!important;align-items:center!important;gap:10px!important;margin:10px 0 18px!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;flex-flow:row nowrap!important;overflow:visible!important;padding:0!important';
     if (bannerUrl) {
       const img = node('img'); img.src = bannerUrl; img.alt = (item.title || '') + ' banner';
-      img.style.cssText = 'display:block!important;width:auto!important;height:clamp(100px,32vw,150px)!important;min-width:0!important;max-width:none!important;flex:1 1 0!important;object-fit:cover!important;object-position:center!important;border-radius:14px!important;box-shadow:0 5px 18px rgba(84,36,181,.18)!important;margin:0!important';
+      img.style.cssText = 'display:block!important;width:100%!important;height:clamp(145px,38vw,230px)!important;min-width:0!important;max-width:100%!important;flex:1 1 100%!important;object-fit:cover!important;object-position:center!important;border-radius:16px!important;box-shadow:0 7px 22px rgba(84,36,181,.22)!important;margin:0!important;order:1!important';
       img.onerror = function () { img.remove(); }; media.append(img);
+    }
+    if (logoUrl) {
+      const logo = node('img'); logo.src = logoUrl; logo.alt = (item.host_name || item.title || 'Host') + ' logo';
+      logo.style.cssText = 'display:block!important;width:clamp(92px,25vw,132px)!important;height:clamp(92px,25vw,132px)!important;min-width:clamp(92px,25vw,132px)!important;min-height:clamp(92px,25vw,132px)!important;max-width:132px!important;max-height:132px!important;flex:0 0 clamp(92px,25vw,132px)!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;background:#fff!important;border:4px solid #fff!important;outline:3px solid #d9c0ff!important;padding:2px!important;box-sizing:border-box!important;box-shadow:0 7px 22px rgba(84,36,181,.25)!important;position:relative!important;z-index:2!important;order:0!important;margin-right:-18px!important';
+      logo.onerror = function () { logo.remove(); }; media.append(logo);
     }
     box.append(media);
   }
