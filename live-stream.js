@@ -1163,7 +1163,7 @@
     state.session=found.data;state.role='guest';state.lastGuestUserId=state.user.id;
     state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();state.eventCache=[];
     state.participant=await claimLiveParticipant(found.data.id,'guest');
-    $('live-viewer-count').disabled=false;$('live-host-engagement-stats').hidden=false;
+    if($('live-viewer-count'))$('live-viewer-count').disabled=false;$('live-host-engagement-stats').hidden=false;
     $('live-engagement-panel').hidden=true;$('live-call-panel').classList.remove('viewer-mode');
     $('live-room-code-display').textContent=found.data.room_code||'';
     $('live-room-share').hidden=true;$('live-end-button').hidden=false;$('live-end-button').textContent='End live (guest)';$('live-remove-guest').hidden=true;
@@ -1212,7 +1212,7 @@
       throw new Error('Your previous JOINT Live session was found, but its host participation could not be restored: '+error.message);
     }
 
-    $('live-viewer-count').disabled=false;
+    if($('live-viewer-count'))$('live-viewer-count').disabled=false;
     $('live-host-engagement-stats').hidden=false;
     $('live-engagement-panel').hidden=true;
     $('live-call-panel').classList.remove('viewer-mode');
@@ -1312,7 +1312,7 @@
       if(state.localStream){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}
       throw error;
     }
-    state.session=created.data;writeHostTabLock(state.session.id);state.participant=hostParticipant;state.guestWasPresent=false;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();state.eventCache=[];state.role='host';$('live-viewer-count').disabled=false;$('live-host-engagement-stats').hidden=false;state.reactionCount=0;state.giftCount=0;state.giftDiamondTotal=0;updateHostEngagementStats();$('live-engagement-panel').hidden=true;
+    state.session=created.data;writeHostTabLock(state.session.id);state.participant=hostParticipant;state.guestWasPresent=false;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();state.eventCache=[];state.role='host';if($('live-viewer-count'))$('live-viewer-count').disabled=false;$('live-host-engagement-stats').hidden=false;state.reactionCount=0;state.giftCount=0;state.giftDiamondTotal=0;updateHostEngagementStats();$('live-engagement-panel').hidden=true;
     await setupEngagementChannel();
     await publishToSfu();
     await loadHostEngagementStats();
@@ -1330,7 +1330,7 @@
     }
     const code=parseCode($('live-room-code').value);let found; if(state.targetSessionId){found=await state.db.from('joint_live_sessions').select('*').eq('id',state.targetSessionId).eq('status','live').maybeSingle();state.targetSessionId=null;}else{if(!code)throw new Error('Choose a public live card or enter a room code or invitation link.');found=await state.db.from('joint_live_sessions').select('*').eq('room_code',code).eq('status','live').maybeSingle();}if(found.error)throw found.error;if(!found.data)throw new Error('No active live stream was found for that room code.');
     const session=found.data;if(session.host_user_id===state.user.id)throw new Error('You are already the host of this live stream.');
-    state.session=session;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();state.eventCache=[]; state.role=requestedRole==='viewer'?'viewer':'guest'; $('live-viewer-count').disabled=state.role==='viewer'; $('live-host-engagement-stats').hidden=!['host','guest'].includes(state.role); $('live-engagement-panel').hidden=state.role!=='viewer';
+    state.session=session;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();state.eventCache=[]; state.role=requestedRole==='viewer'?'viewer':'guest'; if($('live-viewer-count'))$('live-viewer-count').disabled=state.role==='viewer'; $('live-host-engagement-stats').hidden=!['host','guest'].includes(state.role); $('live-engagement-panel').hidden=state.role!=='viewer';
     $('live-call-panel').classList.toggle('viewer-mode',state.role==='viewer');
     if(state.role==='viewer'){await setupEngagementChannel();await subscribeToSfuPublishers();openCall();await loadHostEngagementStats();updateStreamerOverlays();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setStatus('Watching live.');return;}
     const existing=await state.db.from('joint_live_participants').select('id,user_id,role,status').eq('session_id',session.id).eq('status','connected');if(existing.error)throw existing.error;
@@ -1407,7 +1407,7 @@
     if(endSession&&state.session&&state.role==='host'){await state.db.from('joint_live_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',state.session.id).eq('host_user_id',state.user.id);}
     if(leavingRole==='host')releaseHostTabLock();
     if(state.user&&leavingRole)try{localStorage.removeItem('joint_live_return_'+state.user.id);}catch(_){}
-    state.session=null;state.participant=null;state.role=null;joinInFlight=null;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}state.eventCache=[];state.giftQueue=[];state.giftDisplayActive=false;state.gifterCards=[];renderGifterStrip();state.callRequests=[];renderCallRequests();$('live-host-engagement-stats').hidden=true;$('live-call-panel').classList.remove('viewer-mode');$('live-viewer-count').disabled=true;$('live-video-grid').replaceChildren();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setAwayOverlay(false);$('live-comment-form').hidden=true;$('live-call-panel').hidden=true;document.body.classList.remove('joint-live-room-active');setStatus('Live session ended.');loadRecaps();
+    state.session=null;state.participant=null;state.role=null;joinInFlight=null;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}state.eventCache=[];state.giftQueue=[];state.giftDisplayActive=false;state.gifterCards=[];renderGifterStrip();state.callRequests=[];renderCallRequests();$('live-host-engagement-stats').hidden=true;$('live-call-panel').classList.remove('viewer-mode');if($('live-viewer-count'))$('live-viewer-count').disabled=true;$('live-video-grid').replaceChildren();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setAwayOverlay(false);$('live-comment-form').hidden=true;$('live-call-panel').hidden=true;document.body.classList.remove('joint-live-room-active');setStatus('Live session ended.');loadRecaps();
   }
   const wrapError=(id,fn)=>async e=>{e.preventDefault();show(id,'Connecting…');try{await fn();}catch(err){console.error(err);show(id,explainLiveError(err,'Live action failed. Please try again.'),true);if(state.localStream&&!state.session){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}if(state.hostTabOwner&&!state.session)releaseHostTabLock();}};
   $('live-host-form').addEventListener('submit',wrapError('host-notice',host));
