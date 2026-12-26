@@ -387,6 +387,63 @@
 #live-call-panel.viewer-mode #live-reaction-options[hidden]{display:grid!important}
 #live-call-panel.viewer-mode #live-reaction-options .live-reaction{height:32px!important;min-height:32px!important;flex:none!important;width:100%!important;border-radius:10px!important;padding:0!important}
 
+
+/* Fix viewer controls being stretched/offset by inherited flex, width and notice styles */
+#live-call-panel.viewer-mode #live-engagement-panel{
+  display:block!important;position:relative!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;box-sizing:border-box!important;float:none!important;clear:both!important;
+  flex:0 0 100%!important;align-self:stretch!important;justify-self:stretch!important;
+  margin:6px 0 0!important;padding:0!important;overflow:visible!important;
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel *{box-sizing:border-box!important}
+#live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row{
+  position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  transform:none!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  margin:0!important;padding:0!important;display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;
+  align-items:stretch!important;justify-items:stretch!important;gap:5px!important;
+  flex:none!important;float:none!important;overflow:visible!important;
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row .live-reaction{
+  display:flex!important;position:relative!important;inset:auto!important;transform:none!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;flex:none!important;
+  height:34px!important;min-height:34px!important;max-height:34px!important;
+  align-items:center!important;justify-content:center!important;margin:0!important;padding:0 4px!important;
+}
+#live-call-panel.viewer-mode #live-reaction-options[hidden]{display:grid!important;visibility:visible!important}
+#live-call-panel.viewer-mode #live-reaction-options{
+  width:100%!important;max-width:100%!important;position:relative!important;inset:auto!important;
+  transform:none!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;align-items:stretch!important;justify-items:stretch!important;
+  gap:5px!important;margin:5px 0 0!important;padding:0!important;flex:none!important;
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+#live-call-panel.viewer-mode #live-reaction-options .live-reaction{
+  display:flex!important;position:relative!important;inset:auto!important;transform:none!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;flex:none!important;
+  height:31px!important;min-height:31px!important;max-height:31px!important;
+  align-items:center!important;justify-content:center!important;margin:0!important;padding:0 4px!important;
+}
+#live-call-panel.viewer-mode #live-engagement-notice{
+  position:fixed!important;left:50%!important;bottom:calc(env(safe-area-inset-bottom,0px) + 12px)!important;
+  transform:translateX(-50%)!important;z-index:2147483600!important;width:max-content!important;
+  max-width:90vw!important;margin:0!important;padding:7px 12px!important;border-radius:12px!important;
+  background:#321451eF!important;color:#fff!important;border:1px solid #c6a0ff!important;
+  box-shadow:0 5px 20px #18052b55!important;font-size:.78rem!important;line-height:1.2!important;
+}
+#live-call-panel.viewer-mode .live-bottom-activity{display:none!important}
+#live-call-panel.viewer-mode .live-stage-shell{width:100%!important;max-width:100%!important;min-width:0!important}
+#live-call-panel.viewer-mode{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+@media(max-width:480px){
+ #live-call-panel.viewer-mode #live-engagement-panel{margin-top:4px!important}
+ #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row{gap:4px!important}
+ #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important}
+ #live-call-panel.viewer-mode #live-reaction-options{gap:4px!important;margin-top:4px!important}
+ #live-call-panel.viewer-mode #live-reaction-options .live-reaction{height:30px!important;min-height:30px!important;max-height:30px!important}
+}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 
