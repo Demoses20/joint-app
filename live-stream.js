@@ -3,7 +3,6 @@
   'use strict';
   const jointCompactCount=value=>{const n=Math.max(0,Number(value)||0);if(n>=1e9)return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))};
   const $ = (id) => document.getElementById(id);
-  const requestedWatchSession=new URLSearchParams(location.search).get('watch_session')||new URLSearchParams(location.search).get('session_id')||'';
   const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
@@ -115,7 +114,7 @@
     style.textContent=`
       #live-call-panel .live-video-label.joint-live-role-label.joint-live-role-clickable{cursor:pointer!important;pointer-events:auto!important;user-select:none!important;touch-action:manipulation!important;z-index:20!important}
       .live-video-label.joint-live-role-label.joint-live-role-clickable:focus-visible{outline:2px solid #fff;outline-offset:3px}
-      .joint-live-paused-overlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;background:#fff;color:#6938d1;font-weight:900;font-size:clamp(1rem,3vw,1.45rem);line-height:1.3;pointer-events:none}
+      .joint-live-paused-overlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:18px;box-sizing:border-box;text-align:center;background:radial-gradient(ellipse at 50% 18%,#fff9 0%,#f7efffbf 34%,#e6d5ffed 76%),linear-gradient(135deg,#dfcaff,#f9f2ff 50%,#d4baf7);color:#4c1aa6;font-weight:950;font-size:clamp(1.05rem,3.2vw,1.55rem);line-height:1.3;letter-spacing:-.02em;text-shadow:0 1px #fff;overflow:hidden;pointer-events:none}.joint-live-paused-overlay:before,.joint-live-paused-overlay:after{content:'';position:absolute;left:-14%;width:128%;height:36%;border-radius:50%;background:linear-gradient(90deg,#9b62e62b,#c18aff52,#8255d52a);pointer-events:none}.joint-live-paused-overlay:before{top:-9%;transform:rotate(-8deg);box-shadow:0 18px 0 #ffffff38,0 36px 0 #a16be815}.joint-live-paused-overlay:after{bottom:-11%;transform:rotate(8deg);background:linear-gradient(90deg,#c7a5ff35,#fff9,#9d6de433);box-shadow:0 -18px 0 #ffffff38,0 -36px 0 #9c69db12}.joint-live-paused-overlay:before,.joint-live-paused-overlay:after{z-index:0}.joint-live-paused-overlay{isolation:isolate}.joint-live-paused-overlay>*{position:relative;z-index:1}
       .joint-live-paused-overlay[hidden]{display:none!important}
       .joint-live-follow-float{position:absolute;z-index:6;left:8px;right:8px;top:22%;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:translateX(-110%) rotate(-2deg);transition:opacity .35s}
       .joint-live-follow-float.is-visible{opacity:1;animation:jointLiveFollowFlight 20s ease-in-out both}
@@ -144,6 +143,7 @@
     }
     const localTile=$('live-video-grid')?.querySelector('.live-video-tile.local');
     state.pausedByMe=next;
+    if(localTile){localTile.classList.toggle('is-paused',next);localTile.setAttribute('data-paused-state',String(next));}
     tracks.forEach(track=>{track.enabled=!next;});
     state.pausedParticipants.set(state.user.id,{paused:next,role:state.role});
     setPausedOverlay(localTile,next,state.role);
@@ -239,6 +239,22 @@
     catch(error){state.initPromise=null;throw error;}
   }
   function syncRemoveGuestVisibility(){const button=$('live-remove-guest');if(button)button.hidden=state.role!=='host';}
+  function openRemoveGuestPicker(){
+    const grid=$('live-video-grid');if(!grid)return;
+    let modal=$('live-remove-guest-picker');
+    if(!modal){modal=document.createElement('div');modal.id='live-remove-guest-picker';modal.className='live-guest-picker';modal.innerHTML='<div class="live-guest-picker-card" role="dialog" aria-modal="true" aria-label="Remove guest"><button type="button" class="live-guest-picker-close" aria-label="Close">×</button><strong>Remove a guest</strong><div class="live-guest-picker-list"></div></div>';document.body.append(modal);modal.querySelector('.live-guest-picker-close').addEventListener('click',()=>modal.remove());}
+    const list=modal.querySelector('.live-guest-picker-list');list.replaceChildren();
+    const guests=[...grid.querySelectorAll('.live-video-tile.remote')].filter(tile=>tile.dataset.userId);
+    if(!guests.length){const empty=document.createElement('p');empty.textContent='No guests are currently on screen.';list.append(empty);}
+    guests.forEach(async(tile,index)=>{
+      const row=document.createElement('button');row.type='button';row.className='live-guest-picker-row';
+      let name=tile.querySelector('.live-video-label')?.textContent||('Guest '+(index+1)),avatarUrl=tile.dataset.avatarUrl||tile.dataset.profilePicture||'';
+      try{if(state.db&&tile.dataset.userId){const profile=await state.db.from('joint_profiles').select('username,display_name,avatar_url').eq('id',tile.dataset.userId).maybeSingle();if(profile.data){name=profile.data.display_name||profile.data.username||name;avatarUrl=profile.data.avatar_url||avatarUrl;}}}catch(_){}
+      const avatar=document.createElement('img');avatar.alt='';avatar.src=avatarUrl;avatar.onerror=()=>{avatar.style.display='none';};
+      const label=document.createElement('span');label.innerHTML='<small>Guest '+(index+1)+'</small><strong>'+escapeHtml(name.replace(/^@/,''))+'</strong>';
+      row.append(avatar,label);row.addEventListener('click',async()=>{row.disabled=true;try{await removeLiveGuest(tile.dataset.userId);modal.remove();}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not remove guest.'),true);row.disabled=false;}});list.append(row);
+    });modal.hidden=false;
+  }
   function openCall(){ syncRemoveGuestVisibility();$('live-call-panel').hidden=false; $('live-call-panel').scrollIntoView({behavior:'smooth',block:'start'}); }
   function setAwayOverlay(show,message){
     const overlay=$('live-away-overlay');if(!overlay)return;
@@ -283,6 +299,8 @@
     // Keep the same split-stage classes and layout on host, guest and viewer devices.
     grid.classList.toggle('viewer-two-streams',two);
     grid.classList.toggle('live-two-participants',two);
+    grid.classList.toggle('live-stage-three',tiles.length===3);
+    grid.classList.toggle('live-stage-four',tiles.length>=4);
   }
   function updateStreamerOverlays(){
     const grid=$('live-video-grid');if(!grid)return;
@@ -1039,11 +1057,11 @@
       }
       const label=$('live-viewer-count');
       if(label){
-        label.textContent='👁 '+Math.max(0,count)+' watching';
+        label.textContent='● LIVE · '+Math.max(0,count)+' viewers';
         const canSwitch=state.role==='host'||state.role==='guest';
         label.disabled=!canSwitch;
         label.title=canSwitch?(state.cameraFacing==='environment'?'Using back camera · tap to switch to front':'Using front camera · tap to switch to back'):'Viewer count';
-        label.setAttribute('aria-label',canSwitch?'Switch between front and back camera. '+Math.max(0,count)+' watching':Math.max(0,count)+' watching');
+        label.setAttribute('aria-label',canSwitch?'Live stream. '+Math.max(0,count)+' viewers. Switch between front and back camera.': 'Live stream. '+Math.max(0,count)+' viewers');
       }
       updateStreamerOverlays();
     });
@@ -1316,8 +1334,8 @@
     $('live-call-panel').classList.toggle('viewer-mode',state.role==='viewer');
     if(state.role==='viewer'){await setupEngagementChannel();await subscribeToSfuPublishers();openCall();await loadHostEngagementStats();updateStreamerOverlays();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setStatus('Watching live.');return;}
     const existing=await state.db.from('joint_live_participants').select('id,user_id,role,status').eq('session_id',session.id).eq('status','connected');if(existing.error)throw existing.error;
-    const otherConnected=(existing.data||[]).filter(p=>p.user_id!==state.user.id);
-    if(otherConnected.length>=2)throw new Error('This live stream already has two connected on-screen participants.');
+    const connectedGuests=(existing.data||[]).filter(p=>p.role==='guest'&&p.user_id!==state.user.id);
+    if(connectedGuests.length>=3)throw new Error('This live stream already has three guests on screen (four people total).');
     state.participant=await claimLiveParticipant(session.id,'guest');state.lastGuestUserId=state.user.id;await setupEngagementChannel();await startMedia();await publishToSfu();await subscribeToSfuPublishers([session.host_user_id]);await state.channel.send({type:'broadcast',event:'live-publisher-ready',payload:{user_id:state.user.id,from:state.user.id}});await loadHostEngagementStats();openCall();$('live-room-code-display').textContent=session.room_code;$('live-room-share').hidden=true;$('live-end-button').hidden=false;$('live-end-button').textContent='End live (guest)';$('live-remove-guest').hidden=true;setStatus('Joined on screen. Live video is connected.');
   }
   // Prevent rapid/double taps from creating multiple viewer sessions or duplicate tiles.
@@ -1342,15 +1360,19 @@
     }
     finally { joinInFlight = null; }
   }
-  async function removeLiveGuest(){
+  async function removeLiveGuest(targetGuestId=null){
     if(state.role!=='host'||!state.session||!state.user||state.session.host_user_id!==state.user.id)return;
     const guest=state.channel?.presenceState?.()||{};
-    const guestEntry=Object.values(guest).flat().find(entry=>entry?.role==='guest'&&entry.user_id!==state.user.id);
-    const result=await state.db.functions.invoke('joint-live-sfu',{body:{action:'remove-guest',live_session_id:state.session.id,guest_user_id:guestEntry?.user_id||null}});
+    const guestEntry=Object.values(guest).flat().find(entry=>entry?.role==='guest'&&entry.user_id!==state.user.id&&(!targetGuestId||entry.user_id===targetGuestId));
+    const removedUserId=targetGuestId||guestEntry?.user_id||state.lastGuestUserId||null;
+    const result=await state.db.functions.invoke('joint-live-sfu',{body:{action:'remove-guest',live_session_id:state.session.id,guest_user_id:removedUserId}});
     if(result.error)throw new Error(result.data?.error||result.error.message||'Could not remove the guest.');
     if(result.data?.room_code){state.session.room_code=result.data.room_code;$('live-room-code-display').textContent=result.data.room_code;}
-    if(state.channel)await state.channel.send({type:'broadcast',event:'live-guest-removed',payload:{from:state.user.id,user_id:guestEntry?.user_id||state.lastGuestUserId||null}});
-    state.guestWasPresent=false;state.lastGuestUserId=null;restoreHostSingleScreen();$('live-room-code-wrap').hidden=false;
+    if(state.channel)await state.channel.send({type:'broadcast',event:'live-guest-removed',payload:{from:state.user.id,user_id:removedUserId}});
+    state.guestWasPresent=false;state.lastGuestUserId=null;
+    const grid=$('live-video-grid');grid?.querySelectorAll('.live-video-tile.remote').forEach(tile=>{if(tile.dataset.userId===removedUserId){tile.querySelector('video')?.srcObject?.getTracks?.().forEach(track=>track.stop());tile.remove();}});
+    grid?.querySelectorAll('audio[data-live-remote-audio]').forEach(audio=>{if(audio.dataset.userId===removedUserId){audio.pause();audio.srcObject?.getTracks?.().forEach(track=>track.stop());audio.remove();}});
+    state.sfuSubscribedPublishers?.delete(removedUserId);state.sfuSubscribePending?.delete(removedUserId);updateStageLayout();$('live-room-code-wrap').hidden=false;
     show('live-engagement-notice','Guest removed. The previous invitation code is no longer valid. Share the new code to invite someone else.');
 }
   async function leaveLivePageAndHoldPlace(){
@@ -1399,7 +1421,7 @@
       await cleanup(false);
     }
   });
-  $('live-remove-guest')?.addEventListener('click',async()=>{if(state.role!=='host')return;if(!(await window.jointConfirm('Remove the current guest and invalidate the existing invitation code?')))return;const b=$('live-remove-guest');b.disabled=true;try{await removeLiveGuest();}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not remove guest.'),true);}finally{b.disabled=false;}});
+  $('live-remove-guest')?.addEventListener('click',()=>{if(state.role!=='host')return;openRemoveGuestPicker();});
   $('live-leave-button').addEventListener('click',()=>{if(state.role==='host'||state.role==='guest')leaveLivePageAndHoldPlace();else if(state.role==='viewer')cleanup(false);});
   $('live-viewer-count')?.addEventListener('click',()=>{
     if(state.role==='host'||state.role==='guest')switchLiveCamera();
@@ -1541,10 +1563,9 @@
 
     // Start with live events already received in this browser, then refresh from
     // the current session so the list also includes gifts sent before opening it.
-    const byId=new Map();
-    (state.eventCache||[]).filter(e=>e.kind==='gift').forEach((event,index)=>{
-      byId.set(event.id||event._liveLocalKey||('local-'+index),{...event});
-    });
+    const liveEvents=(state.eventCache||[]).filter(e=>e.kind==='gift').map(e=>({...e}));
+    const persistedEvents=[];
+    let historyLoaded=false;
     if(state.db&&state.session?.id){
       try{
         const {data,error}=await state.db.from('joint_live_events')
@@ -1552,14 +1573,39 @@
           .eq('session_id',state.session.id).eq('kind','gift')
           .order('created_at',{ascending:false}).limit(200);
         if(error)throw error;
-        (data||[]).forEach(event=>{
-          const existing=byId.get(event.id)||{};
-          byId.set(event.id,{...existing,...event,emoji:existing.emoji||event.gift_emoji});
-        });
+        persistedEvents.push(...(data||[]));
+        historyLoaded=true;
       }catch(error){console.warn('Could not refresh live gift history:',error);}
     }
 
-    const gifts=[...byId.values()].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+    // Realtime/local event-cache entries can represent the same gift as a
+    // persisted row. Prefer the database record and consume matches one-to-one,
+    // rather than counting the local copy and DB copy as two gifts. One-to-one
+    // matching preserves two genuinely separate gifts of the same type.
+    const unmatchedLive=[...liveEvents];
+    const gifts=[...persistedEvents];
+    const giftSignature=e=>[
+      e.user_id||e.from||e.username||e.sender||'unknown',
+      String(e.gift_name||'Gift').trim(),
+      String(e.emoji||e.gift_emoji||'🎁'),
+      Number(e.diamond_value||0),
+      e.recipient_user_id||''
+    ].join('|');
+    persistedEvents.forEach(saved=>{
+      const savedTime=Date.parse(saved.created_at||'')||0;
+      const matchIndex=unmatchedLive.findIndex(local=>{
+        if(giftSignature(local)!==giftSignature(saved))return false;
+        const localTime=Date.parse(local.created_at||'')||0;
+        // If either timestamp is unavailable, signature matching is the
+        // fallback; otherwise only match the same near-simultaneous event.
+        return !savedTime||!localTime||Math.abs(savedTime-localTime)<=15000;
+      });
+      if(matchIndex>=0)unmatchedLive.splice(matchIndex,1);
+    });
+    // Keep live events not yet written to the database, but never append
+    // local duplicates already represented by persisted history.
+    gifts.push(...unmatchedLive.filter(local=>!historyLoaded||!persistedEvents.length));
+    const giftsSorted=gifts.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     // Show one profile row per gifter/gift type, while preserving each saved event.
     const groupedGifts=new Map();
     gifts.forEach(item=>{
@@ -1680,8 +1726,8 @@
   }
   async function loadGiftRecipients(){
     if(!giftRecipient||!state.session)return;const sessionId=state.session.id,hostId=state.session.host_user_id;giftRecipients=[{id:hostId,label:'Host streamer'}];
-    try{const {data,error}=await state.db.from('joint_live_participants').select('user_id,role,status').eq('session_id',sessionId).eq('status','connected');if(error)throw error;const guest=(data||[]).find(p=>p.user_id!==hostId&&p.role==='guest');if(guest)giftRecipients.push({id:guest.user_id,label:'Guest streamer'});}catch(err){console.warn('Could not load live gift recipients',err);}
-    giftRecipient.replaceChildren();giftRecipients.forEach(person=>{const option=document.createElement('option');option.value=person.id;option.textContent=person.label;giftRecipient.append(option);});if(giftRecipients.length>1){const both=document.createElement('option');both.value='both';both.textContent='Both streamers (split this gift)';giftRecipient.append(both);}
+    try{const {data,error}=await state.db.from('joint_live_participants').select('user_id,role,status').eq('session_id',sessionId).eq('status','connected');if(error)throw error;const guests=(data||[]).filter(p=>p.user_id!==hostId&&p.role==='guest');guests.forEach((guest,index)=>giftRecipients.push({id:guest.user_id,label:'Guest '+(index+1)}));}catch(err){console.warn('Could not load live gift recipients',err);}
+    giftRecipient.replaceChildren();giftRecipients.forEach(person=>{const option=document.createElement('option');option.value=person.id;option.textContent=person.label;giftRecipient.append(option);});if(giftRecipients.length>1){const both=document.createElement('option');both.value='both';both.textContent='All streamers (split this gift)';giftRecipient.append(both);}
   }
   document.getElementById('open-live-gifts')?.addEventListener('click',async()=>{if(!state.session){show('live-engagement-notice','Join a live session before sending gifts.',true);return;}await loadLiveGiftCatalog();giftModal.hidden=false;syncLiveGiftScrollLock();});
   document.getElementById('close-live-gifts')?.addEventListener('click',()=>{giftModal.hidden=true;syncLiveGiftScrollLock();});
@@ -1701,7 +1747,7 @@
     ev.preventDefault();if(!state.selectedGift||!state.session)return;const gift={...state.selectedGift},pin=$('live-gift-pin').value;
     if(!/^\d{6}$/.test(pin)){giftSelected.textContent='Enter your six-digit Diamond Wallet PIN.';return;}
     const recipientValue=giftRecipient?.value||state.session.host_user_id;let targets;
-    if(recipientValue==='both'){const people=giftRecipients.filter(p=>p.id!==state.user?.id);if(people.length<2){giftSelected.textContent='Both streamers are not available to receive this gift.';return;}const firstAmount=Math.ceil(gift.value/2),secondAmount=gift.value-firstAmount;targets=[{...people[0],amount:firstAmount},{...people[1],amount:secondAmount}].filter(p=>p.amount>0);}
+    if(recipientValue==='both'){const people=giftRecipients.filter(p=>p.id!==state.user?.id);if(people.length<2){giftSelected.textContent='At least two streamers are not available to receive this gift.';return;}const baseAmount=Math.floor(gift.value/people.length),remainder=gift.value%people.length;targets=people.map((person,index)=>({...person,amount:baseAmount+(index<remainder?1:0)})).filter(p=>p.amount>0);}
     else{const person=giftRecipients.find(p=>p.id===recipientValue);if(!person){giftSelected.textContent='Please choose a valid streamer.';return;}if(person.id===state.user?.id){giftSelected.textContent='You cannot send a gift to yourself.';return;}targets=[{...person,amount:gift.value}];}
     giftConfirm.disabled=true;giftSelected.textContent='Verifying your PIN and processing gift securely…';let completed=[];
     try{
@@ -1798,19 +1844,6 @@
   // Recover an already-running host or guest session on page return/reload.
   // The host and guest are restored from their existing live session.
   init().catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
-  // Profile LIVE NOW links pass the exact session ID. Auto-open that session
-  // in viewer-only mode; do not request an on-screen guest participant.
-  if(requestedWatchSession){
-    state.targetSessionId=requestedWatchSession;
-    init().then(()=>{
-      if(state.targetSessionId&&!state.session){
-        join('viewer').catch(error=>{
-          show('join-notice',error?.message||'That live session is no longer active.',true);
-        });
-      }
-    }).catch(error=>show('join-notice',error?.message||'Could not open the live stream.',true));
-  }
-
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
       state.wasDocumentHidden=true;
@@ -1918,7 +1951,7 @@
     const grid=$('live-video-grid');if(!grid||grid.dataset.jointCrownInit==='1')return;
     grid.dataset.jointCrownInit='1';
     const crownUrl='./joint-crown-overlay.png';
-    const cycleMs=26000,visibleMs=15000;
+    const cycleMs=270000,visibleMs=30000;
     let faceMeshReady=null;
     function loadFaceMesh(){
       if(faceMeshReady)return faceMeshReady;
