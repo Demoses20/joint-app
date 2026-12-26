@@ -1007,25 +1007,6 @@ function syncPostBoostBadge(post){
   badge.setAttribute('aria-label','Advertisement · boosted post');
   top.append(badge);
  }
- const actions=card.querySelector('.home-media-bottom');
- if(actions&&!actions.querySelector('.joint-boost-open-link')){
-  // Use the post's advertised destination first, then any URL in its caption/body.
-  const candidates=[post.adUrl,post.targetUrl,post.linkUrl,post.websiteUrl,post.callToActionUrl,post.text,post.caption,post.description,post.mediaUrl].filter(Boolean);
-  let href='';
-  for(const candidate of candidates){
-   const urls=[...String(candidate).matchAll(/(?:https?:\/\/|www\.)[^\s<>()]+/ig)].map(m=>m[0].replace(/[.,!?;:]+$/,''));
-   const raw=urls[0]||( /^https?:\/\//i.test(String(candidate).trim())?String(candidate).trim():'');
-   try{if(raw){href=new URL(raw.startsWith('www.')?'https://'+raw:raw).href;break}}catch(_){}
-  }
-  if(href){
-   const link=el('a','Open link →','joint-boost-open-link');
-   link.href=href;link.target='_blank';link.rel='noopener noreferrer';
-   link.setAttribute('aria-label','Open boosted advertisement link');
-   link.style.cssText='display:flex!important;visibility:visible!important;opacity:1!important;position:relative;z-index:50;align-items:center;justify-content:center;width:calc(100% - 20px);box-sizing:border-box;margin:0 10px 8px;padding:9px 14px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:transparent;color:#fff;font-weight:800;text-decoration:none;pointer-events:auto';
-   actions.insertBefore(link,actions.firstChild);
-   link.addEventListener('click',()=>trackPostBoostEvent(post.id,'click','home'));
-  }
- }
  const old=postBoostExpiryTimers.get(key);if(old)clearTimeout(old);postBoostExpiryTimers.delete(key);
  if(end){const delay=end-Date.now();if(delay<=0){removePostBoostBadge(key);return}postBoostExpiryTimers.set(key,setTimeout(()=>syncPostBoostBadge(post),Math.min(delay,2147483000)))}
 }
@@ -1326,7 +1307,7 @@ if(homeMediaNodes.length){
  // from the promotion editor. Keep the action compact and above playback controls.
  if(p.activeBoost&&p.remote){
   card.querySelector(".post-link-buttons")?.remove();
-  if(!document.getElementById("joint-boost-cta-pulse-style")){const pulseStyle=document.createElement("style");pulseStyle.id="joint-boost-cta-pulse-style";pulseStyle.textContent="@keyframes jointBoostCtaPulse{0%,100%{border-color:#e7c5ff;box-shadow:0 0 4px #b76bff,0 3px 14px rgba(38,8,88,.42)}50%{border-color:#fff;box-shadow:0 0 13px #d58cff,0 0 22px rgba(160,70,255,.8)}}";document.head.appendChild(pulseStyle)}
+  if(!document.getElementById("joint-boost-cta-pulse-style")){const pulseStyle=document.createElement("style");pulseStyle.id="joint-boost-cta-pulse-style";pulseStyle.textContent="@keyframes jointBoostCtaPulse{0%,100%{border-color:#a84dff;box-shadow:0 0 8px 3px #a84dff,0 0 18px 7px rgba(183,107,255,.9),0 3px 14px rgba(38,8,88,.55)}50%{border-color:#fff;box-shadow:0 0 18px 6px #e6aaff,0 0 34px 12px rgba(160,70,255,1),0 0 45px 15px rgba(123,40,255,.7)}}";document.head.appendChild(pulseStyle)}
  const showPromotionCta=async()=>{
    try{
     const db=await window.jointSupabaseConnection;
@@ -1341,7 +1322,7 @@ if(homeMediaNodes.length){
     card.querySelector(".post-link-buttons")?.remove();
     const cta=document.createElement("a");cta.className="joint-home-promotion-cta";cta.textContent=buttonText;
     cta.href=buttonUrl;cta.target="_blank";cta.rel="noopener noreferrer";cta.setAttribute("aria-label","Open promoted post destination");
-    cta.style.cssText="position:absolute;left:12px;bottom:58px;z-index:35;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:calc(100% - 24px);padding:7px 13px;border:1px solid rgba(255,255,255,.92);border-radius:9px;background:linear-gradient(135deg,#8b35f5 0%,#6720c9 52%,#4b149f 100%);box-shadow:0 3px 14px rgba(38,8,88,.42),inset 0 1px 0 rgba(255,255,255,.3);animation:jointBoostCtaPulse 1.35s ease-in-out infinite;border:2px solid #e7c5ff;color:#fff;font:800 12px/1.2 system-ui,sans-serif;text-decoration:none;text-shadow:0 1px 2px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer";
+    cta.style.cssText="position:absolute;left:12px;bottom:58px;z-index:35;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:calc(100% - 24px);padding:7px 13px;border:1px solid rgba(255,255,255,.92);border-radius:9px;background:linear-gradient(135deg,#8b35f5 0%,#6720c9 52%,#4b149f 100%);box-shadow:0 3px 14px rgba(38,8,88,.42),inset 0 1px 0 rgba(255,255,255,.3);animation:jointBoostCtaPulse .72s ease-in-out infinite;border:4px solid #e7c5ff;color:#fff;font:800 12px/1.2 system-ui,sans-serif;text-decoration:none;text-shadow:0 1px 2px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer";
     cta.addEventListener("click",ev=>{ev.stopPropagation();trackPostBoostEvent(p.id,"click","promotion_cta")});
     mediaStage.appendChild(cta);
    }catch(err){console.warn("Home promoted-post button unavailable:",err?.message||err)}
@@ -1686,7 +1667,9 @@ async function loadSharedFeed(){try{client=await window.jointSupabaseConnection;
  // receive a fast, prominent placement without changing post data or interactions.
  if(postIds.length){try{const boostResult=await client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:postIds});if(boostResult.error)throw boostResult.error;for(const item of boostResult.data||[]){const postKey=String(item.post_id||item);if(postKey)activeBoostByPost.add(postKey)}}catch(e){console.warn('Shared boost badge status could not be loaded. Apply joint-active-boost-badge.sql:',e.message)}}
  // Put active promoted posts earlier in the home feed; keep each group chronological.
- rows=(rows||[]).slice().sort((a,b)=>{const ab=activeBoostByPost.has(String(a.id))?1:0,bb=activeBoostByPost.has(String(b.id))?1:0;return bb-ab||new Date(b.created_at||0)-new Date(a.created_at||0)});
+ const interestTokens=(currentInterests||[]).map(x=>String(x).toLowerCase()).filter(Boolean);
+ const postInterestScore=post=>{const profile=byId.get(post.author_id||post.user_id)||{};const fields=[post.category,post.tags,post.hashtags,post.title,post.description,post.content,post.body,post.text,post.caption,profile.interests].flat().filter(Boolean).join(' ').toLowerCase();return interestTokens.reduce((score,token)=>score+(fields.includes(token)?1:0),0)};
+ rows=(rows||[]).slice().sort((a,b)=>{const ab=activeBoostByPost.has(String(a.id))?1:0,bb=activeBoostByPost.has(String(b.id))?1:0;return bb-ab||(bb?postInterestScore(b)-postInterestScore(a):0)||new Date(b.created_at||0)-new Date(a.created_at||0)});
  remotePosts=(rows||[]).filter(r=>!r.visibility||!["private","deleted","hidden"].includes(String(r.visibility).toLowerCase())).map(r=>{const profile=byId.get(r.author_id||r.user_id)||{};const name=profile.display_name||"JOINT member";const initials=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"J";const rawMedia=Array.isArray(r.media_urls)?r.media_urls:(Array.isArray(r.media_items)?r.media_items:[]);const mediaItems=rawMedia.map(item=>typeof item==="string"?({url:item,type:/\.(mp4|webm|mov)(\?|$)/i.test(item)?"video":"image"}):item).filter(item=>item&&item.url);const mediaUrl=r.media_url||r.image_url||r.video_url||"";const mediaType=r.media_type||(r.video_url?"video":r.image_url?"image":"none");const boost=activeBoostByPost.has(String(r.id));return{id:r.id,authorId:r.author_id||r.user_id,author:name,initials,avatarUrl:profile.avatar_url||"",role:"",type:"community",time:r.created_at?new Date(r.created_at).toLocaleString():"",text:[r.title||"",r.description||"",Array.isArray(r.tags)?r.tags.join(' '):(r.tags||''),Array.isArray(r.hashtags)?r.hashtags.join(' '):(r.hashtags||''),r.content||r.body||r.text||r.caption||""].filter(Boolean).join("\n\n"),category:"Community post",likes:0,comments:[],mediaItems,mediaType,mediaUrl,authorInterests:profile.interests||"",createdAt:r.created_at||"",activeBoost:!!boost,boostEndsAt:0,hasVideoMedia:mediaItems.some(item=>String(item.type||item.media_type||'').toLowerCase().startsWith('video'))||String(mediaType||'').toLowerCase().startsWith('video')||!!r.video_url,remote:true}});preloadHomeMedia(remotePosts.slice(0,24));if(window.JOINTOffline?.preloadFeedMedia)window.JOINTOffline.preloadFeedMedia(remotePosts.slice(0,24));await loadSocialState(remotePosts.map(x=>x.id));render();
  // Keep video badges synchronized with campaign status and budget exhaustion.
  const refreshSharedBoostBadges=async()=>{const ids=remotePosts.filter(post=>post.hasVideoMedia).map(post=>post.id);if(!ids.length)return;try{const result=await client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:ids});if(result.error)throw result.error;const active=new Set((result.data||[]).map(item=>String(item.post_id||item)));remotePosts.forEach(post=>{if(!post.hasVideoMedia)return;post.activeBoost=active.has(String(post.id));post.boostEndsAt=0;if(post.activeBoost)syncPostBoostBadge(post);else removePostBoostBadge(post.id)})}catch(error){console.warn('Could not refresh shared boost badges:',error.message)}};
