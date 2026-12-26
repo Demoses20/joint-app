@@ -1170,36 +1170,21 @@ function url(value){if(typeof value!=="string"||!value.trim())return "";try{cons
 function youtube(value){try{const u=new URL(value);let id="";if(u.hostname==="youtu.be")id=u.pathname.slice(1);else if(["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname)){if(u.pathname==="/watch")id=u.searchParams.get("v")||"";else if(u.pathname.startsWith("/embed/")||u.pathname.startsWith("/shorts/"))id=u.pathname.split("/")[2]||""}return /^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube-nocookie.com/embed/"+id:""}catch(e){return ""}}
 function attachHomeMediaRetry(media,source,kind,card){
  let attempts=0,finished=false,timer=null,fallback=null;
- const maxAttempts=3;
+ const maxRetries=3,loadTimeoutMs=9000;
  const isCurrent=()=>!!(media&&card&&media.parentNode===card&&card.isConnected);
  const clearTimer=()=>{if(timer){clearTimeout(timer);timer=null;}};
- const removeFallback=()=>{if(fallback&&fallback.parentNode){fallback.parentNode.removeChild(fallback);}fallback=null;};
- const retry=()=>{
-  if(finished||attempts>=maxAttempts||!isCurrent())return;
-  attempts++;
-  clearTimer();
-  timer=setTimeout(()=>{
-   timer=null;
-   if(finished||!isCurrent())return;
-   try{
-    if(kind==="video"){media.pause?.();media.removeAttribute("src");media.load?.();media.src=source;media.load?.();}
-    else media.src=source;
-   }catch(_){}
-  },[700,1800,3500][attempts-1]||3500);
- };
+ const removeFallback=()=>{if(fallback&&fallback.parentNode)fallback.parentNode.removeChild(fallback);fallback=null;};
+ const isLoaded=()=>kind==="image"?(media.complete&&media.naturalWidth>0):(media.readyState>=2);
  const success=()=>{
-  if(!isCurrent())return;
+  if(!isCurrent()||!isLoaded())return;
   finished=true;clearTimer();removeFallback();
   media.style.display="";
   media.dataset.homeMediaRetryDone="1";
+  media.dataset.homeMediaRetryAttempts=String(attempts);
  };
- media.addEventListener("load",success);
- if(kind==="video")media.addEventListener("loadeddata",success);
- media.addEventListener("error",()=>{
+ const showFallback=()=>{
   if(!isCurrent()||finished)return;
-  if(attempts<maxAttempts){retry();return;}
   finished=true;clearTimer();
-  if(!isCurrent())return;
   fallback=document.createElement("div");
   fallback.className="meta home-media-retry-fallback";
   fallback.style.cssText="padding:12px;border-radius:10px;background:#f4effb;color:#5424b5;font-weight:700;text-align:center;cursor:pointer";
@@ -1208,15 +1193,56 @@ function attachHomeMediaRetry(media,source,kind,card){
   fallback.addEventListener("click",()=>{
    if(!isCurrent())return;
    attempts=0;finished=false;removeFallback();media.style.display="";
-   retry();
+   beginAttempt(true);
   });
   media.style.display="none";
-  // Re-check the live parent immediately before insertion to avoid stale DOM
-  // callbacks throwing insertBefore errors after feed/account changes.
   const parent=media.parentNode;
   if(parent===card&&parent.isConnected)parent.insertBefore(fallback,media.nextSibling);
   else fallback=null;
- });
+ };
+ const scheduleWatchdog=()=>{
+  clearTimer();
+  timer=setTimeout(()=>{
+   timer=null;
+   if(finished||!isCurrent())return;
+   if(isLoaded()){success();return;}
+   retryOrFallback();
+  },loadTimeoutMs);
+ };
+ const retryOrFallback=()=>{
+  if(finished||!isCurrent())return;
+  if(attempts>=maxRetries){showFallback();return;}
+  attempts++;
+  scheduleWatchdog();
+  try{
+   if(kind==="video"){
+    media.pause?.();media.removeAttribute("src");media.load?.();
+    media.src=source;media.load?.();
+   }else{
+    media.removeAttribute("src");
+    media.src=source;
+   }
+  }catch(_){}
+ };
+ const beginAttempt=(manual=false)=>{
+  if(finished||!isCurrent())return;
+  clearTimer();
+  if(manual)attempts=0;
+  scheduleWatchdog();
+  try{
+   if(kind==="video"){media.src=source;media.load?.();}
+   else media.src=source;
+  }catch(_){}
+ };
+ media.addEventListener("load",success);
+ if(kind==="video"){
+  media.addEventListener("loadeddata",success);
+  media.addEventListener("canplay",success);
+  media.addEventListener("stalled",retryOrFallback);
+ }
+ media.addEventListener("error",retryOrFallback);
+ // Watch for silent stalls too: some browser/CDN failures never fire error.
+ beginAttempt(false);
  // Account/feed changes may detach cards while a retry is pending.
  media.addEventListener("emptied",()=>{if(!isCurrent()){finished=true;clearTimer();removeFallback();}});
 }
