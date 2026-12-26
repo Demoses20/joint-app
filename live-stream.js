@@ -1555,7 +1555,8 @@
 
   $('live-reaction-control')?.addEventListener('click',()=>{const row=$('live-reaction-options');if(row)row.hidden=!row.hidden;});
   $('live-request-call')?.addEventListener('click',async()=>{if(!state.session||state.role!=='viewer'||!state.channel){show('live-engagement-notice','Open a public live before requesting to join.',true);return;}try{const username=state.user?.user_metadata?.username||state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member';const profile=await hydrateCommentProfile({from:state.user.id,sender:username,avatar_url:commentAvatarFromProfile(null,state.user)});await state.channel.send({type:'broadcast',event:'live-call-request',payload:{from:state.user.id,username,avatar_url:profile.avatar_url||''}});show('live-engagement-notice','Call request sent to the host. Please wait for acceptance.');}catch(error){show('live-engagement-notice','Could not send your call request. Try again.',true);}});
-  $('live-callers-control')?.addEventListener('click',()=>{const panel=$('live-callers-panel');if(panel){panel.hidden=!panel.hidden;renderCallRequests();}});
+  $('live-callers-control')?.addEventListener('click',()=>{const panel=$('live-callers-panel');if(panel){panel.hidden=!panel.hidden;renderCallRequests();}}); 
+  $('close-live-callers')?.addEventListener('click',()=>{$('live-callers-panel').hidden=true;});
   async function renderGiftersList(){
     const list=$('live-gifters-list');if(!list)return;
     list.replaceChildren();

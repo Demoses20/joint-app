@@ -664,7 +664,7 @@ body.joint-live-room-active #live-call-panel #live-video-grid{
 <p id="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
 <div class="live-stage-tools live-stage-tools-compact"><button class="live-badge live-camera-switch live-viewer-live-count" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">● LIVE · 0 viewers</button></div><div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
 <section class="live-bottom-activity" aria-label="Live activity screen"><div id="live-activity-feed" class="live-feed" data-empty="true" role="list" aria-live="polite" aria-label="Live reactions, comments and gifts"></div></section>
-<div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><strong>Live support</strong><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests</strong><div id="live-callers-list"></div></div>
+<div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests <button type="button" id="close-live-callers" aria-label="Close callers popup">×</button></strong><div id="live-callers-list"></div></div>
 <div id="live-gifters-modal" class="live-gifters-modal" hidden role="dialog" aria-modal="true" aria-labelledby="live-gifters-title">
   <div class="live-gifters-card">
     <div class="live-gifters-heading"><strong id="live-gifters-title">🎁 Live gifters</strong><button type="button" id="close-live-gifters" aria-label="Close gifters list">×</button></div>
@@ -1096,4 +1096,18 @@ body.joint-live-room-active #live-call-panel #live-video-grid{
 #live-call-panel>div:has(>#live-end-button){gap:6px!important;margin:7px 10px 9px!important}
 #live-call-panel #live-end-button,#live-call-panel #live-remove-guest,#live-call-panel #live-leave-button{min-height:36px!important;padding:7px 12px!important;font-size:.84rem!important;line-height:1.15!important;border-radius:12px!important}
 #live-call-panel{padding-bottom:4px!important}
+
+/* Live room compact action strip and host engagement popup */
+.live-host-engagement-stats{display:flex!important;justify-content:space-around;gap:5px;flex-wrap:nowrap;margin:6px 0!important;padding:5px 7px!important;min-height:38px;border-radius:12px!important}
+.live-host-engagement-stats[hidden]{display:none!important}
+.live-host-engagement-stats>strong{display:none!important}
+.live-host-engagement-stats>span,.live-host-engagement-stats>.live-stat-action{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;padding:7px 10px!important;border:1px solid #d9c7ff!important;border-radius:10px!important;background:linear-gradient(135deg,#fff,#eee4ff)!important;color:#5122a0!important;font-size:1.05rem!important;font-weight:900!important;box-shadow:0 2px 0 #c8aaf4;cursor:pointer}
+.live-room-action-strip{display:flex;gap:6px!important;flex-wrap:nowrap!important;margin-top:6px!important;padding:5px!important;border-radius:12px;background:#f0e5ff;align-items:center}
+.live-room-action-strip .live-btn{min-height:36px!important;padding:7px 10px!important;margin:0!important;line-height:1.05!important;font-size:.86rem!important;border-radius:10px!important;flex:1;white-space:nowrap}
+.live-callers-panel[hidden]{display:none!important}
+.live-callers-panel{position:fixed!important;z-index:2147483000!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(92vw,430px)!important;max-height:72dvh!important;overflow:auto!important;margin:0!important;padding:16px!important;border:1px solid #cbb2f5!important;border-radius:18px!important;background:#fff!important;box-shadow:0 18px 70px #17052b88!important}
+.live-callers-panel:before{content:"";position:fixed;z-index:-1;inset:-100vh -100vw;background:#160a2b80;backdrop-filter:blur(3px)}
+.live-callers-panel>strong{display:flex;justify-content:space-between;align-items:center;font-size:1.1rem;margin-bottom:10px}
+.live-callers-panel .live-caller-row{padding:10px 0}
+@media(max-width:420px){.live-room-action-strip .live-btn{font-size:.78rem!important;padding:6px 5px!important}}
 </style>
