@@ -3,7 +3,7 @@
   'use strict';
   const jointCompactCount=value=>{const n=Math.max(0,Number(value)||0);if(n>=1e9)return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))};
   const $ = (id) => document.getElementById(id);
-  const requestedProfileLiveSession=new URLSearchParams(location.search).get('watch_session')||'';
+  const requestedWatchSession=new URLSearchParams(location.search).get('watch_session')||new URLSearchParams(location.search).get('session_id')||'';
   const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
@@ -1797,13 +1797,20 @@
   });
   // Recover an already-running host or guest session on page return/reload.
   // The host and guest are restored from their existing live session.
-  init().then(async()=>{
-    if(!requestedProfileLiveSession)return;
-    if(state.session){show('join-notice','You are already in a live session. Leave it before opening another stream.',true);return;}
-    state.targetSessionId=requestedProfileLiveSession;
-    try{await join('viewer');}
-    catch(error){show('join-notice',error?.message||'This live session is no longer active or could not be opened.',true);}
-  }).catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
+  init().catch(error=>console.warn('JOINT Live session recovery was not completed:',error));
+  // Profile LIVE NOW links pass the exact session ID. Auto-open that session
+  // in viewer-only mode; do not request an on-screen guest participant.
+  if(requestedWatchSession){
+    state.targetSessionId=requestedWatchSession;
+    init().then(()=>{
+      if(state.targetSessionId&&!state.session){
+        join('viewer').catch(error=>{
+          show('join-notice',error?.message||'That live session is no longer active.',true);
+        });
+      }
+    }).catch(error=>show('join-notice',error?.message||'Could not open the live stream.',true));
+  }
+
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
       state.wasDocumentHidden=true;
