@@ -376,6 +376,17 @@
 #live-call-panel.viewer-mode #live-reaction-options .live-reaction{flex:1;min-width:0;min-height:34px;height:34px;padding:2px 0;border-radius:10px;border:1px solid #bda0ef;background:linear-gradient(180deg,#fff,#eee4ff);box-shadow:0 3px 0 #bba0e9,0 0 0 1px #fff inset;font-size:1.15rem;font-weight:900}
 #live-call-panel.viewer-mode #live-reaction-options .live-reaction:active,#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"] .live-reaction:active{transform:translateY(2px);box-shadow:0 1px 0 #bba0e9}
 
+
+/* Viewer compact unified controls: no separate reaction card, two columns */
+#live-call-panel.viewer-mode #live-engagement-panel{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;margin:5px 0 0!important}
+#live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{display:none!important}
+#live-call-panel.viewer-mode #live-leave-button{display:none!important}
+#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"] .live-reaction{height:34px!important;min-height:34px!important;border-radius:10px!important;font-size:1.12rem!important;padding:0!important}
+#live-call-panel.viewer-mode #live-reaction-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;margin:5px 0 0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#live-call-panel.viewer-mode #live-reaction-options[hidden]{display:grid!important}
+#live-call-panel.viewer-mode #live-reaction-options .live-reaction{height:32px!important;min-height:32px!important;flex:none!important;width:100%!important;border-radius:10px!important;padding:0!important}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 
