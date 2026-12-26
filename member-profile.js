@@ -379,14 +379,28 @@
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();
-      // Live-now profile badge: only shown while this member has a live session.
-      try{
-        const activeLive=await client.from('joint_live_sessions').select('id,title,room_code').eq('host_user_id',memberId).eq('status','live').order('started_at',{ascending:false}).limit(1).maybeSingle();
-        if(!activeLive.error&&activeLive.data){
-          const liveBadge=document.createElement('a');liveBadge.className='mp-live-now-badge';liveBadge.href='live.html?watch_session='+encodeURIComponent(activeLive.data.id);liveBadge.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE NOW</span><span class="mp-live-watch">Watch live&nbsp; ↗</span>';liveBadge.setAttribute('aria-label',(p.display_name||p.username||'Member')+' is live now. Tap to watch.');
-          const details=document.querySelector('.mp-details');details?.insertBefore(liveBadge,details.querySelector('.mp-meta'));
-        }
-      }catch(e){console.warn('Member live status unavailable:',e.message||e)}
+      // Live badge follows the active session state; remove it immediately on end and
+      // re-add only when a new/returned session is actually marked live.
+      const liveBadgeId='mp-live-now-badge';
+      const syncMemberLiveBadge=async()=>{
+        try{
+          const liveResult=await client.from('joint_live_sessions').select('id,title,room_code,status,started_at').eq('host_user_id',memberId).eq('status','live').order('started_at',{ascending:false}).limit(1).maybeSingle();
+          const current=document.getElementById(liveBadgeId);
+          if(liveResult.error||!liveResult.data){current?.remove();return;}
+          if(current&&current.dataset.sessionId===String(liveResult.data.id))return;
+          current?.remove();
+          const badge=document.createElement('a');badge.id=liveBadgeId;badge.className='mp-live-now-badge';badge.dataset.sessionId=String(liveResult.data.id);
+          badge.href='live.html?watch_session='+encodeURIComponent(liveResult.data.id);
+          badge.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE NOW</span><span class="mp-live-watch">Watch live&nbsp; ↗</span>';
+          badge.setAttribute('aria-label',(p.display_name||p.username||'Member')+' is live now. Tap to watch.');
+          const details=document.querySelector('.mp-details');details?.insertBefore(badge,details.querySelector('.mp-meta'));
+        }catch(e){console.warn('Member live status unavailable:',e.message||e);document.getElementById(liveBadgeId)?.remove();}
+      };
+      await syncMemberLiveBadge();
+      const liveBadgePoll=window.setInterval(syncMemberLiveBadge,5000);
+      window.addEventListener('pagehide',()=>window.clearInterval(liveBadgePoll),{once:true});
+      try{client.channel('member-live-status-'+memberId).on('postgres_changes',{event:'*',schema:'public',table:'joint_live_sessions',filter:'host_user_id=eq.'+memberId},syncMemberLiveBadge).subscribe();}catch(_){}
+
 
       if (p.id !== me.id) {
         const profileFollowBtn = document.getElementById('mp-profile-follow');

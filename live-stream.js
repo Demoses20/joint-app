@@ -114,7 +114,7 @@
     style.textContent=`
       #live-call-panel .live-video-label.joint-live-role-label.joint-live-role-clickable{cursor:pointer!important;pointer-events:auto!important;user-select:none!important;touch-action:manipulation!important;z-index:20!important}
       .live-video-label.joint-live-role-label.joint-live-role-clickable:focus-visible{outline:2px solid #fff;outline-offset:3px}
-      .joint-live-paused-overlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;background:#fff;color:#6938d1;font-weight:900;font-size:clamp(1rem,3vw,1.45rem);line-height:1.3;pointer-events:none}
+      .joint-live-paused-overlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:18px;box-sizing:border-box;text-align:center;background:radial-gradient(ellipse at 50% 18%,#fff9 0%,#f7efffbf 34%,#e6d5ffed 76%),linear-gradient(135deg,#dfcaff,#f9f2ff 50%,#d4baf7);color:#4c1aa6;font-weight:950;font-size:clamp(1.05rem,3.2vw,1.55rem);line-height:1.3;letter-spacing:-.02em;text-shadow:0 1px #fff;overflow:hidden;pointer-events:none}.joint-live-paused-overlay:before,.joint-live-paused-overlay:after{content:'';position:absolute;left:-14%;width:128%;height:36%;border-radius:50%;background:linear-gradient(90deg,#9b62e62b,#c18aff52,#8255d52a);pointer-events:none}.joint-live-paused-overlay:before{top:-9%;transform:rotate(-8deg);box-shadow:0 18px 0 #ffffff38,0 36px 0 #a16be815}.joint-live-paused-overlay:after{bottom:-11%;transform:rotate(8deg);background:linear-gradient(90deg,#c7a5ff35,#fff9,#9d6de433);box-shadow:0 -18px 0 #ffffff38,0 -36px 0 #9c69db12}.joint-live-paused-overlay:before,.joint-live-paused-overlay:after{z-index:0}.joint-live-paused-overlay{isolation:isolate}.joint-live-paused-overlay>*{position:relative;z-index:1}
       .joint-live-paused-overlay[hidden]{display:none!important}
       .joint-live-follow-float{position:absolute;z-index:6;left:8px;right:8px;top:22%;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:translateX(-110%) rotate(-2deg);transition:opacity .35s}
       .joint-live-follow-float.is-visible{opacity:1;animation:jointLiveFollowFlight 20s ease-in-out both}
@@ -143,6 +143,7 @@
     }
     const localTile=$('live-video-grid')?.querySelector('.live-video-tile.local');
     state.pausedByMe=next;
+    if(localTile){localTile.classList.toggle('is-paused',next);localTile.setAttribute('data-paused-state',String(next));}
     tracks.forEach(track=>{track.enabled=!next;});
     state.pausedParticipants.set(state.user.id,{paused:next,role:state.role});
     setPausedOverlay(localTile,next,state.role);
