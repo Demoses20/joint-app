@@ -610,6 +610,61 @@ body.joint-live-room-active #live-call-panel #live-video-grid{
 }
 </style>
 
+
+<style id="joint-live-transparent-activity-v2">
+/* Live activity is split into clear, transparent left-comment and right-reaction lanes. */
+body.joint-live-room-active #live-call-panel #live-activity-feed{
+ position:absolute!important;inset:0!important;z-index:30!important;pointer-events:none!important;
+ overflow:hidden!important;max-height:none!important;background:transparent!important;border:0!important;
+ box-shadow:none!important;border-radius:0!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item{
+ position:absolute!important;top:auto!important;bottom:0!important;width:auto!important;
+ min-height:0!important;height:auto!important;margin:0!important;padding:3px 0!important;
+ display:flex!important;align-items:center!important;gap:5px!important;
+ color:#fff!important;font-size:clamp(.72rem,2.6vw,.9rem)!important;line-height:1.2!important;
+ font-weight:800!important;background:transparent!important;border:0!important;border-radius:0!important;
+ box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ text-shadow:0 1px 3px #000,0 2px 6px #000b!important;
+ animation:jointLiveActivityRise 6500ms ease-out both!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-comment{
+ left:10px!important;right:auto!important;max-width:47%!important;justify-content:flex-start!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction{
+ left:auto!important;right:10px!important;max-width:40%!important;justify-content:flex-end!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-copy,
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction img.live-comment-avatar{
+ display:none!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-emoji{
+ font-size:clamp(1.45rem,5vw,2.1rem)!important;filter:drop-shadow(0 2px 5px #0008);
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-comment img.live-comment-avatar{
+ width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;
+ flex:0 0 20px!important;border:0!important;box-shadow:none!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-comment .live-feed-emoji{display:none!important}
+@keyframes jointLiveActivityRise{
+ 0%{opacity:0;transform:translateY(12px)}
+ 8%{opacity:1;transform:translateY(0)}
+ 82%{opacity:1;transform:translateY(-34vh)}
+ 100%{opacity:0;transform:translateY(-42vh)}
+}
+/* Reaction choices are an opt-in compact floating palette, never opened automatically. */
+#live-reaction-options{
+ position:fixed!important;z-index:2147483646!important;left:50%!important;bottom:calc(16px + env(safe-area-inset-bottom))!important;
+ top:auto!important;transform:translateX(-50%)!important;width:max-content!important;max-width:94vw!important;
+ flex-wrap:nowrap!important;gap:6px!important;padding:8px 34px 8px 8px!important;
+ border:0!important;border-radius:16px!important;background:rgba(38,20,65,.26)!important;
+ box-shadow:none!important;backdrop-filter:blur(9px)!important;-webkit-backdrop-filter:blur(9px)!important;
+}
+#live-reaction-options:before{display:none!important}
+#live-reaction-options .live-reaction{flex:0 0 40px!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border-radius:12px!important;background:linear-gradient(145deg,#fff,#e8d9ff)!important;border:0!important;box-shadow:0 2px 0 #9c7bc7!important;font-size:1.25rem!important}
+#live-reaction-options .live-reaction-close{position:absolute!important;right:5px!important;top:5px!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#5b2ab8!important;color:#fff!important;font-weight:900!important;font-size:15px!important;line-height:24px!important}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
