@@ -751,6 +751,122 @@ body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-over
 #live-reaction-options .live-reaction-close{position:absolute!important;right:5px!important;top:5px!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#5b2ab8!important;color:#fff!important;font-weight:900!important;font-size:15px!important;line-height:24px!important}
 </style>
 
+
+<style id="joint-live-viewer-stage-and-controls-final-fix">
+/* Viewer-only correction: controls must size to content, never consume 100% of the room height. */
+body.joint-live-room-active #live-call-panel.viewer-mode{
+  display:flex!important;
+  flex-direction:column!important;
+  gap:0!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode .live-stage-shell{
+  display:flex!important;
+  flex:1 1 0!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  max-height:none!important;
+  padding:0!important;
+  margin:0!important;
+  overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid{
+  display:grid!important;
+  flex:1 1 0!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:100%!important;
+  max-height:none!important;
+  align-content:stretch!important;
+  overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid .live-video-tile{
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:none!important;
+  aspect-ratio:auto!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid .live-video-tile video{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+}
+/* Compact controls footer: only its buttons/reactions determine its height. */
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+  display:block!important;
+  flex:0 0 auto!important;
+  align-self:stretch!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:fit-content!important;
+  margin:4px 0 0!important;
+  padding:0 5px 5px!important;
+  overflow:visible!important;
+  box-sizing:border-box!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row[aria-label="Live viewer controls"]{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  gap:4px!important;
+  width:100%!important;
+  height:auto!important;
+  margin:0!important;
+  padding:0!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row[aria-label="Live viewer controls"] .live-reaction{
+  width:100%!important;
+  height:30px!important;
+  min-height:30px!important;
+  max-height:30px!important;
+  margin:0!important;
+  padding:0 3px!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-reaction-options{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  gap:4px!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  margin:4px 0 0!important;
+  padding:0!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-reaction-options[hidden]{
+  display:grid!important;
+  visibility:visible!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-reaction-options .live-reaction{
+  width:100%!important;
+  height:28px!important;
+  min-height:28px!important;
+  max-height:28px!important;
+  margin:0!important;
+  padding:0 3px!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice{
+  position:fixed!important;
+  left:50%!important;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important;
+  transform:translateX(-50%)!important;
+  z-index:2147483600!important;
+  width:max-content!important;
+  max-width:90vw!important;
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
