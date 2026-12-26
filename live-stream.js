@@ -294,7 +294,10 @@
   }
   function updateStageLayout(){
     const grid=$('live-video-grid');if(!grid)return;
-    const tiles=[...grid.querySelectorAll('.live-video-tile')];
+    let tiles=[...grid.querySelectorAll('.live-video-tile')];
+    const hostId=String(state.session?.host_user_id||'');
+    const hostTile=tiles.find(tile=>String(tile.dataset.userId||'')===hostId);
+    if(hostTile&&grid.firstElementChild!==hostTile){grid.insertBefore(hostTile,grid.firstElementChild);tiles=[...grid.querySelectorAll('.live-video-tile')];}
     const two=tiles.length>1;
     // Keep the same split-stage classes and layout on host, guest and viewer devices.
     grid.classList.toggle('viewer-two-streams',two);
@@ -467,7 +470,7 @@
     const feed=$('live-activity-feed');
     if(!feed)return;
     const row=document.createElement('div');
-    row.className='joint-live-activity-item';
+    row.className='joint-live-activity-item '+(item.kind==='comment'?'live-overlay-comment':'live-overlay-reaction');
     row.setAttribute('role','listitem');
     const emoji=document.createElement('span');
     emoji.className='joint-live-stage-emoji live-feed-emoji';
