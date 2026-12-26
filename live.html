@@ -1487,3 +1487,43 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 #live-call-panel:not([hidden]) .joint-live-overlay-feed .live-overlay-comment{align-self:flex-start!important;margin-left:0!important;margin-right:auto!important}
 #live-call-panel:not([hidden]) .joint-live-overlay-feed .live-overlay-reaction{align-self:flex-end!important;margin-left:auto!important;margin-right:0!important}
 </style>
+
+<style id="joint-live-viewer-two-row-tight-controls">
+/* Viewer-only: eliminate oversized footer/card padding and place all six actions + five reactions in exactly two compact rows. */
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  grid-auto-rows:34px!important;gap:4px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  margin:4px 0 0!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;align-items:stretch!important;justify-items:stretch!important;
+  box-sizing:border-box!important;overflow:visible!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{display:none!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-reaction-row,
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>#live-reaction-options{display:contents!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:34px!important;min-height:34px!important;max-height:34px!important;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+  border-radius:9px!important;border:1px solid #c5a7ef!important;
+  background:linear-gradient(145deg,#fff,#e8d8ff)!important;
+  box-shadow:0 2px 0 #a78acb!important;
+  font-size:1.08rem!important;font-weight:950!important;line-height:1!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-leave{background:linear-gradient(135deg,#5420b5,#873ce5)!important;color:#fff!important;border-color:#6b36c5!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-comment{background:linear-gradient(135deg,#c9efff,#e7f7ff)!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-gift{background:linear-gradient(135deg,#ffe39a,#fff1c9)!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-share{background:linear-gradient(135deg,#b8f2d1,#e1ffed)!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-call{background:linear-gradient(135deg,#ffc9e2,#ffe6f2)!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options .live-reaction{background:linear-gradient(145deg,#fff,#e9dcff)!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form,
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice{grid-column:1/-1!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form[hidden],
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice:empty{display:none!important}
+@media(max-width:480px){
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{grid-auto-rows:32px!important;gap:4px!important}
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important;font-size:1rem!important}
+}
+</style>
