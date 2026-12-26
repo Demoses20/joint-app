@@ -1192,55 +1192,60 @@ function observeHomeFeedPreload(media,kind){
  }catch(_){}
 }
 function attachHomeMediaRetry(media,source,kind,card){
- let attempts=0,finished=false,timer=null,fallback=null;
- const maxRetries=3,loadTimeoutMs=8500;
- const isCurrent=()=>!!(media&&card&&card.isConnected&&card.contains(media));
+ let attempts=0,finished=false,timer=null,fallback=null,started=false;
+ const maxRetries=4,loadTimeoutMs=7000;
+ const isMounted=()=>!!(media&&media.parentNode&&media.parentNode.contains(media));
  const clearTimer=()=>{if(timer){clearTimeout(timer);timer=null;}};
  const removeFallback=()=>{if(fallback&&fallback.parentNode)fallback.parentNode.removeChild(fallback);fallback=null;};
  const isLoaded=()=>kind==="image"?(media.complete&&media.naturalWidth>0):(media.readyState>=2);
  const success=()=>{
-  if(!isCurrent()||!isLoaded())return;
+  if(!isMounted()||!isLoaded())return;
   finished=true;clearTimer();removeFallback();media.style.display="";
   media.dataset.homeMediaRetryDone="1";
  };
  const showFallback=()=>{
-  if(!isCurrent()||finished)return;
+  if(finished)return;
   finished=true;clearTimer();
   fallback=document.createElement("button");
   fallback.type="button";fallback.className="meta home-media-retry-fallback";
-  fallback.style.cssText="display:block;width:100%;min-height:110px;padding:16px;border-radius:12px;background:#211331;color:#e8caff;border:2px solid #9b45ff;font-weight:800;text-align:center;cursor:pointer";
-  fallback.textContent=kind==="video"?"Video couldn't load — tap to retry":"Post media couldn't load — tap to retry";
-  fallback.setAttribute("aria-label","Retry loading post media");
+  fallback.style.cssText="display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:150px;margin:10px 0;padding:20px;border-radius:12px;background:#211331;color:#f1ddff;border:3px solid #a64dff;font-size:16px;font-weight:800;text-align:center;cursor:pointer;position:relative;z-index:5";
+  fallback.textContent=kind==="video"?"▶ Video failed to load — TAP TO RETRY":"↻ Post media failed to load — TAP TO RETRY";
+  fallback.setAttribute("aria-label","Retry loading this post media");
   fallback.addEventListener("click",()=>{
-   if(!isCurrent())return;
-   attempts=0;finished=false;removeFallback();media.style.display="";
+   attempts=0;finished=false;removeFallback();
+   media.style.display="";
    beginAttempt(true);
   });
   media.style.display="none";
-  // Insert beside media using its actual parent, not an assumed card parent.
+  // Put the retry control in the media's actual parent, even if the post card
+  // is temporarily detached during feed/account rendering.
   const parent=media.parentNode;
-  if(parent&&parent.isConnected&&parent.contains(media))parent.insertBefore(fallback,media.nextSibling);
-  else fallback=null;
+  if(parent&&parent.contains(media))parent.insertBefore(fallback,media.nextSibling);
+  else{
+   // If rendering hasn't attached the media yet, keep a retry control on the card.
+   const holder=card||parent;
+   if(holder){fallback.textContent="↻ Post media failed to load — TAP TO RETRY";holder.appendChild(fallback);}
+  }
  };
  const scheduleWatchdog=()=>{
   clearTimer();
   timer=setTimeout(()=>{
-   timer=null;if(finished||!isCurrent())return;
+   timer=null;if(finished)return;
    if(isLoaded()){success();return;}
    retryOrFallback();
   },loadTimeoutMs);
  };
  const retryOrFallback=()=>{
-  if(finished||!isCurrent())return;
+  if(finished)return;
   if(attempts>=maxRetries){showFallback();return;}
   attempts++;scheduleWatchdog();
   try{
-   if(kind==="video"){media.pause?.();media.removeAttribute("src");media.load?.();media.src=source;media.load?.();}
-   else{media.removeAttribute("src");media.src=source;}
+   if(kind==="video"){media.pause?.();media.removeAttribute("src");media.load?.();media.src=source;media.preload="auto";media.load?.();}
+   else{media.removeAttribute("src");media.loading="eager";media.fetchPriority="high";media.src=source;}
   }catch(_){}
  };
  const beginAttempt=(manual=false)=>{
-  if(finished||!isCurrent())return;
+  if(finished)return;
   clearTimer();if(manual)attempts=0;
   scheduleWatchdog();
   try{
@@ -1252,10 +1257,16 @@ function attachHomeMediaRetry(media,source,kind,card){
  if(kind==="video"){media.addEventListener("loadeddata",success);media.addEventListener("canplay",success);media.addEventListener("stalled",retryOrFallback);}
  media.addEventListener("error",retryOrFallback);
  observeHomeFeedPreload(media,kind);
- // Ensure card/media have been appended before starting state checks or retries.
- setTimeout(()=>{if(isCurrent())beginAttempt(false);},0);
+ // Start even when card is initially detached; the old connected-only guard
+ // could suppress watchdogs and leave the first feed post without retry UI.
+ const startWhenReady=()=>{
+  if(started||finished)return;
+  if(isMounted()){started=true;beginAttempt(false);return;}
+  timer=setTimeout(()=>{timer=null;if(!started&&!finished)startWhenReady();},250);
+ };
+ startWhenReady();
 }
-function addMedia(p,card){const media=Array.isArray(p.mediaItems)?p.mediaItems:[];if(media.length){media.forEach(item=>{const u=url(item&&item.url);if(!u)return;if(item.type==="video"){const v=document.createElement("video");v.className="media video joint-autoplay-video";v.src=u;v.controls=false;v.muted=false;v.defaultMuted=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.preload="auto";v.setAttribute("autoplay","");v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","true");v.setAttribute("aria-label","Video shared in this post");attachHomeMediaRetry(v,u,"video",card);card.appendChild(v)}else{const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}});return}const u=url(p.mediaUrl);if(!u)return;if(p.mediaType==="image"){const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}else if(p.mediaType==="youtube"){const embed=youtube(u);if(embed){const f=document.createElement("iframe");f.className="video";f.src=embed;f.title="Shared video";f.loading="lazy";observeHomeFeedPreload(f,"iframe");f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;card.appendChild(f)}else{const a=el("a","Watch shared video","link-card");a.href=u;a.target="_blank";a.rel="noopener noreferrer";card.appendChild(a)}}}
+function addMedia(p,card){const media=Array.isArray(p.mediaItems)?p.mediaItems:[];if(media.length){media.forEach(item=>{const u=url(item&&item.url);if(!u)return;if(item.type==="video"){const v=document.createElement("video");v.className="media video joint-autoplay-video";v.src=u;v.controls=false;v.muted=false;v.defaultMuted=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.preload="auto";v.setAttribute("autoplay","");v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","true");v.setAttribute("aria-label","Video shared in this post");attachHomeMediaRetry(v,u,"video",card);card.appendChild(v)}else{const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="eager";img.decoding="async";img.fetchPriority="high";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}});return}const u=url(p.mediaUrl);if(!u)return;if(p.mediaType==="image"){const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="eager";img.decoding="async";img.fetchPriority="high";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}else if(p.mediaType==="youtube"){const embed=youtube(u);if(embed){const f=document.createElement("iframe");f.className="video";f.src=embed;f.title="Shared video";f.loading="lazy";observeHomeFeedPreload(f,"iframe");f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;card.appendChild(f)}else{const a=el("a","Watch shared video","link-card");a.href=u;a.target="_blank";a.rel="noopener noreferrer";card.appendChild(a)}}}
 function renderOne(p){
 const card=el("article",undefined,"post");card.dataset.postId=String(p.id);const head=el("div",undefined,"post-header"),av=el("div",p.initials||"J","avatar-post");if(p.avatarUrl){const img=el("img");img.src=p.avatarUrl;img.alt=(p.author||"Member")+" profile picture";img.loading="lazy";img.style.width="100%";img.style.height="100%";img.style.objectFit="cover";img.style.borderRadius="50%";img.onerror=()=>{img.remove();av.textContent=p.initials||"J"};av.textContent="";av.appendChild(img)}const isAutoVerified=!!(p.remote&&p.authorId&&Number(followerCounts[p.authorId]||0)>=100000);
 if(isAutoVerified){av.classList.add('joint-avatar-verified');const tick=el('span','✓','joint-verified-avatar-tick');tick.setAttribute('aria-label','Verified account');tick.title='Verified · 100k+ followers';av.appendChild(tick)}
