@@ -2677,3 +2677,42 @@ html{
  border-radius:50%!important;margin:0!important;padding:0!important;box-sizing:border-box!important;
 }
 </style>
+
+
+<style id="joint-home-feed-comment-reply-avatar-centering-fix-20261226">
+/* Scoped fix: only home-feed post comments and replies. Keep the avatar at 40px
+   and center the actual profile image inside its circular frame. */
+#feed .comments.open .comment-person > a:first-child,
+#feed .comments.open .comment-person > span {
+  width:40px!important;height:40px!important;
+  min-width:40px!important;min-height:40px!important;
+  max-width:40px!important;max-height:40px!important;
+  flex:0 0 40px!important;aspect-ratio:1/1!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  position:relative!important;box-sizing:border-box!important;
+  border:2px solid #6938d1!important;border-radius:50%!important;
+  overflow:hidden!important;margin:0!important;padding:0!important;
+  background:#eee5ff!important;
+}
+#feed .comments.open .comment-person > a:first-child > span {
+  width:36px!important;height:36px!important;
+  min-width:36px!important;min-height:36px!important;
+  max-width:36px!important;max-height:36px!important;
+  flex:0 0 36px!important;display:flex!important;
+  align-items:center!important;justify-content:center!important;
+  position:relative!important;box-sizing:border-box!important;
+  border:0!important;border-radius:50%!important;
+  overflow:hidden!important;margin:0!important;padding:0!important;
+  background:transparent!important;
+}
+#feed .comments.open .comment-person > a:first-child > span > img,
+#feed .comments.open .comment-person > span > img {
+  display:block!important;position:absolute!important;
+  inset:0!important;width:36px!important;height:36px!important;
+  min-width:36px!important;min-height:36px!important;
+  max-width:36px!important;max-height:36px!important;
+  flex:none!important;object-fit:cover!important;object-position:50% 50%!important;
+  border:0!important;border-radius:50%!important;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+}
+</style>
