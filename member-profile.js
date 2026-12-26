@@ -379,31 +379,53 @@
       if (error) throw error;
       if (!p) throw new Error('This member profile could not be found or is not visible.');
       profile = p;try{const countResult=await client.from('joint_follows').select('follower_id',{count:'exact',head:true}).eq('followed_user_id',memberId);profile.follower_count=countResult.error?0:Number(countResult.count||0)}catch(_){profile.follower_count=0}renderProfile();
-      // Live badge follows the active session state; remove it immediately on end and
-      // re-add only when a new/returned session is actually marked live.
+      // Live badge is shown only after the same live session is confirmed stable.
+      // Do not remove an existing badge before the async status query (that caused flicker).
       const liveBadgeId='mp-live-now-badge';
+      let liveCandidateId=null,liveCandidateSince=0;
+      const LIVE_CONFIRM_MS=6000;
       const syncMemberLiveBadge=async()=>{
         try{
-          // Always start by removing any stale/duplicate badge. Only re-create it
-          // from a verified, unended session belonging to this exact profile.
-          const current=document.getElementById(liveBadgeId);
-          if(current)current.remove();
           const liveResult=await client.from('joint_live_sessions')
             .select('id,title,room_code,status,started_at,ended_at,host_user_id')
             .eq('host_user_id',memberId).eq('status','live').is('ended_at',null)
             .order('started_at',{ascending:false}).limit(1).maybeSingle();
-          if(liveResult.error||!liveResult.data||
-             String(liveResult.data.host_user_id)!==String(memberId)||
-             String(liveResult.data.status)!=='live'||liveResult.data.ended_at){return;}
-          const badge=document.createElement('a');badge.id=liveBadgeId;badge.className='mp-live-now-badge';badge.dataset.sessionId=String(liveResult.data.id);
-          badge.href='live.html?watch_session='+encodeURIComponent(liveResult.data.id);
+
+          // A query error is unknown status, not proof the stream ended.
+          // Preserve the last confirmed badge rather than blinking it off.
+          if(liveResult.error){console.warn('Member live status query failed:',liveResult.error.message);return;}
+          const session=liveResult.data;
+          if(!session||String(session.host_user_id)!==String(memberId)||
+             String(session.status)!=='live'||session.ended_at){
+            liveCandidateId=null;liveCandidateSince=0;
+            document.getElementById(liveBadgeId)?.remove();
+            return;
+          }
+
+          const sessionId=String(session.id);
+          const existing=document.getElementById(liveBadgeId);
+          // A currently visible badge remains steady while its same session is active.
+          if(existing&&existing.dataset.sessionId===sessionId)return;
+
+          // Require the exact same session to be returned by successful checks
+          // across a short confirmation window before showing a new badge.
+          const now=Date.now();
+          if(liveCandidateId!==sessionId){liveCandidateId=sessionId;liveCandidateSince=now;return;}
+          if(now-liveCandidateSince<LIVE_CONFIRM_MS)return;
+
+          const badge=document.createElement('a');badge.id=liveBadgeId;badge.className='mp-live-now-badge';badge.dataset.sessionId=sessionId;
+          badge.href='live.html?watch_session='+encodeURIComponent(sessionId);
           badge.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE NOW</span><span class="mp-live-watch">Watch live&nbsp; ↗</span>';
           badge.setAttribute('aria-label',(p.display_name||p.username||'Member')+' is live now. Tap to watch.');
-          const details=document.querySelector('.mp-details');details?.insertBefore(badge,details.querySelector('.mp-meta'));
-        }catch(e){console.warn('Member live status unavailable:',e.message||e);document.getElementById(liveBadgeId)?.remove();}
+          const details=document.querySelector('.mp-details');
+          if(details)details.insertBefore(badge,details.querySelector('.mp-meta'));
+        }catch(e){
+          // Network/transient failures should not toggle a confirmed badge.
+          console.warn('Member live status unavailable:',e.message||e);
+        }
       };
       await syncMemberLiveBadge();
-      const liveBadgePoll=window.setInterval(syncMemberLiveBadge,5000);
+      const liveBadgePoll=window.setInterval(syncMemberLiveBadge,6000);
       window.addEventListener('pagehide',()=>window.clearInterval(liveBadgePoll),{once:true});
       try{client.channel('member-live-status-'+memberId).on('postgres_changes',{event:'*',schema:'public',table:'joint_live_sessions',filter:'host_user_id=eq.'+memberId},syncMemberLiveBadge).subscribe();}catch(_){}
 
