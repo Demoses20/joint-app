@@ -1603,12 +1603,27 @@ function render(){
   });
  });
  root.replaceChildren();
- const found=[...remotePosts].sort((a,b)=>{
+ const rankedPosts=[...remotePosts].sort((a,b)=>{
   const ai=interestScore(a),bi=interestScore(b);if(ai!==bi)return bi-ai;
   const af=a.authorId&&followedIds.has(String(a.authorId))?1:0;
   const bf=b.authorId&&followedIds.has(String(b.authorId))?1:0;if(af!==bf)return bf-af;
   return (new Date(b.createdAt||0).getTime()||0)-(new Date(a.createdAt||0).getTime()||0);
  }).filter(p=>!savedOnly||isSaved(p.id));
+ // Feed pacing: place one active boosted post after each four organic posts
+ // (the fifth card), avoiding a stack of promotions at the top of the feed.
+ // Boosts keep their interest-based ranking; organic posts keep relevance,
+ // followed-author priority, and recency ordering.
+ const organicPosts=rankedPosts.filter(p=>!p.activeBoost);
+ const boostedPosts=rankedPosts.filter(p=>p.activeBoost);
+ const found=[];
+ let organicIndex=0,boostIndex=0;
+ while(organicIndex<organicPosts.length){
+  for(let slot=0;slot<4&&organicIndex<organicPosts.length;slot++)found.push(organicPosts[organicIndex++]);
+  if(boostIndex<boostedPosts.length)found.push(boostedPosts[boostIndex++]);
+ }
+ // If promotions outnumber organic posts, place remaining boosts after all
+ // available organic content; no organic posts remain to interleave with.
+ while(boostIndex<boostedPosts.length)found.push(boostedPosts[boostIndex++]);
  const shown=found.slice(0,count);
  shown.forEach(p=>{
   const card=renderOne(p);
