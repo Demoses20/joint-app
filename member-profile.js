@@ -392,11 +392,17 @@
             .select('id,title,room_code,status,started_at,ended_at,host_user_id')
             .eq('host_user_id',memberId).eq('status','live').is('ended_at',null)
             .order('started_at',{ascending:false}).limit(1).maybeSingle();
-          if(liveResult.error||!liveResult.data||
-             String(liveResult.data.host_user_id)!==String(memberId)||
-             String(liveResult.data.status)!=='live'||liveResult.data.ended_at){return;}
-          const badge=document.createElement('a');badge.id=liveBadgeId;badge.className='mp-live-now-badge';badge.dataset.sessionId=String(liveResult.data.id);
-          badge.href='live.html?watch_session='+encodeURIComponent(liveResult.data.id);
+          const session=liveResult.data;
+          const startedAt=session?.started_at ? Date.parse(session.started_at) : NaN;
+          // Fail closed: don't show the CTA for ended, stale/invalid, or
+          // mismatched sessions. The live page sets status='live' at start
+          // and records ended_at / status='ended' when the host ends the stream.
+          if(liveResult.error||!session||!session.id||
+             String(session.host_user_id)!==String(memberId)||
+             String(session.status)!=='live'||session.ended_at||
+             !Number.isFinite(startedAt)||startedAt>Date.now()){return;}
+          const badge=document.createElement('a');badge.id=liveBadgeId;badge.className='mp-live-now-badge';badge.dataset.sessionId=String(session.id);
+          badge.href='live.html?watch_session='+encodeURIComponent(session.id);
           badge.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE NOW</span><span class="mp-live-watch">Watch live&nbsp; ↗</span>';
           badge.setAttribute('aria-label',(p.display_name||p.username||'Member')+' is live now. Tap to watch.');
           const details=document.querySelector('.mp-details');details?.insertBefore(badge,details.querySelector('.mp-meta'));
