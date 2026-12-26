@@ -814,6 +814,7 @@
     if(video.srcObject!==stream)video.srcObject=stream;
     const panel=$('live-call-panel');
     if(state.role==='viewer')panel?.classList.add('viewer-mode');else panel?.classList.remove('viewer-mode');
+    const viewerReactionRow=$('live-reaction-options');if(viewerReactionRow)viewerReactionRow.hidden=state.role!=='viewer';
     updateStageLayout();updateStreamerOverlays();renderLiveIdleState();
     video.play().catch(()=>setStatus('Live is connected. Tap the video to start playback if your browser blocks autoplay.'));
   }
@@ -1580,6 +1581,7 @@
     }
   }
   $('live-reaction-control')?.addEventListener('click',()=>{const row=$('live-reaction-options');if(row)row.hidden=!row.hidden;});
+  $('live-viewer-leave-control')?.addEventListener('click',()=>{if(state.role==='viewer')cleanup(false);});
   $('live-request-call')?.addEventListener('click',async()=>{if(!state.session||state.role!=='viewer'||!state.channel){show('live-engagement-notice','Open a public live before requesting to join.',true);return;}try{const username=state.user?.user_metadata?.username||state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member';const profile=await hydrateCommentProfile({from:state.user.id,sender:username,avatar_url:commentAvatarFromProfile(null,state.user)});await state.channel.send({type:'broadcast',event:'live-call-request',payload:{from:state.user.id,username,avatar_url:profile.avatar_url||''}});show('live-engagement-notice','Call request sent to the host. Please wait for acceptance.');}catch(error){show('live-engagement-notice','Could not send your call request. Try again.',true);}});
   $('live-callers-control')?.addEventListener('click',()=>{const panel=$('live-callers-panel');if(panel){panel.hidden=!panel.hidden;renderCallRequests();}}); 
   const callerPopup=$('live-callers-panel');if(callerPopup&&callerPopup.parentElement!==document.body)document.body.append(callerPopup);

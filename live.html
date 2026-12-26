@@ -358,6 +358,24 @@
  padding:6px 11px!important;text-shadow:0 1px 2px #18032e!important;
 }
 
+
+/* Viewer-only compact live action strip and always-visible reaction choices */
+#live-call-panel.viewer-mode #live-engagement-panel{margin-top:7px;padding:7px 8px;border:0;border-radius:14px;background:linear-gradient(135deg,#f5eaff,#e8ddff);box-shadow:0 3px 0 #c9b4f2}
+#live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{display:none}
+#live-call-panel.viewer-mode #live-reaction-control{display:none!important}
+#live-call-panel.viewer-mode #live-reaction-options{display:flex!important;visibility:visible!important;position:static!important;flex-wrap:nowrap;justify-content:space-between;gap:5px;margin:6px 0 0;padding:0;background:transparent;border:0;box-shadow:none}
+#live-call-panel.viewer-mode #live-reaction-options[hidden]{display:flex!important}
+#live-call-panel.viewer-mode #live-reaction-options .live-reaction-close{display:none!important}
+#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"]{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"] .live-reaction{min-width:0;width:100%;min-height:36px;height:36px;padding:2px 0;border-radius:11px;border:1px solid #bda0ef;background:linear-gradient(180deg,#fff,#eee4ff);color:#42168f;box-shadow:0 3px 0 #bba0e9,0 0 0 1px #fff inset;font-size:1.18rem;font-weight:900}
+#live-call-panel.viewer-mode #live-viewer-leave-control{background:linear-gradient(135deg,#5320b5,#8538e8)!important;color:#fff!important;border-color:#6429bf!important}
+#live-call-panel.viewer-mode .live-control-comment{background:linear-gradient(135deg,#e5f7ff,#c7eaff)!important;color:#075b91!important}
+#live-call-panel.viewer-mode .live-control-gift{background:linear-gradient(135deg,#fff0c9,#ffd982)!important;color:#8a4500!important}
+#live-call-panel.viewer-mode .live-control-share{background:linear-gradient(135deg,#e4ffec,#b8f1ce)!important;color:#126a35!important}
+#live-call-panel.viewer-mode .live-control-call{background:linear-gradient(135deg,#ffe6ef,#ffc8dd)!important;color:#9c174d!important}
+#live-call-panel.viewer-mode #live-reaction-options .live-reaction{flex:1;min-width:0;min-height:34px;height:34px;padding:2px 0;border-radius:10px;border:1px solid #bda0ef;background:linear-gradient(180deg,#fff,#eee4ff);box-shadow:0 3px 0 #bba0e9,0 0 0 1px #fff inset;font-size:1.15rem;font-weight:900}
+#live-call-panel.viewer-mode #live-reaction-options .live-reaction:active,#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"] .live-reaction:active{transform:translateY(2px);box-shadow:0 1px 0 #bba0e9}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 
@@ -729,7 +747,7 @@ body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-over
 <div class="live-engagement" id="live-engagement-panel">
   <h3 class="live-engagement-heading">Join the moment</h3>
   <div class="live-reaction-row" aria-label="Live viewer controls">
-    <button class="live-reaction live-control-reaction" type="button" id="live-reaction-control" aria-label="Reactions">✨</button>
+    <button class="live-reaction live-control-leave" type="button" id="live-viewer-leave-control" aria-label="Leave live room" title="Leave room">↩</button><button class="live-reaction live-control-reaction" type="button" id="live-reaction-control" aria-label="Reactions">✨</button>
     <button class="live-reaction live-control-comment" type="button" id="live-comment-control" aria-label="Comment">💬</button>
     <button class="live-reaction live-control-gift" type="button" id="open-live-gifts" aria-label="Send a gift" aria-haspopup="dialog">🎁</button>
     <button class="live-reaction live-control-share" type="button" id="live-share-control" aria-label="Share live">↗️</button><button class="live-reaction live-control-call" type="button" id="live-request-call" aria-label="Request to join on screen">📞</button>
