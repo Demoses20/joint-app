@@ -384,11 +384,17 @@
       const liveBadgeId='mp-live-now-badge';
       const syncMemberLiveBadge=async()=>{
         try{
-          const liveResult=await client.from('joint_live_sessions').select('id,title,room_code,status,started_at').eq('host_user_id',memberId).eq('status','live').order('started_at',{ascending:false}).limit(1).maybeSingle();
+          // Always start by removing any stale/duplicate badge. Only re-create it
+          // from a verified, unended session belonging to this exact profile.
           const current=document.getElementById(liveBadgeId);
-          if(liveResult.error||!liveResult.data){current?.remove();return;}
-          if(current&&current.dataset.sessionId===String(liveResult.data.id))return;
-          current?.remove();
+          if(current)current.remove();
+          const liveResult=await client.from('joint_live_sessions')
+            .select('id,title,room_code,status,started_at,ended_at,host_user_id')
+            .eq('host_user_id',memberId).eq('status','live').is('ended_at',null)
+            .order('started_at',{ascending:false}).limit(1).maybeSingle();
+          if(liveResult.error||!liveResult.data||
+             String(liveResult.data.host_user_id)!==String(memberId)||
+             String(liveResult.data.status)!=='live'||liveResult.data.ended_at){return;}
           const badge=document.createElement('a');badge.id=liveBadgeId;badge.className='mp-live-now-badge';badge.dataset.sessionId=String(liveResult.data.id);
           badge.href='live.html?watch_session='+encodeURIComponent(liveResult.data.id);
           badge.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE NOW</span><span class="mp-live-watch">Watch live&nbsp; ↗</span>';

@@ -334,6 +334,30 @@
 .live-away-spinner{position:relative;z-index:1;width:34px!important;height:34px!important;border:3px solid #b89ae8!important;border-top-color:#6325c2!important;border-radius:50%!important}
 @media(max-width:600px){.live-page{padding:12px 8px 82px!important}.live-hero{grid-template-columns:minmax(0,1fr) 92px!important;gap:8px!important;padding:16px!important}.live-hero-art{width:88px!important}.live-grid{grid-template-columns:minmax(0,1fr)!important}.live-panel{padding:13px!important}}
 
+
+/* Final polish: rich violet pause canvas + crisp dark-purple role chips */
+.live-away-overlay{
+ background:
+  radial-gradient(ellipse at 18% 12%,rgba(255,255,255,.30) 0%,transparent 28%),
+  radial-gradient(ellipse at 88% 82%,rgba(111,44,210,.38) 0%,transparent 34%),
+  linear-gradient(145deg,#d5b9ff 0%,#b58af0 24%,#e4d2ff 48%,#c5a1f4 72%,#eee4ff 100%)!important;
+ color:#35106f!important;
+ border:1px solid rgba(104,48,174,.25)!important;
+ box-shadow:inset 0 0 0 1px #ffffff80,inset 0 -20px 50px #6630b41a,0 12px 30px #4d1a8c20!important;
+}
+.live-away-overlay:before{top:-12%;height:44%;background:linear-gradient(105deg,#7d43d83b,#c99cff65,#6e3cc52e)!important;box-shadow:0 20px 0 #ffffff50,0 42px 0 #7842c51a!important;transform:rotate(-7deg)!important}
+.live-away-overlay:after{bottom:-15%;height:42%;background:linear-gradient(100deg,#8b54db25,#fff9,#7b45d832)!important;box-shadow:0 -20px 0 #ffffff45,0 -42px 0 #6b39b41a!important;transform:rotate(7deg)!important}
+.live-away-overlay strong{color:#321064!important;text-shadow:0 1px 0 #fff!important;font-weight:950!important}
+.live-away-overlay small{color:#4e267e!important;font-weight:750!important}
+.live-away-spinner{border-color:#6e42b855!important;border-top-color:#42117f!important}
+#live-call-panel .live-video-label.joint-live-role-label{
+ background:linear-gradient(135deg,#2e075d,#4a168b 55%,#6126b0)!important;
+ color:#fff!important;border:1px solid #c8a5ff!important;border-radius:999px!important;
+ font-weight:950!important;letter-spacing:.06em!important;text-transform:uppercase!important;
+ box-shadow:0 4px 12px #22084265,inset 0 1px 0 #ffffff40!important;
+ padding:6px 11px!important;text-shadow:0 1px 2px #18032e!important;
+}
+
 </style>
 <script defer src="./joint-error-handler.js"></script>
 
