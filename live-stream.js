@@ -255,7 +255,7 @@
       row.append(avatar,label);row.addEventListener('click',async()=>{row.disabled=true;try{await removeLiveGuest(tile.dataset.userId);modal.remove();}catch(error){show('live-engagement-notice',explainLiveError(error,'Could not remove guest.'),true);row.disabled=false;}});list.append(row);
     });modal.hidden=false;
   }
-  function openCall(){ syncRemoveGuestVisibility();$('live-call-panel').hidden=false; $('live-call-panel').scrollIntoView({behavior:'smooth',block:'start'}); }
+  function openCall(){ syncRemoveGuestVisibility();document.body.classList.add('joint-live-room-active');$('live-call-panel').hidden=false; }
   function setAwayOverlay(show,message){
     const overlay=$('live-away-overlay');if(!overlay)return;
     const grid=$('live-video-grid');
@@ -1407,7 +1407,7 @@
     if(endSession&&state.session&&state.role==='host'){await state.db.from('joint_live_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',state.session.id).eq('host_user_id',state.user.id);}
     if(leavingRole==='host')releaseHostTabLock();
     if(state.user&&leavingRole)try{localStorage.removeItem('joint_live_return_'+state.user.id);}catch(_){}
-    state.session=null;state.participant=null;state.role=null;joinInFlight=null;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}state.eventCache=[];state.giftQueue=[];state.giftDisplayActive=false;state.gifterCards=[];renderGifterStrip();state.callRequests=[];renderCallRequests();$('live-host-engagement-stats').hidden=true;$('live-call-panel').classList.remove('viewer-mode');$('live-viewer-count').disabled=true;$('live-video-grid').replaceChildren();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setAwayOverlay(false);$('live-comment-form').hidden=true;$('live-call-panel').hidden=true;setStatus('Live session ended.');loadRecaps();
+    state.session=null;state.participant=null;state.role=null;joinInFlight=null;state.sfuSubscribedPublishers.clear();state.sfuSubscribePending.clear();if(state.guestPresenceTimer){clearTimeout(state.guestPresenceTimer);state.guestPresenceTimer=null;}state.eventCache=[];state.giftQueue=[];state.giftDisplayActive=false;state.gifterCards=[];renderGifterStrip();state.callRequests=[];renderCallRequests();$('live-host-engagement-stats').hidden=true;$('live-call-panel').classList.remove('viewer-mode');$('live-viewer-count').disabled=true;$('live-video-grid').replaceChildren();$('live-room-share').hidden=true;$('live-end-button').hidden=true;$('live-remove-guest').hidden=true;setAwayOverlay(false);$('live-comment-form').hidden=true;$('live-call-panel').hidden=true;document.body.classList.remove('joint-live-room-active');setStatus('Live session ended.');loadRecaps();
   }
   const wrapError=(id,fn)=>async e=>{e.preventDefault();show(id,'Connecting…');try{await fn();}catch(err){console.error(err);show(id,explainLiveError(err,'Live action failed. Please try again.'),true);if(state.localStream&&!state.session){state.localStream.getTracks().forEach(track=>track.stop());state.localStream=null;}if(state.hostTabOwner&&!state.session)releaseHostTabLock();}};
   $('live-host-form').addEventListener('submit',wrapError('host-notice',host));
