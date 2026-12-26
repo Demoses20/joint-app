@@ -1191,6 +1191,36 @@ function observeHomeFeedPreload(media,kind){
   homeFeedPreloadObserver.observe(media);
  }catch(_){}
 }
+// Home-feed audio focus: only one post video may produce sound at once.
+// Cached/hidden feed videos are paused when the user navigates away or the tab hides.
+(function(){
+ if(window.__jointHomeFeedAudioGuardBound)return;
+ window.__jointHomeFeedAudioGuardBound=true;
+ const feedVideos=()=>Array.from(document.querySelectorAll("#feed video.joint-autoplay-video, #feed video.home-feed-video"));
+ const pauseOthers=(active)=>{
+  feedVideos().forEach(video=>{
+   if(video!==active){try{video.pause();}catch(_){}}
+  });
+ };
+ document.addEventListener("play",event=>{
+  const video=event.target;
+  if(video&&video.matches&&video.matches("#feed video.joint-autoplay-video, #feed video.home-feed-video"))pauseOthers(video);
+ },true);
+ const pauseAll=()=>{
+  feedVideos().forEach(video=>{try{video.pause();}catch(_){}});
+ };
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseAll();});
+ window.addEventListener("pagehide",pauseAll,{capture:true});
+ window.addEventListener("blur",pauseAll);
+ // Pause feed videos whenever the home feed is hidden by app navigation.
+ if("MutationObserver" in window){
+  const observer=new MutationObserver(()=>{
+   const feed=document.querySelector("#feed");
+   if(feed&&(feed.hidden||feed.style.display==="none"||!feed.getClientRects().length))pauseAll();
+  });
+  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","style","class"]});
+ }
+})();
 function attachHomeMediaRetry(media,source,kind,card){
  let attempts=0,finished=false,timer=null,fallback=null,started=false;
  const maxRetries=4,loadTimeoutMs=7000;
@@ -1266,7 +1296,7 @@ function attachHomeMediaRetry(media,source,kind,card){
  };
  startWhenReady();
 }
-function addMedia(p,card){const media=Array.isArray(p.mediaItems)?p.mediaItems:[];if(media.length){media.forEach(item=>{const u=url(item&&item.url);if(!u)return;if(item.type==="video"){const v=document.createElement("video");v.className="media video joint-autoplay-video";v.src=u;v.controls=false;v.muted=false;v.defaultMuted=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.preload="auto";v.setAttribute("autoplay","");v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","true");v.setAttribute("aria-label","Video shared in this post");attachHomeMediaRetry(v,u,"video",card);card.appendChild(v)}else{const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="eager";img.decoding="async";img.fetchPriority="high";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}});return}const u=url(p.mediaUrl);if(!u)return;if(p.mediaType==="image"){const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="eager";img.decoding="async";img.fetchPriority="high";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}else if(p.mediaType==="youtube"){const embed=youtube(u);if(embed){const f=document.createElement("iframe");f.className="video";f.src=embed;f.title="Shared video";f.loading="lazy";observeHomeFeedPreload(f,"iframe");f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;card.appendChild(f)}else{const a=el("a","Watch shared video","link-card");a.href=u;a.target="_blank";a.rel="noopener noreferrer";card.appendChild(a)}}}
+function addMedia(p,card){const media=Array.isArray(p.mediaItems)?p.mediaItems:[];if(media.length){media.forEach(item=>{const u=url(item&&item.url);if(!u)return;if(item.type==="video"){const v=document.createElement("video");v.className="media video joint-autoplay-video home-feed-video";v.src=u;v.controls=false;v.muted=false;v.defaultMuted=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.preload="auto";v.setAttribute("autoplay","");v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","true");v.setAttribute("aria-label","Video shared in this post");attachHomeMediaRetry(v,u,"video",card);card.appendChild(v)}else{const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="eager";img.decoding="async";img.fetchPriority="high";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}});return}const u=url(p.mediaUrl);if(!u)return;if(p.mediaType==="image"){const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="eager";img.decoding="async";img.fetchPriority="high";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}else if(p.mediaType==="youtube"){const embed=youtube(u);if(embed){const f=document.createElement("iframe");f.className="video";f.src=embed;f.title="Shared video";f.loading="lazy";observeHomeFeedPreload(f,"iframe");f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;card.appendChild(f)}else{const a=el("a","Watch shared video","link-card");a.href=u;a.target="_blank";a.rel="noopener noreferrer";card.appendChild(a)}}}
 function renderOne(p){
 const card=el("article",undefined,"post");card.dataset.postId=String(p.id);const head=el("div",undefined,"post-header"),av=el("div",p.initials||"J","avatar-post");if(p.avatarUrl){const img=el("img");img.src=p.avatarUrl;img.alt=(p.author||"Member")+" profile picture";img.loading="lazy";img.style.width="100%";img.style.height="100%";img.style.objectFit="cover";img.style.borderRadius="50%";img.onerror=()=>{img.remove();av.textContent=p.initials||"J"};av.textContent="";av.appendChild(img)}const isAutoVerified=!!(p.remote&&p.authorId&&Number(followerCounts[p.authorId]||0)>=100000);
 if(isAutoVerified){av.classList.add('joint-avatar-verified');const tick=el('span','✓','joint-verified-avatar-tick');tick.setAttribute('aria-label','Verified account');tick.title='Verified · 100k+ followers';av.appendChild(tick)}
