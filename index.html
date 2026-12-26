@@ -1168,43 +1168,64 @@ async function toggleSave(p,button){
 async function toggleFollow(p){try{await requireAuth();if(!p.authorId||p.authorId===currentUser.id)throw new Error("You cannot follow your own account.");if(!p.remote)throw new Error("Following is available for real JOINT member posts, not sample/demo cards.");const exists=isFollowing(p.authorId);const q=exists?client.from("joint_follows").delete().eq("follower_id",currentUser.id).eq("followed_user_id",p.authorId):client.from("joint_follows").insert({follower_id:currentUser.id,followed_user_id:p.authorId});const {error}=await q;if(error)throw error;if(exists)followedIds.delete(String(p.authorId));else followedIds.add(String(p.authorId));followerCounts[p.authorId]=Math.max(0,(followerCounts[p.authorId]||0)+(exists?-1:1));render()}catch(e){showError(e)}}
 function url(value){if(typeof value!=="string"||!value.trim())return "";try{const u=new URL(value,location.href);return ["http:","https:"].includes(u.protocol)?u.href:""}catch(e){return ""}}
 function youtube(value){try{const u=new URL(value);let id="";if(u.hostname==="youtu.be")id=u.pathname.slice(1);else if(["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname)){if(u.pathname==="/watch")id=u.searchParams.get("v")||"";else if(u.pathname.startsWith("/embed/")||u.pathname.startsWith("/shorts/"))id=u.pathname.split("/")[2]||""}return /^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube-nocookie.com/embed/"+id:""}catch(e){return ""}}
+// Home-feed media recovery + near-viewport preloading. Media elements are
+// attached after this helper is called, so defer the first watchdog until DOM insertion.
+let homeFeedPreloadObserver=null;
+function observeHomeFeedPreload(media,kind){
+ try{
+  if(!("IntersectionObserver" in window))return;
+  if(!homeFeedPreloadObserver){
+   homeFeedPreloadObserver=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+     if(!entry.isIntersecting)return;
+     const node=entry.target;
+     try{
+      if(node.tagName==="IMG"){node.loading="eager";node.fetchPriority="high";}
+      else if(node.tagName==="VIDEO"){node.preload="auto";node.load?.();}
+      else if(node.tagName==="IFRAME"){node.loading="eager";}
+     }catch(_){}
+     homeFeedPreloadObserver.unobserve(node);
+    });
+   },{root:null,rootMargin:"1400px 0px 1800px 0px",threshold:0});
+  }
+  homeFeedPreloadObserver.observe(media);
+ }catch(_){}
+}
 function attachHomeMediaRetry(media,source,kind,card){
  let attempts=0,finished=false,timer=null,fallback=null;
- const maxRetries=3,loadTimeoutMs=9000;
- const isCurrent=()=>!!(media&&card&&media.parentNode===card&&card.isConnected);
+ const maxRetries=3,loadTimeoutMs=8500;
+ const isCurrent=()=>!!(media&&card&&card.isConnected&&card.contains(media));
  const clearTimer=()=>{if(timer){clearTimeout(timer);timer=null;}};
  const removeFallback=()=>{if(fallback&&fallback.parentNode)fallback.parentNode.removeChild(fallback);fallback=null;};
  const isLoaded=()=>kind==="image"?(media.complete&&media.naturalWidth>0):(media.readyState>=2);
  const success=()=>{
   if(!isCurrent()||!isLoaded())return;
-  finished=true;clearTimer();removeFallback();
-  media.style.display="";
+  finished=true;clearTimer();removeFallback();media.style.display="";
   media.dataset.homeMediaRetryDone="1";
-  media.dataset.homeMediaRetryAttempts=String(attempts);
  };
  const showFallback=()=>{
   if(!isCurrent()||finished)return;
   finished=true;clearTimer();
-  fallback=document.createElement("div");
-  fallback.className="meta home-media-retry-fallback";
-  fallback.style.cssText="padding:12px;border-radius:10px;background:#f4effb;color:#5424b5;font-weight:700;text-align:center;cursor:pointer";
-  fallback.textContent=kind==="video"?"Video couldn't load. Tap to retry.":"Media couldn't load. Tap to retry.";
-  fallback.setAttribute("role","status");
+  fallback=document.createElement("button");
+  fallback.type="button";fallback.className="meta home-media-retry-fallback";
+  fallback.style.cssText="display:block;width:100%;min-height:110px;padding:16px;border-radius:12px;background:#211331;color:#e8caff;border:2px solid #9b45ff;font-weight:800;text-align:center;cursor:pointer";
+  fallback.textContent=kind==="video"?"Video couldn't load — tap to retry":"Post media couldn't load — tap to retry";
+  fallback.setAttribute("aria-label","Retry loading post media");
   fallback.addEventListener("click",()=>{
    if(!isCurrent())return;
    attempts=0;finished=false;removeFallback();media.style.display="";
    beginAttempt(true);
   });
   media.style.display="none";
+  // Insert beside media using its actual parent, not an assumed card parent.
   const parent=media.parentNode;
-  if(parent===card&&parent.isConnected)parent.insertBefore(fallback,media.nextSibling);
+  if(parent&&parent.isConnected&&parent.contains(media))parent.insertBefore(fallback,media.nextSibling);
   else fallback=null;
  };
  const scheduleWatchdog=()=>{
   clearTimer();
   timer=setTimeout(()=>{
-   timer=null;
-   if(finished||!isCurrent())return;
+   timer=null;if(finished||!isCurrent())return;
    if(isLoaded()){success();return;}
    retryOrFallback();
   },loadTimeoutMs);
@@ -1212,41 +1233,29 @@ function attachHomeMediaRetry(media,source,kind,card){
  const retryOrFallback=()=>{
   if(finished||!isCurrent())return;
   if(attempts>=maxRetries){showFallback();return;}
-  attempts++;
-  scheduleWatchdog();
+  attempts++;scheduleWatchdog();
   try{
-   if(kind==="video"){
-    media.pause?.();media.removeAttribute("src");media.load?.();
-    media.src=source;media.load?.();
-   }else{
-    media.removeAttribute("src");
-    media.src=source;
-   }
+   if(kind==="video"){media.pause?.();media.removeAttribute("src");media.load?.();media.src=source;media.load?.();}
+   else{media.removeAttribute("src");media.src=source;}
   }catch(_){}
  };
  const beginAttempt=(manual=false)=>{
   if(finished||!isCurrent())return;
-  clearTimer();
-  if(manual)attempts=0;
+  clearTimer();if(manual)attempts=0;
   scheduleWatchdog();
   try{
-   if(kind==="video"){media.src=source;media.load?.();}
-   else media.src=source;
+   if(kind==="video"){media.src=source;media.preload="auto";media.load?.();}
+   else{media.loading="eager";media.fetchPriority="high";media.src=source;}
   }catch(_){}
  };
  media.addEventListener("load",success);
- if(kind==="video"){
-  media.addEventListener("loadeddata",success);
-  media.addEventListener("canplay",success);
-  media.addEventListener("stalled",retryOrFallback);
- }
+ if(kind==="video"){media.addEventListener("loadeddata",success);media.addEventListener("canplay",success);media.addEventListener("stalled",retryOrFallback);}
  media.addEventListener("error",retryOrFallback);
- // Watch for silent stalls too: some browser/CDN failures never fire error.
- beginAttempt(false);
- // Account/feed changes may detach cards while a retry is pending.
- media.addEventListener("emptied",()=>{if(!isCurrent()){finished=true;clearTimer();removeFallback();}});
+ observeHomeFeedPreload(media,kind);
+ // Ensure card/media have been appended before starting state checks or retries.
+ setTimeout(()=>{if(isCurrent())beginAttempt(false);},0);
 }
-function addMedia(p,card){const media=Array.isArray(p.mediaItems)?p.mediaItems:[];if(media.length){media.forEach(item=>{const u=url(item&&item.url);if(!u)return;if(item.type==="video"){const v=document.createElement("video");v.className="media video joint-autoplay-video";v.src=u;v.controls=false;v.muted=false;v.defaultMuted=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.preload="auto";v.setAttribute("autoplay","");v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","true");v.setAttribute("aria-label","Video shared in this post");attachHomeMediaRetry(v,u,"video",card);card.appendChild(v)}else{const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}});return}const u=url(p.mediaUrl);if(!u)return;if(p.mediaType==="image"){const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}else if(p.mediaType==="youtube"){const embed=youtube(u);if(embed){const f=document.createElement("iframe");f.className="video";f.src=embed;f.title="Shared video";f.loading="lazy";f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;card.appendChild(f)}else{const a=el("a","Watch shared video","link-card");a.href=u;a.target="_blank";a.rel="noopener noreferrer";card.appendChild(a)}}}
+function addMedia(p,card){const media=Array.isArray(p.mediaItems)?p.mediaItems:[];if(media.length){media.forEach(item=>{const u=url(item&&item.url);if(!u)return;if(item.type==="video"){const v=document.createElement("video");v.className="media video joint-autoplay-video";v.src=u;v.controls=false;v.muted=false;v.defaultMuted=false;v.autoplay=true;v.loop=true;v.playsInline=true;v.preload="auto";v.setAttribute("autoplay","");v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","true");v.setAttribute("aria-label","Video shared in this post");attachHomeMediaRetry(v,u,"video",card);card.appendChild(v)}else{const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}});return}const u=url(p.mediaUrl);if(!u)return;if(p.mediaType==="image"){const img=document.createElement("img");img.className="media";img.src=u;img.alt="Image shared in this post";img.loading="lazy";img.decoding="async";img.fetchPriority="low";attachHomeMediaRetry(img,u,"image",card);card.appendChild(img)}else if(p.mediaType==="youtube"){const embed=youtube(u);if(embed){const f=document.createElement("iframe");f.className="video";f.src=embed;f.title="Shared video";f.loading="lazy";observeHomeFeedPreload(f,"iframe");f.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;card.appendChild(f)}else{const a=el("a","Watch shared video","link-card");a.href=u;a.target="_blank";a.rel="noopener noreferrer";card.appendChild(a)}}}
 function renderOne(p){
 const card=el("article",undefined,"post");card.dataset.postId=String(p.id);const head=el("div",undefined,"post-header"),av=el("div",p.initials||"J","avatar-post");if(p.avatarUrl){const img=el("img");img.src=p.avatarUrl;img.alt=(p.author||"Member")+" profile picture";img.loading="lazy";img.style.width="100%";img.style.height="100%";img.style.objectFit="cover";img.style.borderRadius="50%";img.onerror=()=>{img.remove();av.textContent=p.initials||"J"};av.textContent="";av.appendChild(img)}const isAutoVerified=!!(p.remote&&p.authorId&&Number(followerCounts[p.authorId]||0)>=100000);
 if(isAutoVerified){av.classList.add('joint-avatar-verified');const tick=el('span','✓','joint-verified-avatar-tick');tick.setAttribute('aria-label','Verified account');tick.title='Verified · 100k+ followers';av.appendChild(tick)}
