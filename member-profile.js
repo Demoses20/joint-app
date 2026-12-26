@@ -417,7 +417,9 @@
       $('mp-post-heading').textContent = 'Posts & community activity';
       // Record a unique signed-in view for each post shown on this profile, matching the home feed.
       for (const post of (posts.data || [])) { try { const {error:viewError}=await client.from('joint_post_views').insert({post_id:post.id,user_id:me.id}); if(viewError&&viewError.code!=='23505') console.warn('Profile post view was not recorded:',viewError.message); } catch(_){} }
-      await renderPosts(posts.data || []); status('');
+      let profilePosts=(posts.data||[]).slice();
+      if(profilePosts.length){try{const boostResult=await client.rpc('joint_get_active_boosted_post_ids',{p_post_ids:profilePosts.map(post=>post.id)});if(!boostResult.error){const activeBoostIds=new Set((boostResult.data||[]).map(item=>String(item.post_id||item)));profilePosts.sort((a,b)=>{const ab=activeBoostIds.has(String(a.id))?1:0,bb=activeBoostIds.has(String(b.id))?1:0;return bb-ab||new Date(b.created_at||0)-new Date(a.created_at||0)})}}catch(boostErr){console.warn('Profile boost ranking unavailable; retaining chronological order:',boostErr?.message||boostErr)}}
+      await renderPosts(profilePosts); status('');
     } catch (error) {
       console.error('Member profile load failed:', error);
       $('mp-hero').innerHTML = '<p class="mp-status">Could not load this profile. Please refresh and try again.</p>';

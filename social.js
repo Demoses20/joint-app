@@ -1101,6 +1101,7 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
         const hasOwnMedia=mediaStage.children.length>0;
         if(hasOwnMedia && mediaStage.querySelector('video')){
           mediaStage.style.position='relative';
+          if(!document.getElementById("joint-boost-cta-pulse-style")){const pulseStyle=document.createElement("style");pulseStyle.id="joint-boost-cta-pulse-style";pulseStyle.textContent="@keyframes jointBoostCtaPulse{0%,100%{border-color:#e7c5ff;box-shadow:0 0 4px #b76bff,0 3px 12px rgba(40,15,80,.28)}50%{border-color:#fff;box-shadow:0 0 13px #d58cff,0 0 22px rgba(160,70,255,.8)}}";document.head.appendChild(pulseStyle)}
           const loadActivePromotionCta=async()=>{
             try{
               const c=await getClient();
@@ -1114,7 +1115,7 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
               const cta=document.createElement('button');cta.type='button';cta.className='joint-active-promotion-cta';
               cta.textContent=String(campaign.button_text).trim().slice(0,40);
               cta.setAttribute('aria-label','Visit promotion destination');
-              cta.style.cssText='position:absolute;left:10px;right:auto;bottom:48px;z-index:30;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:999px;padding:6px 11px;background:linear-gradient(135deg,#7650ec,#5124b5);box-shadow:0 3px 12px rgba(40,15,80,.28);color:#fff;font:700 12px/1.25 system-ui,sans-serif;cursor:pointer';
+              cta.style.cssText='position:absolute;left:10px;right:auto;bottom:48px;z-index:30;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:999px;padding:6px 11px;background:linear-gradient(135deg,#7650ec,#5124b5);box-shadow:0 3px 12px rgba(40,15,80,.28);animation:jointBoostCtaPulse 1.35s ease-in-out infinite;border:2px solid #e7c5ff;color:#fff;font:700 12px/1.25 system-ui,sans-serif;cursor:pointer';
               cta.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();const url=String(campaign.button_url||'').trim();if(/^https?:\/\//i.test(url))window.open(url,'_blank','noopener,noreferrer');});
               // Compact purple AD badge on the media's upper-right, just below the post header/menu.
               if(!mediaStage.querySelector('.joint-profile-promotion-ad-badge')){
@@ -1123,7 +1124,8 @@ async function renderOwnPosts(target, profile, showSaved = false, viewMode = 'ow
                 adBadge.style.cssText='position:absolute;top:46px;right:10px;z-index:31;display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid rgba(196,155,255,.95);border-radius:7px;background:rgba(103,42,180,.48);color:#fff;font:900 10px/1.15 system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 8px rgba(28,10,52,.28);pointer-events:none';
                 mediaStage.appendChild(adBadge);
               }
-              mediaStage.appendChild(cta);
+              mediaStage.querySelector(".post-link-buttons")?.remove();
+               mediaStage.appendChild(cta);
             }catch(err){console.warn('Active promotion CTA unavailable:',err?.message||err)}
           };
           loadActivePromotionCta();

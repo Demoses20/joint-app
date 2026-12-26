@@ -1326,7 +1326,8 @@ if(homeMediaNodes.length){
  // from the promotion editor. Keep the action compact and above playback controls.
  if(p.activeBoost&&p.remote){
   card.querySelector(".post-link-buttons")?.remove();
-  const showPromotionCta=async()=>{
+  if(!document.getElementById("joint-boost-cta-pulse-style")){const pulseStyle=document.createElement("style");pulseStyle.id="joint-boost-cta-pulse-style";pulseStyle.textContent="@keyframes jointBoostCtaPulse{0%,100%{border-color:#e7c5ff;box-shadow:0 0 4px #b76bff,0 3px 14px rgba(38,8,88,.42)}50%{border-color:#fff;box-shadow:0 0 13px #d58cff,0 0 22px rgba(160,70,255,.8)}}";document.head.appendChild(pulseStyle)}
+ const showPromotionCta=async()=>{
    try{
     const db=await window.jointSupabaseConnection;
     // Use the public-safe Supabase RPC: direct joint_promotions reads are owner-only
@@ -1340,7 +1341,7 @@ if(homeMediaNodes.length){
     card.querySelector(".post-link-buttons")?.remove();
     const cta=document.createElement("a");cta.className="joint-home-promotion-cta";cta.textContent=buttonText;
     cta.href=buttonUrl;cta.target="_blank";cta.rel="noopener noreferrer";cta.setAttribute("aria-label","Open promoted post destination");
-    cta.style.cssText="position:absolute;left:12px;bottom:58px;z-index:35;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:calc(100% - 24px);padding:7px 13px;border:1px solid rgba(255,255,255,.92);border-radius:9px;background:linear-gradient(135deg,#8b35f5 0%,#6720c9 52%,#4b149f 100%);box-shadow:0 3px 14px rgba(38,8,88,.42),inset 0 1px 0 rgba(255,255,255,.3);color:#fff;font:800 12px/1.2 system-ui,sans-serif;text-decoration:none;text-shadow:0 1px 2px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer";
+    cta.style.cssText="position:absolute;left:12px;bottom:58px;z-index:35;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:calc(100% - 24px);padding:7px 13px;border:1px solid rgba(255,255,255,.92);border-radius:9px;background:linear-gradient(135deg,#8b35f5 0%,#6720c9 52%,#4b149f 100%);box-shadow:0 3px 14px rgba(38,8,88,.42),inset 0 1px 0 rgba(255,255,255,.3);animation:jointBoostCtaPulse 1.35s ease-in-out infinite;border:2px solid #e7c5ff;color:#fff;font:800 12px/1.2 system-ui,sans-serif;text-decoration:none;text-shadow:0 1px 2px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer";
     cta.addEventListener("click",ev=>{ev.stopPropagation();trackPostBoostEvent(p.id,"click","promotion_cta")});
     mediaStage.appendChild(cta);
    }catch(err){console.warn("Home promoted-post button unavailable:",err?.message||err)}
