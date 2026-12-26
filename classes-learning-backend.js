@@ -825,22 +825,7 @@ async function learning(db,uid){
    totalDone+=valid;totalLessons+=lessons.length;
    const pct=lessons.length?Math.round(valid/lessons.length*100):0;
    const card=node('article',undefined,'course-card');
-   // Compact premium Novus artwork: prefer the real uploaded content banner from the course record.
-   const courseContent=c.content||{};
-   const bannerUrl=c.banner_url||c.banner_display_url||courseContent.banner_display_url||courseContent.banner_url||
-     (courseContent.course&&(courseContent.course.banner_display_url||courseContent.course.banner_url||courseContent.course.cover_image_url||courseContent.course.thumbnail_url))||
-     courseContent.cover_image_url||courseContent.cover_url||courseContent.thumbnail_url||courseContent.image_url||'';
-   const art=node('div',undefined,'novus-card-art');
-   if(bannerUrl&&/^https?:\/\//i.test(String(bannerUrl))){
-     const banner=node('img');banner.src=String(bannerUrl);banner.alt=(c.title||'Novus experience')+' banner';banner.loading='lazy';banner.className='novus-card-banner';banner.onerror=function(){this.remove();art.classList.add('novus-art-fallback')};art.append(banner);
-   }else{art.classList.add('novus-art-fallback');}
-   const artShade=node('div',undefined,'novus-art-shade');
-   const artMark=node('span','✦','novus-art-mark');artMark.setAttribute('aria-hidden','true');
-   const artLabel=node('span','NOVUS','novus-art-label');
-   art.append(artShade,artMark,artLabel);card.append(art);
-   const badge=node('span',c.category||'Learning','pill');
-   const badgeIcon=node('span','✧','novus-badge-icon');badgeIcon.setAttribute('aria-hidden','true');badge.prepend(badgeIcon);
-   card.append(badge);card.append(node('h3',c.title));card.append(node('p',c.description||''));
+   card.append(node('span',c.category||'Learning','pill'));card.append(node('h3',c.title));card.append(node('p',c.description||''));
    card.append(node('p',valid+' of '+lessons.length+' activities completed','course-meta'));
    const track=node('div',undefined,'progress-track'),fill=node('div',undefined,'progress-fill');fill.style.width=pct+'%';track.append(fill);card.append(track);
    card.append(node('strong',pct+'% complete'));
