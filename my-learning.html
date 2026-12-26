@@ -181,6 +181,83 @@
  .learning-hero p{font-size:.92rem;line-height:1.45;margin:7px 0 10px}
  .learning-button{padding:10px 13px;margin-top:6px;font-size:.92rem}
 }
+
+/* Novus page refresh: premium purple palette, compact cards and hero artwork */
+.learning-page{
+  max-width:1120px;padding:18px 14px 94px;
+  color:#211638;
+}
+.learning-hero{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;flex-direction:column;align-items:flex-start;
+  min-height:150px;padding:22px 24px;
+  border:1px solid rgba(255,255,255,.18);
+  background:linear-gradient(115deg,#35106f 0%,#6027c8 52%,#8555ee 100%);
+  box-shadow:0 12px 30px rgba(77,35,151,.18);
+  margin-bottom:15px;
+}
+.learning-hero:before{
+  content:"";position:absolute;z-index:-1;right:16px;top:14px;width:132px;height:132px;
+  border-radius:28px;transform:rotate(17deg);
+  background:linear-gradient(145deg,rgba(255,255,255,.20),rgba(214,183,255,.05));
+  border:1px solid rgba(255,255,255,.24);
+}
+.learning-hero:after{
+  content:"✦  NOVUS";position:absolute;right:25px;top:35px;
+  display:flex;align-items:center;justify-content:center;width:112px;height:90px;
+  border-radius:20px;transform:rotate(-7deg);
+  color:#fff;font-weight:900;font-size:18px;letter-spacing:.08em;
+  text-shadow:0 2px 12px rgba(28,8,68,.35);
+  background:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.07));
+  border:1px solid rgba(255,255,255,.30);box-shadow:0 10px 25px rgba(25,7,61,.16);
+}
+.learning-hero>div,.learning-hero h1,.learning-hero p,.learning-hero a{max-width:calc(100% - 145px)}
+.learning-hero>div{font-size:.75rem;font-weight:800;letter-spacing:.12em;color:#e8dcff}
+.learning-hero h1{font-size:clamp(24px,5vw,34px);line-height:1.12;margin:7px 0}
+.learning-hero p{font-size:.91rem;line-height:1.45;margin:6px 0 9px;color:#f2eaff}
+.learning-panel{padding:15px;border-radius:18px;border-color:#ded3f4;box-shadow:0 5px 20px rgba(53,23,104,.05);margin-bottom:14px}
+.learning-panel h2{font-size:clamp(19px,4vw,25px);line-height:1.2;margin:3px 0 8px;color:#29134d}
+.course-meta{color:#65577c;line-height:1.4;font-size:.84rem}
+.learning-stats{gap:8px;margin-bottom:14px}
+.stat-card{padding:11px 12px;border-radius:13px;border-color:#ded3f4;background:linear-gradient(180deg,#fff,#faf7ff)}
+.stat-card span{color:#65577c;font-size:.79rem;line-height:1.25;margin-bottom:4px}
+.stat-card strong{font-size:clamp(20px,4vw,26px);color:#5422b3}
+#my-course-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.course-card{display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:14px;border-color:#ded3f4;background:linear-gradient(160deg,#fff 0%,#faf7ff 100%);margin:0;box-shadow:0 4px 14px rgba(54,25,108,.045)}
+.course-card .pill{align-self:flex-start;display:inline-block;padding:4px 9px;border-radius:999px;background:#eee5ff;color:#5926b8;font-size:.72rem;font-weight:800}
+.course-card h3{font-size:1.05rem;line-height:1.2;margin:2px 0;color:#25143e}
+.course-card p{font-size:.82rem;line-height:1.35;margin:2px 0;color:#65577c}
+.course-card .progress-track{height:7px;margin:4px 0}
+.course-card .progress-fill{background:linear-gradient(90deg,#6328c5,#a16cff)}
+.course-card>strong{font-size:.82rem;color:#432080}
+.course-card .learning-button{width:100%;padding:8px 10px;margin-top:auto;font-size:.82rem;border-radius:9px;background:linear-gradient(110deg,#5922bd,#7b45df);box-shadow:0 4px 10px rgba(92,38,189,.15)}
+.learning-button.secondary{background:#f1eaff;color:#5422b3}
+.learning-empty{padding:20px 12px;color:#65577c;border-color:#d6c7ef}
+.learning-error{padding:11px;margin:8px 0}
+@media(max-width:600px){
+ .learning-page{padding:12px 10px 100px}
+ .learning-hero{padding:16px 14px;min-height:130px;border-radius:16px}
+ .learning-hero:before{width:100px;height:100px;right:9px;top:13px;border-radius:22px}
+ .learning-hero:after{right:15px;top:24px;width:88px;height:72px;font-size:14px;border-radius:15px}
+ .learning-hero>div,.learning-hero h1,.learning-hero p,.learning-hero a{max-width:calc(100% - 100px)}
+ .learning-hero h1{font-size:clamp(22px,6vw,29px)}
+ .learning-hero p{font-size:.82rem;line-height:1.35}
+ .learning-panel{padding:12px}
+ .learning-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .stat-card{padding:9px 7px}
+ .stat-card span{font-size:.68rem}
+ .stat-card strong{font-size:1.15rem}
+ #my-course-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .course-card{padding:10px;gap:4px}
+ .course-card h3{font-size:.94rem}
+ .course-card p{font-size:.76rem}
+ .course-card .learning-button{font-size:.76rem;padding:8px 6px}
+}
+@media(max-width:360px){
+ .course-card{padding:8px}
+ .course-card h3{font-size:.86rem}
+ .course-card p{font-size:.71rem}
+}
 </style>
 <script defer src="./joint-error-handler.js"></script>
 </head>
