@@ -661,8 +661,8 @@ body.joint-live-room-active #live-call-panel #live-video-grid{
 
 <section class="live-panel live-summary" id="live-call-panel" hidden>
 <div class="live-summary-top live-room-compact-top"><span class="live-badge live-room-live-label">● LIVE</span></div>
-<p id="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
-<div class="live-stage-tools live-stage-tools-compact"><button class="live-badge live-camera-switch live-viewer-live-count" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">📷</button></div><div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
+<p id="live-call-status" class="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
+<div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
 <section class="live-bottom-activity" aria-label="Live activity screen"><div id="live-activity-feed" class="live-feed" data-empty="true" role="list" aria-live="polite" aria-label="Live reactions, comments and gifts"></div></section>
 <div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests <button type="button" id="close-live-callers" aria-label="Close callers popup">×</button></strong><div id="live-callers-list"></div></div>
 <div id="live-gifters-modal" class="live-gifters-modal" hidden role="dialog" aria-modal="true" aria-labelledby="live-gifters-title">
@@ -1136,4 +1136,15 @@ body.joint-live-room-active #live-call-panel #live-video-grid{
 .live-feed-item{padding:5px 9px!important;border-radius:11px!important;background:linear-gradient(100deg,#302044dd,#59436cdd)!important;border:1px solid #e1c8ff!important;color:#fff!important;font-weight:850!important;text-shadow:0 1px 2px #1b0a2b!important;box-shadow:0 3px 9px #1c0c2d35!important}
 .live-feed-item .live-feed-emoji{font-size:1.25rem!important;filter:drop-shadow(0 1px 2px #0005)}
 @media(max-width:420px){#live-engagement-panel .live-reaction{height:31px!important;min-height:31px!important;font-size:1rem!important}.live-room-action-strip .live-btn{font-size:.73rem!important;padding:4px 5px!important}}
+
+/* Compact status/header and caller modal above every page layer */
+.live-call-status{margin:0!important;padding:4px 9px!important;min-height:0!important;line-height:1.15!important;font-size:.76rem!important}
+.live-stage-tools-compact{display:none!important}
+.live-callers-panel{position:fixed!important;inset:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;z-index:2147483647!important;width:min(90vw,390px)!important;max-height:min(68dvh,480px)!important;overflow-y:auto!important;padding:12px 14px!important;border:1px solid #c4a0ff!important;border-radius:17px!important;background:linear-gradient(145deg,#fff 0%,#f4eaff 55%,#e8d8ff 100%)!important;color:#30105f!important;box-shadow:0 14px 48px #16032b88,0 0 0 1px #ffffffaa inset!important;backdrop-filter:blur(18px)!important}
+.live-callers-panel[hidden]{display:none!important}
+.live-callers-panel:before{content:"";position:fixed;z-index:-1;inset:-100vh -100vw;background:#13051e99;backdrop-filter:blur(4px)}
+.live-callers-panel>strong{font-size:1rem!important;margin-bottom:6px!important;color:#35116a!important}
+.live-callers-panel>strong button{border:0!important;border-radius:10px!important;width:34px!important;height:34px!important;background:linear-gradient(135deg,#7134e2,#4a18b6)!important;color:#fff!important;font-weight:900!important;box-shadow:0 3px 9px #6931bc55!important}
+.live-callers-panel .live-caller-row{padding:8px 0!important}
+.live-caller-row button{background:linear-gradient(135deg,#7438e8,#4e20b9)!important;box-shadow:0 3px 8px #6230b755!important}
 </style>

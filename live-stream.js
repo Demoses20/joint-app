@@ -1423,9 +1423,21 @@
   });
   $('live-remove-guest')?.addEventListener('click',()=>{if(state.role!=='host')return;openRemoveGuestPicker();});
   $('live-leave-button').addEventListener('click',()=>{if(state.role==='host'||state.role==='guest')leaveLivePageAndHoldPlace();else if(state.role==='viewer')cleanup(false);});
-  $('live-viewer-count')?.addEventListener('click',()=>{
-    if(state.role==='host'||state.role==='guest')switchLiveCamera();
-  });
+  // Double-tap live video to toggle front/rear camera for host or on-screen guest.
+  const liveStage=$('live-video-grid')||document.querySelector('.live-stage-shell');
+  if(liveStage){
+    let lastVideoTap=0;
+    liveStage.addEventListener('touchend',event=>{
+      if(event.target.closest('button,a,input,textarea,[role=\"dialog\"]'))return;
+      const now=Date.now();
+      if(now-lastVideoTap<330){lastVideoTap=0;event.preventDefault();if(state.role==='host'||state.role==='guest')switchLiveCamera();}
+      else lastVideoTap=now;
+    },{passive:false});
+    liveStage.addEventListener('dblclick',event=>{
+      if(event.target.closest('button,a,input,textarea,[role=\"dialog\"]'))return;
+      if(state.role==='host'||state.role==='guest')switchLiveCamera();
+    });
+  }
   $('live-add-guest')?.addEventListener('click',()=>{const codeWrap=$('live-room-code-wrap');if(!codeWrap)return;codeWrap.hidden=!codeWrap.hidden;const button=$('live-add-guest');button.setAttribute('aria-expanded',String(!codeWrap.hidden));setStatus(codeWrap.hidden?'You are live alone. Tap ＋ whenever you want to invite one guest.':'Share this guest code only with the one person you want to join on screen. Public viewers can watch without a code.');});
   $('live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('live-room-code-display').textContent);setStatus('Room code copied.');}catch(_){setStatus('Room code: '+$('live-room-code-display').textContent);}});
   document.querySelectorAll('[data-live-reaction]').forEach(button=>button.addEventListener('click',async()=>{try{await recordActivity({kind:'reaction',reaction:button.dataset.liveReaction,emoji:button.dataset.liveReaction});}catch(err){show('live-engagement-notice',err.message,true);}}));
@@ -1556,6 +1568,7 @@
   $('live-reaction-control')?.addEventListener('click',()=>{const row=$('live-reaction-options');if(row)row.hidden=!row.hidden;});
   $('live-request-call')?.addEventListener('click',async()=>{if(!state.session||state.role!=='viewer'||!state.channel){show('live-engagement-notice','Open a public live before requesting to join.',true);return;}try{const username=state.user?.user_metadata?.username||state.user?.user_metadata?.full_name||state.user?.user_metadata?.name||state.user?.email?.split('@')[0]||'JOINT member';const profile=await hydrateCommentProfile({from:state.user.id,sender:username,avatar_url:commentAvatarFromProfile(null,state.user)});await state.channel.send({type:'broadcast',event:'live-call-request',payload:{from:state.user.id,username,avatar_url:profile.avatar_url||''}});show('live-engagement-notice','Call request sent to the host. Please wait for acceptance.');}catch(error){show('live-engagement-notice','Could not send your call request. Try again.',true);}});
   $('live-callers-control')?.addEventListener('click',()=>{const panel=$('live-callers-panel');if(panel){panel.hidden=!panel.hidden;renderCallRequests();}}); 
+  const callerPopup=$('live-callers-panel');if(callerPopup&&callerPopup.parentElement!==document.body)document.body.append(callerPopup);
   $('close-live-callers')?.addEventListener('click',()=>{$('live-callers-panel').hidden=true;});
   async function renderGiftersList(){
     const list=$('live-gifters-list');if(!list)return;
