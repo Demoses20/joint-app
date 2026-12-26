@@ -382,10 +382,40 @@
       // Live badge follows the active session state; remove it immediately on end and
       // re-add only when a new/returned session is actually marked live.
       const liveBadgeId='mp-live-now-badge';
-      const syncMemberLiveBadge=async()=>{
+      let liveBadgeSyncInFlight=false;
+      const hostIsPresentInLiveRoom=async(session)=>{
+        if(!session?.id||!session.host_user_id||!client)return false;
+        let channel;
         try{
-          // Always start by removing any stale/duplicate badge. Only re-create it
-          // from a verified, unended session belonging to this exact profile.
+          channel=client.channel('joint-live-engagement-'+session.id,{
+            config:{presence:{key:'member-profile-check-'+memberId}}
+          });
+          const present=await new Promise(resolve=>{
+            let settled=false;
+            const finish=value=>{if(settled)return;settled=true;resolve(!!value);};
+            channel.on('presence',{event:'sync'},()=>{
+              const entries=Object.values(channel.presenceState()||{}).flat();
+              finish(entries.some(entry=>String(entry?.user_id)===String(session.host_user_id)&&entry?.role==='host'));
+            });
+            channel.subscribe(status=>{
+              if(status==='SUBSCRIBED'){
+                // Match the presence confirmation used by the public live discovery flow.
+                window.setTimeout(()=>{
+                  const entries=Object.values(channel.presenceState()||{}).flat();
+                  finish(entries.some(entry=>String(entry?.user_id)===String(session.host_user_id)&&entry?.role==='host'));
+                },350);
+              }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))finish(false);
+            });
+            window.setTimeout(()=>finish(false),2200);
+          });
+          return present;
+        }catch(_){return false;}
+        finally{if(channel)try{await client.removeChannel(channel);}catch(_){}}
+      };
+      const syncMemberLiveBadge=async()=>{
+        if(liveBadgeSyncInFlight)return;
+        liveBadgeSyncInFlight=true;
+        try{
           const current=document.getElementById(liveBadgeId);
           if(current)current.remove();
           const liveResult=await client.from('joint_live_sessions')
@@ -393,23 +423,29 @@
             .eq('host_user_id',memberId).eq('status','live').is('ended_at',null)
             .order('started_at',{ascending:false}).limit(1).maybeSingle();
           const session=liveResult.data;
-          const startedAt=session?.started_at ? Date.parse(session.started_at) : NaN;
-          // Fail closed: don't show the CTA for ended, stale/invalid, or
-          // mismatched sessions. The live page sets status='live' at start
-          // and records ended_at / status='ended' when the host ends the stream.
           if(liveResult.error||!session||!session.id||
              String(session.host_user_id)!==String(memberId)||
-             String(session.status)!=='live'||session.ended_at||
-             !Number.isFinite(startedAt)||startedAt>Date.now()){return;}
-          const badge=document.createElement('a');badge.id=liveBadgeId;badge.className='mp-live-now-badge';badge.dataset.sessionId=String(session.id);
+             String(session.status)!=='live'||session.ended_at){return;}
+          const startedAt=session.started_at?Date.parse(session.started_at):NaN;
+          if(!Number.isFinite(startedAt)||startedAt>Date.now())return;
+          // Database status alone can be stale when the host closes the browser
+          // or loses the stream without updating ended_at. Require live host presence.
+          if(!await hostIsPresentInLiveRoom(session))return;
+          const badge=document.createElement('a');
+          badge.id=liveBadgeId;badge.className='mp-live-now-badge';
+          badge.dataset.sessionId=String(session.id);
           badge.href='live.html?watch_session='+encodeURIComponent(session.id);
           badge.innerHTML='<span class="mp-live-dot" aria-hidden="true"></span><span>LIVE NOW</span><span class="mp-live-watch">Watch live&nbsp; ↗</span>';
           badge.setAttribute('aria-label',(p.display_name||p.username||'Member')+' is live now. Tap to watch.');
-          const details=document.querySelector('.mp-details');details?.insertBefore(badge,details.querySelector('.mp-meta'));
-        }catch(e){console.warn('Member live status unavailable:',e.message||e);document.getElementById(liveBadgeId)?.remove();}
+          const details=document.querySelector('.mp-details');
+          details?.insertBefore(badge,details.querySelector('.mp-meta'));
+        }catch(e){
+          console.warn('Member live status unavailable:',e.message||e);
+          document.getElementById(liveBadgeId)?.remove();
+        }finally{liveBadgeSyncInFlight=false;}
       };
       await syncMemberLiveBadge();
-      const liveBadgePoll=window.setInterval(syncMemberLiveBadge,5000);
+      const liveBadgePoll=window.setInterval(syncMemberLiveBadge,8000);
       window.addEventListener('pagehide',()=>window.clearInterval(liveBadgePoll),{once:true});
       try{client.channel('member-live-status-'+memberId).on('postgres_changes',{event:'*',schema:'public',table:'joint_live_sessions',filter:'host_user_id=eq.'+memberId},syncMemberLiveBadge).subscribe();}catch(_){}
 
