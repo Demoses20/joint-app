@@ -502,6 +502,10 @@
     const travel=Math.max(0,feed.clientHeight-row.offsetHeight-8);
     const interval=Math.max(850,Math.min(1500,Math.round((row.offsetHeight+24)*duration/Math.max(1,feed.clientHeight)+120)));
     feed.dataset.nextFlowAt=String(now+delay+interval);
+    if(item.kind!=='comment'){
+      const spread=Math.round((Math.random()*2-1)*42);
+      row.style.setProperty('--joint-reaction-x',spread+'px');
+    }
     row.style.setProperty('--joint-flow-distance',travel+'px');
     row.style.animationDelay=delay+'ms';
     row.style.animationDuration=duration+'ms';

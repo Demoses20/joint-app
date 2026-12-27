@@ -2200,3 +2200,26 @@ body.joint-live-room-active #live-call-panel:has(#live-video-grid.live-stage-fou
   100%{opacity:0;transform:translate3d(0,-250px,0)}
 }
 </style>
+
+<style id="joint-live-activity-25px-shorter-and-reaction-spread">
+/* Keep activity start unchanged; shorten the visible travel/end point by 25px. */
+#live-call-panel .joint-live-activity-item{
+  animation-name:jointLiveActivityConveyorV3!important;
+}
+#live-call-panel .joint-live-activity-item.live-overlay-reaction{
+  animation-name:jointLiveReactionConveyorV3!important;
+  left:8px!important;right:8px!important;
+}
+@keyframes jointLiveActivityConveyorV3{
+  0%{opacity:0;transform:translate3d(0,-56px,0)}
+  7%{opacity:1;transform:translate3d(0,-18px,0)}
+  92%{opacity:1;transform:translate3d(0,230px,0)}
+  100%{opacity:0;transform:translate3d(0,275px,0)}
+}
+@keyframes jointLiveReactionConveyorV3{
+  0%{opacity:0;transform:translate3d(var(--joint-reaction-x,0px),-56px,0) scale(.94)}
+  7%{opacity:1;transform:translate3d(var(--joint-reaction-x,0px),-18px,0) scale(1)}
+  92%{opacity:1;transform:translate3d(var(--joint-reaction-x,0px),230px,0) scale(1)}
+  100%{opacity:0;transform:translate3d(var(--joint-reaction-x,0px),275px,0) scale(.96)}
+}
+</style>
