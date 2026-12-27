@@ -1343,8 +1343,8 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 @keyframes jointLiveActivityDownPanel{
   0%{opacity:0;transform:translate3d(0,-100%,0)}
   7%{opacity:1}
-  92%{opacity:1;transform:translate3d(0,var(--joint-flow-distance,210px),0)}
-  100%{opacity:0;transform:translate3d(0,var(--joint-flow-distance,210px),0)}
+  92%{opacity:1;transform:translate3d(var(--joint-reaction-drift,0px),var(--joint-flow-distance,210px),0)}
+  100%{opacity:0;transform:translate3d(var(--joint-reaction-drift,0px),var(--joint-flow-distance,210px),0)}
 }
 @media(max-width:720px){
   #live-call-panel #live-activity-feed .joint-live-activity-item{left:7px!important;right:7px!important;gap:6px!important;padding:6px 8px!important;font-size:.78rem!important}
@@ -2198,28 +2198,5 @@ body.joint-live-room-active #live-call-panel:has(#live-video-grid.live-stage-fou
   8%{opacity:1;transform:translate3d(0,0,0)}
   90%{opacity:1;transform:translate3d(0,-220px,0)}
   100%{opacity:0;transform:translate3d(0,-250px,0)}
-}
-</style>
-
-<style id="joint-live-activity-25px-shorter-and-reaction-spread">
-/* Keep activity start unchanged; shorten the visible travel/end point by 25px. */
-#live-call-panel .joint-live-activity-item{
-  animation-name:jointLiveActivityConveyorV3!important;
-}
-#live-call-panel .joint-live-activity-item.live-overlay-reaction{
-  animation-name:jointLiveReactionConveyorV3!important;
-  left:8px!important;right:8px!important;
-}
-@keyframes jointLiveActivityConveyorV3{
-  0%{opacity:0;transform:translate3d(0,-56px,0)}
-  7%{opacity:1;transform:translate3d(0,-18px,0)}
-  92%{opacity:1;transform:translate3d(0,230px,0)}
-  100%{opacity:0;transform:translate3d(0,275px,0)}
-}
-@keyframes jointLiveReactionConveyorV3{
-  0%{opacity:0;transform:translate3d(var(--joint-reaction-x,0px),-56px,0) scale(.94)}
-  7%{opacity:1;transform:translate3d(var(--joint-reaction-x,0px),-18px,0) scale(1)}
-  92%{opacity:1;transform:translate3d(var(--joint-reaction-x,0px),230px,0) scale(1)}
-  100%{opacity:0;transform:translate3d(var(--joint-reaction-x,0px),275px,0) scale(.96)}
 }
 </style>

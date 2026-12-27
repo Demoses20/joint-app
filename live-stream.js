@@ -499,13 +499,17 @@
     let nextAt=Number(feed.dataset.nextFlowAt||0);
     if(!Number.isFinite(nextAt)||nextAt<now)nextAt=now;
     const delay=Math.max(0,nextAt-now);
-    const travel=Math.max(0,feed.clientHeight-row.offsetHeight-8);
+    let travel=Math.max(0,feed.clientHeight-row.offsetHeight-8);
+    // In the host's solo-stream view, shorten the activity's vertical path by 60px.
+    const videoGrid=$('live-video-grid');
+    const isSoloHost=!!(state.session&&state.user&&state.session.host_user_id===state.user.id&&videoGrid&&videoGrid.querySelectorAll('.live-video-tile').length===1);
+    if(isSoloHost)travel=Math.max(0,travel-60);
+    // Reactions drift sideways as they rise, rather than forming one vertical column.
+    if(item.kind!=='comment'){
+      row.style.setProperty('--joint-reaction-drift',Math.round((Math.random()-.5)*140)+'px');
+    }
     const interval=Math.max(850,Math.min(1500,Math.round((row.offsetHeight+24)*duration/Math.max(1,feed.clientHeight)+120)));
     feed.dataset.nextFlowAt=String(now+delay+interval);
-    if(item.kind!=='comment'){
-      const spread=Math.round((Math.random()*2-1)*42);
-      row.style.setProperty('--joint-reaction-x',spread+'px');
-    }
     row.style.setProperty('--joint-flow-distance',travel+'px');
     row.style.animationDelay=delay+'ms';
     row.style.animationDuration=duration+'ms';
