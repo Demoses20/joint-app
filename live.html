@@ -1686,6 +1686,45 @@ body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) #live-eng
 }
 </style>
 
+
+<style id="joint-viewer-fill-vertical-screen">
+/* Viewer-only vertical fit: enlarge the video stage to use the available
+   screen height and keep the 8 compact controls directly underneath it. */
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]){
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  gap:0!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding-bottom:0!important;
+  margin-bottom:0!important;
+  overflow:visible!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  height:calc(100dvh - 105px)!important;
+  min-height:70vh!important;
+  max-height:92vh!important;
+  flex:0 0 auto!important;
+  margin-bottom:0!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) #live-engagement-panel{
+  flex:0 0 auto!important;
+  margin-top:3px!important;
+  margin-bottom:0!important;
+  padding-bottom:0!important;
+}
+@media(max-width:480px){
+ body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  height:calc(100dvh - 105px)!important;
+  min-height:70vh!important;
+  max-height:92vh!important;
+ }
+}
+</style>
+
 </body></html><style>
 /* Final compact live-gift dialog overrides: neutral surface, no purple frame. */
 #live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-image:none!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important}
