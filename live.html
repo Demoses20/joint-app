@@ -1550,10 +1550,10 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 </style>
 
 <style id="joint-live-viewer-two-row-tight-controls">
-/* Viewer-only: eliminate oversized footer/card padding and place all six actions + five reactions in exactly two compact rows. */
+/* Viewer-only: compact, stable 4-column x 2-row control grid; keep call button visible. */
 body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
-  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
-  grid-auto-rows:34px!important;gap:4px!important;
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-rows:34px 34px!important;grid-auto-rows:34px!important;gap:5px!important;
   width:100%!important;max-width:100%!important;min-width:0!important;
   margin:4px 0 0!important;padding:0!important;
   border:0!important;border-radius:0!important;background:transparent!important;
@@ -1584,7 +1584,7 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel 
 body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form[hidden],
 body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice:empty{display:none!important}
 @media(max-width:480px){
- body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{grid-auto-rows:32px!important;gap:4px!important}
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{grid-template-rows:32px 32px!important;grid-auto-rows:32px!important;gap:4px!important}
  body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important;font-size:1rem!important}
 }
 </style>
