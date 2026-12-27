@@ -34,33 +34,7 @@
       if(!token){token=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));sessionStorage.setItem('joint_live_host_tab_token',token);}
       return token;
     }catch(_){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random();}
-  
-  // Viewer layout fix: physically place the eight existing controls in one grid.
-  // Moving the original nodes preserves their existing click handlers and behavior.
-  function arrangeViewerLiveControls(){
-    const panel=$('live-engagement-panel');
-    if(!panel||panel.querySelector('.live-viewer-actions-grid'))return;
-    const ids=['live-viewer-leave-control','live-comment-control',
-      'live-reaction-options','open-live-gifts','live-share-control','live-request-call'];
-    const reactions=[...($('live-reaction-options')?.querySelectorAll('[data-live-reaction]')||[])];
-    const ordered=[
-      $('live-viewer-leave-control'),$('live-comment-control'),
-      reactions.find(button=>button.dataset.liveReaction==='❤️'),
-      reactions.find(button=>button.dataset.liveReaction==='😂'),
-      reactions.find(button=>button.dataset.liveReaction==='🔥'),
-      $('open-live-gifts'),$('live-share-control'),$('live-request-call')
-    ].filter(Boolean);
-    const grid=document.createElement('div');
-    grid.className='live-viewer-actions-grid';
-    grid.setAttribute('aria-label','Live viewer controls');
-    ordered.forEach(button=>grid.appendChild(button));
-    const heading=panel.querySelector('.live-engagement-heading');
-    if(heading)heading.insertAdjacentElement('afterend',grid);
-    else panel.insertBefore(grid,panel.firstChild);
-    panel.classList.add('viewer-controls-rearranged');
-  }
-  arrangeViewerLiveControls();
-\n})();
+  })();
   const hostTabLeaseMs=180000;
   function hostTabLockKey(){return 'joint_live_host_tab_lock_'+String(state.user?.id||'');}
   function readHostTabLock(){
@@ -2069,4 +2043,29 @@
     window.addEventListener('resize',loop,{passive:true});
   }
   const crownInitTimer=setInterval(()=>{if($('live-video-grid')?.querySelector('.live-video-tile')){clearInterval(crownInitTimer);initJointLiveCrown();}},700);
+
+  // Viewer layout fix: move existing action nodes into a single grid while
+  // retaining their bound click handlers and functionality.
+  function arrangeViewerLiveControls(){
+    const panel=$('live-engagement-panel');
+    if(!panel||panel.querySelector('.live-viewer-actions-grid'))return;
+    const reactions=[...($('live-reaction-options')?.querySelectorAll('[data-live-reaction]')||[])];
+    const ordered=[
+      $('live-viewer-leave-control'),$('live-comment-control'),
+      reactions.find(button=>button.dataset.liveReaction==='❤️'),
+      reactions.find(button=>button.dataset.liveReaction==='😂'),
+      reactions.find(button=>button.dataset.liveReaction==='🔥'),
+      $('open-live-gifts'),$('live-share-control'),$('live-request-call')
+    ].filter(Boolean);
+    const grid=document.createElement('div');
+    grid.className='live-viewer-actions-grid';
+    grid.setAttribute('aria-label','Live viewer controls');
+    ordered.forEach(button=>grid.appendChild(button));
+    const heading=panel.querySelector('.live-engagement-heading');
+    if(heading)heading.insertAdjacentElement('afterend',grid);
+    else panel.insertBefore(grid,panel.firstChild);
+    panel.classList.add('viewer-controls-rearranged');
+  }
+  arrangeViewerLiveControls();
+
 })();
