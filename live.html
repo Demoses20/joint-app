@@ -1592,6 +1592,100 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>
 }
 </style>
 
+
+<style id="joint-viewer-video-stage-restored">
+/* Viewer-only: keep the video stage visible and above the compact controls.
+   Earlier panel/grid overrides caused the stage to collapse into empty space. */
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]){
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  gap:0!important;
+  overflow:visible!important;
+  box-sizing:border-box!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  display:block!important;
+  position:relative!important;
+  order:0!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  min-width:0!important;
+  height:calc(100dvh - 250px)!important;
+  min-height:48vh!important;
+  max-height:78vh!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  background:#100b1b!important;
+  border:1px solid #6b45a6!important;
+  border-radius:18px!important;
+  box-sizing:border-box!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) #live-video-grid{
+  display:grid!important;
+  position:absolute!important;
+  inset:0!important;
+  order:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  z-index:2!important;
+  visibility:visible!important;
+  opacity:1!important;
+  overflow:hidden!important;
+  background:#100b1b!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) #live-video-grid .live-video-tile{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
+  position:relative!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) #live-video-grid .live-video-tile video{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  object-fit:cover!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) #live-engagement-panel{
+  order:1!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:5px 0 0!important;
+}
+@media(max-width:480px){
+ body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  height:calc(100dvh - 250px)!important;
+  min-height:46vh!important;
+  max-height:76vh!important;
+ }
+}
+</style>
+
 </body></html><style>
 /* Final compact live-gift dialog overrides: neutral surface, no purple frame. */
 #live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-image:none!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important}
