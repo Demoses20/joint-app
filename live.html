@@ -2333,3 +2333,13 @@ body.joint-live-room-active #live-call-panel:not([hidden]){
   }
 }
 </style>
+
+<style id="joint-live-bottom-navigation-tiny-gap">
+/* Reduce the remaining space below the live action buttons: keep a tiny
+   device-safe gap above the native/app navigation instead of a large reserve. */
+@media(max-width:720px){
+  body.joint-live-room-active #live-call-panel:not([hidden]){
+    --joint-live-bottom-nav-reserve:calc(4px + env(safe-area-inset-bottom,0px))!important;
+  }
+}
+</style>
