@@ -1417,7 +1417,52 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel 
  body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important;font-size:1rem!important}
 }
 </style>
-\n</style>\n</body></html><style>
+\n</style>\n<style id="joint-viewer-controls-full-width-grid">
+/* Viewer-only: stretch the actual JS-created action grid across the whole
+   available screen width, with equal flexible columns in both rows. */
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+  display:block!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;
+  margin:5px 0 0!important;padding:0 3px 5px!important;
+  height:auto!important;max-height:none!important;overflow:visible!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid{
+  display:grid!important;
+  position:relative!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  transform:none!important;float:none!important;clear:both!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-rows:repeat(2,minmax(34px,auto))!important;
+  grid-auto-flow:row!important;grid-auto-rows:minmax(34px,auto)!important;
+  align-items:stretch!important;justify-items:stretch!important;
+  gap:6px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+  overflow:visible!important;flex:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid > button,
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid > .live-reaction{
+  display:flex!important;position:relative!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  transform:none!important;float:none!important;clear:none!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:36px!important;min-height:36px!important;max-height:36px!important;
+  margin:0!important;padding:0 3px!important;box-sizing:border-box!important;
+  align-items:center!important;justify-content:center!important;
+}
+@media(max-width:480px){
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-rows:repeat(2,34px)!important;grid-auto-rows:34px!important;gap:5px!important;
+ }
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid > button,
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid > .live-reaction{
+  height:34px!important;min-height:34px!important;max-height:34px!important;
+ }
+}
+</style></body></html><style>
 /* Final compact live-gift dialog overrides: neutral surface, no purple frame. */
 #live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-image:none!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important}
 #live-gift-modal .live-gift-modal-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow-y:auto!important;max-height:62vh!important}
