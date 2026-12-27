@@ -581,6 +581,33 @@ html.mp-comment-sheet-lock,body.mp-comment-sheet-lock{overflow:hidden!important;
 .mp-comment-panel .loading-progress,
 .mp-comment-panel [role="progressbar"]{display:none!important;visibility:hidden!important;opacity:0!important}
 </style>
+<style id="joint-member-profile-bottom-nav-visibility-fix">
+@media (max-width:760px){
+  body nav.bottom-nav, nav.bottom-nav[aria-label="Mobile navigation"]{
+    display:flex!important;visibility:visible!important;opacity:1!important;
+    position:fixed!important;left:3%!important;right:3%!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;
+    top:auto!important;width:94%!important;height:auto!important;min-height:56px!important;
+    box-sizing:border-box!important;align-items:center!important;justify-content:space-around!important;
+    z-index:2147483647!important;pointer-events:auto!important;transform:none!important;
+    background:#fbf7ff!important;border:2px solid #d9b8ff!important;border-radius:30px!important;
+    padding:4px 5px calc(4px + env(safe-area-inset-bottom))!important;
+    box-shadow:0 0 0 3px #8c2bdf30,0 8px 26px #32104f45!important;
+  }
+  nav.bottom-nav a{display:flex!important;visibility:visible!important;opacity:1!important;
+    flex:1 1 0!important;min-width:0!important;height:46px!important;min-height:46px!important;
+    align-items:center!important;justify-content:center!important;padding:0!important;
+    color:#35164f!important;text-decoration:none!important;line-height:1!important;
+  }
+  nav.bottom-nav a .joint-bottom-icon{display:flex!important;visibility:visible!important;opacity:1!important;
+    align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;
+  }
+  nav.bottom-nav a .joint-bottom-icon svg{display:block!important;visibility:visible!important;opacity:1!important;
+    width:25px!important;height:25px!important;fill:none!important;stroke:currentColor!important;
+    stroke-width:2!important;stroke-linecap:round!important;stroke-linejoin:round!important;
+  }
+  body{padding-bottom:90px!important}
+}
+</style>
 </head><body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a><nav class="main-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="meetings.html">Meetings</a><a href="classes.html">Courses</a><a href="my-learning.html">My Learning</a><a href="friends.html">Friends</a><a href="chat.html">Chat</a><a href="profile.html">Profile</a><a href="settings.html">Settings</a></nav><div class="top-actions"><a class="avatar" href="profile.html" aria-label="Open your profile">J</a></div></div></header>
 <nav class="bottom-nav" aria-label="Mobile navigation"><a href="index.html"><span>⌂</span>Home</a><a href="meetings.html"><span>▣</span>Meetings</a><a href="classes.html"><span>▤</span>Courses</a><a href="friends.html"><span>♧</span>Friends</a><a href="chat.html"><span>✉</span>Chat</a></nav>
