@@ -889,6 +889,41 @@ body>.mp-comment-tools-panel .joint-comment-pin-prompt{padding:7px!important;gap
 
 </style>
 
+
+<style id="joint-home-bottom-navigation-visibility-fix">
+/* Home page: keep the bottom navigation visible from first paint and above feed overlays. */
+@media (max-width: 760px) {
+  body > nav.bottom-nav, nav.bottom-nav[aria-label="Mobile navigation"] {
+    display: flex !important; visibility: visible !important; opacity: 1 !important;
+    position: fixed !important; left: 3% !important; right: 3% !important;
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+    width: 94% !important; min-height: 54px !important; height: auto !important;
+    box-sizing: border-box !important; z-index: 2147483000 !important;
+    align-items: center !important; justify-content: space-around !important;
+    padding: 4px 5px !important; gap: 3px !important;
+    background: #fbf7ff !important; border: 2px solid #d9b8ff !important;
+    border-radius: 30px !important; box-shadow: 0 0 0 3px #8c2bdf30, 0 8px 26px #32104f45 !important;
+  }
+  nav.bottom-nav > a {
+    display: flex !important; visibility: visible !important; opacity: 1 !important;
+    flex: 1 1 0 !important; min-width: 0 !important; min-height: 46px !important;
+    align-items: center !important; justify-content: center !important;
+    padding: 0 !important; border-radius: 18px !important;
+    background: transparent !important; color: #35164f !important;
+  }
+  nav.bottom-nav > a .joint-bottom-icon, nav.bottom-nav > a > span {
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    width: 100% !important; height: 100% !important; font-size: 25px !important;
+  }
+  nav.bottom-nav > a .joint-bottom-icon svg {
+    display: block !important; width: 25px !important; height: 25px !important;
+    fill: none !important; stroke: currentColor !important; stroke-width: 2 !important;
+    stroke-linecap: round !important; stroke-linejoin: round !important;
+  }
+  nav.bottom-nav > a.active { color: #fff !important; background: linear-gradient(145deg,#a22cff,#6d0bc5) !important; }
+  body { padding-bottom: 82px !important; }
+}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
