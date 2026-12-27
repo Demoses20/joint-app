@@ -2053,52 +2053,51 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
-ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V5 = "joint-bottom-nav-adaptive-cross-device-v5"
+ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V5 = "joint-bottom-nav-adaptive-cross-device-v6"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
     """Compact the website bottom nav and position it above Android/iOS system gesture areas."""
     css = r"""
-<style id="joint-bottom-nav-adaptive-cross-device-v5">
+<style id="joint-bottom-nav-adaptive-cross-device-v6">
 html, body { -webkit-text-size-adjust:100% !important; }
-body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
+body { padding-bottom:calc(64px + var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
 .bottom-nav {
-  display:flex !important; position:fixed !important; z-index:9999 !important;
+  display:grid !important; grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  position:fixed !important; z-index:9999 !important;
   bottom:calc(var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important;
   left:0 !important; right:0 !important; width:100% !important;
-  box-sizing:border-box !important; background:#fff !important;
-  border-top:1px solid var(--line,#e8e4ef) !important;
-  padding:4px 3px !important; justify-content:space-around !important;
+  height:64px !important; min-height:64px !important; max-height:64px !important;
+  box-sizing:border-box !important; flex:none !important; overflow:visible !important;
+  background:#fff !important; border-top:1px solid var(--line,#e8e4ef) !important;
+  padding:0 !important; margin:0 !important; justify-content:stretch !important;
   align-items:stretch !important; transform:none !important; zoom:1 !important;
 }
 .bottom-nav a {
-  display:flex !important; flex:0 1 auto !important; flex-direction:column !important;
-  align-items:center !important; justify-content:center !important; gap:2px !important;
-  color:var(--muted,#777486) !important; font-size:10px !important;
-  font-weight:800 !important; line-height:1.1 !important; padding:2px 5px !important;
-  margin:0 !important; min-width:0 !important; min-height:0 !important;
-  height:auto !important; box-sizing:border-box !important; white-space:nowrap !important;
-  transform:none !important;
+  position:relative !important; display:flex !important; flex:0 0 auto !important;
+  width:100% !important; height:64px !important; min-width:0 !important;
+  min-height:0 !important; max-height:64px !important; box-sizing:border-box !important;
+  flex-direction:column !important; align-items:center !important; justify-content:center !important;
+  gap:3px !important; color:var(--muted,#777486) !important;
+  font-size:10px !important; font-weight:800 !important; line-height:1.1 !important;
+  padding:3px 1px !important; margin:0 !important; white-space:nowrap !important;
+  overflow:visible !important; transform:none !important; background:transparent !important;
+  box-shadow:none !important; border:0 !important;
 }
-.bottom-nav a span { font-size:18px !important; line-height:1 !important;
-  width:auto !important; height:auto !important; min-height:0 !important; transform:none !important; }
-.bottom-nav {
-  height:58px !important; min-height:58px !important; max-height:58px !important;
-  flex:0 0 58px !important; overflow:visible !important;
+.bottom-nav a span { font-size:21px !important; line-height:1 !important;
+  display:block !important; width:auto !important; height:auto !important; min-height:0 !important;
+  color:#32164f !important; -webkit-text-fill-color:#32164f !important; filter:none !important; opacity:1 !important; transform:none !important; }
+.bottom-nav a.active { color:var(--purple,#6938d1) !important; background:#f7f0ff !important; }
+.bottom-nav a.active:after {
+  content:"" !important; position:absolute !important; left:15% !important; right:15% !important;
+  bottom:0 !important; height:5px !important; border-radius:5px 5px 0 0 !important;
+  background:#762be8 !important; box-shadow:0 0 0 1px #762be8,0 0 8px #762be855 !important;
 }
-.bottom-nav a.active {
-  color:var(--purple,#6938d1) !important;
-  background:transparent !important; box-shadow:none !important;
-}
-.bottom-nav a.active span {
-  color:var(--muted,#777486) !important;
-  -webkit-text-fill-color:var(--muted,#777486) !important;
-  filter:none !important; opacity:1 !important;
-}
+.bottom-nav a.active span { color:#32164f !important; -webkit-text-fill-color:#32164f !important; filter:none !important; opacity:1 !important; }
 </style>
-<script id="joint-bottom-nav-adaptive-cross-device-v5">
+<script id="joint-bottom-nav-adaptive-cross-device-v6">
 (()=>{'use strict';
- if(window.__jointBottomNavAdaptiveCrossDeviceV5)return;
- window.__jointBottomNavAdaptiveCrossDeviceV5=true;
+ if(window.__jointBottomNavAdaptiveCrossDeviceV6)return;
+ window.__jointBottomNavAdaptiveCrossDeviceV6=true;
  const root=document.documentElement;
  const ua=navigator.userAgent||'';
  const isAndroid=/Android/i.test(ua);
@@ -2140,8 +2139,8 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
         text = path.read_text(encoding="utf-8")
         for token in leaked:
             text = text.replace(token, "")
-        text = re.sub(r'<style id="joint-(?:android-bottom-nav-exact-website-v[234]|bottom-nav-adaptive-cross-device-v5)">.*?</style>', "", text, flags=re.S)
-        text = re.sub(r'<script id="joint-(?:android-bottom-nav-adaptive-v[234]|bottom-nav-adaptive-cross-device-v5)">.*?</script>', "", text, flags=re.S)
+        text = re.sub(r'<style id="joint-(?:android-bottom-nav-exact-website-v[234]|bottom-nav-adaptive-cross-device-v6)">.*?</style>', "", text, flags=re.S)
+        text = re.sub(r'<script id="joint-(?:android-bottom-nav-adaptive-v[234]|bottom-nav-adaptive-cross-device-v6)">.*?</script>', "", text, flags=re.S)
         if ".bottom-nav" not in text and 'class="bottom-nav"' not in text and "class='bottom-nav'" not in text:
             path.write_text(text, encoding="utf-8")
             continue
@@ -2150,23 +2149,29 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
         text = text.replace("</head>", css + "\n</head>", 1)
         if path.name == "live.html":
             live_css = r"""
-<style id="joint-android-live-viewport-nav-fix-v1">
-html, body { min-height:100% !important; margin-top:0 !important; }
+<style id="joint-android-live-viewport-nav-fix-v2">
+html, body { margin:0 !important; min-height:100% !important; }
 body { padding-top:0 !important; }
-#live-call-panel { margin-top:0 !important; }
-#live-call-panel .live-stage-shell,
-#live-call-panel #live-video-grid {
-  max-height:calc(100dvh - 118px) !important;
+.live-page { padding-top:0 !important; margin-top:0 !important; }
+.live-page:has(#live-call-panel) { padding-top:0 !important; }
+#live-call-panel { margin-top:0 !important; padding-top:5px !important; }
+#live-call-panel .live-stage-shell { margin-top:0 !important; padding-top:0 !important; }
+#live-call-panel #live-video-grid,
+#live-call-panel #live-video-grid.live-two-participants,
+#live-call-panel #live-video-grid.viewer-two-streams,
+#live-call-panel #live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote) {
+  max-height:calc(100dvh - 92px) !important; height:auto !important;
 }
-#live-call-panel #live-video-grid .live-video-tile {
-  max-height:calc(100dvh - 118px) !important;
+#live-call-panel #live-video-grid .live-video-tile,
+#live-call-panel #live-video-grid.live-two-participants .live-video-tile,
+#live-call-panel #live-video-grid.viewer-two-streams .live-video-tile {
+  max-height:calc(100dvh - 100px) !important; min-height:0 !important;
 }
-@media (max-height:600px) {
-  #live-call-panel .live-stage-shell,
+@media(max-height:650px) {
   #live-call-panel #live-video-grid,
-  #live-call-panel #live-video-grid .live-video-tile {
-    max-height:calc(100dvh - 100px) !important;
-  }
+  #live-call-panel #live-video-grid.live-two-participants,
+  #live-call-panel #live-video-grid.viewer-two-streams { max-height:calc(100dvh - 78px) !important; }
+  #live-call-panel #live-video-grid .live-video-tile { max-height:calc(100dvh - 82px) !important; }
 }
 </style>
 """
