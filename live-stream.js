@@ -504,9 +504,13 @@
     const videoGrid=$('live-video-grid');
     const isSoloHost=!!(state.session&&state.user&&state.session.host_user_id===state.user.id&&videoGrid&&videoGrid.querySelectorAll('.live-video-tile').length===1);
     if(isSoloHost)travel=Math.max(0,travel-60);
-    // Reactions drift sideways as they rise, rather than forming one vertical column.
-    if(item.kind!=='comment'){
-      row.style.setProperty('--joint-reaction-drift',Math.round((Math.random()-.5)*220)+'px');
+    // Reaction lanes are assigned by arrival order: left, right, middle, then repeat.
+    // Comments and gifts retain their straight upward path.
+    if(item.kind==='reaction'){
+      const reactionIndex=Number(feed.dataset.jointReactionArrivalIndex||0);
+      const reactionLanes=[-90,90,0];
+      row.style.setProperty('--joint-reaction-drift',reactionLanes[reactionIndex%reactionLanes.length]+'px');
+      feed.dataset.jointReactionArrivalIndex=String(reactionIndex+1);
     }
     const interval=Math.max(850,Math.min(1500,Math.round((row.offsetHeight+24)*duration/Math.max(1,feed.clientHeight)+120)));
     feed.dataset.nextFlowAt=String(now+delay+interval);
