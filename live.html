@@ -1974,3 +1974,18 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel 
   text-shadow:0 1px 4px #000; box-shadow:none;
 }
 </style>
+
+<style>
+/* Viewer-only: remove the full-screen dim/blur backdrop behind the comment composer. */
+#live-call-panel.viewer-mode #live-comment-form:before,
+#live-call-panel.viewer-mode .live-comment-composer:before {
+  content:none!important; display:none!important; backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#live-call-panel.viewer-mode #live-comment-form:not([hidden]) {
+  background:transparent!important; background-color:transparent!important;
+  border:0!important; outline:0!important; border-radius:0!important;
+  box-shadow:none!important; padding:0!important;
+  backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}
+</style>
