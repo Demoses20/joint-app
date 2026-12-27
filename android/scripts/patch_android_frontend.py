@@ -2053,12 +2053,12 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
-ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V5 = "joint-bottom-nav-adaptive-cross-device-v5"
+ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V5 = "joint-bottom-nav-adaptive-cross-device-v6"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
     """Compact the website bottom nav and position it above Android/iOS system gesture areas."""
     css = r"""
-<style id="joint-bottom-nav-adaptive-cross-device-v5">
+<style id="joint-bottom-nav-adaptive-cross-device-v6">
 html, body { -webkit-text-size-adjust:100% !important; }
 body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
 .bottom-nav {
@@ -2068,7 +2068,9 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
   box-sizing:border-box !important; background:#fff !important;
   border-top:1px solid var(--line,#e8e4ef) !important;
   padding:4px 3px !important; justify-content:space-around !important;
-  align-items:stretch !important; transform:none !important; zoom:1 !important;
+  align-items:center !important; transform:none !important; zoom:1 !important;
+  height:58px !important; min-height:58px !important; max-height:58px !important;
+  overflow:visible !important;
 }
 .bottom-nav a {
   display:flex !important; flex:0 1 auto !important; flex-direction:column !important;
@@ -2082,8 +2084,32 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
 .bottom-nav a span { font-size:18px !important; line-height:1 !important;
   width:auto !important; height:auto !important; min-height:0 !important; transform:none !important; }
 .bottom-nav a.active { color:var(--purple,#6938d1) !important; }
+ /* Selected navigation icon linework stays white against the purple active
+    surface for stronger contrast. */
+ .bottom-nav a.active svg,
+ .bottom-nav a[aria-current="page"] svg {
+   color:#fff !important; stroke:#fff !important; fill:none !important;
+ }
+ .bottom-nav a.active svg *,
+ .bottom-nav a[aria-current="page"] svg * {
+   stroke:#fff !important; fill:none !important;
+ }
+ /* Prevent the Live page from stretching the shared bottom navigation. */
+ body:has(.joint-live-studio) .bottom-nav,
+ body:has(#live-studio) .bottom-nav,
+ body:has(.live-studio) .bottom-nav {
+   height:58px !important; min-height:58px !important; max-height:58px !important;
+   padding-top:4px !important; padding-bottom:4px !important;
+   align-items:center !important;
+ }
+ body:has(.joint-live-studio) .bottom-nav a,
+ body:has(#live-studio) .bottom-nav a,
+ body:has(.live-studio) .bottom-nav a {
+   height:50px !important; min-height:50px !important; max-height:50px !important;
+   flex:0 1 auto !important; align-self:center !important;
+ }
 </style>
-<script id="joint-bottom-nav-adaptive-cross-device-v5">
+<script id="joint-bottom-nav-adaptive-cross-device-v6">
 (()=>{'use strict';
  if(window.__jointBottomNavAdaptiveCrossDeviceV5)return;
  window.__jointBottomNavAdaptiveCrossDeviceV5=true;
@@ -2128,8 +2154,8 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
         text = path.read_text(encoding="utf-8")
         for token in leaked:
             text = text.replace(token, "")
-        text = re.sub(r'<style id="joint-(?:android-bottom-nav-exact-website-v[234]|bottom-nav-adaptive-cross-device-v5)">.*?</style>', "", text, flags=re.S)
-        text = re.sub(r'<script id="joint-(?:android-bottom-nav-adaptive-v[234]|bottom-nav-adaptive-cross-device-v5)">.*?</script>', "", text, flags=re.S)
+        text = re.sub(r'<style id="joint-(?:android-bottom-nav-exact-website-v[234]|bottom-nav-adaptive-cross-device-v[56])">.*?</style>', "", text, flags=re.S)
+        text = re.sub(r'<script id="joint-(?:android-bottom-nav-adaptive-v[234]|bottom-nav-adaptive-cross-device-v[56])">.*?</script>', "", text, flags=re.S)
         if ".bottom-nav" not in text and 'class="bottom-nav"' not in text and "class='bottom-nav'" not in text:
             path.write_text(text, encoding="utf-8")
             continue
