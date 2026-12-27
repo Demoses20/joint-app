@@ -1695,6 +1695,12 @@
   $('close-live-gifters')?.addEventListener('click',()=>{const modal=$('live-gifters-modal');if(modal)modal.hidden=true;});
   $('live-gifters-modal')?.addEventListener('click',event=>{if(event.target?.id==='live-gifters-modal')event.currentTarget.hidden=true;});
   $('live-comment-control')?.addEventListener('click',()=>{const form=$('live-comment-form');if(!form)return;form.hidden=!form.hidden;if(!form.hidden)$('live-comment-input')?.focus();});
+  $('live-comment-cancel')?.addEventListener('click',()=>{
+    const form=$('live-comment-form'),input=$('live-comment-input');
+    if(input)input.value='';
+    if(form)form.hidden=true;
+  });
+
   $('live-comment-form')?.addEventListener('submit',async ev=>{
     ev.preventDefault();const input=$('live-comment-input'),text=(input?.value||'').trim();
     if(!text)return;if(!state.session||!state.channel){show('live-engagement-notice','Join a live session before commenting.',true);return;}
@@ -1709,6 +1715,14 @@
     try{if(navigator.share)await navigator.share({title:state.session.title||'JOINT Live',text:'Watch this JOINT Live session',url:url.toString()});else if(navigator.clipboard){await navigator.clipboard.writeText(url.toString());show('live-engagement-notice','Live link copied.');}else show('live-engagement-notice','Share this room code: '+(state.session.room_code||''));}catch(err){if(err?.name!=='AbortError')show('live-engagement-notice','Could not share this live link.',true);}
   });
   const giftModal=$('live-gift-modal'),giftCheckout=$('live-gift-checkout-modal'),giftGrid=$('live-gift-modal-grid'),giftForm=$('live-gift-payment-form'),giftSelected=$('live-gift-selected'),giftConfirm=$('confirm-live-gift'),giftRecipient=$('live-gift-recipient');
+  // Move viewer gift/PIN overlays out of transformed live containers so they
+  // always layer over the video and controls instead of appearing behind them.
+  if($('live-call-panel')?.classList.contains('viewer-mode')){
+    [giftModal,giftCheckout,$('live-member-animation-modal')].forEach(modal=>{
+      if(modal){modal.classList.add('viewer-live-overlay');if(modal.parentElement!==document.body)document.body.appendChild(modal);}
+    });
+  }
+
   let giftRecipients=[],liveGiftCatalog=[];
   // Freeze the live page behind any gift-related modal while preserving
   // scrolling inside the gift list or modal content itself.
