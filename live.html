@@ -278,172 +278,6 @@
  #live-video-grid.live-two-participants .live-video-tile,#live-video-grid.viewer-two-streams .live-video-tile,#live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote) .live-video-tile{border-radius:13px!important;max-height:64vw!important}
 }
 
-
-/* Consistent vertical split for host, guest and viewer: two portrait panes side-by-side. */
-#live-video-grid.live-two-participants,
-#live-video-grid.viewer-two-streams{
-  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  align-items:stretch!important;width:100%!important;box-sizing:border-box!important;
-}
-#live-video-grid.live-two-participants .live-video-tile,
-#live-video-grid.viewer-two-streams .live-video-tile{
-  width:100%!important;min-width:0!important;min-height:0!important;height:auto!important;
-  aspect-ratio:9/16!important;max-height:none!important;overflow:hidden!important;
-}
-#live-video-grid.live-two-participants .live-video-tile video,
-#live-video-grid.viewer-two-streams .live-video-tile video{
-  width:100%!important;height:100%!important;object-fit:cover!important;
-}
-@media(max-width:520px){
-  #live-video-grid.live-two-participants,#live-video-grid.viewer-two-streams{
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;padding:6px!important;
-  }
-  #live-video-grid.live-two-participants .live-video-tile,
-  #live-video-grid.viewer-two-streams .live-video-tile{aspect-ratio:9/16!important;max-height:none!important}
-}
-
-/* JOINT Live — premium compact visual pass */
-:root{--live-purple:#5923bd;--live-deep:#35106f;--live-ink:#201331;--live-muted:#6c627b;--live-line:#ded3f2;--live-bg:#f7f3ff}
-.live-page{padding:16px 10px 88px!important}
-.live-hero{grid-template-columns:minmax(0,1fr) minmax(120px,.42fr)!important;gap:12px!important;padding:clamp(16px,3vw,26px)!important;border-radius:22px!important;background:radial-gradient(circle at 84% 12%,#f5c9ff65,transparent 28%),radial-gradient(circle at 8% 100%,#a7e5ff30,transparent 35%),linear-gradient(125deg,#35106f 0%,#5821bd 48%,#8a42e8 100%)!important;box-shadow:0 12px 28px #43168c2c!important}
-.live-hero:after{content:"";position:absolute;inset:auto -8% -48% 35%;height:78%;border:1px solid #ffffff26;border-radius:50%;transform:rotate(-13deg);box-shadow:0 0 0 18px #ffffff0b,0 0 0 38px #ffffff08;pointer-events:none}
-.live-hero h1{font-size:clamp(1.55rem,4.2vw,2.55rem)!important;line-height:1.02!important;margin:9px 0!important;text-shadow:0 2px 14px #20094b30}
-.live-hero p{font-size:.92rem!important;line-height:1.45!important;margin:0 0 13px!important;color:#f5edff!important}
-.live-hero-art{width:min(100%,160px)!important;border-radius:28%!important;border-color:#ffffff6b!important;background:linear-gradient(145deg,#ffffff32,#ffffff09)!important;box-shadow:inset 0 1px 0 #ffffff75,0 12px 28px #22094a25!important}
-.live-hero-art-inner{width:67%!important;background:linear-gradient(145deg,#fff,#e9dcff)!important;color:#5923bd!important;font-size:clamp(2.6rem,7vw,4rem)!important}
-.live-eyebrow{font-size:.7rem!important;letter-spacing:.11em!important}
-.live-grid{gap:12px!important;margin-top:14px!important}
-.live-panel{padding:15px!important;border-radius:17px!important;border-color:#e5dcf3!important;box-shadow:0 5px 18px #2b145509!important}
-.live-panel-heading{gap:9px!important;margin-bottom:12px!important}
-.live-icon{width:36px!important;height:36px!important;flex-basis:36px!important;border-radius:11px!important;background:linear-gradient(145deg,#eee3ff,#dfd0ff)!important;color:#5420b7!important;font-size:19px!important}
-.live-panel h2{font-size:1.05rem!important}
-.live-panel-heading p{font-size:.82rem!important}
-.live-field{margin:10px 0!important}.live-field input,.live-field select,.live-field textarea{padding:10px 12px!important;border-radius:10px!important;border-color:#d8cbea!important}
-.live-btn{padding:10px 13px!important;border-radius:11px!important;font-size:.9rem!important}
-.live-btn-purple{background:linear-gradient(135deg,#4c1da8,#7d39df 65%,#9755ee)!important;box-shadow:0 5px 14px #6128bd35!important}
-.live-btn-light{background:linear-gradient(135deg,#f3eaff,#e5d7ff)!important;color:#4c1da8!important}
-.live-badge{background:linear-gradient(135deg,#fff0f4,#ffe1e9)!important;color:#b51f4a!important;border:1px solid #ffc8d6!important;box-shadow:0 2px 8px #b51f4a12!important}
-.live-summary-empty{padding:13px!important;border-radius:13px!important;background:linear-gradient(135deg,#fcfaff,#f2eaff)!important}
-.live-stage-shell{border-radius:16px!important;overflow:hidden!important;box-shadow:0 10px 28px #2b124b18!important}
-.live-away-overlay{position:absolute!important;inset:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:12px!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 20%,#fff9 0%,#f8f1ffb8 30%,#e8d9ffed 72%),linear-gradient(135deg,#e5d3ff,#f7efff 52%,#d6c0f7)!important;color:#4e1ca7!important;text-align:center!important;padding:18px!important;box-sizing:border-box!important}
-.live-away-overlay:before,.live-away-overlay:after{content:"";position:absolute;left:-15%;width:130%;height:35%;border-radius:48%;background:linear-gradient(90deg,#9b62e626,#c28cff45,#8a5add25);pointer-events:none}
-.live-away-overlay:before{top:-7%;transform:rotate(-8deg);box-shadow:0 18px 0 #ffffff35,0 36px 0 #9c69db12}
-.live-away-overlay:after{bottom:-10%;transform:rotate(8deg);background:linear-gradient(90deg,#c7a5ff30,#fff8,#9d6de42c);box-shadow:0 -18px 0 #ffffff35,0 -36px 0 #9c69db12}
-.live-away-overlay strong{position:relative;z-index:1;font-size:clamp(1.05rem,3vw,1.5rem)!important;font-weight:900!important;letter-spacing:-.025em!important;color:#4a189e!important;text-shadow:0 1px #fff}
-.live-away-overlay small{position:relative;z-index:1;color:#6841a4!important;font-weight:650!important}
-.live-away-spinner{position:relative;z-index:1;width:34px!important;height:34px!important;border:3px solid #b89ae8!important;border-top-color:#6325c2!important;border-radius:50%!important}
-@media(max-width:600px){.live-page{padding:12px 8px 82px!important}.live-hero{grid-template-columns:minmax(0,1fr) 92px!important;gap:8px!important;padding:16px!important}.live-hero-art{width:88px!important}.live-grid{grid-template-columns:minmax(0,1fr)!important}.live-panel{padding:13px!important}}
-
-
-/* Final polish: rich violet pause canvas + crisp dark-purple role chips */
-.live-away-overlay{
- background:
-  radial-gradient(ellipse at 18% 12%,rgba(255,255,255,.30) 0%,transparent 28%),
-  radial-gradient(ellipse at 88% 82%,rgba(111,44,210,.38) 0%,transparent 34%),
-  linear-gradient(145deg,#d5b9ff 0%,#b58af0 24%,#e4d2ff 48%,#c5a1f4 72%,#eee4ff 100%)!important;
- color:#35106f!important;
- border:1px solid rgba(104,48,174,.25)!important;
- box-shadow:inset 0 0 0 1px #ffffff80,inset 0 -20px 50px #6630b41a,0 12px 30px #4d1a8c20!important;
-}
-.live-away-overlay:before{top:-12%;height:44%;background:linear-gradient(105deg,#7d43d83b,#c99cff65,#6e3cc52e)!important;box-shadow:0 20px 0 #ffffff50,0 42px 0 #7842c51a!important;transform:rotate(-7deg)!important}
-.live-away-overlay:after{bottom:-15%;height:42%;background:linear-gradient(100deg,#8b54db25,#fff9,#7b45d832)!important;box-shadow:0 -20px 0 #ffffff45,0 -42px 0 #6b39b41a!important;transform:rotate(7deg)!important}
-.live-away-overlay strong{color:#321064!important;text-shadow:0 1px 0 #fff!important;font-weight:950!important}
-.live-away-overlay small{color:#4e267e!important;font-weight:750!important}
-.live-away-spinner{border-color:#6e42b855!important;border-top-color:#42117f!important}
-#live-call-panel .live-video-label.joint-live-role-label{
- background:linear-gradient(135deg,#2e075d,#4a168b 55%,#6126b0)!important;
- color:#fff!important;border:1px solid #c8a5ff!important;border-radius:999px!important;
- font-weight:950!important;letter-spacing:.06em!important;text-transform:uppercase!important;
- box-shadow:0 4px 12px #22084265,inset 0 1px 0 #ffffff40!important;
- padding:6px 11px!important;text-shadow:0 1px 2px #18032e!important;
-}
-
-
-/* Viewer-only compact live action strip and always-visible reaction choices */
-#live-call-panel.viewer-mode #live-engagement-panel{margin-top:7px;padding:7px 8px;border:0;border-radius:14px;background:linear-gradient(135deg,#f5eaff,#e8ddff);box-shadow:0 3px 0 #c9b4f2}
-#live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{display:none}
-#live-call-panel.viewer-mode #live-reaction-control{display:none!important}
-#live-call-panel.viewer-mode #live-reaction-options{display:flex!important;visibility:visible!important;position:static!important;flex-wrap:nowrap;justify-content:space-between;gap:5px;margin:6px 0 0;padding:0;background:transparent;border:0;box-shadow:none}
-#live-call-panel.viewer-mode #live-reaction-options[hidden]{display:flex!important}
-#live-call-panel.viewer-mode #live-reaction-options .live-reaction-close{display:none!important}
-#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"]{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"] .live-reaction{min-width:0;width:100%;min-height:36px;height:36px;padding:2px 0;border-radius:11px;border:1px solid #bda0ef;background:linear-gradient(180deg,#fff,#eee4ff);color:#42168f;box-shadow:0 3px 0 #bba0e9,0 0 0 1px #fff inset;font-size:1.18rem;font-weight:900}
-#live-call-panel.viewer-mode #live-viewer-leave-control{background:linear-gradient(135deg,#5320b5,#8538e8)!important;color:#fff!important;border-color:#6429bf!important}
-#live-call-panel.viewer-mode .live-control-comment{background:linear-gradient(135deg,#e5f7ff,#c7eaff)!important;color:#075b91!important}
-#live-call-panel.viewer-mode .live-control-gift{background:linear-gradient(135deg,#fff0c9,#ffd982)!important;color:#8a4500!important}
-#live-call-panel.viewer-mode .live-control-share{background:linear-gradient(135deg,#e4ffec,#b8f1ce)!important;color:#126a35!important}
-#live-call-panel.viewer-mode .live-control-call{background:linear-gradient(135deg,#ffe6ef,#ffc8dd)!important;color:#9c174d!important}
-#live-call-panel.viewer-mode #live-reaction-options .live-reaction{flex:1;min-width:0;min-height:34px;height:34px;padding:2px 0;border-radius:10px;border:1px solid #bda0ef;background:linear-gradient(180deg,#fff,#eee4ff);box-shadow:0 3px 0 #bba0e9,0 0 0 1px #fff inset;font-size:1.15rem;font-weight:900}
-#live-call-panel.viewer-mode #live-reaction-options .live-reaction:active,#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"] .live-reaction:active{transform:translateY(2px);box-shadow:0 1px 0 #bba0e9}
-
-
-/* Viewer compact unified controls: no separate reaction card, two columns */
-#live-call-panel.viewer-mode #live-engagement-panel{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;margin:5px 0 0!important}
-#live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{display:none!important}
-#live-call-panel.viewer-mode #live-leave-button{display:none!important}
-#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-#live-call-panel.viewer-mode .live-reaction-row[aria-label="Live viewer controls"] .live-reaction{height:34px!important;min-height:34px!important;border-radius:10px!important;font-size:1.12rem!important;padding:0!important}
-#live-call-panel.viewer-mode #live-reaction-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;margin:5px 0 0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-#live-call-panel.viewer-mode #live-reaction-options[hidden]{display:grid!important}
-#live-call-panel.viewer-mode #live-reaction-options .live-reaction{height:32px!important;min-height:32px!important;flex:none!important;width:100%!important;border-radius:10px!important;padding:0!important}
-
-
-/* Fix viewer controls being stretched/offset by inherited flex, width and notice styles */
-#live-call-panel.viewer-mode #live-engagement-panel{
-  display:block!important;position:relative!important;width:100%!important;max-width:100%!important;
-  min-width:0!important;box-sizing:border-box!important;float:none!important;clear:both!important;
-  flex:0 0 100%!important;align-self:stretch!important;justify-self:stretch!important;
-  margin:6px 0 0!important;padding:0!important;overflow:visible!important;
-  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel *{box-sizing:border-box!important}
-#live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row{
-  position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
-  transform:none!important;width:100%!important;max-width:100%!important;min-width:0!important;
-  margin:0!important;padding:0!important;display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;
-  align-items:stretch!important;justify-items:stretch!important;gap:5px!important;
-  flex:none!important;float:none!important;overflow:visible!important;
-  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row .live-reaction{
-  display:flex!important;position:relative!important;inset:auto!important;transform:none!important;
-  width:100%!important;max-width:100%!important;min-width:0!important;flex:none!important;
-  height:34px!important;min-height:34px!important;max-height:34px!important;
-  align-items:center!important;justify-content:center!important;margin:0!important;padding:0 4px!important;
-}
-#live-call-panel.viewer-mode #live-reaction-options[hidden]{display:grid!important;visibility:visible!important}
-#live-call-panel.viewer-mode #live-reaction-options{
-  width:100%!important;max-width:100%!important;position:relative!important;inset:auto!important;
-  transform:none!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-auto-flow:row!important;align-items:stretch!important;justify-items:stretch!important;
-  gap:5px!important;margin:5px 0 0!important;padding:0!important;flex:none!important;
-  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
-}
-#live-call-panel.viewer-mode #live-reaction-options .live-reaction{
-  display:flex!important;position:relative!important;inset:auto!important;transform:none!important;
-  width:100%!important;max-width:100%!important;min-width:0!important;flex:none!important;
-  height:31px!important;min-height:31px!important;max-height:31px!important;
-  align-items:center!important;justify-content:center!important;margin:0!important;padding:0 4px!important;
-}
-#live-call-panel.viewer-mode #live-engagement-notice{
-  position:fixed!important;left:50%!important;bottom:calc(env(safe-area-inset-bottom,0px) + 12px)!important;
-  transform:translateX(-50%)!important;z-index:2147483600!important;width:max-content!important;
-  max-width:90vw!important;margin:0!important;padding:7px 12px!important;border-radius:12px!important;
-  background:#321451eF!important;color:#fff!important;border:1px solid #c6a0ff!important;
-  box-shadow:0 5px 20px #18052b55!important;font-size:.78rem!important;line-height:1.2!important;
-}
-#live-call-panel.viewer-mode .live-bottom-activity{display:none!important}
-#live-call-panel.viewer-mode .live-stage-shell{width:100%!important;max-width:100%!important;min-width:0!important}
-#live-call-panel.viewer-mode{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
-@media(max-width:480px){
- #live-call-panel.viewer-mode #live-engagement-panel{margin-top:4px!important}
- #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row{gap:4px!important}
- #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important}
- #live-call-panel.viewer-mode #live-reaction-options{gap:4px!important;margin-top:4px!important}
- #live-call-panel.viewer-mode #live-reaction-options .live-reaction{height:30px!important;min-height:30px!important;max-height:30px!important}
-}
-
 </style>
 <script defer src="./joint-error-handler.js"></script>
 
@@ -616,7 +450,7 @@
 #live-call-panel .live-gifter-history-avatar{width:36px!important;height:36px!important;min-width:36px!important;flex:0 0 36px!important;border-radius:50%!important;object-fit:cover!important}
 #live-call-panel .live-gifter-history-copy{display:flex!important;flex-direction:column!important;gap:2px!important;min-width:0!important}
 #live-call-panel .live-gifter-history-copy strong{font-size:.82rem!important}
-#live-call-panel .live-gifter-history-copy small{font-size:.74rem!important;color:#7041ae!important} #live-call-panel .live-gifter-history-copy .live-gifter-display-name{font-size:.68rem!important;color:#81748f!important}
+#live-call-panel .live-gifter-history-copy small{font-size:.74rem!important;color:#7041ae!important}
 #live-call-panel .live-gifters-empty{margin:10px 4px!important;color:#7041ae!important;font-size:.85rem!important}
 @media(max-width:720px){
   #live-call-panel .live-gifter-chip{padding:4px 6px!important;gap:5px!important}
@@ -630,303 +464,6 @@
   #live-call-panel .joint-live-gift-showcase,#live-call-panel .joint-live-gift-burst{animation:none!important}
 }
 
-</style>
-
-<style id="joint-live-fullscreen-room-layout">
-/* Live room mode only: pin the active room between the compact header/footer bars. */
-body.joint-live-room-active{overflow:hidden!important;height:100dvh!important;overscroll-behavior:none!important}
-body.joint-live-room-active .topbar{display:none!important}
-body.joint-live-room-active .live-page{height:100dvh!important;min-height:0!important;max-height:100dvh!important;box-sizing:border-box!important;margin:0!important;padding:0!important;overflow:hidden!important}
-body.joint-live-room-active #live-call-panel:not([hidden]){position:fixed!important;z-index:99999!important;inset:0!important;display:flex!important;flex-direction:column!important;gap:0!important;width:100vw!important;height:auto!important;max-height:none!important;min-height:0!important;box-sizing:border-box!important;margin:0!important;padding:0!important;overflow:hidden!important;border:0!important;border-radius:0!important;background:#eee4fb!important;box-shadow:none!important}
-body.joint-live-room-active #live-call-panel .live-room-compact-top{flex:0 0 auto!important;margin:0!important;padding:3px 9px!important;min-height:0!important}
-body.joint-live-room-active #live-call-panel #live-call-status{flex:0 0 auto!important;margin:0!important;padding:2px 10px!important;font-size:.72rem!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-body.joint-live-room-active #live-call-panel .live-stage-tools{flex:0 0 auto!important;padding:3px 8px!important;margin:0!important}
-body.joint-live-room-active #live-call-panel .live-stage-tools .live-badge{padding:5px 9px!important;font-size:.7rem!important}
-body.joint-live-room-active #live-call-panel .live-stage-shell{flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;display:flex!important;flex-direction:column!important}
-body.joint-live-room-active #live-call-panel #live-video-grid{flex:1 1 auto!important;min-height:0!important;height:100%!important;max-height:none!important;align-content:stretch!important}
-body.joint-live-room-active #live-call-panel #live-video-grid .live-video-tile{height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important}
-body.joint-live-room-active #live-call-panel #live-video-grid .live-video-tile video{height:100%!important;width:100%!important;object-fit:cover!important}
-body.joint-live-room-active #live-call-panel .live-bottom-activity{flex:0 0 54px!important;height:54px!important;min-height:54px!important;max-height:54px!important}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item{left:5px!important;right:5px!important;min-height:34px!important;padding:5px 7px!important;font-size:.72rem!important}
-body.joint-live-room-active #live-call-panel #live-host-engagement-stats{flex:0 0 auto!important;margin:2px 0!important;padding:2px 8px!important;font-size:.72rem!important;gap:7px!important}
-body.joint-live-room-active #live-call-panel .live-engagement{flex:0 0 auto!important;margin:0!important;padding:4px 7px!important}
-body.joint-live-room-active #live-call-panel .live-engagement-heading{display:none!important}
-body.joint-live-room-active #live-call-panel .live-reaction-row{display:flex!important;flex-wrap:nowrap!important;justify-content:space-around!important;gap:5px!important;margin:0!important}
-body.joint-live-room-active #live-call-panel .live-reaction{width:36px!important;height:34px!important;min-width:36px!important;padding:4px!important;font-size:1rem!important}
-body.joint-live-room-active #live-call-panel #live-comment-form{margin:4px 0 0!important}
-body.joint-live-room-active #live-call-panel #live-room-share{flex:0 0 auto!important;margin:2px 6px!important;padding:4px 6px!important;gap:5px!important;font-size:.7rem!important}
-body.joint-live-room-active #live-call-panel>div:last-of-type{flex:0 0 auto!important;display:flex!important;gap:5px!important;flex-wrap:nowrap!important;justify-content:center!important;margin:3px 5px 5px!important}
-body.joint-live-room-active #live-call-panel .live-btn{padding:6px 10px!important;font-size:.72rem!important;border-radius:9px!important;white-space:nowrap!important}
-body.joint-live-room-active .live-bottom-nav{z-index:30!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;display:flex!important;min-height:48px!important;box-sizing:border-box!important;padding:3px 2px calc(3px + env(safe-area-inset-bottom))!important;justify-content:space-around!important;align-items:center!important;background:#fff!important;border-top:1px solid #d9c9ef!important;box-shadow:0 -3px 12px #321e5a12!important}
-body.joint-live-room-active .live-bottom-nav a{padding:2px 5px!important;gap:1px!important;font-size:9px!important}
-body.joint-live-room-active .live-bottom-nav a span{font-size:19px!important;line-height:1.1!important}
-@media(max-width:520px){body.joint-live-room-active #live-call-panel .live-bottom-activity{flex-basis:42px!important;height:42px!important;min-height:42px!important;max-height:42px!important}body.joint-live-room-active #live-call-panel .live-reaction{width:31px!important;height:30px!important;min-width:31px!important}body.joint-live-room-active #live-call-panel #live-host-engagement-stats{font-size:.65rem!important}body.joint-live-room-active #live-call-panel .live-btn{padding:5px 7px!important;font-size:.66rem!important}}
-</style>
-
-
-<style id="joint-live-fullscreen-overlay-fix">
-/* Live room is a true full-screen overlay; keep its status/banner visible and
-   prevent the fixed bottom navigation from covering room controls. */
-body.joint-live-room-active #live-call-panel:not([hidden]){
-  z-index:99999!important;
-  inset:0!important;
-  width:100vw!important;
-  height:100dvh!important;
-  max-height:100dvh!important;
-  padding-top:env(safe-area-inset-top)!important;
-  padding-bottom:env(safe-area-inset-bottom)!important;
-  overflow:hidden!important;
-}
-body.joint-live-room-active .live-bottom-nav{
-  z-index:30!important;
-}
-/* Keep the original connected/status banner visible in the live overlay. */
-body.joint-live-room-active #live-call-status{
-  display:block!important;
-  visibility:visible!important;
-}
-/* Allow the video region to take remaining height while keeping controls in view. */
-body.joint-live-room-active #live-call-panel .live-stage-shell{
-  flex:1 1 0!important;
-  min-height:0!important;
-}
-body.joint-live-room-active #live-call-panel #live-video-grid{
-  min-height:0!important;
-  overflow:hidden!important;
-}
-</style>
-
-
-<style id="joint-live-transparent-activity-v2">
-/* Live activity is split into clear, transparent left-comment and right-reaction lanes. */
-body.joint-live-room-active #live-call-panel #live-activity-feed{
- position:absolute!important;inset:0!important;z-index:30!important;pointer-events:none!important;
- overflow:hidden!important;max-height:none!important;background:transparent!important;border:0!important;
- box-shadow:none!important;border-radius:0!important;
-}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item{
- position:absolute!important;top:auto!important;bottom:0!important;width:auto!important;
- min-height:0!important;height:auto!important;margin:0!important;padding:3px 0!important;
- display:flex!important;align-items:center!important;gap:5px!important;
- color:#fff!important;font-size:clamp(.72rem,2.6vw,.9rem)!important;line-height:1.2!important;
- font-weight:800!important;background:transparent!important;border:0!important;border-radius:0!important;
- box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
- text-shadow:0 1px 3px #000,0 2px 6px #000b!important;
- animation:jointLiveActivityRise 6500ms ease-out both!important;
-}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-comment{
- left:10px!important;right:auto!important;max-width:47%!important;justify-content:flex-start!important;
-}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction{
- left:auto!important;right:10px!important;max-width:40%!important;justify-content:flex-end!important;
-}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-copy,
-body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction img.live-comment-avatar{
- display:none!important;
-}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-emoji{
- font-size:clamp(1.45rem,5vw,2.1rem)!important;filter:drop-shadow(0 2px 5px #0008);
-}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-comment img.live-comment-avatar{
- width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;
- flex:0 0 20px!important;border:0!important;box-shadow:none!important;
-}
-body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-comment .live-feed-emoji{display:none!important}
-@keyframes jointLiveActivityRise{
- 0%{opacity:0;transform:translateY(12px)}
- 8%{opacity:1;transform:translateY(0)}
- 82%{opacity:1;transform:translateY(-34vh)}
- 100%{opacity:0;transform:translateY(-42vh)}
-}
-/* Reaction choices are an opt-in compact floating palette, never opened automatically. */
-#live-reaction-options{
- position:fixed!important;z-index:2147483646!important;left:50%!important;bottom:calc(16px + env(safe-area-inset-bottom))!important;
- top:auto!important;transform:translateX(-50%)!important;width:max-content!important;max-width:94vw!important;
- flex-wrap:nowrap!important;gap:6px!important;padding:8px 34px 8px 8px!important;
- border:0!important;border-radius:16px!important;background:rgba(38,20,65,.26)!important;
- box-shadow:none!important;backdrop-filter:blur(9px)!important;-webkit-backdrop-filter:blur(9px)!important;
-}
-#live-reaction-options:before{display:none!important}
-#live-reaction-options .live-reaction{flex:0 0 40px!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border-radius:12px!important;background:linear-gradient(145deg,#fff,#e8d9ff)!important;border:0!important;box-shadow:0 2px 0 #9c7bc7!important;font-size:1.25rem!important}
-#live-reaction-options .live-reaction-close{position:absolute!important;right:5px!important;top:5px!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#5b2ab8!important;color:#fff!important;font-weight:900!important;font-size:15px!important;line-height:24px!important}
-</style>
-
-
-<style id="joint-live-viewer-stage-and-controls-final-fix">
-/* Viewer-only correction: controls must size to content, never consume 100% of the room height. */
-body.joint-live-room-active #live-call-panel.viewer-mode{
-  display:flex!important;
-  flex-direction:column!important;
-  gap:0!important;
-  height:100dvh!important;
-  max-height:100dvh!important;
-  min-height:0!important;
-  overflow:hidden!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode .live-stage-shell{
-  display:flex!important;
-  flex:1 1 0!important;
-  width:100%!important;
-  min-width:0!important;
-  min-height:0!important;
-  height:auto!important;
-  max-height:none!important;
-  padding:0!important;
-  margin:0!important;
-  overflow:hidden!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid{
-  display:grid!important;
-  flex:1 1 0!important;
-  width:100%!important;
-  min-width:0!important;
-  min-height:0!important;
-  height:100%!important;
-  max-height:none!important;
-  align-content:stretch!important;
-  overflow:hidden!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid .live-video-tile{
-  width:100%!important;
-  height:100%!important;
-  min-width:0!important;
-  min-height:0!important;
-  max-height:none!important;
-  aspect-ratio:auto!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid .live-video-tile video{
-  display:block!important;
-  width:100%!important;
-  height:100%!important;
-  object-fit:cover!important;
-}
-/* Compact controls footer: only its buttons/reactions determine its height. */
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
-  display:block!important;
-  flex:0 0 auto!important;
-  align-self:stretch!important;
-  width:100%!important;
-  max-width:100%!important;
-  height:auto!important;
-  min-height:0!important;
-  max-height:fit-content!important;
-  margin:4px 0 0!important;
-  padding:0 5px 5px!important;
-  overflow:visible!important;
-  box-sizing:border-box!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row[aria-label="Live viewer controls"]{
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-auto-flow:row!important;
-  gap:4px!important;
-  width:100%!important;
-  height:auto!important;
-  margin:0!important;
-  padding:0!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row[aria-label="Live viewer controls"] .live-reaction{
-  width:100%!important;
-  height:30px!important;
-  min-height:30px!important;
-  max-height:30px!important;
-  margin:0!important;
-  padding:0 3px!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-reaction-options{
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-auto-flow:row!important;
-  gap:4px!important;
-  width:100%!important;
-  height:auto!important;
-  min-height:0!important;
-  margin:4px 0 0!important;
-  padding:0!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-reaction-options[hidden]{
-  display:grid!important;
-  visibility:visible!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-reaction-options .live-reaction{
-  width:100%!important;
-  height:28px!important;
-  min-height:28px!important;
-  max-height:28px!important;
-  margin:0!important;
-  padding:0 3px!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice{
-  position:fixed!important;
-  left:50%!important;
-  bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important;
-  transform:translateX(-50%)!important;
-  z-index:2147483600!important;
-  width:max-content!important;
-  max-width:90vw!important;
-}
-</style>
-
-
-<style>
-/* Viewer: eight compact actions/reactions in exactly two rows of four.
-   Flatten the two legacy row wrappers so all buttons share one grid. */
-#live-call-panel.viewer-mode #live-engagement-panel{
-  display:grid!important;
-  grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  grid-auto-flow:row!important;
-  gap:5px!important;
-  width:100%!important;max-width:100%!important;
-  margin:6px 0 0!important;padding:0!important;
-  background:transparent!important;border:0!important;
-  box-shadow:none!important;border-radius:0!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading,
-#live-call-panel.viewer-mode #live-engagement-panel>.live-comment-composer,
-#live-call-panel.viewer-mode #live-engagement-panel>.live-notice{display:none!important}
-#live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row{
-  display:contents!important;
-  visibility:visible!important;
-  position:static!important;transform:none!important;
-  width:auto!important;max-width:none!important;
-  margin:0!important;padding:0!important;
-  background:transparent!important;border:0!important;
-  box-shadow:none!important;overflow:visible!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options[hidden]{
-  display:contents!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  width:100%!important;min-width:0!important;max-width:100%!important;
-  height:35px!important;min-height:35px!important;
-  margin:0!important;padding:0 2px!important;
-  border:1px solid #b99be9!important;border-radius:10px!important;
-  background:linear-gradient(180deg,#fff 0%,#eee3ff 100%)!important;
-  color:#42168f!important;
-  box-shadow:0 3px 0 #ad91dc,inset 0 1px 0 #fff!important;
-  font-size:1.15rem!important;font-weight:950!important;
-  line-height:1!important;flex:none!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel #live-viewer-leave-control{
-  background:linear-gradient(135deg,#5120b5,#8739e9)!important;
-  color:#fff!important;border-color:#6429bf!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel .live-control-comment{
-  background:linear-gradient(135deg,#e5f7ff,#c7eaff)!important;color:#075b91!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel .live-control-gift{
-  background:linear-gradient(135deg,#fff0c9,#ffd982)!important;color:#8a4500!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel .live-control-share{
-  background:linear-gradient(135deg,#e4ffec,#b8f1ce)!important;color:#126a35!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel .live-control-call{
-  background:linear-gradient(135deg,#ffe6ef,#ffc8dd)!important;color:#9c174d!important;
-}
-#live-call-panel.viewer-mode #live-engagement-panel .live-reaction:active{
-  transform:translateY(2px)!important;box-shadow:0 1px 0 #ad91dc!important;
-}
 </style>
 </head>
 <body>
@@ -978,10 +515,11 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 </section>
 
 <section class="live-panel live-summary" id="live-call-panel" hidden>
-<div class="live-summary-top live-room-compact-top"><span class="live-badge live-room-live-label">● LIVE</span></div>
-<p id="live-call-status" class="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
-<div class="live-stage-shell joint-live-single-stage"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div><div id="live-activity-feed" class="live-feed joint-live-overlay-feed" data-empty="true" role="list" aria-live="polite" aria-label="Live reactions, comments and gifts"></div></div>
-<div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests <button type="button" id="close-live-callers" aria-label="Close callers popup">×</button></strong><div id="live-callers-list"></div></div>
+<div class="live-summary-top"><h2>Live room</h2><span class="live-badge">● LIVE</span></div>
+<p id="live-call-status" role="status" aria-live="polite" style="margin:0 0 14px;color:var(--live-muted)">Preparing live room…</p>
+<div class="live-stage-tools"><button class="live-badge live-camera-switch" id="live-viewer-count" type="button" aria-label="Switch front or back camera" title="Tap to switch camera">👁 0 watching</button><span class="live-footnote" style="margin:0">Live video</span></div><div class="live-stage-shell"><div id="live-video-grid" class="live-video-grid" aria-label="Live participants"></div><div id="live-away-overlay" class="live-away-overlay" hidden role="status" aria-live="polite"><span class="live-away-spinner"></span><strong id="live-away-message">The host will be back soon</strong><small>JOINT Live is waiting for the connection to return</small></div></div>
+<section class="live-bottom-activity" aria-label="Live activity screen"><div id="live-activity-feed" class="live-feed" data-empty="true" role="list" aria-live="polite" aria-label="Live reactions, comments and gifts"></div></section>
+<div id="live-host-engagement-stats" class="live-host-engagement-stats" hidden aria-live="polite"><strong>Live support</strong><span>✨ <b data-host-reactions>0</b></span><button type="button" class="live-stat-action" id="live-gifters-control" aria-label="View gifters">🎁 <b data-host-gifts>0</b></button><span>💎 <b data-host-diamonds>0</b></span><button type="button" class="live-stat-action" id="live-callers-control" aria-label="View callers">📞 <b id="live-callers-count">0</b></button></div><div id="live-callers-panel" class="live-callers-panel" hidden><strong>📞 Call requests</strong><div id="live-callers-list"></div></div>
 <div id="live-gifters-modal" class="live-gifters-modal" hidden role="dialog" aria-modal="true" aria-labelledby="live-gifters-title">
   <div class="live-gifters-card">
     <div class="live-gifters-heading"><strong id="live-gifters-title">🎁 Live gifters</strong><button type="button" id="close-live-gifters" aria-label="Close gifters list">×</button></div>
@@ -992,12 +530,12 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 <div class="live-engagement" id="live-engagement-panel">
   <h3 class="live-engagement-heading">Join the moment</h3>
   <div class="live-reaction-row" aria-label="Live viewer controls">
-    <button class="live-reaction live-control-leave" type="button" id="live-viewer-leave-control" aria-label="Leave live room" title="Leave room">↩</button>
+    <button class="live-reaction live-control-reaction" type="button" id="live-reaction-control" aria-label="Reactions">✨</button>
     <button class="live-reaction live-control-comment" type="button" id="live-comment-control" aria-label="Comment">💬</button>
     <button class="live-reaction live-control-gift" type="button" id="open-live-gifts" aria-label="Send a gift" aria-haspopup="dialog">🎁</button>
     <button class="live-reaction live-control-share" type="button" id="live-share-control" aria-label="Share live">↗️</button><button class="live-reaction live-control-call" type="button" id="live-request-call" aria-label="Request to join on screen">📞</button>
   </div>
-  <div id="live-reaction-options" class="live-reaction-row" hidden aria-label="Choose a reaction"><button class="live-reaction" type="button" data-live-reaction="❤️" aria-label="Send heart reaction">❤️</button><button class="live-reaction" type="button" data-live-reaction="😂" aria-label="Send laughing reaction">😂</button><button class="live-reaction" type="button" data-live-reaction="🔥" aria-label="Send fire reaction">🔥</button></div>
+  <div id="live-reaction-options" class="live-reaction-row" hidden aria-label="Choose a reaction"><button class="live-reaction" type="button" data-live-reaction="❤️">❤️</button><button class="live-reaction" type="button" data-live-reaction="👏">👏</button><button class="live-reaction" type="button" data-live-reaction="😂">😂</button><button class="live-reaction" type="button" data-live-reaction="🔥">🔥</button><button class="live-reaction" type="button" data-live-reaction="✨">✨</button></div>
   <form id="live-comment-form" hidden class="live-comment-composer"><input id="live-comment-input" maxlength="300" aria-label="Write a comment" placeholder="Write a comment…"><button type="submit" aria-label="Send comment">↑</button></form>
   <div class="live-notice" id="live-engagement-notice" role="status" aria-live="polite"></div>
 </div>
@@ -1010,7 +548,7 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 <button class="live-btn live-btn-purple" id="live-end-button" type="button" hidden>End live</button><button class="live-btn live-btn-light" id="live-remove-guest" type="button" hidden>Remove guest</button>
 <button class="live-btn live-btn-light" id="live-leave-button" type="button">Leave room</button>
 </div>
-
+<p class="live-footnote">This first live connection supports up to two on-screen participants. Cloudflare SFU provides viewer delivery; full video recording and replay require a separate recording/storage integration.</p>
 </section>
 
 <section class="live-panel live-summary" id="live-summaries">
@@ -1020,7 +558,7 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 </section>
 </div>
 </main>
-
+<footer class="footer">JOINT · Learn, connect, and grow together</footer>
 <script src="navigation.js"></script>
 <script>
 (() => {
@@ -1377,251 +915,50 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 </style>
 
 <style>
-
-/* JOINT Live expanded participant layouts (host + up to three guests). */
-#live-video-grid.live-stage-three{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
-#live-video-grid.live-stage-three .live-video-tile{min-height:0;height:100%;max-height:72vh;aspect-ratio:auto}
-#live-video-grid.live-stage-three .live-video-tile:first-child{grid-column:1;grid-row:1 / span 2}
-#live-video-grid.live-stage-three .live-video-tile:nth-child(2){grid-column:2;grid-row:1}
-#live-video-grid.live-stage-three .live-video-tile:nth-child(3){grid-column:2;grid-row:2}
-#live-video-grid.live-stage-four{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
-#live-video-grid.live-stage-four .live-video-tile{min-height:0;height:100%;max-height:50vh;aspect-ratio:auto}
-#live-video-grid.live-stage-four .live-video-tile video{object-fit:cover}
-.live-guest-picker{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:#170d2bb8;backdrop-filter:blur(5px)}
-.live-guest-picker[hidden]{display:none!important}
-.live-guest-picker-card{position:relative;width:min(340px,100%);max-height:75vh;overflow:auto;padding:18px;border-radius:18px;background:#fff;color:#21152f;box-shadow:0 18px 55px #0005}
-.live-guest-picker-card>strong{display:block;margin:0 35px 12px 0;font-size:1.05rem}
-.live-guest-picker-close{position:absolute;right:10px;top:8px;width:32px;height:32px;border:0;border-radius:50%;background:#f2ebfb;color:#5b2ca5;font-size:25px;line-height:1;cursor:pointer}
-.live-guest-picker-list{display:grid;gap:8px}
-.live-guest-picker-row{display:flex;align-items:center;gap:12px;width:100%;padding:9px 11px;text-align:left;border:1px solid #e7dcf5;border-radius:12px;background:#fbf8ff;color:#251536;cursor:pointer}
-.live-guest-picker-row img{width:42px;height:42px;flex:0 0 42px;object-fit:cover;border-radius:50%;background:#e7dcf5}
-.live-guest-picker-row span{display:grid;gap:2px}.live-guest-picker-row small{color:#7047a4;font-weight:800}.live-guest-picker-row strong{font-size:.9rem}
-@media(max-width:560px){#live-video-grid.live-stage-three{gap:5px;padding:6px}#live-video-grid.live-stage-three .live-video-tile{border-radius:10px}#live-video-grid.live-stage-four{gap:5px;padding:6px}#live-video-grid.live-stage-four .live-video-tile{border-radius:10px}}
-
-</style>
-
-<style id="joint-live-compact-live-room-only">
-/* Compact live room header and host controls without changing live behavior. */
-#live-call-panel .live-room-compact-top{display:flex!important;align-items:center!important;justify-content:flex-end!important;min-height:0!important;margin:0!important;padding:6px 10px 2px!important}
-#live-call-panel .live-room-live-label{display:none!important}
-#live-call-panel .live-stage-tools-compact{display:flex!important;align-items:center!important;justify-content:flex-end!important;min-height:0!important;margin:0!important;padding:5px 10px 7px!important}
-#live-call-panel .live-viewer-live-count{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:28px!important;margin:0!important;padding:5px 11px!important;border:1px solid #f4b8c5!important;border-radius:999px!important;background:#fff0f3!important;color:#c1274d!important;font-size:.78rem!important;font-weight:800!important;line-height:1.1!important;white-space:nowrap!important}
-#live-call-panel .live-viewer-live-count:disabled{opacity:1!important}
-#live-call-panel #live-call-status{margin:0 10px 5px!important;font-size:.82rem!important;line-height:1.25!important}
-#live-call-panel #live-host-engagement-stats{margin:6px 10px 0!important;padding:7px 9px!important;min-height:0!important;gap:7px!important}
-#live-call-panel #live-room-share{margin:7px 10px 0!important;padding:7px 9px!important}
-#live-call-panel>div:has(>#live-end-button){gap:6px!important;margin:7px 10px 9px!important}
-#live-call-panel #live-end-button,#live-call-panel #live-remove-guest,#live-call-panel #live-leave-button{min-height:36px!important;padding:7px 12px!important;font-size:.84rem!important;line-height:1.15!important;border-radius:12px!important}
-#live-call-panel{padding-bottom:4px!important}
-
-/* Live room compact action strip and host engagement popup */
-.live-host-engagement-stats{display:flex!important;justify-content:space-around;gap:5px;flex-wrap:nowrap;margin:6px 0!important;padding:5px 7px!important;min-height:38px;border-radius:12px!important}
-.live-host-engagement-stats[hidden]{display:none!important}
-.live-host-engagement-stats>strong{display:none!important}
-.live-host-engagement-stats>span,.live-host-engagement-stats>.live-stat-action{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;padding:7px 10px!important;border:1px solid #d9c7ff!important;border-radius:10px!important;background:linear-gradient(135deg,#fff,#eee4ff)!important;color:#5122a0!important;font-size:1.05rem!important;font-weight:900!important;box-shadow:0 2px 0 #c8aaf4;cursor:pointer}
-.live-room-action-strip{display:flex;gap:6px!important;flex-wrap:nowrap!important;margin-top:6px!important;padding:5px!important;border-radius:12px;background:#f0e5ff;align-items:center}
-.live-room-action-strip .live-btn{min-height:36px!important;padding:7px 10px!important;margin:0!important;line-height:1.05!important;font-size:.86rem!important;border-radius:10px!important;flex:1;white-space:nowrap}
-.live-callers-panel[hidden]{display:none!important}
-.live-callers-panel{position:fixed!important;z-index:2147483000!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(92vw,430px)!important;max-height:72dvh!important;overflow:auto!important;margin:0!important;padding:16px!important;border:1px solid #cbb2f5!important;border-radius:18px!important;background:#fff!important;box-shadow:0 18px 70px #17052b88!important}
-.live-callers-panel:before{content:"";position:fixed;z-index:-1;inset:-100vh -100vw;background:#160a2b80;backdrop-filter:blur(3px)}
-.live-callers-panel>strong{display:flex;justify-content:space-between;align-items:center;font-size:1.1rem;margin-bottom:10px}
-.live-callers-panel .live-caller-row{padding:10px 0}
-@media(max-width:420px){.live-room-action-strip .live-btn{font-size:.78rem!important;padding:6px 5px!important}}
-
-/* JOINT Live refinement: tight controls, popup composer, compact header, premium activity strip */
-#live-call-status{margin:0!important;padding:4px 8px!important;max-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem!important;line-height:1.2!important;border-radius:8px}
-.live-stage-tools-compact{margin:2px 0 4px!important;min-height:0!important;gap:0!important}
-.live-viewer-live-count{width:34px!important;height:24px!important;min-height:24px!important;padding:0!important;overflow:hidden!important;font-size:0!important;line-height:0!important;border-radius:8px!important;background:linear-gradient(135deg,#ede3ff,#d9c2ff)!important;color:#482080!important;border:1px solid #a985e8!important;box-shadow:0 2px 5px #3c1a6425!important}
-.live-viewer-live-count:after{content:'📷';font-size:13px;line-height:22px;font-weight:900}
-#live-host-engagement-stats{margin:4px 0!important;padding:3px 5px!important;min-height:0!important;gap:4px!important;border:1px solid #8e73c6!important;background:linear-gradient(100deg,#28213fdd,#4c3768dd,#28213fdd)!important;box-shadow:0 3px 10px #1b102c35!important}
-#live-host-engagement-stats>span,#live-host-engagement-stats>.live-stat-action{min-height:28px!important;padding:3px 8px!important;border:1px solid #f2d9ff!important;background:linear-gradient(135deg,#fff7d9,#f0ddff 55%,#d8eaff)!important;color:#35165e!important;font-size:1rem!important;font-weight:950!important;text-shadow:0 1px #fff!important;box-shadow:0 2px 0 #ad8bd5,0 0 8px #fff4!important}
-.live-engagement{margin:5px 0!important;padding:6px!important;border-radius:12px!important}
-.live-engagement-heading{display:none!important}
-#live-engagement-panel>.live-reaction-row[aria-label='Live viewer controls']{display:flex;flex-wrap:nowrap!important;gap:5px!important}
-#live-engagement-panel .live-reaction{flex:1;min-width:0!important;min-height:32px!important;height:34px!important;padding:3px 8px!important;border-radius:10px!important;font-size:1.12rem!important;font-weight:950!important;border-width:1px!important;box-shadow:0 2px 0 #b9a0d9!important}
-#live-reaction-options[hidden],#live-comment-form[hidden]{display:none!important}
-#live-reaction-options{position:fixed!important;z-index:2147483001!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(90vw,390px)!important;justify-content:center!important;flex-wrap:wrap!important;gap:10px!important;padding:18px!important;border:1px solid #b99ae9!important;border-radius:20px!important;background:linear-gradient(145deg,#fff,#f0e4ff 55%,#e4f1ff)!important;box-shadow:0 20px 70px #17052b88!important}
-#live-reaction-options:before{content:'';position:fixed;z-index:-1;inset:-100vh -100vw;background:#160a2b80;backdrop-filter:blur(4px)}
-#live-reaction-options .live-reaction{flex:0 0 48px!important;min-width:48px!important;min-height:48px!important;border-radius:14px!important;background:linear-gradient(135deg,#fff,#dfccff)!important;border:1px solid #b89be6!important;font-size:1.5rem!important;box-shadow:0 3px 0 #b79adf!important}
-#live-comment-form{position:fixed!important;z-index:2147483001!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(92vw,440px)!important;display:flex!important;gap:8px!important;padding:12px!important;border:1px solid #b99ae9!important;border-radius:18px!important;background:linear-gradient(145deg,#fff,#f0e4ff 60%,#e4f1ff)!important;box-shadow:0 20px 70px #17052b88!important}
-#live-comment-form:before{content:'';position:fixed;z-index:-1;inset:-100vh -100vw;background:#160a2b80;backdrop-filter:blur(4px)}
-#live-comment-input{min-width:0!important;flex:1!important;border:1px solid #bda2e9!important;border-radius:12px!important;background:#fff!important;color:#2e174e!important;font-weight:700!important;padding:10px 12px!important}
-#live-comment-form button[type=submit]{min-width:44px!important;height:44px!important;border:0!important;border-radius:12px!important;background:linear-gradient(135deg,#6428c5,#8a43e8)!important;color:#fff!important;font-size:1.35rem!important;font-weight:950!important;box-shadow:0 3px 0 #4b1a99!important}
-.live-room-action-strip{padding:3px!important;gap:4px!important;margin:4px 0!important}
-.live-room-action-strip .live-btn{min-height:30px!important;padding:5px 7px!important;font-size:.78rem!important;border-radius:9px!important}
-.live-feed{margin-top:4px!important;gap:5px!important;padding:3px!important}
-.live-feed-item{padding:5px 9px!important;border-radius:11px!important;background:linear-gradient(100deg,#302044dd,#59436cdd)!important;border:1px solid #e1c8ff!important;color:#fff!important;font-weight:850!important;text-shadow:0 1px 2px #1b0a2b!important;box-shadow:0 3px 9px #1c0c2d35!important}
-.live-feed-item .live-feed-emoji{font-size:1.25rem!important;filter:drop-shadow(0 1px 2px #0005)}
-@media(max-width:420px){#live-engagement-panel .live-reaction{height:31px!important;min-height:31px!important;font-size:1rem!important}.live-room-action-strip .live-btn{font-size:.73rem!important;padding:4px 5px!important}}
-
-/* Compact status/header and caller modal above every page layer */
-.live-call-status{margin:0!important;padding:4px 9px!important;min-height:0!important;line-height:1.15!important;font-size:.76rem!important}
-.live-stage-tools-compact{display:none!important}
-.live-callers-panel{position:fixed!important;inset:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;z-index:2147483647!important;width:min(90vw,390px)!important;max-height:min(68dvh,480px)!important;overflow-y:auto!important;padding:12px 14px!important;border:1px solid #c4a0ff!important;border-radius:17px!important;background:linear-gradient(145deg,#fff 0%,#f4eaff 55%,#e8d8ff 100%)!important;color:#30105f!important;box-shadow:0 14px 48px #16032b88,0 0 0 1px #ffffffaa inset!important;backdrop-filter:blur(18px)!important}
-.live-callers-panel[hidden]{display:none!important}
-.live-callers-panel:before{content:"";position:fixed;z-index:-1;inset:-100vh -100vw;background:#13051e99;backdrop-filter:blur(4px)}
-.live-callers-panel>strong{font-size:1rem!important;margin-bottom:6px!important;color:#35116a!important}
-.live-callers-panel>strong button{border:0!important;border-radius:10px!important;width:34px!important;height:34px!important;background:linear-gradient(135deg,#7134e2,#4a18b6)!important;color:#fff!important;font-weight:900!important;box-shadow:0 3px 9px #6931bc55!important}
-.live-callers-panel .live-caller-row{padding:8px 0!important}
-.live-caller-row button{background:linear-gradient(135deg,#7438e8,#4e20b9)!important;box-shadow:0 3px 8px #6230b755!important}
-
-/* JOINT Live unified video + engagement stage: no separate activity screen */
-#live-call-panel:not([hidden]) .live-stage-shell{
-  position:relative!important;isolation:isolate!important;overflow:hidden!important;
-  height:calc(100dvh - 255px)!important;min-height:360px!important;max-height:900px!important;
-  border-radius:18px!important;background:#100b1b!important;border:1px solid #6b45a6!important;
-  box-shadow:0 12px 34px #1c0b3326!important;
+/* Viewer-only control layout: compact, aligned 4-up rows without oversized footer spacing. */
+#live-call-panel.viewer-mode #live-engagement-panel {
+  display:block!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+  margin:8px 0 0!important;
+  padding:6px!important;
+  border:0!important;
+  border-radius:12px!important;
+  background:transparent!important;
+  box-shadow:none!important;
 }
-#live-call-panel:not([hidden]) #live-video-grid{
-  position:absolute!important;inset:0 0 0 0!important;height:100%!important;width:100%!important;
-  padding:0!important;margin:0!important;gap:3px!important;border-radius:0!important;
-  background:#100b1b!important;box-shadow:none!important;z-index:1!important;
-  grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;
+#live-call-panel.viewer-mode #live-engagement-panel .live-engagement-heading { display:none!important; }
+#live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row {
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+  gap:6px!important;
+  margin:0!important;
+  padding:0!important;
+  align-items:stretch!important;
 }
-#live-call-panel:not([hidden]) #live-video-grid .live-video-tile{
-  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
-  aspect-ratio:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+#live-call-panel.viewer-mode #live-engagement-panel .live-reaction {
+  width:100%!important;
+  min-width:0!important;
+  height:42px!important;
+  min-height:42px!important;
+  box-sizing:border-box!important;
+  border-radius:12px!important;
+  font-size:1.25rem!important;
+  font-weight:900!important;
+  line-height:1!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow:hidden!important;
 }
-#live-call-panel:not([hidden]) #live-video-grid .live-video-tile video{width:100%!important;height:100%!important;object-fit:cover!important}
-#live-call-panel:not([hidden]) #live-video-grid .live-video-tile.remote{min-height:0!important}
-/* One on-screen person: portrait fills stage; engagement floats over the lower part. */
-/* Two participants: side-by-side in the upper video region. */
-#live-call-panel:not([hidden]) #live-video-grid.live-two-participants{
-  inset:0 0 43% 0!important;height:57%!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important;
-}
-/* Three participants: host full-height left, two guests stacked on right. */
-#live-call-panel:not([hidden]) #live-video-grid.live-stage-three{
-  inset:0 0 43% 0!important;height:57%!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;
-}
-#live-call-panel:not([hidden]) #live-video-grid.live-stage-three .live-video-tile:first-child{grid-row:1 / span 2!important}
-/* Four participants: clean 2x2 grid in the upper half. */
-#live-call-panel:not([hidden]) #live-video-grid.live-stage-four{
-  inset:0 0 43% 0!important;height:57%!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;
-}
-#live-call-panel:not([hidden]) #live-video-grid.live-two-participants .live-video-tile,
-#live-call-panel:not([hidden]) #live-video-grid.live-stage-three .live-video-tile,
-#live-call-panel:not([hidden]) #live-video-grid.live-stage-four .live-video-tile{aspect-ratio:auto!important;min-height:0!important}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed{
-  position:absolute!important;inset:57% 0 0 0!important;z-index:20!important;
-  display:flex!important;align-items:flex-end!important;justify-content:space-between!important;
-  flex-direction:row!important;gap:8px!important;max-height:43%!important;height:43%!important;
-  overflow:hidden!important;margin:0!important;padding:8px 9px 12px!important;
-  background:linear-gradient(180deg,#100b1b00 0%,#100b1b12 40%,#100b1b25 100%)!important;
-  border:0!important;border-radius:0!important;pointer-events:none!important;
-}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed .joint-live-activity-item{
-  position:relative!important;display:flex!important;align-items:center!important;
-  width:fit-content!important;max-width:48%!important;margin:3px 0!important;
-  padding:5px 9px!important;border-radius:12px!important;
-  background:linear-gradient(100deg,#21122bbd,#4a2c66a8)!important;
-  border:1px solid #e7d1ff8a!important;color:#fff!important;font-weight:800!important;
-  text-shadow:0 1px 3px #170721!important;backdrop-filter:blur(5px)!important;
-  box-shadow:0 3px 10px #0003!important;pointer-events:none!important;
-}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed .joint-live-activity-item.live-overlay-comment{align-self:flex-end!important;margin-right:auto!important;text-align:left!important}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed .joint-live-activity-item.live-overlay-reaction{align-self:flex-end!important;margin-left:auto!important;text-align:right!important}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed .joint-live-gift-showcase{
-  position:absolute!important;left:50%!important;bottom:10%!important;transform:translateX(-50%)!important;
-  z-index:2147483000!important;width:min(88%,430px)!important;margin:0!important;
-  padding:12px!important;border:1px solid #ffd98a!important;border-radius:18px!important;
-  background:linear-gradient(135deg,#35145ceF,#6b2db8eF 55%,#9c4fe7eF)!important;
-  color:#fff!important;box-shadow:0 12px 42px #0008,0 0 24px #ffd56b55!important;
-  text-align:center!important;pointer-events:none!important;
-}
-#live-call-panel:not([hidden]) .joint-live-gift-burst{font-size:clamp(2rem,8vw,4rem)!important;filter:drop-shadow(0 5px 14px #ffdf77aa)!important}
-#live-call-panel:not([hidden]) .joint-live-gift-details strong{font-size:1rem!important;color:#fff!important}
-#live-call-panel:not([hidden]) .joint-live-gift-details small{color:#ffe9b7!important;font-weight:800!important}
-#live-call-panel:not([hidden]) .live-gifter-strip{z-index:22!important}
-#live-call-panel:not([hidden]) .live-away-overlay{z-index:30!important}
-@media(max-width:480px){
- #live-call-panel:not([hidden]) .live-stage-shell{height:calc(100dvh - 238px)!important;min-height:330px!important}
- #live-call-panel:not([hidden]) .joint-live-overlay-feed{padding:5px 6px 8px!important}
- #live-call-panel:not([hidden]) .joint-live-overlay-feed .joint-live-activity-item{font-size:.72rem!important;padding:4px 6px!important;max-width:48%!important}
-}
-
-/* Overlay activity stacks at bottom: comments on left, reactions on right */
-#live-call-panel:not([hidden]) .joint-live-overlay-feed{flex-direction:column!important;align-items:stretch!important;justify-content:flex-end!important}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed .joint-live-idle{display:none!important}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed .live-overlay-comment{align-self:flex-start!important;margin-left:0!important;margin-right:auto!important}
-#live-call-panel:not([hidden]) .joint-live-overlay-feed .live-overlay-reaction{align-self:flex-end!important;margin-left:auto!important;margin-right:0!important}
-</style>
-
-<style id="joint-live-viewer-two-row-tight-controls">
-/* Viewer-only: compact, stable 4-column x 2-row control grid; keep call button visible. */
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
-  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  grid-template-rows:34px 34px!important;grid-auto-rows:34px!important;gap:5px!important;
-  width:100%!important;max-width:100%!important;min-width:0!important;
-  margin:4px 0 0!important;padding:0!important;
-  border:0!important;border-radius:0!important;background:transparent!important;
-  box-shadow:none!important;align-items:stretch!important;justify-items:stretch!important;
-  box-sizing:border-box!important;overflow:visible!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{display:none!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-reaction-row,
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>#live-reaction-options{display:contents!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  width:100%!important;min-width:0!important;max-width:100%!important;
-  height:34px!important;min-height:34px!important;max-height:34px!important;
-  margin:0!important;padding:0!important;box-sizing:border-box!important;
-  border-radius:9px!important;border:1px solid #c5a7ef!important;
-  background:linear-gradient(145deg,#fff,#e8d8ff)!important;
-  box-shadow:0 2px 0 #a78acb!important;
-  font-size:1.08rem!important;font-weight:950!important;line-height:1!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-leave{background:linear-gradient(135deg,#5420b5,#873ce5)!important;color:#fff!important;border-color:#6b36c5!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-comment{background:linear-gradient(135deg,#c9efff,#e7f7ff)!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-gift{background:linear-gradient(135deg,#ffe39a,#fff1c9)!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-share{background:linear-gradient(135deg,#b8f2d1,#e1ffed)!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-control-call{background:linear-gradient(135deg,#ffc9e2,#ffe6f2)!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options .live-reaction{background:linear-gradient(145deg,#fff,#e9dcff)!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form,
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice{grid-column:1/-1!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form[hidden],
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice:empty{display:none!important}
-@media(max-width:480px){
- body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{grid-template-rows:32px 32px!important;grid-auto-rows:32px!important;gap:4px!important}
- body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important;font-size:1rem!important}
-}
-</style>
-
-<style id="joint-live-viewer-four-per-row-final">
-/* Viewer controls: flatten action and reaction wrappers into one 4-column grid. */
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
- display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
- grid-auto-flow:row!important;grid-auto-rows:34px!important;grid-template-rows:none!important;
- gap:5px!important;align-content:start!important;justify-content:stretch!important;
- width:100%!important;max-width:100%!important;min-width:0!important;
- height:auto!important;min-height:0!important;max-height:none!important;
- padding:0!important;margin:4px 0 0!important;box-sizing:border-box!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-reaction-row,
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>#live-reaction-options{
- display:contents!important;width:auto!important;height:auto!important;min-height:0!important;
- margin:0!important;padding:0!important;border:0!important;background:transparent!important;
- box-shadow:none!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
- display:flex!important;position:static!important;float:none!important;
- flex:none!important;grid-column:auto!important;grid-row:auto!important;
- width:100%!important;min-width:0!important;max-width:100%!important;
- height:34px!important;min-height:34px!important;max-height:34px!important;
- margin:0!important;padding:0!important;box-sizing:border-box!important;
- align-items:center!important;justify-content:center!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options[hidden]{
- display:contents!important;visibility:visible!important;
-}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form[hidden],
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice:empty{display:none!important}
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form,
-body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice{grid-column:1/-1!important}
-@media(max-width:480px){
- body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{grid-auto-rows:32px!important;gap:4px!important}
- body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important;font-size:1rem!important}
+#live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options[hidden] { display:none!important; }
+#live-call-panel.viewer-mode #live-engagement-panel .live-comment-composer { margin-top:7px!important; }
+#live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice { margin-top:5px!important; }
+@media(max-width:430px) {
+  #live-call-panel.viewer-mode #live-engagement-panel { padding:4px!important; }
+  #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row { gap:5px!important; }
+  #live-call-panel.viewer-mode #live-engagement-panel .live-reaction { height:40px!important;min-height:40px!important; }
 }
 </style>
