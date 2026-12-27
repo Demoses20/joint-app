@@ -2202,3 +2202,54 @@ body.joint-live-room-active #live-call-panel:has(#live-video-grid.live-stage-fou
   100%{opacity:0;transform:translate3d(var(--joint-reaction-drift,0px),-250px,0)}
 }
 </style>
+
+<style id="joint-live-room-vertical-fit-host-guest-viewer">
+/* Hosted, guest and viewer live rooms: compact the blank header and give the
+   video stage the reclaimed vertical space. Keep the room's existing controls. */
+body.joint-live-room-active #live-call-panel:not([hidden]){
+  padding-top:0!important;
+  padding-bottom:3px!important;
+  margin-top:0!important;
+}
+body.joint-live-room-active #live-call-panel:not([hidden]) .live-room-compact-top{
+  height:0!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  line-height:0!important;
+}
+body.joint-live-room-active #live-call-panel:not([hidden]) #live-call-status{
+  flex:0 0 auto!important;
+  min-height:0!important;
+  max-height:22px!important;
+  margin:0 8px 3px!important;
+  padding:2px 7px!important;
+  font-size:.7rem!important;
+  line-height:1.15!important;
+  overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel:not([hidden]) .live-stage-shell{
+  height:calc(100dvh - 170px)!important;
+  min-height:0!important;
+  max-height:none!important;
+  flex:0 0 auto!important;
+  margin:0!important;
+}
+/* Viewer controls occupy two compact rows, so reserve their height below video. */
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  height:calc(100dvh - 145px)!important;
+  min-height:0!important;
+  max-height:none!important;
+}
+@media(max-width:480px){
+  body.joint-live-room-active #live-call-panel:not([hidden]) .live-stage-shell{
+    height:calc(100dvh - 170px)!important;
+    min-height:0!important;
+  }
+  body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+    height:calc(100dvh - 145px)!important;
+    min-height:0!important;
+  }
+}
+</style>
