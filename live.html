@@ -1588,3 +1588,40 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel 
  body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important;font-size:1rem!important}
 }
 </style>
+
+<style id="joint-live-viewer-four-per-row-final">
+/* Viewer controls: flatten action and reaction wrappers into one 4-column grid. */
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ grid-auto-flow:row!important;grid-auto-rows:34px!important;grid-template-rows:none!important;
+ gap:5px!important;align-content:start!important;justify-content:stretch!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;
+ height:auto!important;min-height:0!important;max-height:none!important;
+ padding:0!important;margin:4px 0 0!important;box-sizing:border-box!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-reaction-row,
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>#live-reaction-options{
+ display:contents!important;width:auto!important;height:auto!important;min-height:0!important;
+ margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+ box-shadow:none!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
+ display:flex!important;position:static!important;float:none!important;
+ flex:none!important;grid-column:auto!important;grid-row:auto!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ height:34px!important;min-height:34px!important;max-height:34px!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important;
+ align-items:center!important;justify-content:center!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options[hidden]{
+ display:contents!important;visibility:visible!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form[hidden],
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice:empty{display:none!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-form,
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-engagement-notice{grid-column:1/-1!important}
+@media(max-width:480px){
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{grid-auto-rows:32px!important;gap:4px!important}
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{height:32px!important;min-height:32px!important;max-height:32px!important;font-size:1rem!important}
+}
+</style>
