@@ -1727,6 +1727,84 @@ body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) #live-eng
 }
 </style>
 
+
+<style id="joint-live-clean-comment-reaction-layout">
+/* Reference-style live comments and emoji-only reactions; no avatars, chips, outlines or cards. */
+#live-call-panel #live-activity-feed .joint-live-activity-item{
+  box-sizing:border-box!important;min-height:0!important;height:auto!important;
+  padding:2px 0!important;margin:0!important;gap:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  text-shadow:0 1px 3px rgba(0,0,0,.8)!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-comment{
+  left:12px!important;right:auto!important;width:max-content!important;max-width:54%!important;
+  justify-content:flex-start!important;text-align:left!important;color:#fff!important;
+  font-size:clamp(.78rem,2.4vw,1rem)!important;font-weight:600!important;line-height:1.3!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-comment .live-feed-copy{
+  display:block!important;min-width:0!important;font-weight:600!important;overflow-wrap:anywhere!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-comment .live-comment-name{font-weight:850!important;color:#fff!important;margin-right:3px!important}
+#live-call-panel #live-activity-feed .live-overlay-reaction{
+  left:auto!important;right:12px!important;width:auto!important;max-width:none!important;
+  justify-content:flex-end!important;text-align:right!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-reaction .live-feed-emoji{
+  display:block!important;font-size:clamp(1.65rem,5vw,2.7rem)!important;line-height:1!important;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-reaction .live-feed-copy,
+#live-call-panel #live-activity-feed .live-overlay-reaction img,
+#live-call-panel #live-activity-feed .live-overlay-comment img,
+#live-call-panel #live-activity-feed .live-overlay-comment .live-feed-emoji{display:none!important}
+#live-call-panel .live-bottom-activity:before,#live-call-panel .live-bottom-activity:after{display:none!important}
+@keyframes jointLiveActivityConveyorV2{
+  0%{opacity:0;transform:translate3d(0,14px,0)}
+  8%{opacity:1;transform:translate3d(0,0,0)}
+  84%{opacity:1;transform:translate3d(0,-125px,0)}
+  100%{opacity:0;transform:translate3d(0,-155px,0)}
+}
+@media(max-width:720px){
+ #live-call-panel .live-bottom-activity{height:260px!important;min-height:260px!important}
+ #live-call-panel #live-activity-feed .live-overlay-comment{max-width:58%!important;font-size:.8rem!important}
+}
+</style>
+
+<style id="joint-live-comment-avatar-correction">
+/* Comments retain commenter identity (photo + username + text); reactions remain emoji-only. */
+#live-call-panel #live-activity-feed .live-overlay-comment{
+  display:flex!important;align-items:flex-start!important;gap:6px!important;
+  padding:2px 0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-comment img.live-overlay-comment-avatar{
+  display:block!important;flex:0 0 25px!important;width:25px!important;height:25px!important;
+  min-width:25px!important;min-height:25px!important;object-fit:cover!important;
+  border:0!important;border-radius:50%!important;outline:0!important;box-shadow:none!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-comment .live-feed-copy{
+  display:flex!important;flex-direction:column!important;gap:1px!important;
+  min-width:0!important;overflow-wrap:anywhere!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-comment .live-comment-name{
+  display:block!important;font-weight:800!important;color:#fff!important;margin:0!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-comment .live-comment-text{
+  display:block!important;font-weight:500!important;color:#fff!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-reaction{
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;padding:0!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#live-call-panel #live-activity-feed .live-overlay-reaction img,
+#live-call-panel #live-activity-feed .live-overlay-reaction .live-feed-copy{display:none!important}
+@media(max-width:720px){
+ #live-call-panel #live-activity-feed .live-overlay-comment img.live-overlay-comment-avatar{width:23px!important;height:23px!important;min-width:23px!important;min-height:23px!important;flex-basis:23px!important}
+}
+</style>
 </body></html><style>
 /* Final compact live-gift dialog overrides: neutral surface, no purple frame. */
 #live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-image:none!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important}

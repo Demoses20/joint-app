@@ -472,29 +472,25 @@
     const row=document.createElement('div');
     row.className='joint-live-activity-item '+(item.kind==='comment'?'live-overlay-comment':'live-overlay-reaction');
     row.setAttribute('role','listitem');
-    const emoji=document.createElement('span');
-    emoji.className='joint-live-stage-emoji live-feed-emoji';
-    const copy=document.createElement('span');
-    copy.className='joint-live-stage-copy live-feed-copy';
-    const avatar=makeCommentAvatar(item);
     if(item.kind==='comment'){
-      emoji.textContent='💬';
+      const avatar=makeCommentAvatar({sender:item.sender,avatar_url:item.avatar_url});
+      avatar.classList.add('live-overlay-comment-avatar');
+      const copy=document.createElement('span');
+      copy.className='joint-live-stage-copy live-feed-copy';
       const name=document.createElement('strong');
-      name.className='joint-live-stage-name';
-      name.textContent=(item.sender||'JOINT member')+': ';
+      name.className='joint-live-stage-name live-comment-name';
+      name.textContent=(item.sender||'JOINT member');
       const message=document.createElement('span');
+      message.className='live-comment-text';
       message.textContent=String(item.text||'').slice(0,300);
       copy.append(name,message);
+      row.append(avatar,copy);
     }else{
+      const emoji=document.createElement('span');
+      emoji.className='joint-live-stage-emoji live-feed-emoji';
       emoji.textContent=item.reaction||item.emoji||'✨';
-      const name=document.createElement('strong');
-      name.className='joint-live-stage-name';
-      name.textContent=item.sender||'A JOINT member';
-      const message=document.createElement('span');
-      message.textContent=' reacted';
-      copy.append(name,message);
+      row.append(emoji);
     }
-    row.append(emoji,avatar,copy);
     feed.classList.add('has-live-activity');
     feed.querySelector('.joint-live-idle')?.remove();
     feed.append(row);
