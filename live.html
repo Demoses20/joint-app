@@ -2202,3 +2202,20 @@ body.joint-live-room-active #live-call-panel:has(#live-video-grid.live-stage-fou
   100%{opacity:0;transform:translate3d(var(--joint-reaction-drift,0px),-250px,0)}
 }
 </style>
+
+<style id="joint-live-consistent-stage">
+/* Shared participant stage: the same stable host-first 2-column split on every role/device. */
+#live-video-grid{grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;grid-auto-flow:row!important}
+#live-video-grid.live-two-participants,
+#live-video-grid.live-stage-three,
+#live-video-grid.live-stage-four,
+#live-video-grid:has(.live-video-tile.remote){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#live-video-grid .live-video-tile{aspect-ratio:4/5!important;width:100%!important;min-width:0!important;min-height:0!important;height:auto!important;max-height:none!important}
+#live-video-grid:not(.live-two-participants):not(.live-stage-three):not(.live-stage-four) .live-video-tile{aspect-ratio:16/9!important}
+#live-video-grid .live-video-tile video{width:100%!important;height:100%!important;object-fit:cover!important}
+@media(max-width:600px){
+ #live-video-grid{gap:7px!important;padding:7px!important;border-radius:15px!important}
+ #live-video-grid .live-video-tile{aspect-ratio:3/4!important;border-radius:12px!important}
+ #live-video-grid:not(.live-two-participants):not(.live-stage-three):not(.live-stage-four) .live-video-tile{aspect-ratio:16/9!important}
+}
+</style>

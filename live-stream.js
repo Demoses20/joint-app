@@ -294,10 +294,18 @@
   }
   function updateStageLayout(){
     const grid=$('live-video-grid');if(!grid)return;
-    let tiles=[...grid.querySelectorAll('.live-video-tile')];
+    // Use participant identity (not local/remote status) to keep the stage order
+    // identical on host, guests and viewers. Host is always first; guests follow
+    // in stable user-id order, regardless of who is watching from which device.
+    const tiles=[...grid.querySelectorAll('.live-video-tile')];
     const hostId=String(state.session?.host_user_id||'');
-    const hostTile=tiles.find(tile=>String(tile.dataset.userId||'')===hostId);
-    if(hostTile&&grid.firstElementChild!==hostTile){grid.insertBefore(hostTile,grid.firstElementChild);tiles=[...grid.querySelectorAll('.live-video-tile')];}
+    tiles.sort((a,b)=>{
+      const aid=String(a.dataset.userId||''),bid=String(b.dataset.userId||'');
+      if(aid===hostId&&bid!==hostId)return -1;
+      if(bid===hostId&&aid!==hostId)return 1;
+      return aid.localeCompare(bid);
+    });
+    tiles.forEach(tile=>grid.appendChild(tile));
     const two=tiles.length>1;
     // Keep the same split-stage classes and layout on host, guest and viewer devices.
     grid.classList.toggle('viewer-two-streams',two);
@@ -815,6 +823,7 @@
       tile.append(v,tag);grid.append(tile);
     }
     tile.dataset.streamKey=streamKey;tile.dataset.trackId=event.track.id;if(ownerId)tile.dataset.userId=ownerId;
+    tile.dataset.liveRole=String(ownerId||'')===String(state.session?.host_user_id||'')?'host':'guest';
     const roleTag=tile.querySelector('.live-video-label');if(roleTag){roleTag.classList.add('joint-live-role-label');roleTag.textContent=liveParticipantBadge(ownerId,false,label);} addFollowPrompt(tile);
     const pausedState=ownerId?state.pausedParticipants.get(ownerId):null;
     if(pausedState){tile.dataset.liveRole=pausedState.role||'host';setPausedOverlay(tile,!!pausedState.paused,pausedState.role||'host');}
