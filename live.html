@@ -930,7 +930,26 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
   transform:translateY(2px)!important;box-shadow:0 1px 0 #ad91dc!important;
 }
 </style>
-</head>
+<style id="joint-live-layout-and-comment-queue-fix"> 
+/* JOINT Live participant split-screen: keep host and guest visible together
+   on viewer devices. Two participant tiles use equal portrait columns. */
+#live-video-grid:has(.live-video-tile.remote),
+#live-video-grid:has(.live-video-tile.local):has(.live-video-tile.remote){
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch;
+}
+#live-video-grid:has(.live-video-tile.remote) .live-video-tile{
+  width:100%;min-width:0;min-height:0;height:auto;max-height:none;
+  aspect-ratio:3/4;
+}
+@media(max-width:420px){
+  #live-video-grid:has(.live-video-tile.remote){gap:6px;padding:6px;border-radius:16px}
+  #live-video-grid:has(.live-video-tile.remote) .live-video-tile{aspect-ratio:2/3;border-radius:12px}
+}
+/* Floating comments keep their own spacing and never get flex-compressed. */
+#live-activity-feed.has-live-activity{display:block!important;position:relative!important;overflow:hidden!important}
+#live-activity-feed .joint-live-activity-item{position:absolute!important;left:0;right:0;max-width:100%;box-sizing:border-box}
+</style>\n</head>
 <body>
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="index.html"><span class="brand-mark">J</span> JOINT</a>

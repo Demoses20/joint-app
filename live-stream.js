@@ -512,7 +512,12 @@
       row.style.setProperty('--joint-reaction-drift',reactionLanes[reactionIndex%reactionLanes.length]+'px');
       feed.dataset.jointReactionArrivalIndex=String(reactionIndex+1);
     }
-    const interval=Math.max(850,Math.min(1500,Math.round((row.offsetHeight+24)*duration/Math.max(1,feed.clientHeight)+120)));
+    // Keep floating comments in a real arrival queue. The old 850–1500ms
+    // cadence was much faster than the vertical travel time, so comments
+    // entered the same lane before the previous one had cleared it.
+    const interval=item.kind==='comment'
+      ?Math.max(2600,Math.min(4200,Math.round((row.offsetHeight+38)*duration/Math.max(1,feed.clientHeight)+900)))
+      :Math.max(1100,Math.min(1800,Math.round((row.offsetHeight+24)*duration/Math.max(1,feed.clientHeight)+220)));
     feed.dataset.nextFlowAt=String(now+delay+interval);
     row.style.setProperty('--joint-flow-distance',travel+'px');
     row.style.animationDelay=delay+'ms';
