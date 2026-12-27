@@ -3,7 +3,7 @@
   'use strict';
   const jointCompactCount=value=>{const n=Math.max(0,Number(value)||0);if(n>=1e9)return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))};
   const $ = (id) => document.getElementById(id);
-  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
+  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), activityCommentQueue:[], activityCommentActive:false, localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
   // individual HTTP requests, so a second tracks/new cannot race an unanswered offer.
@@ -466,7 +466,7 @@
       copy.append(name,gift);card.append(avatar,copy);strip.append(card);
     });
   }
-  function appendStageActivity(item){
+  function renderStageActivity(item){
     const feed=$('live-activity-feed');
     if(!feed)return;
     const row=document.createElement('div');
@@ -522,8 +522,14 @@
     row.style.setProperty('--joint-flow-distance',travel+'px');
     row.style.animationDelay=delay+'ms';
     row.style.animationDuration=duration+'ms';
+    let finished=false;
     const finish=()=>{
+      if(finished)return;finished=true;
       if(row.isConnected)row.remove();
+      if(item.kind==='comment'){
+        state.activityCommentActive=false;
+        showNextQueuedLiveComment();
+      }
       if(!feed.querySelector('.joint-live-activity-item')){
         feed.classList.remove('has-live-activity');
         delete feed.dataset.nextFlowAt;
@@ -532,6 +538,24 @@
     };
     row.addEventListener('animationend',finish,{once:true});
     window.setTimeout(finish,delay+duration+600);
+  }
+  // Comments use a strict FIFO: only one comment is in flight at a time.
+  // Reactions retain their existing independent animation behavior.
+  function showNextQueuedLiveComment(){
+    if(state.activityCommentActive)return;
+    const next=state.activityCommentQueue?.shift();
+    if(!next)return;
+    state.activityCommentActive=true;
+    renderStageActivity(next);
+  }
+  function appendStageActivity(item){
+    if(item?.kind==='comment'){
+      state.activityCommentQueue=state.activityCommentQueue||[];
+      state.activityCommentQueue.push(item);
+      showNextQueuedLiveComment();
+      return;
+    }
+    renderStageActivity(item);
   }
   function appendActivity(item, animate=true){
     const feed=$('live-activity-feed');if(!feed)return;
@@ -812,7 +836,12 @@
     const streamKey=stream.id || event.track.id;
     // Track IDs and MediaStream IDs change after reconnects. The publisher's
     // JOINT user ID is the stable identity, so it takes precedence for dedupe.
-    let tile=[...grid.querySelectorAll('.live-video-tile.remote')].find(node=>(ownerId&&node.dataset.userId===ownerId)||node.dataset.trackId===event.track.id||node.dataset.streamKey===streamKey);
+    const remoteTiles=[...grid.querySelectorAll('.live-video-tile.remote')];
+    // Never let a shared/reused MediaStream ID cause one publisher's video
+    // to overwrite another publisher's tile. A known JOINT user ID wins.
+    let tile=ownerId
+      ?remoteTiles.find(node=>String(node.dataset.userId||'')===String(ownerId))
+      :remoteTiles.find(node=>node.dataset.trackId===event.track.id);
     if(!tile){
       tile=document.createElement('div');tile.className='live-video-tile remote';
       const v=document.createElement('video');v.autoplay=true;v.playsInline=true;v.controls=false;v.muted=false;
