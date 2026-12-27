@@ -930,6 +930,102 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
   transform:translateY(2px)!important;box-shadow:0 1px 0 #ad91dc!important;
 }
 </style>
+
+<!-- JOINT Live multi-participant viewer stage + uncompressed horizontal activity lanes -->
+<style id="joint-live-viewer-stage-and-horizontal-activity-fix">
+/* Viewer mode must honor the same participant-count layout as hosts and guests. */
+#live-video-grid.live-two-participants,
+#live-call-panel.viewer-mode #live-video-grid.live-two-participants,
+#live-video-grid.viewer-two-streams,
+#live-call-panel.viewer-mode #live-video-grid.viewer-two-streams {
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:8px !important;
+}
+#live-video-grid.live-stage-three,
+#live-call-panel.viewer-mode #live-video-grid.live-stage-three {
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+}
+#live-video-grid.live-stage-three .live-video-tile:last-of-type {
+  grid-column:1 / -1;
+  aspect-ratio:16/9;
+  min-height:220px;
+  max-height:48vh;
+}
+#live-video-grid.live-stage-four,
+#live-call-panel.viewer-mode #live-video-grid.live-stage-four {
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+}
+#live-video-grid.live-stage-four .live-video-tile {
+  aspect-ratio:3/4;
+  min-height:220px;
+  max-height:48vh;
+}
+#live-call-panel.viewer-mode #live-video-grid .live-video-tile {
+  min-width:0;
+  max-height:68vh;
+}
+@media(max-width:720px) {
+  #live-video-grid.live-stage-three .live-video-tile:last-of-type,
+  #live-call-panel.viewer-mode #live-video-grid.live-stage-three .live-video-tile:last-of-type {
+    min-height:180px;
+    max-height:42vh;
+  }
+  #live-video-grid.live-stage-four .live-video-tile,
+  #live-call-panel.viewer-mode #live-video-grid.live-stage-four .live-video-tile {
+    min-height:200px;
+    max-height:42vh;
+  }
+}
+/* Comments/reactions/gifts travel side-to-side on one lane. Items never shrink
+   or wrap into each other; the feed clips only at its viewport edges. */
+#live-call-panel #live-activity-feed {
+  overflow:hidden !important;
+  position:absolute !important;
+  inset:0 !important;
+  display:block !important;
+}
+#live-call-panel .joint-live-activity-item {
+  position:absolute !important;
+  top:50% !important;
+  left:auto !important;
+  right:auto !important;
+  bottom:auto !important;
+  display:flex !important;
+  flex:0 0 auto !important;
+  flex-wrap:nowrap !important;
+  align-items:center !important;
+  width:max-content !important;
+  max-width:none !important;
+  min-width:max-content !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  gap:10px !important;
+  padding:5px 12px !important;
+  transform:translate3d(100vw,-50%,0);
+  animation:jointLiveHorizontalFloat 9000ms linear both !important;
+}
+#live-call-panel .joint-live-activity-item .live-feed-copy,
+#live-call-panel .joint-live-activity-item .live-comment-text,
+#live-call-panel .joint-live-activity-item .live-comment-name {
+  flex:0 0 auto !important;
+  width:max-content !important;
+  max-width:none !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  overflow-wrap:normal !important;
+}
+#live-call-panel .joint-live-activity-item .live-feed-emoji,
+#live-call-panel .joint-live-activity-item img.live-comment-avatar {
+  flex:0 0 auto !important;
+}
+@keyframes jointLiveHorizontalFloat {
+  0% { opacity:0; transform:translate3d(100vw,-50%,0); }
+  7% { opacity:1; }
+  92% { opacity:1; transform:translate3d(-110%,-50%,0); }
+  100% { opacity:0; transform:translate3d(-110%,-50%,0); }
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
