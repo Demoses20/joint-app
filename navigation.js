@@ -192,7 +192,7 @@
 })();
 
 
-document.addEventListener('DOMContentLoaded', async () => {
+(async () => {
   // Apply the JOINT purple-and-white floating mobile navigation skin.
   // Existing destinations and page functionality remain unchanged.
   const bottomNavIcons = {
@@ -476,7 +476,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
 
-});
+})();
 
 
 /* Load the unread-message badge globally without changing existing navigation behavior. */
