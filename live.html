@@ -1563,6 +1563,15 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
 body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{display:none!important}
 body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-reaction-row,
 body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>#live-reaction-options{display:contents!important}
+/* Fixed viewer button order: leave, comment, love, laugh / fire, gift, share, call. */
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-viewer-leave-control{grid-column:1!important;grid-row:1!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-comment-control{grid-column:2!important;grid-row:1!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options [data-live-reaction="❤️"]{grid-column:3!important;grid-row:1!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options [data-live-reaction="😂"]{grid-column:4!important;grid-row:1!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options [data-live-reaction="🔥"]{grid-column:1!important;grid-row:2!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #open-live-gifts{grid-column:2!important;grid-row:2!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-share-control{grid-column:3!important;grid-row:2!important}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-request-call{grid-column:4!important;grid-row:2!important}
 body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
   display:flex!important;align-items:center!important;justify-content:center!important;
   width:100%!important;min-width:0!important;max-width:100%!important;
