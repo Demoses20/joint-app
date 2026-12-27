@@ -2141,3 +2141,62 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel 
   backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
 }
 </style>
+
+<style id="joint-live-activity-rise-270px">
+/* Activity begins 50px lower, then rises exactly 270px before fading out. */
+body.joint-live-room-active #live-call-panel #live-activity-feed{
+  overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item{
+  bottom:-50px!important;
+  animation:jointLiveActivityRise270 5.2s linear both!important;
+}
+@keyframes jointLiveActivityRise270{
+  0%{opacity:0;transform:translateY(12px)}
+  8%{opacity:1;transform:translateY(0)}
+  82%{opacity:1;transform:translateY(-221px)}
+  100%{opacity:0;transform:translateY(-270px)}
+}
+/* Reactions are emoji-only, regardless of avatar markup used by older renderers. */
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction img,
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction picture,
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-comment-avatar,
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-avatar,
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-user,
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-name,
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction .live-feed-copy{
+  display:none!important;visibility:hidden!important;width:0!important;height:0!important;
+  min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;
+}
+body.joint-live-room-active #live-call-panel .joint-live-activity-item.live-overlay-reaction{
+  width:max-content!important;max-width:none!important;gap:0!important;
+}
+</style>
+
+
+<style id="joint-live-activity-position-by-stream-layout">
+/* Solo host: begin immediately above the host badge, then float upward. */
+body.joint-live-room-active #live-call-panel:not(:has(#live-video-grid.live-stage-three)):not(:has(#live-video-grid.live-stage-four)) .joint-live-activity-item{
+  bottom:8%!important;
+  animation:jointLiveSoloBadgeRise 8500ms linear both!important;
+}
+/* Multi-stream: activity occupies the empty area below the divided video stage,
+   beginning at its lower edge and rising toward the top of that blank area. */
+body.joint-live-room-active #live-call-panel:has(#live-video-grid.live-stage-three) .joint-live-activity-item,
+body.joint-live-room-active #live-call-panel:has(#live-video-grid.live-stage-four) .joint-live-activity-item{
+  bottom:0!important;
+  animation:jointLiveMultiBlankRise 8500ms linear both!important;
+}
+@keyframes jointLiveSoloBadgeRise{
+  0%{opacity:0;transform:translate3d(0,12px,0)}
+  8%{opacity:1;transform:translate3d(0,0,0)}
+  90%{opacity:1;transform:translate3d(0,-190px,0)}
+  100%{opacity:0;transform:translate3d(0,-215px,0)}
+}
+@keyframes jointLiveMultiBlankRise{
+  0%{opacity:0;transform:translate3d(0,10px,0)}
+  8%{opacity:1;transform:translate3d(0,0,0)}
+  90%{opacity:1;transform:translate3d(0,-220px,0)}
+  100%{opacity:0;transform:translate3d(0,-250px,0)}
+}
+</style>
