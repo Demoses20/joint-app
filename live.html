@@ -882,8 +882,10 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
   box-shadow:none!important;border-radius:0!important;
 }
 #live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading,
-#live-call-panel.viewer-mode #live-engagement-panel>.live-comment-composer,
 #live-call-panel.viewer-mode #live-engagement-panel>.live-notice{display:none!important}
+/* The comment composer must stay hidden until the viewer taps Comment, then override the old grid rule. */
+#live-call-panel.viewer-mode #live-engagement-panel #live-comment-form[hidden]{display:none!important}
+#live-call-panel.viewer-mode #live-engagement-panel #live-comment-form:not([hidden]){display:flex!important;grid-column:1/-1!important}
 #live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row{
   display:contents!important;
   visibility:visible!important;
