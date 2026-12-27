@@ -867,6 +867,67 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 }
 </style>
 
+
+<style>
+/* Viewer: eight compact actions/reactions in exactly two rows of four.
+   Flatten the two legacy row wrappers so all buttons share one grid. */
+#live-call-panel.viewer-mode #live-engagement-panel{
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  gap:5px!important;
+  width:100%!important;max-width:100%!important;
+  margin:6px 0 0!important;padding:0!important;
+  background:transparent!important;border:0!important;
+  box-shadow:none!important;border-radius:0!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading,
+#live-call-panel.viewer-mode #live-engagement-panel>.live-comment-composer,
+#live-call-panel.viewer-mode #live-engagement-panel>.live-notice{display:none!important}
+#live-call-panel.viewer-mode #live-engagement-panel .live-reaction-row{
+  display:contents!important;
+  visibility:visible!important;
+  position:static!important;transform:none!important;
+  width:auto!important;max-width:none!important;
+  margin:0!important;padding:0!important;
+  background:transparent!important;border:0!important;
+  box-shadow:none!important;overflow:visible!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options[hidden]{
+  display:contents!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:35px!important;min-height:35px!important;
+  margin:0!important;padding:0 2px!important;
+  border:1px solid #b99be9!important;border-radius:10px!important;
+  background:linear-gradient(180deg,#fff 0%,#eee3ff 100%)!important;
+  color:#42168f!important;
+  box-shadow:0 3px 0 #ad91dc,inset 0 1px 0 #fff!important;
+  font-size:1.15rem!important;font-weight:950!important;
+  line-height:1!important;flex:none!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel #live-viewer-leave-control{
+  background:linear-gradient(135deg,#5120b5,#8739e9)!important;
+  color:#fff!important;border-color:#6429bf!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel .live-control-comment{
+  background:linear-gradient(135deg,#e5f7ff,#c7eaff)!important;color:#075b91!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel .live-control-gift{
+  background:linear-gradient(135deg,#fff0c9,#ffd982)!important;color:#8a4500!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel .live-control-share{
+  background:linear-gradient(135deg,#e4ffec,#b8f1ce)!important;color:#126a35!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel .live-control-call{
+  background:linear-gradient(135deg,#ffe6ef,#ffc8dd)!important;color:#9c174d!important;
+}
+#live-call-panel.viewer-mode #live-engagement-panel .live-reaction:active{
+  transform:translateY(2px)!important;box-shadow:0 1px 0 #ad91dc!important;
+}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -931,12 +992,12 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 <div class="live-engagement" id="live-engagement-panel">
   <h3 class="live-engagement-heading">Join the moment</h3>
   <div class="live-reaction-row" aria-label="Live viewer controls">
-    <button class="live-reaction live-control-leave" type="button" id="live-viewer-leave-control" aria-label="Leave live room" title="Leave room">↩</button><button class="live-reaction live-control-reaction" type="button" id="live-reaction-control" aria-label="Reactions">✨</button>
+    <button class="live-reaction live-control-leave" type="button" id="live-viewer-leave-control" aria-label="Leave live room" title="Leave room">↩</button>
     <button class="live-reaction live-control-comment" type="button" id="live-comment-control" aria-label="Comment">💬</button>
     <button class="live-reaction live-control-gift" type="button" id="open-live-gifts" aria-label="Send a gift" aria-haspopup="dialog">🎁</button>
     <button class="live-reaction live-control-share" type="button" id="live-share-control" aria-label="Share live">↗️</button><button class="live-reaction live-control-call" type="button" id="live-request-call" aria-label="Request to join on screen">📞</button>
   </div>
-  <div id="live-reaction-options" class="live-reaction-row" hidden aria-label="Choose a reaction"><button class="live-reaction" type="button" data-live-reaction="❤️">❤️</button><button class="live-reaction" type="button" data-live-reaction="👏">👏</button><button class="live-reaction" type="button" data-live-reaction="😂">😂</button><button class="live-reaction" type="button" data-live-reaction="🔥">🔥</button><button class="live-reaction" type="button" data-live-reaction="✨">✨</button></div>
+  <div id="live-reaction-options" class="live-reaction-row" hidden aria-label="Choose a reaction"><button class="live-reaction" type="button" data-live-reaction="❤️" aria-label="Send heart reaction">❤️</button><button class="live-reaction" type="button" data-live-reaction="😂" aria-label="Send laughing reaction">😂</button><button class="live-reaction" type="button" data-live-reaction="🔥" aria-label="Send fire reaction">🔥</button></div>
   <form id="live-comment-form" hidden class="live-comment-composer"><input id="live-comment-input" maxlength="300" aria-label="Write a comment" placeholder="Write a comment…"><button type="submit" aria-label="Send comment">↑</button></form>
   <div class="live-notice" id="live-engagement-notice" role="status" aria-live="polite"></div>
 </div>
