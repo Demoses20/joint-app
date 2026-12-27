@@ -2190,13 +2190,15 @@ body.joint-live-room-active #live-call-panel:has(#live-video-grid.live-stage-fou
 @keyframes jointLiveSoloBadgeRise{
   0%{opacity:0;transform:translate3d(0,12px,0)}
   8%{opacity:1;transform:translate3d(0,0,0)}
-  90%{opacity:1;transform:translate3d(0,-190px,0)}
-  100%{opacity:0;transform:translate3d(0,-215px,0)}
+  /* Host-only single stream: shorten the effective upward travel by 60px. */
+  90%{opacity:1;transform:translate3d(var(--joint-reaction-drift,0px),-130px,0)}
+  100%{opacity:0;transform:translate3d(var(--joint-reaction-drift,0px),-155px,0)}
 }
 @keyframes jointLiveMultiBlankRise{
   0%{opacity:0;transform:translate3d(0,10px,0)}
   8%{opacity:1;transform:translate3d(0,0,0)}
-  90%{opacity:1;transform:translate3d(0,-220px,0)}
-  100%{opacity:0;transform:translate3d(0,-250px,0)}
+  /* Multi-stream reactions drift horizontally while traveling upward. */
+  90%{opacity:1;transform:translate3d(var(--joint-reaction-drift,0px),-220px,0)}
+  100%{opacity:0;transform:translate3d(var(--joint-reaction-drift,0px),-250px,0)}
 }
 </style>

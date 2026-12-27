@@ -506,7 +506,7 @@
     if(isSoloHost)travel=Math.max(0,travel-60);
     // Reactions drift sideways as they rise, rather than forming one vertical column.
     if(item.kind!=='comment'){
-      row.style.setProperty('--joint-reaction-drift',Math.round((Math.random()-.5)*140)+'px');
+      row.style.setProperty('--joint-reaction-drift',Math.round((Math.random()-.5)*220)+'px');
     }
     const interval=Math.max(850,Math.min(1500,Math.round((row.offsetHeight+24)*duration/Math.max(1,feed.clientHeight)+120)));
     feed.dataset.nextFlowAt=String(now+delay+interval);
