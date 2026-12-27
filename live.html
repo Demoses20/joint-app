@@ -1505,7 +1505,94 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel 
   height:32px!important;min-height:32px!important;max-height:32px!important;
  }
 }
-</style></body></html><style>
+</style>
+<style id="joint-viewer-controls-fix-parent-grid-conflict">
+/* FIX: the engagement panel must be a full-width block, not a 4-col parent grid.
+   The actual 8-button child grid owns the 4 columns x 2 rows. */
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+  display:block!important;
+  position:relative!important;
+  width:100%!important;
+  min-width:100%!important;
+  max-width:100%!important;
+  flex:0 0 100%!important;
+  align-self:stretch!important;
+  justify-self:stretch!important;
+  float:none!important;
+  clear:both!important;
+  box-sizing:border-box!important;
+  margin:5px 0 0!important;
+  padding:0 6px 5px!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid{
+  display:grid!important;
+  position:relative!important;
+  width:100%!important;
+  min-width:100%!important;
+  max-width:100%!important;
+  grid-column:1/-1!important;
+  flex:0 0 100%!important;
+  align-self:stretch!important;
+  justify-self:stretch!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-rows:repeat(2,34px)!important;
+  grid-auto-rows:34px!important;
+  grid-auto-flow:row!important;
+  gap:6px!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+  transform:none!important;
+  inset:auto!important;
+  float:none!important;
+  overflow:visible!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid>*{
+  display:flex!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:34px!important;
+  min-height:34px!important;
+  max-height:34px!important;
+  flex:none!important;
+  align-items:center!important;
+  justify-content:center!important;
+  position:relative!important;
+  inset:auto!important;
+  transform:none!important;
+  float:none!important;
+  margin:0!important;
+  padding:0 3px!important;
+  box-sizing:border-box!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel>.live-engagement-heading{
+  display:none!important;
+}
+@media(max-width:480px){
+  body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid{
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-template-rows:repeat(2,32px)!important;
+    grid-auto-rows:32px!important;
+    gap:5px!important;
+  }
+  body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid>*{
+    height:32px!important;
+    min-height:32px!important;
+    max-height:32px!important;
+  }
+}
+</style>
+
+</body></html><style>
 /* Final compact live-gift dialog overrides: neutral surface, no purple frame. */
 #live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-image:none!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important}
 #live-gift-modal .live-gift-modal-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow-y:auto!important;max-height:62vh!important}
