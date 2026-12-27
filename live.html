@@ -2311,7 +2311,7 @@ body.joint-live-room-active #live-call-panel:not([hidden]){
   body.joint-live-room-active #live-call-panel:not([hidden]){
     /* Mobile app/WebView navigation bar can overlay the page viewport. Reserve
        a compact system-bar zone while keeping controls at their natural size. */
-    --joint-live-bottom-nav-reserve:calc(58px + env(safe-area-inset-bottom, 0px));
+    --joint-live-bottom-nav-reserve:calc(16px + env(safe-area-inset-bottom, 0px));
   }
   body.joint-live-room-active #live-call-panel:not([hidden]) .live-stage-shell{
     height:calc(100dvh - clamp(250px, 21dvh, 320px) - var(--joint-live-bottom-nav-reserve))!important;
