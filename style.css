@@ -244,3 +244,16 @@ html {
   .home-media-stage .avatar-post{width:32px!important;height:32px!important;min-width:32px!important;flex-basis:32px!important}
   .home-media-stage .author-name{font-size:1rem!important}
 }
+
+/* JOINT mobile bottom navigation: apply the current skin at first paint.
+   This replaces the legacy bar appearance before navigation.js executes. */
+@media(max-width:760px){
+  .bottom-nav{box-sizing:border-box!important;position:fixed!important;z-index:100!important;left:3%!important;right:3%!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;width:94%!important;display:flex!important;align-items:center!important;justify-content:space-around!important;gap:3px!important;padding:4px 5px!important;background:#fbf7ff!important;border:2px solid #d9b8ff!important;border-radius:30px!important;box-shadow:0 0 0 3px #8c2bdf30,0 8px 26px #32104f45!important}
+  .bottom-nav a{box-sizing:border-box!important;flex:1 1 0!important;min-width:0!important;height:46px!important;min-height:46px!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;border:1px solid transparent!important;border-radius:18px!important;background:transparent!important;color:#35164f!important;text-decoration:none!important;line-height:1!important;font-size:0!important;gap:0!important}
+  .bottom-nav a>span:not(.joint-bottom-icon){display:none!important}
+  .bottom-nav a .joint-bottom-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:currentColor}
+  .bottom-nav a .joint-bottom-icon svg{display:block;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .bottom-nav a.active{color:#fff!important;background:linear-gradient(145deg,#a22cff,#6d0bc5)!important;border-color:#c38aff!important;box-shadow:0 3px 12px #7420c94d,inset 0 0 0 1px #ffffff30!important}
+  .bottom-nav a:active{transform:scale(.96)}
+  body{padding-bottom:74px!important}
+}
