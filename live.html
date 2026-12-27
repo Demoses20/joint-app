@@ -950,6 +950,41 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
 #live-activity-feed.has-live-activity{display:block!important;position:relative!important;overflow:hidden!important}
 #live-activity-feed .joint-live-activity-item{position:absolute!important;left:0;right:0;max-width:100%;box-sizing:border-box}
 </style>
+<style id="joint-viewer-match-host-guest-stage-and-comment-conveyor">
+/* Viewer stage matches host/guest device: compact equal split tiles with a separate lower activity area. */
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  height:clamp(330px,58vh,620px)!important;min-height:330px!important;max-height:620px!important;
+  flex:0 0 auto!important;display:block!important;overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid{
+  width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+  align-content:stretch!important;grid-auto-rows:minmax(0,1fr)!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid:has(.live-video-tile.remote){
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid .live-video-tile{
+  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:3/4!important;
+}
+/* Show the separate activity space below the video stage to keep comments/reactions visible. */
+body.joint-live-room-active #live-call-panel.viewer-mode .live-bottom-activity{
+  display:block!important;position:relative!important;flex:0 0 170px!important;
+  height:170px!important;min-height:170px!important;max-height:170px!important;
+  margin:8px 0 0!important;overflow:hidden!important;
+}
+@media(max-width:520px){
+ body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  height:clamp(300px,52vh,500px)!important;min-height:300px!important;max-height:500px!important;
+ }
+ body.joint-live-room-active #live-call-panel.viewer-mode .live-bottom-activity{
+  flex-basis:150px!important;height:150px!important;min-height:150px!important;max-height:150px!important;
+ }
+}
+/* Stagger same-path comments so several float upward concurrently without stacking at the same point. */
+#live-call-panel #live-activity-feed .joint-live-activity-item.live-overlay-comment{
+  will-change:transform,opacity!important;
+}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">

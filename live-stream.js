@@ -3,7 +3,7 @@
   'use strict';
   const jointCompactCount=value=>{const n=Math.max(0,Number(value)||0);if(n>=1e9)return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))};
   const $ = (id) => document.getElementById(id);
-  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), activityCommentQueue:[], activityCommentActive:false, localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
+  const state = { db:null, user:null, session:null, participant:null, channel:null, pc:null, localStream:null, remoteStream:null, role:null, makingOffer:false, activityCount:0, reactionCount:0, giftCount:0, giftDiamondTotal:0, presenceChannel:null, giftAnimationUntil:0, selectedGift:null, callRequests:[], sfuSessionId:null, sfuPeer:null, sfuRole:null, targetSessionId:null, sfuSubscribedPublishers:new Set(), sfuSubscribePending:new Set(), sfuSubscribeQueue:Promise.resolve(), sfuOperationQueue:Promise.resolve(), remotePublisherInProgress:null, guestPresenceTimer:null, awayTimer:null, eventCache:[], giftQueue:[], giftDisplayActive:false, gifterCards:[], publisherPollTimer:null, commentProfileCache:new Map(), activityCommentQueue:[], activityCommentActive:false, activityCommentDispatchTimer:null, localVideoSender:null, guestWasPresent:false, lastGuestUserId:null, rotatingInviteCode:false, restoreAttempted:false, initPromise:null, foregroundRecoveryPromise:null, wasDocumentHidden:false, lastForegroundRecoveryAt:0, mediaStartPromise:null, hostTabOwner:false, hostSessionInOtherTab:null, hostTabHeartbeat:null, isRestoringHost:false, followPromptTimer:null, pausedByMe:false, pausedParticipants:new Map() };
   // Cloudflare Calls has one SDP offer/answer state machine per SFU session.
   // Serialize complete publish/subscribe/renegotiate transactions, not merely
   // individual HTTP requests, so a second tracks/new cannot race an unanswered offer.
@@ -526,10 +526,8 @@
     const finish=()=>{
       if(finished)return;finished=true;
       if(row.isConnected)row.remove();
-      if(item.kind==='comment'){
-        state.activityCommentActive=false;
-        showNextQueuedLiveComment();
-      }
+      // Comment flow is dispatched by the queue timer; do not block later comments
+      // until this one finishes, allowing several evenly spaced comments to float together.
       if(!feed.querySelector('.joint-live-activity-item')){
         feed.classList.remove('has-live-activity');
         delete feed.dataset.nextFlowAt;
@@ -539,14 +537,17 @@
     row.addEventListener('animationend',finish,{once:true});
     window.setTimeout(finish,delay+duration+600);
   }
-  // Comments use a strict FIFO: only one comment is in flight at a time.
-  // Reactions retain their existing independent animation behavior.
+  // FIFO conveyor: start comments at a steady interval while earlier comments
+  // are still moving upward. Equal animation paths plus staggered starts preserve gaps.
   function showNextQueuedLiveComment(){
-    if(state.activityCommentActive)return;
+    if(state.activityCommentDispatchTimer)return;
     const next=state.activityCommentQueue?.shift();
     if(!next)return;
-    state.activityCommentActive=true;
     renderStageActivity(next);
+    state.activityCommentDispatchTimer=window.setTimeout(()=>{
+      state.activityCommentDispatchTimer=null;
+      showNextQueuedLiveComment();
+    },1400);
   }
   function appendStageActivity(item){
     if(item?.kind==='comment'){
