@@ -1462,6 +1462,49 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel 
   height:34px!important;min-height:34px!important;max-height:34px!important;
  }
 }
+</style><style id="joint-viewer-controls-viewport-width-fix">
+/* Viewer control strip final override:
+   Legacy flex/grid ancestors are shrink-wrapping the action grid. Force the
+   grid to the viewport's available width and center it independently. */
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+  display:block!important;
+  width:100vw!important;max-width:100vw!important;min-width:100vw!important;
+  flex:0 0 100vw!important;align-self:stretch!important;justify-self:stretch!important;
+  box-sizing:border-box!important;
+  margin-left:calc(50% - 50vw)!important;
+  margin-right:calc(50% - 50vw)!important;
+  padding:0 8px 5px!important;
+  overflow:visible!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid{
+  display:grid!important;
+  position:relative!important;
+  left:0!important;right:0!important;top:auto!important;bottom:auto!important;
+  transform:none!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  flex:0 0 100%!important;align-self:stretch!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-rows:repeat(2,34px)!important;grid-auto-rows:34px!important;
+  grid-auto-flow:row!important;gap:6px!important;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid>*{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  flex:none!important;position:relative!important;inset:auto!important;
+  transform:none!important;float:none!important;margin:0!important;
+  height:34px!important;min-height:34px!important;max-height:34px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:480px){
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-rows:repeat(2,32px)!important;grid-auto-rows:32px!important;gap:5px!important;
+ }
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-viewer-actions-grid>*{
+  height:32px!important;min-height:32px!important;max-height:32px!important;
+ }
+}
 </style></body></html><style>
 /* Final compact live-gift dialog overrides: neutral surface, no purple frame. */
 #live-gift-modal .live-gift-dialog,#live-gift-checkout-modal .live-gift-dialog{border:1px solid #e7e1ed!important;border-image:none!important;border-radius:16px!important;background:#fff!important;box-shadow:0 18px 55px #160d2733!important}
