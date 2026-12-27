@@ -2081,7 +2081,19 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
 }
 .bottom-nav a span { font-size:18px !important; line-height:1 !important;
   width:auto !important; height:auto !important; min-height:0 !important; transform:none !important; }
-.bottom-nav a.active { color:var(--purple,#6938d1) !important; }
+.bottom-nav {
+  height:58px !important; min-height:58px !important; max-height:58px !important;
+  flex:0 0 58px !important; overflow:visible !important;
+}
+.bottom-nav a.active {
+  color:var(--purple,#6938d1) !important;
+  background:transparent !important; box-shadow:none !important;
+}
+.bottom-nav a.active span {
+  color:var(--muted,#777486) !important;
+  -webkit-text-fill-color:var(--muted,#777486) !important;
+  filter:none !important; opacity:1 !important;
+}
 </style>
 <script id="joint-bottom-nav-adaptive-cross-device-v5">
 (()=>{'use strict';
@@ -2136,6 +2148,29 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
         if "</head>" not in text:
             raise SystemExit(f"Adaptive bottom navigation: missing </head> in {path.name}")
         text = text.replace("</head>", css + "\n</head>", 1)
+        if path.name == "live.html":
+            live_css = r"""
+<style id="joint-android-live-viewport-nav-fix-v1">
+html, body { min-height:100% !important; margin-top:0 !important; }
+body { padding-top:0 !important; }
+#live-call-panel { margin-top:0 !important; }
+#live-call-panel .live-stage-shell,
+#live-call-panel #live-video-grid {
+  max-height:calc(100dvh - 118px) !important;
+}
+#live-call-panel #live-video-grid .live-video-tile {
+  max-height:calc(100dvh - 118px) !important;
+}
+@media (max-height:600px) {
+  #live-call-panel .live-stage-shell,
+  #live-call-panel #live-video-grid,
+  #live-call-panel #live-video-grid .live-video-tile {
+    max-height:calc(100dvh - 100px) !important;
+  }
+}
+</style>
+"""
+            text = text.replace("</head>", live_css + "\n</head>", 1)
         path.write_text(text, encoding="utf-8")
 
 ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
