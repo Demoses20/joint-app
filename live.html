@@ -2253,3 +2253,48 @@ body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-sta
   }
 }
 </style>
+
+<style id="joint-live-viewport-adaptive-stage-fit">
+/* Live stage fills the usable viewport dynamically; header and action controls
+   keep their natural compact height and are never stretched to create space. */
+body.joint-live-room-active #live-call-panel:not([hidden]) .live-stage-shell{
+  box-sizing:border-box!important;
+  height:calc(100dvh - clamp(250px, 21dvh, 320px))!important;
+  min-height:0!important;
+  max-height:none!important;
+  flex:1 1 auto!important;
+  width:100%!important;
+}
+body.joint-live-room-active #live-call-panel:not([hidden]) #live-video-grid{
+  box-sizing:border-box!important;
+  height:100%!important;
+  min-height:0!important;
+  align-content:stretch!important;
+  grid-auto-rows:minmax(0,1fr)!important;
+}
+body.joint-live-room-active #live-call-panel:not([hidden]) #live-video-grid:not(.live-two-participants):not(.viewer-two-streams) .live-video-tile{
+  box-sizing:border-box!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  aspect-ratio:auto!important;
+}
+body.joint-live-room-active #live-call-panel:not([hidden]) #live-video-grid.live-two-participants .live-video-tile,
+body.joint-live-room-active #live-call-panel:not([hidden]) #live-video-grid.viewer-two-streams .live-video-tile{
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  aspect-ratio:auto!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{
+  height:calc(100dvh - clamp(300px, 26dvh, 370px))!important;
+}
+@supports not (height: 100dvh){
+  body.joint-live-room-active #live-call-panel:not([hidden]) .live-stage-shell{height:calc(100vh - 270px)!important}
+  body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{height:calc(100vh - 330px)!important}
+}
+@media(max-width:480px){
+  body.joint-live-room-active #live-call-panel:not([hidden]) .live-stage-shell{height:calc(100dvh - clamp(235px, 19dvh, 285px))!important}
+  body.joint-live-room-active #live-call-panel.viewer-mode:not([hidden]) .live-stage-shell{height:calc(100dvh - clamp(285px, 24dvh, 340px))!important}
+}
+</style>
