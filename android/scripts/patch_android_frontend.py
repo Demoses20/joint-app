@@ -2651,8 +2651,7 @@ def main():
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
-    patch_android_personal_profile_comment_input_layout_v46(assets)
-    patch_android_personal_profile_comment_input_width_v48(assets)
+    patch_android_personal_profile_comment_composer_width_v49(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3943,6 +3942,113 @@ def patch_android_personal_profile_comment_input_width_v48(assets: Path) -> None
  };
  fix();
  new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+})();
+"""
+    text += "\n" + code
+    social.write_text(text, encoding="utf-8")
+
+
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_WIDTH_V49 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_WIDTH_V49 */"
+
+def patch_android_personal_profile_comment_composer_width_v49(assets: Path) -> None:
+    """Restore a standard horizontal flex composer for personal-profile comments and replies."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer width V49: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_WIDTH_V49 in text:
+        return
+    code = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_WIDTH_V49 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerWidthV49)return;
+ window.__jointAndroidPersonalProfileCommentComposerWidthV49=true;
+ const isOwnProfile=()=>!!document.querySelector('#joint-own-posts');
+ const apply=()=>{
+   if(!isOwnProfile())return;
+   document.querySelectorAll('#joint-own-posts .joint-comment-form .joint-comment-composer').forEach(composer=>{
+     const shell=composer.querySelector('.joint-comment-input-shell');
+     const avatar=shell&&shell.querySelector('.joint-comment-composer-avatar');
+     const field=shell&&shell.querySelector('textarea[aria-label="Write a comment"]');
+     const sticker=composer.querySelector('button[aria-label="Add sticker, upload or gift"]');
+     const send=[...composer.querySelectorAll('button')].find(b=>b!==sticker&&(/send|comment/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||''))||b.type==='submit'));
+     if(!shell||!avatar||!field||!sticker||!send)return;
+     /* Undo prior grid/absolute/zero-width overrides, then use a predictable
+        flex row: fixed avatar + flexible textarea + fixed actions. */
+     composer.style.setProperty('display','flex','important');
+     composer.style.setProperty('flex-direction','row','important');
+     composer.style.setProperty('flex-wrap','nowrap','important');
+     composer.style.setProperty('align-items','center','important');
+     composer.style.setProperty('justify-content','flex-start','important');
+     composer.style.setProperty('width','100%','important');
+     composer.style.setProperty('max-width','100%','important');
+     composer.style.setProperty('min-width','0','important');
+     composer.style.setProperty('box-sizing','border-box','important');
+     composer.style.setProperty('overflow','visible','important');
+     composer.style.setProperty('gap','6px','important');
+     composer.style.removeProperty('grid-template-columns');
+     composer.style.removeProperty('grid-template-rows');
+     shell.style.setProperty('display','flex','important');
+     shell.style.setProperty('flex-direction','row','important');
+     shell.style.setProperty('flex','1 1 0%','important');
+     shell.style.setProperty('width','auto','important');
+     shell.style.setProperty('min-width','0','important');
+     shell.style.setProperty('max-width','100%','important');
+     shell.style.setProperty('align-items','center','important');
+     shell.style.setProperty('justify-content','flex-start','important');
+     shell.style.setProperty('gap','8px','important');
+     shell.style.setProperty('overflow','visible','important');
+     shell.style.setProperty('box-sizing','border-box','important');
+     avatar.style.setProperty('display','inline-flex','important');
+     avatar.style.setProperty('flex','0 0 34px','important');
+     avatar.style.setProperty('width','34px','important');
+     avatar.style.setProperty('min-width','34px','important');
+     avatar.style.setProperty('height','34px','important');
+     avatar.style.setProperty('position','relative','important');
+     avatar.style.setProperty('inset','auto','important');
+     avatar.style.setProperty('transform','none','important');
+     avatar.style.setProperty('margin','0','important');
+     avatar.style.setProperty('order','0','important');
+     avatar.style.setProperty('overflow','hidden','important');
+     field.style.setProperty('display','block','important');
+     field.style.setProperty('flex','1 1 0%','important');
+     field.style.setProperty('width','0','important');
+     field.style.setProperty('min-width','120px','important');
+     field.style.setProperty('max-width','100%','important');
+     field.style.setProperty('position','relative','important');
+     field.style.setProperty('inset','auto','important');
+     field.style.setProperty('transform','none','important');
+     field.style.setProperty('margin','0','important');
+     field.style.setProperty('padding','7px 4px 7px 8px','important');
+     field.style.setProperty('box-sizing','border-box','important');
+     field.style.setProperty('text-align','left','important');
+     field.style.setProperty('text-indent','0','important');
+     field.style.setProperty('white-space','nowrap','important');
+     field.style.setProperty('overflow-x','auto','important');
+     field.style.setProperty('overflow-y','hidden','important');
+     field.style.setProperty('height','38px','important');
+     field.style.setProperty('min-height','38px','important');
+     field.style.setProperty('max-height','38px','important');
+     field.style.setProperty('resize','none','important');
+     field.style.setProperty('order','1','important');
+     [sticker,send].forEach((button,i)=>{
+       button.style.setProperty('display','inline-flex','important');
+       button.style.setProperty('flex','0 0 auto','important');
+       button.style.setProperty('width',i===0?'30px':'38px','important');
+       button.style.setProperty('min-width',i===0?'30px':'38px','important');
+       button.style.setProperty('position','relative','important');
+       button.style.setProperty('inset','auto','important');
+       button.style.setProperty('transform','none','important');
+       button.style.setProperty('margin','0','important');
+       button.style.setProperty('order',i===0?'2':'3','important');
+       button.style.setProperty('z-index','2','important');
+     });
+   });
+ };
+ apply();
+ new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
 })();
 """
     text += "\n" + code
