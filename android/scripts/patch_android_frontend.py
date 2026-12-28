@@ -2320,6 +2320,123 @@ def patch_android_post_media_focus(assets: Path) -> None:
 
 
 
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 */"
+
+ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
+
+def patch_android_personal_profile_comment_composer_avatar(assets: Path) -> None:
+    """Android-only: align the avatar in the personal-profile own-post comment sheet composer."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer avatar V34: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 in text:
+        return
+    addition = r'''
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerAvatarV34)return;
+ window.__jointAndroidPersonalProfileCommentComposerAvatarV34=true;
+ const style=document.createElement('style');
+ style.id='joint-android-personal-profile-comment-composer-avatar-v34';
+ style.textContent=`
+ /* Personal profile comment sheet is promoted to body by the app.
+    Scope through the still-present own-posts page as well as the sheet. */
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form,
+ #joint-own-posts .joint-comment-form{
+   display:flex!important;flex-direction:row!important;align-items:center!important;
+   justify-content:flex-start!important;width:100%!important;box-sizing:border-box!important;
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form input,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form textarea,
+ #joint-own-posts .joint-comment-form input,#joint-own-posts .joint-comment-form textarea{
+   min-width:0!important;flex:1 1 auto!important;order:1!important;
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form button,
+ #joint-own-posts .joint-comment-form button{flex:0 0 auto!important;order:2!important}
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .joint-comment-avatar,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .comment-avatar,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .user-avatar,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .avatar,
+ #joint-own-posts .joint-comment-form .joint-comment-avatar,
+ #joint-own-posts .joint-comment-form .comment-avatar,
+ #joint-own-posts .joint-comment-form .user-avatar,
+ #joint-own-posts .joint-comment-form .avatar{
+   order:0!important;flex:0 0 36px!important;width:36px!important;height:36px!important;
+   align-self:center!important;position:relative!important;inset:auto!important;
+   transform:none!important;margin:0 8px 0 0!important;float:none!important;
+ }
+ `;
+ document.head.appendChild(style);
+ const isPersonalProfile=()=>!!document.querySelector('#joint-own-posts');
+ const forms=()=>document.querySelectorAll('.joint-own-comment-sheet .joint-comment-form,#joint-own-posts .joint-comment-form');
+ const alignForm=form=>{
+   if(!isPersonalProfile()||!form||form.dataset.jointAvatarAlignedV34)return;
+   const avatar=form.querySelector('.joint-comment-avatar,.comment-avatar,.user-avatar,.avatar,img');
+   if(!avatar)return;
+   let item=avatar;
+   while(item.parentElement&&item.parentElement!==form)item=item.parentElement;
+   if(item.parentElement!==form)return;
+   form.style.setProperty('display','flex','important');
+   form.style.setProperty('flex-direction','row','important');
+   form.style.setProperty('align-items','center','important');
+   form.style.setProperty('justify-content','flex-start','important');
+   item.style.setProperty('order','0','important');
+   item.style.setProperty('flex','0 0 36px','important');
+   item.style.setProperty('margin','0 8px 0 0','important');
+   avatar.style.setProperty('width','36px','important');
+   avatar.style.setProperty('height','36px','important');
+   avatar.style.setProperty('max-width','36px','important');
+   avatar.style.setProperty('object-fit','cover','important');
+   avatar.style.setProperty('border-radius','50%','important');
+   const field=form.querySelector('input,textarea');
+   if(field){
+     let fieldItem=field;
+     while(fieldItem.parentElement&&fieldItem.parentElement!==form)fieldItem=fieldItem.parentElement;
+     fieldItem.style.setProperty('order','1','important');
+     fieldItem.style.setProperty('flex','1 1 auto','important');
+     fieldItem.style.setProperty('min-width','0','important');
+   }
+   form.querySelectorAll('button').forEach(button=>button.style.setProperty('order','2','important'));
+   form.dataset.jointAvatarAlignedV34='1';
+ };
+ const scan=()=>{if(isPersonalProfile())forms().forEach(alignForm);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
+})();
+'''
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+def patch_android_personal_profile_white_background(assets: Path) -> None:
+    """Android-only: change the personal profile page's dark page background to white, without altering its layout or content."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile white background V30: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 in js:
+        return
+    js += r'''
+/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileWhiteBackgroundV30)return;
+ window.__jointAndroidPersonalProfileWhiteBackgroundV30=true;
+ const style=document.createElement('style');
+ style.id='joint-android-personal-profile-white-background-v30';
+ style.textContent=`
+ body:has(#joint-own-posts),body:has(#joint-own-posts) main,
+ body:has(#joint-own-posts) #joint-own-posts,
+ body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{
+   background:#fff!important;color:inherit!important;
+ }
+ `;
+ document.head.appendChild(style);
+})();
+'''
+    social.write_text(js, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
