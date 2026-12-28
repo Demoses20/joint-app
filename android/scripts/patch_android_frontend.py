@@ -2542,6 +2542,7 @@ def main():
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_comment_sheet_nav_clearance_v40(assets)
+    patch_android_comment_panels_overlay_bottom_nav(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
