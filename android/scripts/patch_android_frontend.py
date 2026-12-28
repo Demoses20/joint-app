@@ -2684,7 +2684,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_personal_profile_comment_composer_width_v49(assets)
-    patch_android_personal_profile_comment_composer_match_home_member_v52(assets)
+    patch_android_personal_profile_comment_composer_match_home_member_v53(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -2696,7 +2696,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, wrapped personal-profile comment composer text, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, horizontal personal-profile comment composer and fixed profile-loading JavaScript injection, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -4106,21 +4106,21 @@ def patch_android_personal_profile_comment_composer_width_v49(assets: Path) -> N
     social.write_text(text, encoding="utf-8")
 
 
-ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 */"
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V53 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V53 */"
 
-def patch_android_personal_profile_comment_composer_match_home_member_v52(assets: Path) -> None:
+def patch_android_personal_profile_comment_composer_match_home_member_v53(assets: Path) -> None:
     """Android-only: restore the personal-profile comment composer to the Home/member page's horizontal single-line input layout."""
     social = assets / "social.js"
     if not social.is_file():
         raise SystemExit("Personal profile composer V52: social.js is missing.")
     js = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 in js:
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V53 in js:
         return
     addition = r"""
-/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 */
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V53 */
 (()=>{'use strict';
- if(window.__jointAndroidPersonalProfileCommentComposerMatchHomeMemberV52)return;
- window.__jointAndroidPersonalProfileCommentComposerMatchHomeMemberV52=true;
+ if(window.__jointAndroidPersonalProfileCommentComposerMatchHomeMemberV53)return;
+ window.__jointAndroidPersonalProfileCommentComposerMatchHomeMemberV53=true;
  const own=()=>!!document.querySelector('#joint-own-posts');
  const forms=()=>document.querySelectorAll('#joint-own-posts .joint-comment-form');
  const set=(el,styles)=>{if(el)for(const [key,value] of Object.entries(styles))el.style.setProperty(key,value,'important');};
@@ -4168,7 +4168,7 @@ def patch_android_personal_profile_comment_composer_match_home_member_v52(assets
    .observe(document.documentElement,{childList:true,subtree:true});
 })();
 """
-    js += "\\n" + addition
+    js += "\n" + addition
     social.write_text(js, encoding="utf-8")
 
 
