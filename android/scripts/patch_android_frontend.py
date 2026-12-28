@@ -2571,7 +2571,7 @@ def patch_android_personal_profile_post_comment_layout_v38(assets: Path) -> None
   document.head.appendChild(style);
 })();
 '''
-    social.write_text(text + "\\n" + addition, encoding="utf-8")
+    social.write_text(text + "\n" + addition, encoding="utf-8")
 
 
 
