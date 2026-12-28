@@ -2264,6 +2264,57 @@ def patch_android_member_profile_nav_fixed_height(assets: Path) -> None:
         if "</head>" not in html:
             raise SystemExit("Member profile navigation V2: member-profile.html has no </head> anchor.")
         html = html.replace("</head>", center_css + "\n</head>", 1)
+    # V3: reset inherited icon/link positioning and center each nav item in
+    # its own equal-width, 58px-high flex cell, matching the shared page nav.
+    center_v3_marker = "joint-android-member-profile-nav-center-icons-v3"
+    if center_v3_marker not in html:
+        center_v3 = r"""
+<style id="joint-android-member-profile-nav-center-icons-v3">
+/* Member profile only: exact shared bottom-nav cell geometry and icon centering. */
+body:has(.bottom-nav) .bottom-nav {
+  height:58px !important; min-height:58px !important; max-height:58px !important;
+  padding:0 !important; box-sizing:border-box !important;
+  display:flex !important; flex-flow:row nowrap !important;
+  align-items:center !important; justify-content:space-around !important;
+  gap:0 !important; overflow:visible !important;
+}
+body:has(.bottom-nav) .bottom-nav > a,
+body:has(.bottom-nav) .bottom-nav a {
+  position:relative !important; top:auto !important; bottom:auto !important;
+  left:auto !important; right:auto !important; transform:none !important;
+  float:none !important; flex:1 1 0 !important;
+  width:auto !important; min-width:0 !important; max-width:none !important;
+  height:58px !important; min-height:58px !important; max-height:58px !important;
+  margin:0 !important; padding:0 !important; box-sizing:border-box !important;
+  display:flex !important; flex-direction:row !important;
+  align-items:center !important; justify-content:center !important;
+  align-self:center !important; line-height:1 !important;
+  text-align:center !important; overflow:visible !important;
+}
+body:has(.bottom-nav) .bottom-nav a.active,
+body:has(.bottom-nav) .bottom-nav a[aria-current="page"] {
+  flex:1 1 0 !important; width:auto !important; height:58px !important;
+  min-height:58px !important; max-height:58px !important;
+  margin:0 !important; padding:0 !important; border-radius:0 !important;
+  box-shadow:none !important; background:transparent !important;
+}
+body:has(.bottom-nav) .bottom-nav a > svg,
+body:has(.bottom-nav) .bottom-nav a > i,
+body:has(.bottom-nav) .bottom-nav a > img,
+body:has(.bottom-nav) .bottom-nav a > span,
+body:has(.bottom-nav) .bottom-nav a svg,
+body:has(.bottom-nav) .bottom-nav a i {
+  position:static !important; inset:auto !important; transform:none !important;
+  display:block !important; flex:0 0 auto !important;
+  width:26px !important; height:26px !important;
+  margin:0 !important; padding:0 !important;
+  line-height:26px !important; vertical-align:middle !important;
+}
+</style>
+"""
+        if "</head>" not in html:
+            raise SystemExit("Member profile navigation V3: member-profile.html has no </head> anchor.")
+        html = html.replace("</head>", center_v3 + "\n</head>", 1)
     page.write_text(html, encoding="utf-8")
 
 
