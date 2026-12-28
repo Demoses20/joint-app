@@ -2257,6 +2257,66 @@ def patch_android_post_media_focus(assets: Path) -> None:
         text = text.replace("</body>", runtime + "\n</body>", 1)
         path.write_text(text, encoding="utf-8")
 
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V33 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V33 */"
+
+def patch_android_personal_profile_comment_composer_avatar(assets: Path) -> None:
+    """Android-only: pin the personal-profile post-comment avatar to the composer start/left."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer avatar V33: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V33 in text:
+        return
+    addition = r''' 
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V33 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerAvatarV33)return;
+ window.__jointAndroidPersonalProfileCommentComposerAvatarV33=true;
+ const style=document.createElement('style');
+ style.id='joint-android-personal-profile-comment-composer-avatar-v33';
+ style.textContent=`
+ /* Personal-profile own-post comment composer only: keep the avatar at the
+    leading/left edge, with the text field and action following it. */
+ #joint-own-posts .joint-comment-form{
+   display:flex!important;
+   flex-direction:row!important;
+   align-items:center!important;
+   justify-content:flex-start!important;
+ }
+ #joint-own-posts .joint-comment-form .joint-comment-avatar,
+ #joint-own-posts .joint-comment-form .comment-avatar,
+ #joint-own-posts .joint-comment-form .user-avatar,
+ #joint-own-posts .joint-comment-form .avatar,
+ #joint-own-posts .joint-comment-form img{
+   order:0!important;
+   flex:0 0 34px!important;
+   align-self:center!important;
+   position:relative!important;
+   inset:auto!important;
+   transform:none!important;
+   margin:0 8px 0 0!important;
+   float:none!important;
+ }
+ #joint-own-posts .joint-comment-form input,
+ #joint-own-posts .joint-comment-form textarea{
+   order:1!important;
+   flex:1 1 auto!important;
+   min-width:0!important;
+ }
+ #joint-own-posts .joint-comment-form button{
+   order:2!important;
+   flex:0 0 auto!important;
+ }
+ `;
+ document.head.appendChild(style);
+})();
+'''
+    text += "\\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2276,6 +2336,7 @@ def main():
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
+    patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
