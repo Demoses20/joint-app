@@ -2652,6 +2652,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_personal_profile_comment_input_layout_v46(assets)
+    patch_android_personal_profile_comment_input_wrap_v47(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3839,6 +3840,105 @@ def patch_android_personal_profile_comment_input_layout_v46(assets: Path) -> Non
        button.style.setProperty('flex-shrink','0','important');
        button.style.setProperty('margin','0','important');
      });
+   });
+ };
+ fix();
+ new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+})();
+"""
+    text += "\n" + code
+    social.write_text(text, encoding="utf-8")
+
+
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WRAP_V47 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WRAP_V47 */"
+
+def patch_android_personal_profile_comment_input_wrap_v47(assets: Path) -> None:
+    """Android-only personal-profile post comment/reply composer: wrap long text and grow downward."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment input wrap V47: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WRAP_V47 in text:
+        return
+    code = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WRAP_V47 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentInputWrapV47)return;
+ window.__jointAndroidPersonalProfileCommentInputWrapV47=true;
+ const personalProfile=()=>!!document.querySelector('#joint-own-posts');
+ const fix=()=>{
+   if(!personalProfile())return;
+   document.querySelectorAll('#joint-own-posts .joint-comment-form textarea[aria-label="Write a comment"]').forEach(field=>{
+     const form=field.closest('.joint-comment-form');
+     const composer=form&&form.querySelector('.joint-comment-composer');
+     const shell=form&&form.querySelector('.joint-comment-input-shell');
+     const avatar=form&&form.querySelector('.joint-comment-composer-avatar');
+     if(!form||!composer||!shell||!avatar)return;
+     /* Keep avatar and field side by side; make the actual textarea wrap,
+        so a long draft grows downward instead of scrolling its start away. */
+     shell.style.setProperty('display','flex','important');
+     shell.style.setProperty('flex-direction','row','important');
+     shell.style.setProperty('align-items','center','important');
+     shell.style.setProperty('justify-content','flex-start','important');
+     shell.style.setProperty('flex','1 1 154px','important');
+     shell.style.setProperty('width','auto','important');
+     shell.style.setProperty('min-width','0','important');
+     shell.style.setProperty('max-width','100%','important');
+     shell.style.setProperty('box-sizing','border-box','important');
+     shell.style.setProperty('overflow','visible','important');
+     avatar.style.setProperty('flex','0 0 34px','important');
+     avatar.style.setProperty('width','34px','important');
+     avatar.style.setProperty('height','34px','important');
+     avatar.style.setProperty('position','relative','important');
+     avatar.style.setProperty('inset','auto','important');
+     avatar.style.setProperty('transform','none','important');
+     avatar.style.setProperty('margin','0','important');
+     avatar.style.setProperty('align-self','flex-start','important');
+     field.rows=2;
+     field.wrap='soft';
+     field.style.setProperty('display','block','important');
+     field.style.setProperty('position','relative','important');
+     field.style.setProperty('inset','auto','important');
+     field.style.setProperty('transform','none','important');
+     field.style.setProperty('flex','1 1 120px','important');
+     field.style.setProperty('width','120px','important');
+     field.style.setProperty('min-width','120px','important');
+     field.style.setProperty('max-width','100%','important');
+     field.style.setProperty('margin','0','important');
+     field.style.setProperty('padding','7px 5px 7px 8px','important');
+     field.style.setProperty('box-sizing','border-box','important');
+     field.style.setProperty('text-align','left','important');
+     field.style.setProperty('text-indent','0','important');
+     field.style.setProperty('white-space','pre-wrap','important');
+     field.style.setProperty('overflow-wrap','break-word','important');
+     field.style.setProperty('word-break','break-word','important');
+     field.style.setProperty('overflow-x','hidden','important');
+     field.style.setProperty('overflow-y','auto','important');
+     field.style.setProperty('height','42px','important');
+     field.style.setProperty('min-height','42px','important');
+     field.style.setProperty('max-height','76px','important');
+     field.style.setProperty('resize','none','important');
+     field.style.setProperty('line-height','20px','important');
+     field.style.setProperty('z-index','2','important');
+     const grow=()=>{
+       field.style.setProperty('height','42px','important');
+       const next=Math.max(42,Math.min(76,field.scrollHeight+2));
+       field.style.setProperty('height',next+'px','important');
+     };
+     if(!field.dataset.jointWrapGrowV47){
+       field.dataset.jointWrapGrowV47='1';
+       field.addEventListener('input',grow,{passive:true});
+       field.addEventListener('change',grow,{passive:true});
+     }
+     grow();
+     composer.style.setProperty('align-items','center','important');
+     composer.style.setProperty('min-width','0','important');
+     composer.style.setProperty('height','auto','important');
+     composer.style.setProperty('min-height','52px','important');
+     composer.style.setProperty('max-height','none','important');
+     composer.style.setProperty('overflow','visible','important');
    });
  };
  fix();
