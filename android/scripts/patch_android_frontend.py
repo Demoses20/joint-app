@@ -2652,6 +2652,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_personal_profile_comment_input_width_v41(assets)
+    patch_android_personal_profile_comment_input_alignment_v44(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3708,3 +3709,50 @@ def patch_android_personal_profile_comment_input_alignment_v43(assets: Path) -> 
 
 if __name__ == "__main__":
     main()
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V44 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V44 */"
+
+def patch_android_personal_profile_comment_input_alignment_v44(assets: Path) -> None:
+    """Fix overlap by positioning the actual input wrapper after the avatar in the personal-profile composer."""
+    social = assets / "social.js"
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V44 in text:
+        return
+    code = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V44 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentInputAlignmentV44)return;
+ window.__jointAndroidPersonalProfileCommentInputAlignmentV44=true;
+ const own=()=>!!document.querySelector('#joint-own-posts');
+ const list=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
+ const set=(el,styles)=>{if(!el)return;for(const [k,v] of Object.entries(styles))el.style.setProperty(k,v,'important');};
+ const fix=composer=>{
+   if(!own()||!composer)return;
+   const field=composer.querySelector('textarea,input');
+   if(!field)return;
+   const buttons=[...composer.querySelectorAll('button')];
+   const plus=buttons.find(b=>/sticker|attach|add/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')))||buttons[0];
+   const send=buttons.find(b=>b!==plus&&(/send|submit|comment/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||''))||b.type==='submit'))||buttons[buttons.length-1];
+   let avatar=composer.querySelector('.joint-comment-avatar,.comment-avatar,.user-avatar,.avatar,[data-comment-composer-avatar]');
+   if(!avatar){const img=[...composer.querySelectorAll('img')].find(i=>!i.closest('.joint-comment-sticker-draft'));if(img){avatar=img;while(avatar.parentElement&&avatar.parentElement!==composer)avatar=avatar.parentElement;if(avatar.parentElement!==composer)avatar=null;}}
+   if(!avatar)return;
+   let fieldWrap=field.parentElement;
+   while(fieldWrap&&fieldWrap.parentElement!==composer)fieldWrap=fieldWrap.parentElement;
+   if(!fieldWrap)return;
+   /* Layout the avatar, field's real wrapper, and controls side-by-side.
+      Earlier patches styled the input itself as a grid item, but it is nested,
+      so those grid coordinates had no effect and it remained underneath avatar. */
+   set(composer,{display:'flex', 'flex-direction':'row','flex-wrap':'nowrap','align-items':'center','justify-content':'flex-start',gap:'6px',width:'100%', 'min-width':'0','box-sizing':'border-box',position:'relative'});
+   set(avatar,{position:'relative',inset:'auto',left:'auto',right:'auto',top:'auto',bottom:'auto',transform:'none',order:'0','flex':'0 0 40px',width:'40px',height:'40px','min-width':'40px','max-width':'40px',margin:'0',float:'none','z-index':'1'});
+   set(fieldWrap,{position:'relative',inset:'auto',left:'auto',right:'auto',top:'auto',bottom:'auto',transform:'none',order:'1','flex':'1 1 120px','width':'auto','min-width':'120px','max-width':'none',margin:'0','padding':'0','box-sizing':'border-box',float:'none','z-index':'2'});
+   set(field,{position:'relative',inset:'auto',left:'auto',right:'auto',top:'auto',bottom:'auto',transform:'none',display:'block',width:'100%','min-width':'120px','max-width':'100%',margin:'0','padding-left':'8px','padding-right':'4px','box-sizing':'border-box','text-align':'left','white-space':'nowrap','overflow-x':'auto','overflow-y':'hidden',float:'none'});
+   buttons.forEach(b=>set(b,{position:'relative',inset:'auto',left:'auto',right:'auto',top:'auto',bottom:'auto',transform:'none',order:b===plus?'2':'3','flex':'0 0 34px',width:'34px','min-width':'34px',margin:'0',float:'none','z-index':'2'}));
+ };
+ const scan=()=>{if(own())list().forEach(fix);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+})();
+"""
+    text += "\\n" + code
+    social.write_text(text, encoding="utf-8")
