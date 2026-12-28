@@ -2599,8 +2599,7 @@ def main():
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
-    patch_android_member_profile_comment_sheet_foreground_v39(assets)
-    patch_android_member_profile_comment_sheet_interaction_guard_v40(assets)
+    patch_android_member_profile_comment_panel_stability_v43(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -3740,6 +3739,57 @@ def patch_android_member_profile_comment_sheet_interaction_guard_v40(assets: Pat
 })();
 """
     js_path.write_text(js,encoding="utf-8")
+
+
+ANDROID_MEMBER_PROFILE_COMMENT_PANEL_STABILITY_V43 = "joint-member-profile-comment-panel-stability-v43"
+
+def patch_android_member_profile_comment_panel_stability_v43(assets: Path) -> None:
+    """Member Profile only: remove freeze-causing experimental overlay JS and use non-invasive CSS."""
+    js_path = assets / "member-profile.js"
+    html_path = assets / "member-profile.html"
+    if not js_path.is_file() or not html_path.is_file():
+        raise SystemExit("Member Profile V43 requires member-profile.js and member-profile.html.")
+
+    js = js_path.read_text(encoding="utf-8")
+
+    # Remove the earlier injected V41 script that forced the panel to full-screen
+    # flex and observed style/class mutations (which can create an endless loop).
+    for marker in (
+        "/* JOINT_MEMBER_PROFILE_COMMENTS_FOREGROUND_TARGETED_V41 */",
+        "/* JOINT_MEMBER_PROFILE_COMMENTS_INSIDE_TAP_GUARD_TARGETED_V42 */",
+    ):
+        pos = js.find(marker)
+        if pos >= 0:
+            begin = js.rfind("(()=>{'use strict';", 0, pos)
+            if begin < 0:
+                begin = js.rfind("(()=>{", 0, pos)
+            end = js.find("})();", pos)
+            if begin >= 0 and end >= 0:
+                js = js[:begin] + js[end + 4:]
+            else:
+                raise SystemExit(f"Member Profile V43 could not safely remove old injected block: {marker}")
+    js_path.write_text(js, encoding="utf-8")
+
+    html = html_path.read_text(encoding="utf-8")
+    # Remove prior V41 style, which applied aggressive flex/position overrides.
+    html = re.sub(
+        r'<style\b[^>]*id=["\']joint-mp-comments-foreground-targeted-v41["\'][^>]*>.*?</style>',
+        "",
+        html,
+        flags=re.I | re.S,
+    )
+    style_id = ANDROID_MEMBER_PROFILE_COMMENT_PANEL_STABILITY_V43
+    if f'id="{style_id}"' not in html:
+        css = f"""<style id="{style_id}">
+/* Member Profile comments only: keep panel above nav without altering its native layout or events. */
+.mp-comment-panel {{ position:relative; z-index:10020; pointer-events:auto; }}
+.mp-comment-panel .mp-comment-list {{ overflow-y:auto; overscroll-behavior:contain; }}
+.mp-comment-panel .mp-comment-form {{ flex-shrink:0; }}
+</style>"""
+        if "</head>" not in html:
+            raise SystemExit("Member Profile V43: member-profile.html has no </head> anchor.")
+        html = html.replace("</head>", css + "\n</head>", 1)
+    html_path.write_text(html, encoding="utf-8")
 
 if __name__ == "__main__":
     main()
