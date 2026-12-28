@@ -2599,6 +2599,7 @@ def main():
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
+    patch_android_member_profile_comment_sheet_foreground_v39(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -3512,6 +3513,91 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
  const scan=()=>{if(ownProfile())composers().forEach(apply);};
  scan();
  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+ANDROID_MEMBER_PROFILE_COMMENT_SHEET_FOREGROUND_V39 = "/* JOINT_ANDROID_MEMBER_PROFILE_COMMENT_SHEET_FOREGROUND_V39 */"
+
+def patch_android_member_profile_comment_sheet_foreground_v39(assets: Path) -> None:
+    """Fix only the member-profile comment sheet: foreground layer and visible composer."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Member profile comment sheet V39: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_MEMBER_PROFILE_COMMENT_SHEET_FOREGROUND_V39 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_MEMBER_PROFILE_COMMENT_SHEET_FOREGROUND_V39 */
+(()=>{'use strict';
+ if(window.__jointAndroidMemberProfileCommentSheetForegroundV39)return;
+ window.__jointAndroidMemberProfileCommentSheetForegroundV39=true;
+ const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const sheet=()=>document.querySelector('.joint-own-comment-sheet');
+ const visible=el=>{
+   if(!el||!el.isConnected||el.hidden)return false;
+   const s=getComputedStyle(el);
+   return s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity||1)>0&&el.getBoundingClientRect().height>0;
+ };
+ const apply=()=>{
+   const panel=sheet();
+   const open=ownProfile()&&visible(panel);
+   document.documentElement.classList.toggle('joint-member-profile-comments-open',open);
+   document.body.classList.toggle('joint-member-profile-comments-open',open);
+   if(!open)return;
+   /* Keep this profile-only sheet above the shared app navigation. */
+   panel.style.setProperty('position','fixed','important');
+   panel.style.setProperty('z-index','2147483647','important');
+   panel.style.setProperty('isolation','isolate','important');
+   panel.style.setProperty('display','flex','important');
+   panel.style.setProperty('flex-direction','column','important');
+   panel.style.setProperty('max-height','calc(100dvh - env(safe-area-inset-top, 0px))','important');
+   panel.style.setProperty('min-height','0','important');
+   panel.style.setProperty('box-sizing','border-box','important');
+   /* Allow the comments list to scroll while the composer stays in view. */
+   const composer=panel.querySelector('.joint-comment-composer,.joint-comment-form');
+   if(composer){
+     composer.style.setProperty('position','sticky','important');
+     composer.style.setProperty('bottom','0','important');
+     composer.style.setProperty('z-index','10','important');
+     composer.style.setProperty('flex-shrink','0','important');
+     composer.style.setProperty('background','#fff','important');
+     composer.style.setProperty('padding-bottom','calc(8px + env(safe-area-inset-bottom, 0px))','important');
+   }
+   const list=panel.querySelector('.joint-comments-list,.comments-list,.joint-comment-list,[data-comments-list]');
+   if(list){
+     list.style.setProperty('min-height','0','important');
+     list.style.setProperty('overflow-y','auto','important');
+     list.style.setProperty('overscroll-behavior','contain','important');
+   }
+ };
+ const style=document.createElement('style');
+ style.id='joint-member-profile-comment-sheet-foreground-v39';
+ style.textContent=`
+ html.joint-member-profile-comments-open body,
+ body.joint-member-profile-comments-open{overflow:hidden!important}
+ html.joint-member-profile-comments-open .bottom-nav,
+ body.joint-member-profile-comments-open .bottom-nav,
+ html.joint-member-profile-comments-open nav.bottom-navigation,
+ body.joint-member-profile-comments-open nav.bottom-navigation,
+ html.joint-member-profile-comments-open [id*="bottom-nav"],
+ body.joint-member-profile-comments-open [id*="bottom-nav"]{
+   visibility:hidden!important;display:none!important;pointer-events:none!important
+ }
+ html.joint-member-profile-comments-open .joint-own-comment-sheet,
+ body.joint-member-profile-comments-open .joint-own-comment-sheet{
+   z-index:2147483647!important
+ }`;
+ document.head.appendChild(style);
+ apply();
+ new MutationObserver(()=>requestAnimationFrame(apply)).observe(document.documentElement,{
+   subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']
+ });
+ document.addEventListener('click',()=>requestAnimationFrame(()=>requestAnimationFrame(apply)),true);
+ window.addEventListener('resize',apply,{passive:true});
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',apply,{passive:true});
 })();
 """
     text += "\n" + addition
