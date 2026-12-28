@@ -2366,6 +2366,8 @@ def main():
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_avatar_v35(assets)
+    patch_android_personal_profile_comment_composer_layout_v36(assets)
+    patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3069,6 +3071,182 @@ def patch_android_personal_profile_comment_composer_avatar_v35(assets: Path) -> 
  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
 })();
 '''
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_LAYOUT_V36 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_LAYOUT_V36 */"
+
+def patch_android_personal_profile_comment_composer_layout_v36(assets: Path) -> None:
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer layout V36: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_LAYOUT_V36 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_LAYOUT_V36 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerLayoutV36)return;
+ window.__jointAndroidPersonalProfileCommentComposerLayoutV36=true;
+ const isOwnProfile=()=>!!document.querySelector('#joint-own-posts');
+ const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
+ const layout=composer=>{
+   if(!isOwnProfile()||!composer)return;
+   const field=composer.querySelector('textarea,input');
+   const plus=[...composer.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').toLowerCase().includes('add sticker'));
+   let avatar=composer.querySelector('.joint-comment-avatar,.comment-avatar,.user-avatar,.avatar,[data-comment-composer-avatar]');
+   if(!avatar){
+     const img=[...composer.querySelectorAll('img')].find(i=>!i.closest('.joint-comment-sticker-draft'));
+     if(img){avatar=img;while(avatar.parentElement&&avatar.parentElement!==composer)avatar=avatar.parentElement;if(avatar.parentElement!==composer)avatar=null;}
+   }
+   if(!avatar||!field||!plus)return;
+   composer.style.setProperty('display','grid','important');
+   composer.style.setProperty('grid-template-columns','36px minmax(0,1fr) 30px','important');
+   composer.style.setProperty('grid-template-rows','auto','important');
+   composer.style.setProperty('align-items','center','important');
+   composer.style.setProperty('justify-content','stretch','important');
+   composer.style.setProperty('column-gap','8px','important');
+   composer.style.setProperty('row-gap','6px','important');
+   composer.style.setProperty('width','100%','important');
+   composer.style.setProperty('min-width','0','important');
+   composer.style.setProperty('box-sizing','border-box','important');
+   composer.style.setProperty('padding','7px 12px','important');
+   composer.style.setProperty('border-radius','999px','important');
+   avatar.style.setProperty('grid-column','1','important');
+   avatar.style.setProperty('grid-row','1','important');
+   avatar.style.setProperty('justify-self','start','important');
+   avatar.style.setProperty('align-self','center','important');
+   avatar.style.setProperty('position','relative','important');
+   avatar.style.setProperty('inset','auto','important');
+   avatar.style.setProperty('transform','none','important');
+   avatar.style.setProperty('margin','0','important');
+   avatar.style.setProperty('width','36px','important');
+   avatar.style.setProperty('height','36px','important');
+   avatar.style.setProperty('min-width','36px','important');
+   avatar.style.setProperty('min-height','36px','important');
+   avatar.style.setProperty('max-width','36px','important');
+   avatar.style.setProperty('max-height','36px','important');
+   avatar.style.setProperty('flex','none','important');
+   avatar.style.setProperty('border-radius','50%','important');
+   const avatarImg=avatar.matches?.('img')?avatar:avatar.querySelector?.('img');
+   if(avatarImg){avatarImg.style.setProperty('width','36px','important');avatarImg.style.setProperty('height','36px','important');avatarImg.style.setProperty('object-fit','cover','important');avatarImg.style.setProperty('border-radius','50%','important');}
+   field.style.setProperty('grid-column','2','important');
+   field.style.setProperty('grid-row','1','important');
+   field.style.setProperty('width','100%','important');
+   field.style.setProperty('min-width','0','important');
+   field.style.setProperty('max-width','100%','important');
+   field.style.setProperty('flex','none','important');
+   field.style.setProperty('margin','0','important');
+   field.style.setProperty('text-align','left','important');
+   field.style.setProperty('box-sizing','border-box','important');
+   plus.style.setProperty('grid-column','3','important');
+   plus.style.setProperty('grid-row','1','important');
+   plus.style.setProperty('justify-self','end','important');
+   plus.style.setProperty('align-self','center','important');
+   plus.style.setProperty('position','relative','important');
+   plus.style.setProperty('inset','auto','important');
+   plus.style.setProperty('transform','none','important');
+   plus.style.setProperty('margin','0','important');
+   plus.style.setProperty('width','30px','important');
+   plus.style.setProperty('min-width','30px','important');
+   plus.style.setProperty('max-width','30px','important');
+   plus.style.setProperty('flex','none','important');
+   const sticker=composer.querySelector('.joint-comment-sticker-draft');
+   if(sticker){sticker.style.setProperty('grid-column','1 / -1','important');sticker.style.setProperty('grid-row','2','important');}
+ };
+ const scan=()=>{if(isOwnProfile())composers().forEach(layout);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_SEND_V37 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_SEND_V37 */"
+
+def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> None:
+    """Android-only: keep avatar, input, plus, and send action in that left-to-right order."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer send V37: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_SEND_V37 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_SEND_V37 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerSendV37)return;
+ window.__jointAndroidPersonalProfileCommentComposerSendV37=true;
+ const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
+ const apply=composer=>{
+   if(!ownProfile()||!composer)return;
+   const field=composer.querySelector('textarea,input');
+   const buttons=[...composer.querySelectorAll('button')];
+   const plus=buttons.find(b=>(b.getAttribute('aria-label')||b.title||'').toLowerCase().includes('add sticker'));
+   const send=buttons.find(b=>b!==plus&&(b.type==='submit'||/send|post comment|submit comment/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''))))||
+      buttons.find(b=>b!==plus&&b!==field);
+   let avatar=composer.querySelector('.joint-comment-avatar,.comment-avatar,.user-avatar,.avatar,[data-comment-composer-avatar]');
+   if(!avatar){
+     const img=[...composer.querySelectorAll('img')].find(i=>!i.closest('.joint-comment-sticker-draft'));
+     if(img){avatar=img;while(avatar.parentElement&&avatar.parentElement!==composer)avatar=avatar.parentElement;if(avatar.parentElement!==composer)avatar=null;}
+   }
+   if(!avatar||!field||!plus||!send)return;
+   composer.style.setProperty('display','grid','important');
+   composer.style.setProperty('grid-template-columns','36px minmax(0,1fr) 30px 30px','important');
+   composer.style.setProperty('grid-template-rows','auto','important');
+   composer.style.setProperty('align-items','center','important');
+   composer.style.setProperty('justify-content','stretch','important');
+   composer.style.setProperty('column-gap','6px','important');
+   composer.style.setProperty('row-gap','6px','important');
+   composer.style.setProperty('width','100%','important');
+   composer.style.setProperty('min-width','0','important');
+   composer.style.setProperty('box-sizing','border-box','important');
+   composer.style.setProperty('padding','7px 12px','important');
+   composer.style.setProperty('border-radius','999px','important');
+   const place=(el,col,w)=>{
+     el.style.setProperty('grid-column',String(col),'important');
+     el.style.setProperty('grid-row','1','important');
+     el.style.setProperty('justify-self',col===1?'start':'center','important');
+     el.style.setProperty('align-self','center','important');
+     el.style.setProperty('position','relative','important');
+     el.style.setProperty('inset','auto','important');
+     el.style.setProperty('transform','none','important');
+     el.style.setProperty('margin','0','important');
+     el.style.setProperty('width',w+'px','important');
+     el.style.setProperty('min-width',w+'px','important');
+     el.style.setProperty('max-width',w+'px','important');
+     el.style.setProperty('flex','none','important');
+   };
+   place(avatar,1,36);
+   avatar.style.setProperty('height','36px','important');
+   avatar.style.setProperty('min-height','36px','important');
+   avatar.style.setProperty('max-height','36px','important');
+   avatar.style.setProperty('border-radius','50%','important');
+   const avatarImg=avatar.matches?.('img')?avatar:avatar.querySelector?.('img');
+   if(avatarImg){avatarImg.style.setProperty('width','36px','important');avatarImg.style.setProperty('height','36px','important');avatarImg.style.setProperty('object-fit','cover','important');avatarImg.style.setProperty('border-radius','50%','important');}
+   field.style.setProperty('grid-column','2','important');
+   field.style.setProperty('grid-row','1','important');
+   field.style.setProperty('width','100%','important');
+   field.style.setProperty('min-width','0','important');
+   field.style.setProperty('max-width','100%','important');
+   field.style.setProperty('flex','none','important');
+   field.style.setProperty('margin','0','important');
+   field.style.setProperty('text-align','left','important');
+   field.style.setProperty('box-sizing','border-box','important');
+   place(plus,3,30);
+   place(send,4,30);
+   const sticker=composer.querySelector('.joint-comment-sticker-draft');
+   if(sticker){sticker.style.setProperty('grid-column','1 / -1','important');sticker.style.setProperty('grid-row','2','important');}
+ };
+ const scan=()=>{if(ownProfile())composers().forEach(apply);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
