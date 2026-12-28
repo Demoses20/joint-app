@@ -2576,6 +2576,57 @@ def patch_android_personal_profile_post_comment_layout_v38(assets: Path) -> None
 
 
 
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 */"
+
+def patch_android_personal_profile_comment_composer_nav_clearance_v39(assets: Path) -> None:
+    """Android-only: keep the personal-profile own-post comment composer above system navigation when keyboard is closed."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer navigation clearance V39: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 in text:
+        return
+    addition = r''' 
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 */
+(()=>{'use strict';
+  if(window.__jointAndroidPersonalProfileCommentComposerNavClearanceV39)return;
+  window.__jointAndroidPersonalProfileCommentComposerNavClearanceV39=true;
+  const style=document.createElement('style');
+  style.id='joint-android-personal-profile-comment-composer-nav-clearance-v39';
+  style.textContent=`
+    /* Personal profile own-post comment modal only; member profile comments are unchanged. */
+    body:has(#joint-own-posts) .joint-own-comment-sheet{
+      bottom:var(--joint-own-comment-sheet-bottom,28px)!important;
+      max-height:calc(100dvh - var(--joint-own-comment-sheet-bottom,28px) - 8px)!important;
+      max-height:calc(100vh - var(--joint-own-comment-sheet-bottom,28px) - 8px)!important;
+      box-sizing:border-box!important;
+    }
+  `;
+  document.head.appendChild(style);
+
+  const update=()=>{
+    if(!document.querySelector('#joint-own-posts'))return;
+    const vv=window.visualViewport;
+    const keyboardOpen=!!vv && (window.innerHeight-vv.height)>140;
+    document.querySelectorAll('.joint-own-comment-sheet').forEach(sheet=>{
+      sheet.style.setProperty('--joint-own-comment-sheet-bottom',keyboardOpen?'0px':'28px');
+    });
+  };
+  update();
+  window.addEventListener('resize',update,{passive:true});
+  window.addEventListener('orientationchange',()=>setTimeout(update,120),{passive:true});
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',update,{passive:true});
+    window.visualViewport.addEventListener('scroll',update,{passive:true});
+  }
+  new MutationObserver(update).observe(document.documentElement,{childList:true,subtree:true});
+})();
+'''
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2594,6 +2645,7 @@ def main():
     patch_android_profile_post_render(assets)
     patch_android_personal_profile_white_background(assets)
     patch_android_personal_profile_post_comment_layout_v38(assets)
+    patch_android_personal_profile_comment_composer_nav_clearance_v39(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
