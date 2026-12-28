@@ -2772,3 +2772,35 @@ html{
   object-fit:cover!important;object-position:50% 50%!important;
 }
 </style>
+
+
+<style id="joint-home-comment-sheet-over-bottom-nav-fix-20261228">
+/* Home page only: the open post-comments sheet and its composer must sit
+   above the fixed floating bottom navigation added by navigation.js. */
+@media (max-width: 760px) {
+  #feed .comments.open {
+    z-index: 2147483647 !important;
+    isolation: isolate !important;
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+  }
+  #feed .comments.open > .comment-form {
+    position: relative !important;
+    z-index: 2 !important;
+    flex: 0 0 auto !important;
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: #fff !important;
+  }
+  #feed .comments.open > .comment-list {
+    position: relative !important;
+    z-index: 1 !important;
+  }
+  nav.bottom-nav {
+    z-index: 2147483000 !important;
+  }
+}
+</style>
