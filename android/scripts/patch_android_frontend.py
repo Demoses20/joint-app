@@ -2177,17 +2177,21 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
         path.write_text(text, encoding="utf-8")
 
 ANDROID_MEMBER_PROFILE_NAV_FIXED_HEIGHT_V1 = "joint-android-member-profile-nav-fixed-height-v1"
+ANDROID_MEMBER_PROFILE_NAV_CENTER_ICONS_V2 = "joint-android-member-profile-nav-center-icons-v2"
 
 
 def patch_android_member_profile_nav_fixed_height(assets: Path) -> None:
-    """Android-only: keep member-profile.html bottom navigation at the shared compact height."""
+    """Android-only: keep member-profile.html bottom navigation compact and vertically center its icons."""
     page = assets / "member-profile.html"
     if not page.is_file():
-        raise SystemExit("Member profile navigation V1: member-profile.html is missing.")
+        raise SystemExit("Member profile navigation V2: member-profile.html is missing.")
     html = page.read_text(encoding="utf-8")
-    if ANDROID_MEMBER_PROFILE_NAV_FIXED_HEIGHT_V1 in html:
-        return
-    css = r"""
+
+    # V1 may already have been applied by an earlier packaging run. Clean its
+    # accidental literal backslash-n before the closing head tag as well.
+    html = html.replace(r"\n</head>", "\n</head>")
+    if ANDROID_MEMBER_PROFILE_NAV_FIXED_HEIGHT_V1 not in html:
+        css = r"""
 <style id="joint-android-member-profile-nav-fixed-height-v1">
 /* Member profile only: use the same fixed 58px navigation footprint as other pages. */
 .bottom-nav {
@@ -2219,179 +2223,48 @@ def patch_android_member_profile_nav_fixed_height(assets: Path) -> None:
 }
 </style>
 """
-    if "</head>" not in html:
-        raise SystemExit("Member profile navigation V1: member-profile.html has no </head> anchor.")
-    html = html.replace("</head>", css + "\\n</head>", 1)
+        if "</head>" not in html:
+            raise SystemExit("Member profile navigation V1: member-profile.html has no </head> anchor.")
+        html = html.replace("</head>", css + "\n</head>", 1)
+
+    if ANDROID_MEMBER_PROFILE_NAV_CENTER_ICONS_V2 not in html:
+        center_css = r"""
+<style id="joint-android-member-profile-nav-center-icons-v2">
+/* Member profile only: give each nav link a full-height centered icon slot. */
+.bottom-nav > a {
+  display:flex !important;
+  height:50px !important;
+  min-height:50px !important;
+  max-height:50px !important;
+  box-sizing:border-box !important;
+  align-self:center !important;
+  align-items:center !important;
+  justify-content:center !important;
+  padding:0 !important;
+  margin-top:0 !important;
+  margin-bottom:0 !important;
+  line-height:1 !important;
+  flex-direction:row !important;
+}
+.bottom-nav > a > svg,
+.bottom-nav > a > i,
+.bottom-nav > a > img,
+.bottom-nav > a > span {
+  display:block !important;
+  flex:0 0 auto !important;
+  margin:auto !important;
+  vertical-align:middle !important;
+}
+.bottom-nav > a svg {
+  width:26px !important;
+  height:26px !important;
+}
+</style>
+"""
+        if "</head>" not in html:
+            raise SystemExit("Member profile navigation V2: member-profile.html has no </head> anchor.")
+        html = html.replace("</head>", center_css + "\n</head>", 1)
     page.write_text(html, encoding="utf-8")
-
-
-ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
-def patch_android_personal_profile_white_background(assets: Path) -> None:
-    """Android-only: change the personal profile page's dark page background to white, without altering its layout or content."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Personal profile white background V30: social.js is missing.")
-    js = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 in js:
-        return
-    js += r'''
-/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */
-(()=>{'use strict';
- if(window.__jointAndroidPersonalProfileWhiteBackgroundV30)return;
- window.__jointAndroidPersonalProfileWhiteBackgroundV30=true;
- const style=document.createElement('style');
- style.id='joint-android-personal-profile-white-background-v30';
- style.textContent=`
- body:has(#joint-own-posts),body:has(#joint-own-posts) main,
- body:has(#joint-own-posts) #joint-own-posts,
- body:has(#joint-own-posts) #joint-own-posts>article.joint-user-post{
-   background:#fff!important;color:inherit!important;
- }
- `;
- document.head.appendChild(style);
-})();
-'''
-    social.write_text(js, encoding="utf-8")
-
-
-
-ANDROID_POST_MEDIA_FOCUS_V1 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V1 */"
-
-def patch_android_post_media_focus(assets: Path) -> None:
-    """Keep post audio/video playback exclusive to the currently visible post on Android."""
-    runtime = r'''<script id="joint-android-post-media-focus-v1">
-/* JOINT_ANDROID_POST_MEDIA_FOCUS_V1 */
-(()=>{'use strict';
- if(window.__jointAndroidPostMediaFocusV1)return;
- window.__jointAndroidPostMediaFocusV1=true;
- const postScope='.home-media-stage,.mp-own-media-stage,.joint-own-media-stage,.joint-post-card,.post-card,[data-post-id]';
- const postMedia='video,audio';
- const mediaInPost=el=>el&&el.matches&&el.matches(postMedia)&&el.closest(postScope)
-   &&!el.closest('.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages');
- const pauseMedia=el=>{try{el.pause();}catch(_){}};
- const all=()=>[...document.querySelectorAll(postMedia)].filter(mediaInPost);
- function pauseOthers(current){all().forEach(el=>{if(el!==current)pauseMedia(el);});}
- function pauseOutOfView(){all().forEach(el=>{const stage=el.closest(postScope);if(!stage||!stage.isConnected||stage.getBoundingClientRect().bottom<=0||stage.getBoundingClientRect().top>=innerHeight)pauseMedia(el);});}
- document.addEventListener('play',event=>{const el=event.target;if(!mediaInPost(el))return;pauseOthers(el);},{capture:true});
- const visibility=new IntersectionObserver(entries=>{
-   entries.forEach(entry=>{
-     const el=entry.target;
-     if(!mediaInPost(el))return;
-     if(entry.isIntersecting&&entry.intersectionRatio>=.55){
-       if(!el.paused)pauseOthers(el);
-     }else pauseMedia(el);
-   });
- },{threshold:[0,.2,.55,.8,1]});
- function scan(root=document){root.querySelectorAll?.(postMedia).forEach(el=>{if(mediaInPost(el)&&!el.__jointPostMediaFocusObserved){el.__jointPostMediaFocusObserved=true;visibility.observe(el);}});}
- const mutation=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){scan(n);if(mediaInPost(n))visibility.observe(n);}})));
- mutation.observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)all().forEach(pauseMedia);else{scan();pauseOutOfView();}});
- window.addEventListener('pagehide',()=>all().forEach(pauseMedia));
- window.addEventListener('blur',()=>all().forEach(pauseMedia));
- window.addEventListener('scroll',pauseOutOfView,{passive:true});
- window.addEventListener('resize',pauseOutOfView,{passive:true});
- scan();
-})();
-</script>
-'''
-    for name in ("index.html", "member-profile.html", "profile.html"):
-        path = assets / name
-        if not path.is_file():
-            raise SystemExit(f"Post media focus: required asset {name} is missing.")
-        text = path.read_text(encoding="utf-8")
-        if ANDROID_POST_MEDIA_FOCUS_V1 in text:
-            continue
-        if "</body>" not in text:
-            raise SystemExit(f"Post media focus: {name} has no </body> anchor.")
-        text = text.replace("</body>", runtime + "\n</body>", 1)
-        path.write_text(text, encoding="utf-8")
-
-
-ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 */"
-
-def patch_android_personal_profile_comment_composer_avatar(assets: Path) -> None:
-    """Android-only: align the avatar in the personal-profile own-post comment sheet composer."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Personal profile comment composer avatar V34: social.js is missing.")
-    text = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 in text:
-        return
-    addition = r'''
-/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 */
-(()=>{'use strict';
- if(window.__jointAndroidPersonalProfileCommentComposerAvatarV34)return;
- window.__jointAndroidPersonalProfileCommentComposerAvatarV34=true;
- const style=document.createElement('style');
- style.id='joint-android-personal-profile-comment-composer-avatar-v34';
- style.textContent=`
- /* Personal profile comment sheet is promoted to body by the app.
-    Scope through the still-present own-posts page as well as the sheet. */
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form,
- #joint-own-posts .joint-comment-form{
-   display:flex!important;flex-direction:row!important;align-items:center!important;
-   justify-content:flex-start!important;width:100%!important;box-sizing:border-box!important;
- }
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form input,
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form textarea,
- #joint-own-posts .joint-comment-form input,#joint-own-posts .joint-comment-form textarea{
-   min-width:0!important;flex:1 1 auto!important;order:1!important;
- }
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form button,
- #joint-own-posts .joint-comment-form button{flex:0 0 auto!important;order:2!important}
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .joint-comment-avatar,
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .comment-avatar,
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .user-avatar,
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form .avatar,
- #joint-own-posts .joint-comment-form .joint-comment-avatar,
- #joint-own-posts .joint-comment-form .comment-avatar,
- #joint-own-posts .joint-comment-form .user-avatar,
- #joint-own-posts .joint-comment-form .avatar{
-   order:0!important;flex:0 0 36px!important;width:36px!important;height:36px!important;
-   align-self:center!important;position:relative!important;inset:auto!important;
-   transform:none!important;margin:0 8px 0 0!important;float:none!important;
- }
- `;
- document.head.appendChild(style);
- const isPersonalProfile=()=>!!document.querySelector('#joint-own-posts');
- const forms=()=>document.querySelectorAll('.joint-own-comment-sheet .joint-comment-form,#joint-own-posts .joint-comment-form');
- const alignForm=form=>{
-   if(!isPersonalProfile()||!form||form.dataset.jointAvatarAlignedV34)return;
-   const avatar=form.querySelector('.joint-comment-avatar,.comment-avatar,.user-avatar,.avatar,img');
-   if(!avatar)return;
-   let item=avatar;
-   while(item.parentElement&&item.parentElement!==form)item=item.parentElement;
-   if(item.parentElement!==form)return;
-   form.style.setProperty('display','flex','important');
-   form.style.setProperty('flex-direction','row','important');
-   form.style.setProperty('align-items','center','important');
-   form.style.setProperty('justify-content','flex-start','important');
-   item.style.setProperty('order','0','important');
-   item.style.setProperty('flex','0 0 36px','important');
-   item.style.setProperty('margin','0 8px 0 0','important');
-   avatar.style.setProperty('width','36px','important');
-   avatar.style.setProperty('height','36px','important');
-   avatar.style.setProperty('max-width','36px','important');
-   avatar.style.setProperty('object-fit','cover','important');
-   avatar.style.setProperty('border-radius','50%','important');
-   const field=form.querySelector('input,textarea');
-   if(field){
-     let fieldItem=field;
-     while(fieldItem.parentElement&&fieldItem.parentElement!==form)fieldItem=fieldItem.parentElement;
-     fieldItem.style.setProperty('order','1','important');
-     fieldItem.style.setProperty('flex','1 1 auto','important');
-     fieldItem.style.setProperty('min-width','0','important');
-   }
-   form.querySelectorAll('button').forEach(button=>button.style.setProperty('order','2','important'));
-   form.dataset.jointAvatarAlignedV34='1';
- };
- const scan=()=>{if(isPersonalProfile())forms().forEach(alignForm);};
- scan();
- new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
-})();
-'''
-    text += "\n" + addition
-    social.write_text(text, encoding="utf-8")
 
 
 def main():
