@@ -2697,7 +2697,8 @@ def main():
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
     patch_android_personal_profile_comment_field_width_grid_v54(assets)
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, fixed profile-loading JavaScript injection and explicit full-width grid-based personal-profile comment input, and course activity video poster capture, alongside existing compatibility patches.")
+    patch_android_personal_profile_detached_comment_sheet_width_v55(assets)
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, fixed profile-loading JavaScript injection and explicit full-width grid input plus targeted flex-width fix for the body-mounted personal-profile comment sheet, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -4249,6 +4250,87 @@ def patch_android_personal_profile_comment_field_width_grid_v54(assets: Path) ->
  new MutationObserver(records=>{
    for(const r of records){
      if(r.type==='childList'||r.type==='attributes')apply();
+   }
+ }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+})();
+"""
+    social.write_text(js + "\n" + addition, encoding="utf-8")
+
+
+ANDROID_PERSONAL_PROFILE_DETACHED_COMMENT_SHEET_WIDTH_V55 = "/* JOINT_ANDROID_PERSONAL_PROFILE_DETACHED_COMMENT_SHEET_WIDTH_V55 */"
+
+def patch_android_personal_profile_detached_comment_sheet_width_v55(assets: Path) -> None:
+    """Fix the actual body-mounted personal-profile comment sheet composer, not only elements nested under #joint-own-posts."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile detached comment sheet V55: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_DETACHED_COMMENT_SHEET_WIDTH_V55 in js:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_DETACHED_COMMENT_SHEET_WIDTH_V55 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileDetachedCommentSheetWidthV55)return;
+ window.__jointAndroidPersonalProfileDetachedCommentSheetWidthV55=true;
+ const onOwnProfile=()=>!!document.querySelector('#joint-own-posts');
+ const set=(el,styles)=>{if(el)for(const [k,v] of Object.entries(styles))el.style.setProperty(k,v,'important');};
+ const fix=form=>{
+   if(!onOwnProfile()||!form)return;
+   const composer=form.querySelector('.joint-comment-composer');
+   const shell=form.querySelector('.joint-comment-input-shell');
+   const avatar=form.querySelector('.joint-comment-composer-avatar');
+   const field=form.querySelector('textarea[aria-label="Write a comment"],input[aria-label="Write a comment"]');
+   const stickerDraft=form.querySelector('.joint-comment-sticker-draft');
+   const plus=form.querySelector('button[aria-label="Add sticker, upload or gift"]');
+   const send=form.querySelector('button[type="submit"]');
+   if(!composer||!shell||!avatar||!field||!plus||!send)return;
+
+   /* The own-post comments sheet is moved under document.body by social.js.
+      Earlier fixes only searched #joint-own-posts, so they missed this live
+      composer. Keep the native DOM row structure and make the field the
+      zero-basis flex item that grows into all remaining width. */
+   set(form,{display:'flex','flex-direction':'row','align-items':'center',
+     'flex-wrap':'nowrap',width:'100%','max-width':'100%','min-width':'0',
+     'box-sizing':'border-box',margin:'0',padding:'0',overflow:'visible'});
+   set(composer,{display:'flex','flex-direction':'row','align-items':'center',
+     'flex-wrap':'nowrap','justify-content':'flex-start',width:'100%',
+     'max-width':'100%','min-width':'0',flex:'1 1 100%',
+     'box-sizing':'border-box',gap:'6px',overflow:'visible'});
+   set(shell,{display:'flex','flex-direction':'row','align-items':'center',
+     'flex-wrap':'nowrap','justify-content':'flex-start',
+     flex:'1 1 0%','width':'0','min-width':'0','max-width':'100%',
+     'box-sizing':'border-box',gap:'8px',overflow:'visible'});
+   set(avatar,{display:'inline-flex','align-items':'center','justify-content':'center',
+     flex:'0 0 34px',width:'34px','min-width':'34px','max-width':'34px',
+     height:'34px',position:'relative',inset:'auto',transform:'none',
+     margin:'0',order:'0','align-self':'center',overflow:'hidden'});
+   set(field,{display:'block',flex:'1 1 0%','flex-basis':'0%',
+     width:'0','min-width':'0','max-width':'100%',
+     position:'relative',inset:'auto',transform:'none',margin:'0',
+     padding:'7px 5px 7px 8px','box-sizing':'border-box',
+     'text-align':'left','text-indent':'0','white-space':'nowrap',
+     'overflow-wrap':'normal','word-break':'normal',
+     'overflow-x':'auto','overflow-y':'hidden',
+     height:'38px','min-height':'38px','max-height':'38px',
+     resize:'none','line-height':'22px',order:'1'});
+   field.rows=1;field.wrap='off';
+   if(stickerDraft)set(stickerDraft,{display:'none',flex:'0 0 0px',width:'0','min-width':'0'});
+   set(plus,{display:'inline-flex',flex:'0 0 30px',width:'30px',
+     'min-width':'30px','max-width':'30px',position:'relative',inset:'auto',
+     transform:'none',margin:'0',order:'2','z-index':'2'});
+   set(send,{display:'inline-flex',flex:'0 0 38px',width:'38px',
+     'min-width':'38px','max-width':'38px',position:'relative',inset:'auto',
+     transform:'none',margin:'0',order:'3','z-index':'2'});
+ };
+ const scan=()=>{
+   if(!onOwnProfile())return;
+   document.querySelectorAll('.joint-own-comment-sheet .joint-comment-form, #joint-own-posts .joint-comment-form').forEach(fix);
+ };
+ scan();
+ new MutationObserver(records=>{
+   for(const r of records){
+     if(r.type==='childList')scan();
+     else if(r.type==='attributes'&&r.target.matches?.('.joint-own-comment-sheet,#joint-own-posts'))scan();
    }
  }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
 })();
