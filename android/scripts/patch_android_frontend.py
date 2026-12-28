@@ -2518,6 +2518,64 @@ def patch_android_personal_profile_white_background(assets: Path) -> None:
     social.write_text(js, encoding="utf-8")
 
 
+
+
+ANDROID_PERSONAL_PROFILE_POST_COMMENT_LAYOUT_V38 = "/* JOINT_ANDROID_PERSONAL_PROFILE_POST_COMMENT_LAYOUT_V38 */"
+
+def patch_android_personal_profile_post_comment_layout_v38(assets: Path) -> None:
+    """Android-only: compact the personal-profile own-post comment sheet and improve comment visibility."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile own-post comment layout V38: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_POST_COMMENT_LAYOUT_V38 in text:
+        return
+    addition = r'''
+/* JOINT_ANDROID_PERSONAL_PROFILE_POST_COMMENT_LAYOUT_V38 */
+(()=>{'use strict';
+  if(window.__jointAndroidPersonalProfilePostCommentLayoutV38)return;
+  window.__jointAndroidPersonalProfilePostCommentLayoutV38=true;
+  const style=document.createElement('style');
+  style.id='joint-android-personal-profile-post-comment-layout-v38';
+  style.textContent=`
+  /* Personal profile own-post comment sheet only; leave member profiles untouched. */
+  body:has(#joint-own-posts) .joint-own-comment-sheet{
+    padding-bottom:8px!important;margin-bottom:0!important;
+    box-sizing:border-box!important;
+  }
+  body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer,
+  body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form{
+    margin-bottom:0!important;padding-bottom:0!important;
+  }
+  /* Match the more compact comment typography used on other pages. */
+  body:has(#joint-own-posts) .joint-own-comment-sheet .joint-own-comment-list,
+  #joint-own-posts .joint-own-comment-list{
+    font-size:14px!important;line-height:1.35!important;
+  }
+  body:has(#joint-own-posts) .joint-own-comment-sheet .joint-own-comment-list p,
+  body:has(#joint-own-posts) .joint-own-comment-sheet .joint-own-comment-list .comment-text,
+  body:has(#joint-own-posts) .joint-own-comment-sheet .joint-own-comment-list .joint-comment-text,
+  #joint-own-posts .joint-own-comment-list p,
+  #joint-own-posts .joint-own-comment-list .comment-text,
+  #joint-own-posts .joint-own-comment-list .joint-comment-text{
+    font-size:14px!important;line-height:1.35!important;
+  }
+  /* Let the list occupy more of the available sheet height while scrolling. */
+  body:has(#joint-own-posts) .joint-own-comment-sheet .joint-own-comment-list,
+  #joint-own-posts .joint-own-comment-list{
+    max-height:calc(100dvh - 190px)!important;
+    max-height:calc(100vh - 190px)!important;
+    overflow-y:auto!important;overscroll-behavior:contain!important;
+  }
+  `;
+  document.head.appendChild(style);
+})();
+'''
+    social.write_text(text + "\\n" + addition, encoding="utf-8")
+
+
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2535,6 +2593,7 @@ def main():
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
     patch_android_personal_profile_white_background(assets)
+    patch_android_personal_profile_post_comment_layout_v38(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
