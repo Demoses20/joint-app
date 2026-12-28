@@ -2176,6 +2176,55 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
         text = text.replace("</head>", css + "\n</head>", 1)
         path.write_text(text, encoding="utf-8")
 
+ANDROID_MEMBER_PROFILE_NAV_FIXED_HEIGHT_V1 = "joint-android-member-profile-nav-fixed-height-v1"
+
+
+def patch_android_member_profile_nav_fixed_height(assets: Path) -> None:
+    """Android-only: keep member-profile.html bottom navigation at the shared compact height."""
+    page = assets / "member-profile.html"
+    if not page.is_file():
+        raise SystemExit("Member profile navigation V1: member-profile.html is missing.")
+    html = page.read_text(encoding="utf-8")
+    if ANDROID_MEMBER_PROFILE_NAV_FIXED_HEIGHT_V1 in html:
+        return
+    css = r"""
+<style id="joint-android-member-profile-nav-fixed-height-v1">
+/* Member profile only: use the same fixed 58px navigation footprint as other pages. */
+.bottom-nav {
+  height:58px !important;
+  min-height:58px !important;
+  max-height:58px !important;
+  flex:0 0 58px !important;
+  box-sizing:border-box !important;
+  padding:4px 3px !important;
+  align-items:center !important;
+  align-content:center !important;
+  justify-content:space-around !important;
+  flex-wrap:nowrap !important;
+  overflow:hidden !important;
+}
+.bottom-nav > *,
+.bottom-nav a {
+  box-sizing:border-box !important;
+  min-height:0 !important;
+  max-height:50px !important;
+  align-self:center !important;
+}
+.bottom-nav a.active,
+.bottom-nav a[aria-current="page"] {
+  height:50px !important;
+  min-height:50px !important;
+  max-height:50px !important;
+  flex:0 0 50px !important;
+}
+</style>
+"""
+    if "</head>" not in html:
+        raise SystemExit("Member profile navigation V1: member-profile.html has no </head> anchor.")
+    html = html.replace("</head>", css + "\\n</head>", 1)
+    page.write_text(html, encoding="utf-8")
+
+
 ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 = "/* JOINT_ANDROID_PERSONAL_PROFILE_WHITE_BACKGROUND_V30 */"
 def patch_android_personal_profile_white_background(assets: Path) -> None:
     """Android-only: change the personal profile page's dark page background to white, without altering its layout or content."""
@@ -2355,6 +2404,7 @@ def main():
         raise SystemExit("Missing required frontend assets: " + ", ".join(missing))
     restore_website_social_video_layout(assets)
     patch_android_bottom_nav_exact_website(assets)
+    patch_android_member_profile_nav_fixed_height(assets)
     patch_android_home_member_control_spacing(assets)
     patch_android_post_media_focus(assets)
     patch_android_social_video_loading(assets)
