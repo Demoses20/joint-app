@@ -2627,92 +2627,6 @@ def patch_android_personal_profile_comment_composer_nav_clearance_v40(assets: Pa
 
 
 
-
-ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42 = "/* JOINT_ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42 */"
-
-def patch_android_profile_post_loading_and_comment_freeze_v42(assets: Path) -> None:
-    """Android-only: stop own-profile comment modal observer loops and trigger visible profile video loading."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Profile post loading/comment freeze V42: social.js is missing.")
-    js = social.read_text(encoding="utf-8")
-    marker_v32 = "/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V32 */"
-    marker_v42 = ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42
-
-    # V32 watched style/class attributes while repeatedly writing styles to the
-    # promoted modal. Remove that observer block to prevent mutation feedback loops.
-    if marker_v32 in js:
-        start = js.find(marker_v32)
-        end = js.find("})();", start)
-        if end < 0:
-            raise SystemExit("Profile post loading/comment freeze V42: could not locate V32 modal observer end.")
-        js = js[:start] + js[end + len("})();"):]
-
-    if marker_v42 not in js:
-        addition = r"""
-/* JOINT_ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42 */
-(()=>{'use strict';
- if(window.__jointAndroidProfilePostLoadingCommentFreezeV42)return;
- window.__jointAndroidProfilePostLoadingCommentFreezeV42=true;
-
- // Move own-profile overlays to body once, without observing style attributes
- // or rescanning the full posts page on every click.
- const promote=node=>{
-   if(!node||node.nodeType!==1||node.dataset.jointAndroidV42Promoted==='1')return;
-   const ownPosts=document.querySelector('#joint-own-posts');
-   const isOwnProfileOverlay=node.matches('.joint-own-comment-sheet,.joint-comment-tools-panel,.joint-sticker-preview-overlay');
-   if(!isOwnProfileOverlay||!ownPosts)return;
-   node.dataset.jointAndroidV42Promoted='1';
-   if(node.parentElement!==document.body)document.body.appendChild(node);
-   node.style.setProperty('position','fixed','important');
-   node.style.setProperty('z-index',node.classList.contains('joint-comment-tools-panel')?'2147483647':'2147483000','important');
-   node.style.setProperty('isolation','isolate','important');
- };
- const scan=root=>{
-   if(!root||root.nodeType!==1)return;
-   promote(root);
-   root.querySelectorAll?.('.joint-own-comment-sheet,.joint-comment-tools-panel,.joint-sticker-preview-overlay').forEach(promote);
- };
- const observer=new MutationObserver(records=>{
-   for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)scan(node);
- });
- observer.observe(document.documentElement,{subtree:true,childList:true});
- scan(document.querySelector('#joint-own-posts'));
-
- // Trigger loading for visible own-profile videos only; don't auto-play or
- // force every post's media to download at once.
- const loadVisibleProfileVideo=video=>{
-   if(!(video instanceof HTMLVideoElement)||video.dataset.jointAndroidV42LoadStarted==='1')return;
-   if(!video.closest('#joint-own-posts .joint-own-media-stage'))return;
-   const source=video.currentSrc||video.src||video.querySelector('source')?.src;
-   if(!source)return;
-   video.dataset.jointAndroidV42LoadStarted='1';
-   try{video.preload='auto';video.load();}catch(_){video.dataset.jointAndroidV42LoadStarted='0';}
- };
- const videoObserver=('IntersectionObserver'in window)?new IntersectionObserver(entries=>{
-   entries.filter(e=>e.isIntersecting).forEach(e=>loadVisibleProfileVideo(e.target));
- },{rootMargin:'120px 0px',threshold:0.01}):null;
- const scanVideos=root=>{
-   if(!root||root.nodeType!==1)return;
-   const videos=[];
-   if(root.matches?.('video'))videos.push(root);
-   root.querySelectorAll?.('#joint-own-posts .joint-own-media-stage video,video').forEach(v=>{
-     if(v.closest('#joint-own-posts .joint-own-media-stage'))videos.push(v);
-   });
-   videos.forEach(v=>{
-     if(videoObserver)videoObserver.observe(v);
-     else loadVisibleProfileVideo(v);
-   });
- };
- scanVideos(document.documentElement);
- new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scanVideos(n)})))
-   .observe(document.documentElement,{childList:true,subtree:true});
-})();
-"""
-        js += "\n" + addition
-    social.write_text(js, encoding="utf-8")
-
-
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2737,10 +2651,8 @@ def main():
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
-    patch_android_personal_profile_comment_composer_input_width_v41(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
-    patch_android_profile_post_loading_and_comment_freeze_v42(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -2750,7 +2662,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, profile comment-overlay freeze prevention, visible own-profile video loading, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -3654,73 +3566,6 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
  const scan=()=>{if(ownProfile())composers().forEach(apply);};
  scan();
  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
-})();
-"""
-    text += "\n" + addition
-    social.write_text(text, encoding="utf-8")
-
-
-
-ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 */"
-
-def patch_android_personal_profile_comment_composer_input_width_v41(assets: Path) -> None:
-    """Android-only: let the own-profile post-comment text field use the full flexible composer space."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Personal profile comment composer input width V41: social.js is missing.")
-    text = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 in text:
-        return
-    addition = r"""
-/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 */
-(()=>{'use strict';
- if(window.__jointAndroidPersonalProfileCommentComposerInputWidthV41)return;
- window.__jointAndroidPersonalProfileCommentComposerInputWidthV41=true;
- const style=document.createElement('style');
- style.id='joint-android-personal-profile-comment-composer-input-width-v41';
- style.textContent=`
- /* Personal profile own-post comment composer only; member profile is untouched. */
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer,
- #joint-own-posts .joint-comment-composer{
-   width:100%!important;max-width:100%!important;min-width:0!important;
-   box-sizing:border-box!important;
- }
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer input,
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer textarea,
- #joint-own-posts .joint-comment-composer input,
- #joint-own-posts .joint-comment-composer textarea{
-   display:block!important;
-   width:100%!important;max-width:100%!important;min-width:0!important;
-   flex:1 1 auto!important;
-   box-sizing:border-box!important;
-   text-align:left!important;
-   white-space:normal!important;
-   overflow-wrap:anywhere!important;
- }
- /* If the composer uses a nested field wrapper, make it stretch in the input column too. */
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer .input-wrap,
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer .comment-input-wrap,
- #joint-own-posts .joint-comment-composer .input-wrap,
- #joint-own-posts .joint-comment-composer .comment-input-wrap{
-   width:100%!important;max-width:100%!important;min-width:0!important;
-   flex:1 1 auto!important;box-sizing:border-box!important;
- }
- `;
- document.head.appendChild(style);
- const active=()=>!!document.querySelector('#joint-own-posts');
- const fields=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer input,#joint-own-posts .joint-comment-composer textarea,.joint-own-comment-sheet .joint-comment-composer input,.joint-own-comment-sheet .joint-comment-composer textarea');
- const stretch=()=>{
-   if(!active())return;
-   fields().forEach(field=>{
-     field.style.setProperty('width','100%','important');
-     field.style.setProperty('max-width','100%','important');
-     field.style.setProperty('min-width','0','important');
-     field.style.setProperty('flex','1 1 auto','important');
-     field.style.setProperty('box-sizing','border-box','important');
-   });
- };
- stretch();
- new MutationObserver(stretch).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
 })();
 """
     text += "\n" + addition
