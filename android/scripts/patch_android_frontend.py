@@ -2696,7 +2696,8 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, horizontal personal-profile comment composer and fixed profile-loading JavaScript injection, and course activity video poster capture, alongside existing compatibility patches.")
+    patch_android_personal_profile_comment_field_width_grid_v54(assets)
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, fixed profile-loading JavaScript injection and explicit full-width grid-based personal-profile comment input, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -4172,6 +4173,87 @@ def patch_android_personal_profile_comment_composer_match_home_member_v53(assets
     social.write_text(js, encoding="utf-8")
 
 
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_FIELD_WIDTH_GRID_V54 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_FIELD_WIDTH_GRID_V54 */"
+
+def patch_android_personal_profile_comment_field_width_grid_v54(assets: Path) -> None:
+    """Android-only: give the profile comment textarea a real grid column instead of conflicting inherited flex sizing."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile composer V54: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_FIELD_WIDTH_GRID_V54 in js:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_FIELD_WIDTH_GRID_V54 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentFieldWidthGridV54)return;
+ window.__jointAndroidPersonalProfileCommentFieldWidthGridV54=true;
+ const apply=()=>{
+   const profile=document.querySelector('#joint-own-posts');
+   if(!profile)return;
+   profile.querySelectorAll('.joint-comment-form').forEach(form=>{
+     const composer=form.querySelector('.joint-comment-composer');
+     const shell=form.querySelector('.joint-comment-input-shell');
+     const avatar=form.querySelector('.joint-comment-composer-avatar');
+     const field=form.querySelector('textarea[aria-label="Write a comment"]');
+     const sticker=form.querySelector('button[aria-label="Add sticker, upload or gift"]');
+     const send=form.querySelector('button[type="submit"]');
+     if(!composer||!shell||!avatar||!field||!sticker||!send)return;
+     const set=(el,styles)=>{for(const [k,v] of Object.entries(styles))el.style.setProperty(k,v,'important');};
+
+     /* Explicit track sizing: composer allocates all remaining width to the
+        avatar+field shell, then fixed sticker/send columns. Shell allocates
+        a fixed avatar column and a minmax(0,1fr) textarea column. This avoids
+        flex-basis/width/max-width rules from older Android patches shrinking
+        the field to only a few characters. */
+     set(form,{display:'flex','flex-direction':'row','flex-wrap':'nowrap',
+       'align-items':'center',width:'100%','max-width':'100%','min-width':'0',
+       'box-sizing':'border-box',overflow:'visible'});
+     set(composer,{display:'grid','grid-template-columns':'minmax(0,1fr) 30px 38px',
+       'grid-template-rows':'minmax(38px,auto)','align-items':'center',
+       'justify-content':'stretch',width:'100%','max-width':'100%',
+       'min-width':'0',flex:'1 1 auto','box-sizing':'border-box',
+       gap:'6px',overflow:'visible'});
+     set(shell,{display:'grid','grid-template-columns':'34px minmax(0,1fr)',
+       'grid-template-rows':'minmax(38px,auto)','align-items':'center',
+       'justify-content':'stretch',width:'100%','max-width':'100%',
+       'min-width':'0',flex:'1 1 auto','box-sizing':'border-box',
+       gap:'8px',overflow:'visible','grid-column':'1','grid-row':'1'});
+     set(avatar,{display:'inline-flex','grid-column':'1','grid-row':'1',
+       'align-self':'center',flex:'none',width:'34px','min-width':'34px',
+       'max-width':'34px',height:'34px',position:'relative',inset:'auto',
+       transform:'none',margin:'0',overflow:'hidden'});
+     set(field,{display:'block','grid-column':'2','grid-row':'1',
+       width:'100%','min-width':'0','max-width':'none',flex:'none',
+       position:'relative',inset:'auto',transform:'none',margin:'0',
+       padding:'7px 5px 7px 8px','box-sizing':'border-box',
+       'text-align':'left','text-indent':'0','white-space':'nowrap',
+       'overflow-wrap':'normal','word-break':'normal','overflow-x':'auto',
+       'overflow-y':'hidden',height:'38px','min-height':'38px',
+       'max-height':'38px',resize:'none','line-height':'22px'});
+     field.rows=1;
+     field.wrap='off';
+     set(sticker,{display:'inline-flex','grid-column':'2','grid-row':'1',
+       'justify-self':'center',flex:'none',width:'30px','min-width':'30px',
+       'max-width':'30px',position:'relative',inset:'auto',transform:'none',
+       margin:'0','z-index':'2'});
+     set(send,{display:'inline-flex','grid-column':'3','grid-row':'1',
+       'justify-self':'center',flex:'none',width:'38px','min-width':'38px',
+       'max-width':'38px',position:'relative',inset:'auto',transform:'none',
+       margin:'0','z-index':'2'});
+   });
+ };
+ apply();
+ new MutationObserver(records=>{
+   for(const r of records){
+     if(r.type==='childList'||r.type==='attributes')apply();
+   }
+ }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+})();
+"""
+    social.write_text(js + "\n" + addition, encoding="utf-8")
 
 
 if __name__ == "__main__":
