@@ -2600,6 +2600,7 @@ def main():
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_android_member_profile_comment_sheet_foreground_v39(assets)
+    patch_android_member_profile_comment_sheet_interaction_guard_v40(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -3602,6 +3603,143 @@ def patch_android_member_profile_comment_sheet_foreground_v39(assets: Path) -> N
 """
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
+
+
+ANDROID_MEMBER_PROFILE_COMMENT_SHEET_INTERACTION_GUARD_V40 = "/* JOINT_ANDROID_MEMBER_PROFILE_COMMENT_SHEET_INTERACTION_GUARD_V40 */"
+
+def patch_android_member_profile_comment_sheet_interaction_guard_v40(assets: Path) -> None:
+    """Profile-only: stop clicks inside the comment panel from triggering backdrop dismissal."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Member profile comment interaction guard V40: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_MEMBER_PROFILE_COMMENT_SHEET_INTERACTION_GUARD_V40 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_MEMBER_PROFILE_COMMENT_SHEET_INTERACTION_GUARD_V40 */
+(()=>{'use strict';
+ if(window.__jointAndroidMemberProfileCommentSheetInteractionGuardV40)return;
+ window.__jointAndroidMemberProfileCommentSheetInteractionGuardV40=true;
+ const isOwnProfile=()=>!!document.querySelector('#joint-own-posts');
+ const panel=()=>document.querySelector('.joint-own-comment-sheet');
+ const bindPanel=()=>{
+   if(!isOwnProfile())return;
+   const p=panel();
+   if(!p||p.__jointV40ClickGuard)return;
+   p.__jointV40ClickGuard=true;
+   /* A tap on a comment/card/input is an inside-panel action, not an
+      outside/backdrop tap. Let the clicked control run normally, then
+      stop the event bubbling to document-level close handlers. */
+   ['click','pointerup','touchend'].forEach(type=>{
+     p.addEventListener(type,e=>{
+       if(e.target&&p.contains(e.target)){
+         e.stopPropagation();
+       }
+     },false);
+   });
+   p.style.setProperty('pointer-events','auto','important');
+   p.style.setProperty('z-index','2147483647','important');
+   p.querySelectorAll('*').forEach(el=>el.style.setProperty('pointer-events','auto','important'));
+ };
+ const style=document.createElement('style');
+ style.id='joint-member-profile-comment-interaction-guard-v40';
+ style.textContent=`
+ body:has(#joint-own-posts) .joint-own-comment-sheet{
+   pointer-events:auto!important;z-index:2147483647!important
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet *{
+   pointer-events:auto!important
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet::before,
+ body:has(#joint-own-posts) .joint-own-comment-sheet::after{
+   pointer-events:none!important
+ }`;
+ document.head.appendChild(style);
+ bindPanel();
+ new MutationObserver(()=>requestAnimationFrame(bindPanel)).observe(document.documentElement,{
+   subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']
+ });
+})();
+"""
+    text += "\\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+# Correctly target the member profile page assets, not social.js.
+def patch_android_member_profile_comment_sheet_foreground_v39(assets: Path) -> None:
+    """Fix member-profile.js / member-profile.html member comments overlay only."""
+    js_path = assets / "member-profile.js"
+    html_path = assets / "member-profile.html"
+    for path in (js_path, html_path):
+        if not path.is_file():
+            raise SystemExit(f"Member profile comments fix: required asset {path.name} is missing.")
+    js = js_path.read_text(encoding="utf-8")
+    marker = "/* JOINT_MEMBER_PROFILE_COMMENTS_FOREGROUND_TARGETED_V41 */"
+    if marker not in js:
+        js += r"""
+/* JOINT_MEMBER_PROFILE_COMMENTS_FOREGROUND_TARGETED_V41 */
+(()=>{'use strict';
+ if(window.__jointMemberProfileCommentsForegroundTargetedV41)return;
+ window.__jointMemberProfileCommentsForegroundTargetedV41=true;
+ const panel=()=>document.querySelector('.mp-comment-panel');
+ const apply=()=>{
+   const p=panel(); if(!p)return;
+   const css=getComputedStyle(p);
+   const open=p.classList.contains('open')||p.classList.contains('active')||
+     p.getAttribute('aria-hidden')==='false'||
+     (css.display!=='none'&&css.visibility!=='hidden'&&p.getBoundingClientRect().height>0);
+   if(!open)return;
+   document.documentElement.classList.add('joint-mp-comments-open-targeted-v41');
+   document.body.classList.add('joint-mp-comments-open-targeted-v41');
+   Object.entries({position:'fixed',inset:'0',width:'100%',height:'100dvh',
+     'max-height':'100dvh','z-index':'2147483647',display:'flex',
+     'flex-direction':'column','pointer-events':'auto','box-sizing':'border-box'
+   }).forEach(([k,v])=>p.style.setProperty(k,v,'important'));
+   const list=p.querySelector('.mp-comment-list');
+   if(list)Object.entries({flex:'1 1 auto','min-height':'0','overflow-y':'auto'}).forEach(([k,v])=>list.style.setProperty(k,v,'important'));
+   const form=p.querySelector('.mp-comment-form');
+   if(form)Object.entries({flex:'0 0 auto',position:'sticky',bottom:'0','z-index':'5',background:'#fff','padding-bottom':'calc(8px + env(safe-area-inset-bottom, 0px))'}).forEach(([k,v])=>form.style.setProperty(k,v,'important'));
+ };
+ const style=document.createElement('style');style.id='joint-mp-comments-foreground-targeted-v41';
+ style.textContent='body.joint-mp-comments-open-targeted-v41 .bottom-nav,html.joint-mp-comments-open-targeted-v41 .bottom-nav{display:none!important;visibility:hidden!important;pointer-events:none!important}.mp-comment-panel{pointer-events:auto!important}.mp-comment-panel *{pointer-events:auto}';
+ document.head.appendChild(style);apply();
+ new MutationObserver(()=>requestAnimationFrame(apply)).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
+})();
+"""
+        js_path.write_text(js, encoding="utf-8")
+    html=html_path.read_text(encoding="utf-8")
+    style_id="joint-mp-comments-foreground-targeted-v41"
+    if f'id="{style_id}"' not in html:
+        css=f"""<style id="{style_id}">
+/* Member Profile page only */
+.mp-comment-panel{{z-index:2147483647!important;pointer-events:auto!important}}
+.mp-comment-panel .mp-comment-list{{min-height:0;overflow-y:auto}}
+.mp-comment-panel .mp-comment-form{{flex-shrink:0;position:sticky;bottom:0;z-index:5;background:#fff;padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px))}}
+body.joint-mp-comments-open-targeted-v41 .bottom-nav{{display:none!important;visibility:hidden!important}}
+</style>"""
+        if "</head>" not in html: raise SystemExit("member-profile.html has no </head> anchor.")
+        html=html.replace("</head>",css+"\n</head>",1)
+        html_path.write_text(html,encoding="utf-8")
+
+
+def patch_android_member_profile_comment_sheet_interaction_guard_v40(assets: Path) -> None:
+    """Member Profile only: don't let clicks inside .mp-comment-panel bubble to backdrop close."""
+    js_path=assets/"member-profile.js"
+    if not js_path.is_file(): raise SystemExit("member-profile.js is missing.")
+    js=js_path.read_text(encoding="utf-8")
+    marker="/* JOINT_MEMBER_PROFILE_COMMENTS_INSIDE_TAP_GUARD_TARGETED_V42 */"
+    if marker in js:return
+    js+=r"""
+/* JOINT_MEMBER_PROFILE_COMMENTS_INSIDE_TAP_GUARD_TARGETED_V42 */
+(()=>{'use strict';
+ if(window.__jointMemberProfileCommentsInsideTapGuardTargetedV42)return;
+ window.__jointMemberProfileCommentsInsideTapGuardTargetedV42=true;
+ const bind=()=>{const p=document.querySelector('.mp-comment-panel');if(!p||p.__jointInsideTapGuardTargetedV42)return;p.__jointInsideTapGuardTargetedV42=true;
+ ['click','pointerdown','pointerup','touchstart','touchend'].forEach(type=>p.addEventListener(type,e=>{if(e.target&&p.contains(e.target))e.stopPropagation();},false));};
+ bind();new MutationObserver(()=>requestAnimationFrame(bind)).observe(document.documentElement,{subtree:true,childList:true});
+})();
+"""
+    js_path.write_text(js,encoding="utf-8")
 
 if __name__ == "__main__":
     main()
