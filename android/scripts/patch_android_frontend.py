@@ -2651,6 +2651,7 @@ def main():
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
+    patch_android_personal_profile_comment_composer_input_width_v41(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3566,6 +3567,73 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
  const scan=()=>{if(ownProfile())composers().forEach(apply);};
  scan();
  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 */"
+
+def patch_android_personal_profile_comment_composer_input_width_v41(assets: Path) -> None:
+    """Android-only: let the own-profile post-comment text field use the full flexible composer space."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer input width V41: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_WIDTH_V41 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerInputWidthV41)return;
+ window.__jointAndroidPersonalProfileCommentComposerInputWidthV41=true;
+ const style=document.createElement('style');
+ style.id='joint-android-personal-profile-comment-composer-input-width-v41';
+ style.textContent=`
+ /* Personal profile own-post comment composer only; member profile is untouched. */
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer,
+ #joint-own-posts .joint-comment-composer{
+   width:100%!important;max-width:100%!important;min-width:0!important;
+   box-sizing:border-box!important;
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer input,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer textarea,
+ #joint-own-posts .joint-comment-composer input,
+ #joint-own-posts .joint-comment-composer textarea{
+   display:block!important;
+   width:100%!important;max-width:100%!important;min-width:0!important;
+   flex:1 1 auto!important;
+   box-sizing:border-box!important;
+   text-align:left!important;
+   white-space:normal!important;
+   overflow-wrap:anywhere!important;
+ }
+ /* If the composer uses a nested field wrapper, make it stretch in the input column too. */
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer .input-wrap,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer .comment-input-wrap,
+ #joint-own-posts .joint-comment-composer .input-wrap,
+ #joint-own-posts .joint-comment-composer .comment-input-wrap{
+   width:100%!important;max-width:100%!important;min-width:0!important;
+   flex:1 1 auto!important;box-sizing:border-box!important;
+ }
+ `;
+ document.head.appendChild(style);
+ const active=()=>!!document.querySelector('#joint-own-posts');
+ const fields=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer input,#joint-own-posts .joint-comment-composer textarea,.joint-own-comment-sheet .joint-comment-composer input,.joint-own-comment-sheet .joint-comment-composer textarea');
+ const stretch=()=>{
+   if(!active())return;
+   fields().forEach(field=>{
+     field.style.setProperty('width','100%','important');
+     field.style.setProperty('max-width','100%','important');
+     field.style.setProperty('min-width','0','important');
+     field.style.setProperty('flex','1 1 auto','important');
+     field.style.setProperty('box-sizing','border-box','important');
+   });
+ };
+ stretch();
+ new MutationObserver(stretch).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
 })();
 """
     text += "\n" + addition
