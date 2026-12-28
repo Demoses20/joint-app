@@ -2061,6 +2061,8 @@ def patch_android_bottom_nav_exact_website(assets: Path) -> None:
 <style id="joint-bottom-nav-adaptive-cross-device-v7">
 html, body { -webkit-text-size-adjust:100% !important; }
 body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
+html.joint-keyboard-open body { padding-bottom:0 !important; }
+html.joint-keyboard-open .bottom-nav { display:none !important; }
 .bottom-nav {
   display:flex !important; position:fixed !important; z-index:9999 !important;
   bottom:calc(var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important;
@@ -2148,13 +2150,35 @@ body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(sa
    /* iOS uses its native CSS safe-area inset instead of Android screen math. */
    root.style.setProperty('--joint-system-bottom-inset',Math.round(bottom)+'px');
  };
- // Keep the bottom navigation anchored to the app's stable viewport.
- // Android resizes the WebView when the comment/reply keyboard opens; using
- // that temporary height as a system-inset measurement makes the nav jump
- // upward above the keyboard. Recalculate only after device orientation
- // changes, not on keyboard-driven resize / visualViewport events.
+ // Android's adjustResize behavior moves fixed-position elements above the
+ // software keyboard. Hide the app nav while the keyboard is open so it
+ // cannot cover the comment/reply composer; restore it after keyboard close.
+ // Keep the initial viewport as the baseline and listen for keyboard resizes.
  update();
- window.addEventListener('orientationchange',()=>setTimeout(update,250),{passive:true});
+ let baselineHeight=Math.max(window.innerHeight,document.documentElement.clientHeight);
+ let keyboardOpen=false;
+ const nav=document.querySelector('.bottom-nav');
+ const syncKeyboard=()=>{
+   const current=Math.max(window.innerHeight,document.documentElement.clientHeight);
+   const vv=window.visualViewport;
+   const visualHeight=vv?vv.height:current;
+   const reduced=(baselineHeight-current)>150 || (baselineHeight-visualHeight)>150;
+   if(reduced!==keyboardOpen){
+     keyboardOpen=reduced;
+     document.documentElement.classList.toggle('joint-keyboard-open',keyboardOpen);
+     if(nav)nav.style.setProperty('display',keyboardOpen?'none':'flex','important');
+   }
+ };
+ window.addEventListener('resize',syncKeyboard,{passive:true});
+ window.addEventListener('orientationchange',()=>setTimeout(()=>{
+   baselineHeight=Math.max(window.innerHeight,document.documentElement.clientHeight);
+   update();syncKeyboard();
+ },300),{passive:true});
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',syncKeyboard,{passive:true});
+ document.addEventListener('focusin',e=>{
+   if(e.target&&e.target.matches('input,textarea,[contenteditable="true"]'))setTimeout(syncKeyboard,250);
+ },true);
+ document.addEventListener('focusout',()=>setTimeout(syncKeyboard,250),true);
 })();
 </script>
 """
