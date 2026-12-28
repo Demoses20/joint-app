@@ -2062,7 +2062,9 @@ def patch_android_bottom_nav_exact_website(assets: Path) -> None:
 html, body { -webkit-text-size-adjust:100% !important; }
 body { padding-bottom:calc(58px + var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
 html.joint-keyboard-open body { padding-bottom:0 !important; }
-html.joint-keyboard-open .bottom-nav { display:none !important; }
+html.joint-keyboard-open .bottom-nav,
+html.joint-comments-open .bottom-nav { display:none !important; }
+.joint-comment-sheet,.joint-comments-sheet,.comments-sheet,.comment-sheet,.comments-modal,.comment-modal,[role="dialog"] { z-index:100000 !important; }
 .bottom-nav {
   display:flex !important; position:fixed !important; z-index:9999 !important;
   bottom:calc(var(--joint-system-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) !important;
@@ -2179,6 +2181,34 @@ html.joint-keyboard-open .bottom-nav { display:none !important; }
    if(e.target&&e.target.matches('input,textarea,[contenteditable="true"]'))setTimeout(syncKeyboard,250);
  },true);
  document.addEventListener('focusout',()=>setTimeout(syncKeyboard,250),true);
+
+ // Comments sheet/modal must appear in front of app navigation.
+ // Hide the navigation while comments are open and restore on dismissal.
+ const commentSheetSelectors=['.joint-comment-sheet','.joint-comments-sheet','.comments-sheet','.comment-sheet','.comments-modal','.comment-modal','[role="dialog"].comments-container'];
+ const visible=(el)=>{if(!el||!el.isConnected)return false;const cs=getComputedStyle(el),r=el.getBoundingClientRect();return cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)>0.01&&r.width>0&&r.height>0;};
+ const findCommentSheet=()=>{
+   for(const sel of commentSheetSelectors)for(const el of document.querySelectorAll(sel))if(visible(el))return el;
+   for(const el of document.querySelectorAll('h1,h2,h3,[role="heading"],div,section')){
+     if(el.children.length>5||el.textContent.trim().toLowerCase()!=='comments')continue;
+     let p=el;
+     for(let n=0;n<6&&p;n++,p=p.parentElement){
+       const cls=String(p.className||'').toLowerCase(),role=p.getAttribute('role')||'',cs=getComputedStyle(p);
+       if(visible(p)&&(role==='dialog'||/comment|sheet|modal|drawer/.test(cls))&&(cs.position==='fixed'||cs.position==='absolute'||p.getBoundingClientRect().height>window.innerHeight*.35))return p;
+     }
+   }
+   return null;
+ };
+ const syncCommentSheet=()=>{
+   const sheet=findCommentSheet(),open=!!sheet;
+   root.classList.toggle('joint-comments-open',open);
+   if(sheet)sheet.style.setProperty('z-index','100000','important');
+   if(nav)nav.style.setProperty('display',(open||keyboardOpen)?'none':'flex','important');
+ };
+ const commentObserver=new MutationObserver(()=>requestAnimationFrame(syncCommentSheet));
+ commentObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','aria-hidden','aria-expanded']});
+ window.addEventListener('resize',syncCommentSheet,{passive:true});
+ window.addEventListener('click',()=>setTimeout(syncCommentSheet,80),true);
+ syncCommentSheet();
 })();
 </script>
 """
