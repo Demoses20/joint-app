@@ -2312,7 +2312,7 @@ def patch_android_personal_profile_comment_composer_avatar(assets: Path) -> None
  document.head.appendChild(style);
 })();
 '''
-    text += "\\n" + addition
+    text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
 
