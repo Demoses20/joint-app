@@ -2341,7 +2341,7 @@ def patch_android_personal_profile_comment_composer_avatar(assets: Path) -> None
  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
 })();
 '''
-    text += "\\n" + addition
+    text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
 
