@@ -2576,29 +2576,29 @@ def patch_android_personal_profile_post_comment_layout_v38(assets: Path) -> None
 
 
 
-ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 */"
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V40 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V40 */"
 
-def patch_android_personal_profile_comment_composer_nav_clearance_v39(assets: Path) -> None:
+def patch_android_personal_profile_comment_composer_nav_clearance_v40(assets: Path) -> None:
     """Android-only: keep the personal-profile own-post comment composer above system navigation when keyboard is closed."""
     social = assets / "social.js"
     if not social.is_file():
         raise SystemExit("Personal profile comment composer navigation clearance V39: social.js is missing.")
     text = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 in text:
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V40 in text:
         return
     addition = r''' 
-/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V39 */
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_NAV_CLEARANCE_V40 */
 (()=>{'use strict';
-  if(window.__jointAndroidPersonalProfileCommentComposerNavClearanceV39)return;
-  window.__jointAndroidPersonalProfileCommentComposerNavClearanceV39=true;
+  if(window.__jointAndroidPersonalProfileCommentComposerNavClearanceV40)return;
+  window.__jointAndroidPersonalProfileCommentComposerNavClearanceV40=true;
   const style=document.createElement('style');
-  style.id='joint-android-personal-profile-comment-composer-nav-clearance-v39';
+  style.id='joint-android-personal-profile-comment-composer-nav-clearance-v40';
   style.textContent=`
     /* Personal profile own-post comment modal only; member profile comments are unchanged. */
     body:has(#joint-own-posts) .joint-own-comment-sheet{
-      bottom:var(--joint-own-comment-sheet-bottom,28px)!important;
-      max-height:calc(100dvh - var(--joint-own-comment-sheet-bottom,28px) - 8px)!important;
-      max-height:calc(100vh - var(--joint-own-comment-sheet-bottom,28px) - 8px)!important;
+      bottom:var(--joint-own-comment-sheet-bottom,calc(25px + env(safe-area-inset-bottom,0px)))!important;
+      max-height:calc(100dvh - var(--joint-own-comment-sheet-bottom,calc(25px + env(safe-area-inset-bottom,0px))) - 8px)!important;
+      max-height:calc(100vh - var(--joint-own-comment-sheet-bottom,calc(25px + env(safe-area-inset-bottom,0px))) - 8px)!important;
       box-sizing:border-box!important;
     }
   `;
@@ -2609,7 +2609,7 @@ def patch_android_personal_profile_comment_composer_nav_clearance_v39(assets: Pa
     const vv=window.visualViewport;
     const keyboardOpen=!!vv && (window.innerHeight-vv.height)>140;
     document.querySelectorAll('.joint-own-comment-sheet').forEach(sheet=>{
-      sheet.style.setProperty('--joint-own-comment-sheet-bottom',keyboardOpen?'0px':'28px');
+      sheet.style.setProperty('--joint-own-comment-sheet-bottom',keyboardOpen?'0px':'calc(25px + env(safe-area-inset-bottom,0px))');
     });
   };
   update();
@@ -2645,7 +2645,7 @@ def main():
     patch_android_profile_post_render(assets)
     patch_android_personal_profile_white_background(assets)
     patch_android_personal_profile_post_comment_layout_v38(assets)
-    patch_android_personal_profile_comment_composer_nav_clearance_v39(assets)
+    patch_android_personal_profile_comment_composer_nav_clearance_v40(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
     patch_android_profile_comment_composer_and_controls(assets)
