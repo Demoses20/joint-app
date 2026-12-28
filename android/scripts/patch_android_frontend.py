@@ -3615,8 +3615,6 @@ def patch_android_personal_profile_comment_input_width_v41(assets: Path) -> None
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
-if __name__ == "__main__":
-    main()
 
 
 ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V43 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V43 */"
@@ -3707,8 +3705,6 @@ def patch_android_personal_profile_comment_input_alignment_v43(assets: Path) -> 
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
-if __name__ == "__main__":
-    main()
 
 
 ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V44 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V44 */"
@@ -3754,5 +3750,8 @@ def patch_android_personal_profile_comment_input_alignment_v44(assets: Path) -> 
  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
 })();
 """
-    text += "\\n" + code
+    text += "\n" + code
     social.write_text(text, encoding="utf-8")
+
+if __name__ == "__main__":
+    main()
