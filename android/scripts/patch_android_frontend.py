@@ -2695,7 +2695,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, wrapped personal-profile comment composer text, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
@@ -3985,7 +3985,7 @@ def patch_android_personal_profile_comment_input_width_v48(assets: Path) -> None
 ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_WIDTH_V49 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_WIDTH_V49 */"
 
 def patch_android_personal_profile_comment_composer_width_v49(assets: Path) -> None:
-    """Restore a standard horizontal flex composer for personal-profile comments and replies."""
+    """Restore flex layout and make personal-profile comment text wrap visibly like the website."""
     social = assets / "social.js"
     if not social.is_file():
         raise SystemExit("Personal profile comment composer width V49: social.js is missing.")
@@ -4057,14 +4057,32 @@ def patch_android_personal_profile_comment_composer_width_v49(assets: Path) -> N
      field.style.setProperty('box-sizing','border-box','important');
      field.style.setProperty('text-align','left','important');
      field.style.setProperty('text-indent','0','important');
-     field.style.setProperty('white-space','nowrap','important');
-     field.style.setProperty('overflow-x','auto','important');
-     field.style.setProperty('overflow-y','hidden','important');
-     field.style.setProperty('height','38px','important');
+     /* Match the website composer: wrap typed text into visible lines rather
+        than horizontally scrolling to the last few characters. */
+     field.setAttribute('wrap','soft');
+     field.style.setProperty('white-space','pre-wrap','important');
+     field.style.setProperty('overflow-wrap','anywhere','important');
+     field.style.setProperty('word-break','break-word','important');
+     field.style.setProperty('overflow-x','hidden','important');
+     field.style.setProperty('overflow-y','auto','important');
+     field.style.setProperty('height','auto','important');
      field.style.setProperty('min-height','38px','important');
-     field.style.setProperty('max-height','38px','important');
+     field.style.setProperty('max-height','90px','important');
      field.style.setProperty('resize','none','important');
      field.style.setProperty('order','1','important');
+     const resizeField=()=>{
+       field.style.setProperty('height','auto','important');
+       const h=Math.min(90,Math.max(38,field.scrollHeight||38));
+       field.style.setProperty('height',h+'px','important');
+       field.scrollLeft=0;
+     };
+     if(field.dataset.jointAndroidV51TextWrap!=='1'){
+       field.dataset.jointAndroidV51TextWrap='1';
+       field.addEventListener('input',resizeField,{passive:true});
+       field.addEventListener('change',resizeField,{passive:true});
+       window.addEventListener('resize',resizeField,{passive:true});
+     }
+     resizeField();
      [sticker,send].forEach((button,i)=>{
        button.style.setProperty('display','inline-flex','important');
        button.style.setProperty('flex','0 0 auto','important');
