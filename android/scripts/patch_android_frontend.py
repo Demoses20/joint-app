@@ -2941,8 +2941,6 @@ def patch_android_profile_modal_forward(assets: Path) -> None:
     social.write_text(text + "\n" + addition, encoding="utf-8")
 
 
-if __name__ == "__main__":
-    main()
 
 
 ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V35 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V35 */"
@@ -3073,3 +3071,6 @@ def patch_android_personal_profile_comment_composer_avatar_v35(assets: Path) -> 
 '''
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
+
+if __name__ == "__main__":
+    main()
