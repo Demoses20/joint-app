@@ -2318,42 +2318,68 @@ body:has(.bottom-nav) .bottom-nav a i {
     page.write_text(html, encoding="utf-8")
 
 
-ANDROID_POST_MEDIA_FOCUS_V1 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V1 */"
+ANDROID_POST_MEDIA_FOCUS_V2 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V2 */"
 
 def patch_android_post_media_focus(assets: Path) -> None:
-    """Keep post audio/video playback exclusive to the currently visible post on Android."""
-    runtime = r'''<script id="joint-android-post-media-focus-v1">
-/* JOINT_ANDROID_POST_MEDIA_FOCUS_V1 */
+    """Allow sound from one visible home-feed post video only; switch focus on scroll."""
+    runtime = r'''<script id="joint-android-post-media-focus-v2">
+/* JOINT_ANDROID_POST_MEDIA_FOCUS_V2 */
 (()=>{'use strict';
- if(window.__jointAndroidPostMediaFocusV1)return;
- window.__jointAndroidPostMediaFocusV1=true;
+ if(window.__jointAndroidPostMediaFocusV2)return;
+ window.__jointAndroidPostMediaFocusV2=true;
  const postScope='.home-media-stage,.mp-own-media-stage,.joint-own-media-stage,.joint-post-card,.post-card,[data-post-id]';
- const postMedia='video,audio';
- const mediaInPost=el=>el&&el.matches&&el.matches(postMedia)&&el.closest(postScope)
-   &&!el.closest('.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages');
- const pauseMedia=el=>{try{el.pause();}catch(_){}};
- const all=()=>[...document.querySelectorAll(postMedia)].filter(mediaInPost);
- function pauseOthers(current){all().forEach(el=>{if(el!==current)pauseMedia(el);});}
- function pauseOutOfView(){all().forEach(el=>{const stage=el.closest(postScope);if(!stage||!stage.isConnected||stage.getBoundingClientRect().bottom<=0||stage.getBoundingClientRect().top>=innerHeight)pauseMedia(el);});}
- document.addEventListener('play',event=>{const el=event.target;if(!mediaInPost(el))return;pauseOthers(el);},{capture:true});
- const visibility=new IntersectionObserver(entries=>{
-   entries.forEach(entry=>{
-     const el=entry.target;
-     if(!mediaInPost(el))return;
-     if(entry.isIntersecting&&entry.intersectionRatio>=.55){
-       if(!el.paused)pauseOthers(el);
-     }else pauseMedia(el);
+ const excluded='.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages';
+ const isPostVideo=el=>el instanceof HTMLVideoElement&&el.closest(postScope)&&!el.closest(excluded);
+ const videos=()=>[...document.querySelectorAll('video')].filter(isPostVideo);
+ let focused=null,scrollQueued=false;
+ const pause=el=>{try{el.pause();}catch(_){}};
+ function pauseAllExcept(current){videos().forEach(v=>{if(v!==current)pause(v);});}
+ function visibleScore(v){
+   const r=v.getBoundingClientRect(),w=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
+   const h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
+   return w*h;
+ }
+ function bestVisible(){
+   const list=videos().filter(v=>visibleScore(v)>0);
+   list.sort((a,b)=>visibleScore(b)-visibleScore(a));
+   return list[0]||null;
+ }
+ function switchToCurrent(){
+   const next=bestVisible();
+   if(!next){videos().forEach(pause);focused=null;return;}
+   if(next!==focused){
+     const previous=focused;focused=next;pauseAllExcept(next);
+     // Scrolling to a different post transfers playback focus. Never restart
+     // the same video merely because it was paused or the page was rescanned.
+     if(previous&&previous!==next){
+       try{const result=next.play();if(result&&result.catch)result.catch(()=>{});}catch(_){}
+     }
+   }else pauseAllExcept(focused);
+ }
+ document.addEventListener('play',event=>{
+   const el=event.target;if(!isPostVideo(el))return;
+   if(focused&&focused!==el)pause(focused);
+   focused=el;pauseAllExcept(el);
+ },true);
+ const observer=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{const el=entry.target;if(!isPostVideo(el))return;
+     if(entry.intersectionRatio<.08)pause(el);
    });
- },{threshold:[0,.2,.55,.8,1]});
- function scan(root=document){root.querySelectorAll?.(postMedia).forEach(el=>{if(mediaInPost(el)&&!el.__jointPostMediaFocusObserved){el.__jointPostMediaFocusObserved=true;visibility.observe(el);}});}
- const mutation=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){scan(n);if(mediaInPost(n))visibility.observe(n);}})));
+   queueSwitch();
+ },{threshold:[0,.08,.25,.5,.75,1]});
+ function scan(root=document){
+   if(root instanceof HTMLVideoElement&&isPostVideo(root)&&!root.__jointPostFocusObserved){root.__jointPostFocusObserved=true;observer.observe(root);}
+   root.querySelectorAll?.('video').forEach(v=>{if(isPostVideo(v)&&!v.__jointPostFocusObserved){v.__jointPostFocusObserved=true;observer.observe(v);}});
+ }
+ function queueSwitch(){if(scrollQueued)return;scrollQueued=true;requestAnimationFrame(()=>{scrollQueued=false;switchToCurrent();});}
+ const mutation=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n);})));
  mutation.observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)all().forEach(pauseMedia);else{scan();pauseOutOfView();}});
- window.addEventListener('pagehide',()=>all().forEach(pauseMedia));
- window.addEventListener('blur',()=>all().forEach(pauseMedia));
- window.addEventListener('scroll',pauseOutOfView,{passive:true});
- window.addEventListener('resize',pauseOutOfView,{passive:true});
- scan();
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)videos().forEach(pause);else{scan();queueSwitch();}});
+ window.addEventListener('pagehide',()=>videos().forEach(pause));
+ window.addEventListener('blur',()=>videos().forEach(pause));
+ window.addEventListener('scroll',queueSwitch,{passive:true});
+ window.addEventListener('resize',queueSwitch,{passive:true});
+ scan();queueSwitch();
 })();
 </script>
 '''
@@ -2362,13 +2388,17 @@ def patch_android_post_media_focus(assets: Path) -> None:
         if not path.is_file():
             raise SystemExit(f"Post media focus: required asset {name} is missing.")
         text = path.read_text(encoding="utf-8")
-        if ANDROID_POST_MEDIA_FOCUS_V1 in text:
+        if ANDROID_POST_MEDIA_FOCUS_V2 in text:
             continue
-        if "</body>" not in text:
-            raise SystemExit(f"Post media focus: {name} has no </body> anchor.")
-        text = text.replace("</body>", runtime + "\n</body>", 1)
+        old_start = text.find('<script id="joint-android-post-media-focus-v1">')
+        old_end = text.find('</script>', old_start) + len('</script>') if old_start >= 0 else -1
+        if old_start >= 0 and old_end > old_start:
+            text = text[:old_start] + runtime + text[old_end:]
+        else:
+            if "</body>" not in text:
+                raise SystemExit(f"Post media focus: {name} has no </body> anchor.")
+            text = text.replace("</body>", runtime + "\n</body>", 1)
         path.write_text(text, encoding="utf-8")
-
 
 
 
