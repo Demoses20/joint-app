@@ -2518,6 +2518,87 @@ def patch_android_personal_profile_white_background(assets: Path) -> None:
     social.write_text(js, encoding="utf-8")
 
 
+
+ANDROID_COMMENT_PANELS_OVERLAY_BOTTOM_NAV_V41 = "joint-android-comment-panels-overlay-bottom-nav-v41"
+
+def patch_android_comment_panels_overlay_bottom_nav(assets: Path) -> None:
+    """Android-only: show open Home/Member comment panels in front of bottom navigation."""
+    for name in ("index.html", "member-profile.html"):
+        page = assets / name
+        if not page.is_file():
+            raise SystemExit(f"Comment panels overlay nav V41: required asset {name} is missing.")
+        html = page.read_text(encoding="utf-8")
+        style_id = ANDROID_COMMENT_PANELS_OVERLAY_BOTTOM_NAV_V41
+        if style_id not in html:
+            css = r"""
+<style id="joint-android-comment-panels-overlay-bottom-nav-v41">
+/* Open comment panels are foreground overlays: they cover, rather than clear,
+   or render behind, the app's fixed bottom navigation. */
+.bottom-nav {
+  position: fixed !important;
+  z-index: 100 !important;
+}
+#feed .comments.open,
+.comments.open,
+.mp-comment-panel {
+  position: relative !important;
+  z-index: 2147483000 !important;
+  margin-bottom: 0 !important;
+}
+#feed .comments.open > .comment-list,
+.comments.open > .comment-list,
+.mp-comment-panel .mp-comment-list {
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+/* Personal-profile comment sheet extends to the screen bottom and overlays nav. */
+body:has(#joint-own-posts) .joint-own-comment-sheet {
+  bottom: 0 !important;
+  z-index: 2147483000 !important;
+  margin-bottom: 0 !important;
+}
+</style>
+"""
+            if "</body>" not in html:
+                raise SystemExit(f"Comment panels overlay nav V41: {name} has no </body> anchor.")
+            html = html.replace("</body>", css + "\n</body>", 1)
+        page.write_text(html, encoding="utf-8")
+
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Comment panels overlay nav V41: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_COMMENT_PANELS_OVERLAY_BOTTOM_NAV_V41 */"
+    if marker not in js:
+        js += r"""
+/* JOINT_ANDROID_COMMENT_PANELS_OVERLAY_BOTTOM_NAV_V41 */
+(()=>{'use strict';
+ if(window.__jointAndroidCommentPanelsOverlayBottomNavV41)return;
+ window.__jointAndroidCommentPanelsOverlayBottomNavV41=true;
+ const style=document.createElement('style');
+ style.id='joint-android-comment-panels-overlay-bottom-nav-v41-runtime';
+ style.textContent=`
+ .bottom-nav{z-index:100!important}
+ #feed .comments.open,.comments.open,.mp-comment-panel{
+   position:relative!important;z-index:2147483000!important;margin-bottom:0!important;
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet{
+   position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+   z-index:2147483000!important;margin-bottom:0!important;
+ }
+ `;
+ document.head.appendChild(style);
+ const promote=()=>{
+   document.querySelectorAll('#feed .comments.open,.comments.open,.mp-comment-panel,.joint-own-comment-sheet')
+     .forEach(node=>node.style.setProperty('z-index','2147483000','important'));
+ };
+ promote();
+ new MutationObserver(promote).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+        social.write_text(js, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
