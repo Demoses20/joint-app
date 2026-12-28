@@ -3616,3 +3616,95 @@ def patch_android_personal_profile_comment_input_width_v41(assets: Path) -> None
 
 if __name__ == "__main__":
     main()
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V43 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V43 */"
+
+def patch_android_personal_profile_comment_input_alignment_v43(assets: Path) -> None:
+    """Android-only: align the personal-profile comment/reply input after the avatar without clipping typed text."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment input alignment V43: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V43 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_ALIGNMENT_V43 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentInputAlignmentV43)return;
+ window.__jointAndroidPersonalProfileCommentInputAlignmentV43=true;
+ const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
+ const apply=composer=>{
+   if(!ownProfile()||!composer)return;
+   const field=composer.querySelector('textarea,input');
+   const avatar=composer.querySelector('.joint-comment-avatar,.comment-avatar,.user-avatar,.avatar,[data-comment-composer-avatar]');
+   const buttons=[...composer.querySelectorAll('button')];
+   const plus=buttons.find(b=>(b.getAttribute('aria-label')||b.title||'').toLowerCase().includes('add sticker'));
+   const send=buttons.find(b=>b!==plus&&(b.type==='submit'||/send|post comment|submit comment/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''))))||
+      buttons.find(b=>b!==plus&&b!==field);
+   if(!field||!avatar||!plus||!send)return;
+   /* Reflow the same composer into non-overlapping columns. The field gets at least
+      120px of usable typing width when space permits, but can shrink on narrow screens. */
+   composer.style.setProperty('display','grid','important');
+   composer.style.setProperty('grid-template-columns','36px minmax(0,1fr) 30px 38px','important');
+   composer.style.setProperty('grid-template-rows','auto','important');
+   composer.style.setProperty('column-gap','6px','important');
+   composer.style.setProperty('align-items','center','important');
+   composer.style.setProperty('justify-content','stretch','important');
+   composer.style.setProperty('width','100%','important');
+   composer.style.setProperty('min-width','0','important');
+   composer.style.setProperty('box-sizing','border-box','important');
+   avatar.style.setProperty('grid-column','1','important');
+   avatar.style.setProperty('grid-row','1','important');
+   avatar.style.setProperty('position','relative','important');
+   avatar.style.setProperty('inset','auto','important');
+   avatar.style.setProperty('transform','none','important');
+   avatar.style.setProperty('z-index','1','important');
+   field.style.setProperty('grid-column','2','important');
+   field.style.setProperty('grid-row','1','important');
+   field.style.setProperty('position','relative','important');
+   field.style.setProperty('inset','auto','important');
+   field.style.setProperty('transform','none','important');
+   field.style.setProperty('justify-self','stretch','important');
+   field.style.setProperty('align-self','center','important');
+   field.style.setProperty('z-index','2','important');
+   field.style.setProperty('width','100%','important');
+   field.style.setProperty('min-width','0','important');
+   field.style.setProperty('max-width','100%','important');
+   field.style.setProperty('margin','0','important');
+   field.style.setProperty('padding-left','8px','important');
+   field.style.setProperty('padding-right','4px','important');
+   field.style.setProperty('text-align','left','important');
+   field.style.setProperty('white-space','nowrap','important');
+   field.style.setProperty('overflow-x','auto','important');
+   field.style.setProperty('overflow-y','hidden','important');
+   field.style.setProperty('box-sizing','border-box','important');
+   field.style.setProperty('flex','1 1 auto','important');
+   plus.style.setProperty('grid-column','3','important');
+   plus.style.setProperty('grid-row','1','important');
+   plus.style.setProperty('position','relative','important');
+   plus.style.setProperty('inset','auto','important');
+   plus.style.setProperty('transform','none','important');
+   plus.style.setProperty('margin','0','important');
+   plus.style.setProperty('justify-self','center','important');
+   plus.style.setProperty('z-index','2','important');
+   send.style.setProperty('grid-column','4','important');
+   send.style.setProperty('grid-row','1','important');
+   send.style.setProperty('position','relative','important');
+   send.style.setProperty('inset','auto','important');
+   send.style.setProperty('transform','none','important');
+   send.style.setProperty('margin','0','important');
+   send.style.setProperty('justify-self','center','important');
+   send.style.setProperty('z-index','2','important');
+ };
+ const scan=()=>{if(ownProfile())composers().forEach(apply);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+})();
+"""
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+if __name__ == "__main__":
+    main()
