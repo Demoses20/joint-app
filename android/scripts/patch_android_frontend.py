@@ -2627,6 +2627,92 @@ def patch_android_personal_profile_comment_composer_nav_clearance_v40(assets: Pa
 
 
 
+
+ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42 = "/* JOINT_ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42 */"
+
+def patch_android_profile_post_loading_and_comment_freeze_v42(assets: Path) -> None:
+    """Android-only: stop own-profile comment modal observer loops and trigger visible profile video loading."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Profile post loading/comment freeze V42: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    marker_v32 = "/* JOINT_ANDROID_PROFILE_MODAL_FORWARD_V32 */"
+    marker_v42 = ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42
+
+    # V32 watched style/class attributes while repeatedly writing styles to the
+    # promoted modal. Remove that observer block to prevent mutation feedback loops.
+    if marker_v32 in js:
+        start = js.find(marker_v32)
+        end = js.find("})();", start)
+        if end < 0:
+            raise SystemExit("Profile post loading/comment freeze V42: could not locate V32 modal observer end.")
+        js = js[:start] + js[end + len("})();"):]
+
+    if marker_v42 not in js:
+        addition = r"""
+/* JOINT_ANDROID_PROFILE_POST_LOADING_AND_COMMENT_FREEZE_V42 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfilePostLoadingCommentFreezeV42)return;
+ window.__jointAndroidProfilePostLoadingCommentFreezeV42=true;
+
+ // Move own-profile overlays to body once, without observing style attributes
+ // or rescanning the full posts page on every click.
+ const promote=node=>{
+   if(!node||node.nodeType!==1||node.dataset.jointAndroidV42Promoted==='1')return;
+   const ownPosts=document.querySelector('#joint-own-posts');
+   const isOwnProfileOverlay=node.matches('.joint-own-comment-sheet,.joint-comment-tools-panel,.joint-sticker-preview-overlay');
+   if(!isOwnProfileOverlay||!ownPosts)return;
+   node.dataset.jointAndroidV42Promoted='1';
+   if(node.parentElement!==document.body)document.body.appendChild(node);
+   node.style.setProperty('position','fixed','important');
+   node.style.setProperty('z-index',node.classList.contains('joint-comment-tools-panel')?'2147483647':'2147483000','important');
+   node.style.setProperty('isolation','isolate','important');
+ };
+ const scan=root=>{
+   if(!root||root.nodeType!==1)return;
+   promote(root);
+   root.querySelectorAll?.('.joint-own-comment-sheet,.joint-comment-tools-panel,.joint-sticker-preview-overlay').forEach(promote);
+ };
+ const observer=new MutationObserver(records=>{
+   for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)scan(node);
+ });
+ observer.observe(document.documentElement,{subtree:true,childList:true});
+ scan(document.querySelector('#joint-own-posts'));
+
+ // Trigger loading for visible own-profile videos only; don't auto-play or
+ // force every post's media to download at once.
+ const loadVisibleProfileVideo=video=>{
+   if(!(video instanceof HTMLVideoElement)||video.dataset.jointAndroidV42LoadStarted==='1')return;
+   if(!video.closest('#joint-own-posts .joint-own-media-stage'))return;
+   const source=video.currentSrc||video.src||video.querySelector('source')?.src;
+   if(!source)return;
+   video.dataset.jointAndroidV42LoadStarted='1';
+   try{video.preload='auto';video.load();}catch(_){video.dataset.jointAndroidV42LoadStarted='0';}
+ };
+ const videoObserver=('IntersectionObserver'in window)?new IntersectionObserver(entries=>{
+   entries.filter(e=>e.isIntersecting).forEach(e=>loadVisibleProfileVideo(e.target));
+ },{rootMargin:'120px 0px',threshold:0.01}):null;
+ const scanVideos=root=>{
+   if(!root||root.nodeType!==1)return;
+   const videos=[];
+   if(root.matches?.('video'))videos.push(root);
+   root.querySelectorAll?.('#joint-own-posts .joint-own-media-stage video,video').forEach(v=>{
+     if(v.closest('#joint-own-posts .joint-own-media-stage'))videos.push(v);
+   });
+   videos.forEach(v=>{
+     if(videoObserver)videoObserver.observe(v);
+     else loadVisibleProfileVideo(v);
+   });
+ };
+ scanVideos(document.documentElement);
+ new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scanVideos(n)})))
+   .observe(document.documentElement,{childList:true,subtree:true});
+})();
+"""
+        js += "\n" + addition
+    social.write_text(js, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2654,6 +2740,7 @@ def main():
     patch_android_personal_profile_comment_composer_input_width_v41(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
+    patch_android_profile_post_loading_and_comment_freeze_v42(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
     patch_v17_private_chat_voice(assets / "chat-backend.js")
@@ -2663,7 +2750,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, profile comment-overlay freeze prevention, visible own-profile video loading, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
