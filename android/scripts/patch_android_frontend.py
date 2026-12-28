@@ -2651,6 +2651,7 @@ def main():
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
+    patch_android_personal_profile_comment_input_width_v41(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3562,6 +3563,48 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
    });
    const sticker=composer.querySelector('.joint-comment-sticker-draft');
    if(sticker){sticker.style.setProperty('grid-column','1 / -1','important');sticker.style.setProperty('grid-row','2','important');}
+ };
+ const scan=()=>{if(ownProfile())composers().forEach(apply);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 */"
+
+def patch_android_personal_profile_comment_input_width_v41(assets: Path) -> None:
+    """Android-only: give personal-profile post comment/reply text fields 120px of horizontal typing room."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment input width V41: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentInputWidthV41)return;
+ window.__jointAndroidPersonalProfileCommentInputWidthV41=true;
+ const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
+ const apply=composer=>{
+   if(!ownProfile()||!composer)return;
+   const field=composer.querySelector('textarea,input');
+   if(!field)return;
+   /* Preserve the existing composer, reply state, send/sticker controls and handlers.
+      Only reserve 120px for the typing field so text does not wrap after a few letters. */
+   composer.style.setProperty('grid-template-columns','36px minmax(120px,1fr) 30px 38px','important');
+   field.style.setProperty('min-width','120px','important');
+   field.style.setProperty('width','120px','important');
+   field.style.setProperty('max-width','120px','important');
+   field.style.setProperty('white-space','nowrap','important');
+   field.style.setProperty('overflow-x','auto','important');
+   field.style.setProperty('overflow-y','hidden','important');
+   field.style.setProperty('flex','none','important');
+   field.style.setProperty('box-sizing','border-box','important');
  };
  const scan=()=>{if(ownProfile())composers().forEach(apply);};
  scan();
