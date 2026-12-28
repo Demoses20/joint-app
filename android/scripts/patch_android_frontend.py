@@ -3066,7 +3066,7 @@ def patch_android_personal_profile_comment_composer_avatar_v35(assets: Path) -> 
  };
  const scan=()=>{if(personalProfileActive())composers().forEach(align);};
  scan();
- new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
 })();
 '''
     text += "\n" + addition
@@ -3236,7 +3236,45 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
    field.style.setProperty('text-align','left','important');
    field.style.setProperty('box-sizing','border-box','important');
    place(plus,3,30);
-   place(send,4,30);
+   place(send,4,38);
+   /* Website-style purple circular send button with a visible white paper-plane icon.
+      Keep the original button and handlers; change appearance only. */
+   send.style.setProperty('height','38px','important');
+   send.style.setProperty('min-height','38px','important');
+   send.style.setProperty('max-height','38px','important');
+   send.style.setProperty('display','inline-flex','important');
+   send.style.setProperty('align-items','center','important');
+   send.style.setProperty('justify-content','center','important');
+   send.style.setProperty('visibility','visible','important');
+   send.style.setProperty('opacity','1','important');
+   send.style.setProperty('overflow','visible','important');
+   send.style.setProperty('z-index','2','important');
+   send.style.setProperty('background-color','#7138c8','important');
+   send.style.setProperty('background','#7138c8','important');
+   send.style.setProperty('border','0','important');
+   send.style.setProperty('border-radius','50%','important');
+   send.style.setProperty('box-shadow','0 2px 5px rgba(90,45,160,.22)','important');
+   send.style.setProperty('padding','0','important');
+   send.style.setProperty('color','#fff','important');
+   send.style.setProperty('line-height','1','important');
+   send.querySelectorAll('svg').forEach(svg=>{
+     svg.style.setProperty('display','block','important');
+     svg.style.setProperty('visibility','visible','important');
+     svg.style.setProperty('opacity','1','important');
+     svg.style.setProperty('width','22px','important');
+     svg.style.setProperty('height','22px','important');
+     svg.style.setProperty('overflow','visible','important');
+     svg.style.setProperty('color','#fff','important');
+     svg.style.setProperty('stroke','#fff','important');
+     svg.style.setProperty('fill','none','important');
+   });
+   send.querySelectorAll('svg path,svg polyline,svg line,svg polygon').forEach(shape=>{
+     shape.style.setProperty('visibility','visible','important');
+     shape.style.setProperty('opacity','1','important');
+     shape.style.setProperty('stroke','#fff','important');
+     shape.style.setProperty('stroke-width','2.2','important');
+     shape.style.setProperty('fill','none','important');
+   });
    const sticker=composer.querySelector('.joint-comment-sticker-draft');
    if(sticker){sticker.style.setProperty('grid-column','1 / -1','important');sticker.style.setProperty('grid-row','2','important');}
  };
