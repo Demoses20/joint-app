@@ -3608,7 +3608,7 @@ def patch_android_personal_profile_comment_input_width_v41(assets: Path) -> None
  };
  const scan=()=>{if(ownProfile())composers().forEach(apply);};
  scan();
- new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
 })();
 """
     text += "\n" + addition
