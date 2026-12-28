@@ -2684,6 +2684,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_personal_profile_comment_composer_width_v49(assets)
+    patch_android_personal_profile_comment_composer_match_home_member_v52(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -4103,6 +4104,74 @@ def patch_android_personal_profile_comment_composer_width_v49(assets: Path) -> N
 """
     text += "\n" + code
     social.write_text(text, encoding="utf-8")
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 */"
+
+def patch_android_personal_profile_comment_composer_match_home_member_v52(assets: Path) -> None:
+    """Android-only: restore the personal-profile comment composer to the Home/member page's horizontal single-line input layout."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile composer V52: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 in js:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_MATCH_HOME_MEMBER_V52 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerMatchHomeMemberV52)return;
+ window.__jointAndroidPersonalProfileCommentComposerMatchHomeMemberV52=true;
+ const own=()=>!!document.querySelector('#joint-own-posts');
+ const forms=()=>document.querySelectorAll('#joint-own-posts .joint-comment-form');
+ const set=(el,styles)=>{if(el)for(const [key,value] of Object.entries(styles))el.style.setProperty(key,value,'important');};
+ const fix=form=>{
+   if(!own()||!form)return;
+   const composer=form.querySelector('.joint-comment-composer');
+   const shell=form.querySelector('.joint-comment-input-shell');
+   const avatar=form.querySelector('.joint-comment-composer-avatar');
+   const field=form.querySelector('textarea[aria-label="Write a comment"]');
+   const sticker=form.querySelector('button[aria-label="Add sticker, upload or gift"]');
+   const send=form.querySelector('button[type="submit"]');
+   if(!composer||!shell||!avatar||!field||!sticker||!send)return;
+
+   /* Match the working Home/member composer: one horizontal row, a flexible
+      text area between a fixed avatar and fixed action buttons. The previous
+      profile-only wrap/auto-height rules were making the field collapse narrow. */
+   set(form,{display:'flex','flex-direction':'row','flex-wrap':'nowrap','align-items':'center',
+      'justify-content':'stretch',width:'100%','max-width':'100%','min-width':'0',
+      'box-sizing':'border-box',gap:'0',overflow:'visible'});
+   set(composer,{display:'flex','flex-direction':'row','flex-wrap':'nowrap','align-items':'center',
+      'justify-content':'stretch',flex:'1 1 0%','width':'100%','max-width':'100%',
+      'min-width':'0','box-sizing':'border-box',gap:'6px',overflow:'visible'});
+   set(shell,{display:'flex','flex-direction':'row','flex-wrap':'nowrap','align-items':'center',
+      'justify-content':'flex-start',flex:'1 1 0%','width':'0','min-width':'0',
+      'max-width':'100%','box-sizing':'border-box',gap:'6px',overflow:'visible'});
+   set(avatar,{display:'inline-flex',flex:'0 0 34px',width:'34px','min-width':'34px',
+      height:'34px','max-width':'34px',position:'relative',inset:'auto',transform:'none',
+      margin:'0',order:'0',overflow:'hidden','align-self':'center'});
+   set(field,{display:'block',flex:'1 1 0%',width:'100%','min-width':'0','max-width':'100%',
+      position:'relative',inset:'auto',transform:'none',margin:'0',padding:'7px 5px 7px 8px',
+      'box-sizing':'border-box','text-align':'left','text-indent':'0',
+      'white-space':'nowrap','overflow-wrap':'normal','word-break':'normal',
+      'overflow-x':'auto','overflow-y':'hidden',height:'38px','min-height':'38px',
+      'max-height':'38px',resize:'none','line-height':'22px',order:'1'});
+   field.rows=1;
+   field.wrap='off';
+   set(sticker,{display:'inline-flex',flex:'0 0 30px',width:'30px','min-width':'30px',
+      position:'relative',inset:'auto',transform:'none',margin:'0',order:'2','z-index':'2'});
+   set(send,{display:'inline-flex',flex:'0 0 38px',width:'38px','min-width':'38px',
+      position:'relative',inset:'auto',transform:'none',margin:'0',order:'3','z-index':'2'});
+ };
+ const scan=()=>{if(own())forms().forEach(fix);};
+ scan();
+ new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)scan();})
+   .observe(document.documentElement,{childList:true,subtree:true});
+})();
+"""
+    js += "\\n" + addition
+    social.write_text(js, encoding="utf-8")
+
+
 
 
 if __name__ == "__main__":
