@@ -2541,6 +2541,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_home_member_comment_composer(assets)
+    patch_android_comment_sheet_nav_clearance_v40(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
@@ -3459,6 +3460,134 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
 """
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
+
+
+ANDROID_COMMENT_SHEET_NAV_CLEARANCE_V40 = "/* JOINT_ANDROID_COMMENT_SHEET_NAV_CLEARANCE_V40 */"
+
+def patch_android_comment_sheet_nav_clearance_v40(assets: Path) -> None:
+    """Android-only: keep Home/Member comment panels clear of bottom nav and let own-profile comments fill the viewport."""
+    for name in ("index.html", "member-profile.html"):
+        page = assets / name
+        if not page.is_file():
+            raise SystemExit(f"Comment sheet/nav clearance V40: required asset {name} is missing.")
+        html = page.read_text(encoding="utf-8")
+        style_id = "joint-android-comment-sheet-nav-clearance-v40"
+        if style_id not in html:
+            css = r"""
+<style id="joint-android-comment-sheet-nav-clearance-v40">
+/* Keep opened Home and Member comments above the fixed app bottom navigation. */
+:root {
+  --joint-comment-nav-clearance: calc(70px + env(safe-area-inset-bottom, 0px));
+}
+#feed .comments.open,
+.comments.open {
+  position: relative !important;
+  z-index: 30 !important;
+  box-sizing: border-box !important;
+  margin-bottom: var(--joint-comment-nav-clearance) !important;
+  max-height: calc(100dvh - 92px - var(--joint-comment-nav-clearance)) !important;
+  overflow: hidden !important;
+}
+#feed .comments.open > .comment-list,
+.comments.open > .comment-list,
+.mp-comment-panel .mp-comment-list {
+  min-height: 0 !important;
+  max-height: calc(100dvh - 170px - var(--joint-comment-nav-clearance)) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+.mp-comment-panel {
+  position: relative !important;
+  z-index: 30 !important;
+  box-sizing: border-box !important;
+  margin-bottom: var(--joint-comment-nav-clearance) !important;
+  max-height: calc(100dvh - 92px - var(--joint-comment-nav-clearance)) !important;
+  overflow: hidden !important;
+}
+</style>
+"""
+            if "</body>" not in html:
+                raise SystemExit(f"Comment sheet/nav clearance V40: {name} has no </body> anchor.")
+            html = html.replace("</body>", css + "\n</body>", 1)
+        page.write_text(html, encoding="utf-8")
+
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Comment sheet/nav clearance V40: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_COMMENT_SHEET_NAV_CLEARANCE_V40 not in js:
+        js += r"""
+/* JOINT_ANDROID_COMMENT_SHEET_NAV_CLEARANCE_V40 */
+(()=>{'use strict';
+ if(window.__jointAndroidCommentSheetNavClearanceV40)return;
+ window.__jointAndroidCommentSheetNavClearanceV40=true;
+ const style=document.createElement('style');
+ style.id='joint-android-personal-profile-comment-sheet-fill-v40';
+ style.textContent=`
+ /* Personal profile: use the available viewport and keep the composer at the bottom. */
+ body:has(#joint-own-posts) .joint-own-comment-sheet{
+   position:fixed!important;
+   left:0!important;right:0!important;
+   bottom:calc(68px + env(safe-area-inset-bottom,0px))!important;
+   top:auto!important;
+   height:auto!important;
+   max-height:calc(100dvh - 92px - 68px - env(safe-area-inset-bottom,0px))!important;
+   min-height:0!important;
+   box-sizing:border-box!important;
+   display:flex!important;
+   flex-direction:column!important;
+   overflow:hidden!important;
+   padding-bottom:0!important;
+   margin-bottom:0!important;
+   z-index:1000!important;
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-own-comment-list,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-list,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .comment-list{
+   flex:1 1 auto!important;
+   min-height:0!important;
+   max-height:none!important;
+   overflow-y:auto!important;
+   overscroll-behavior:contain!important;
+   padding-bottom:8px!important;
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-form,
+ body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer{
+   flex:0 0 auto!important;
+   margin-top:0!important;
+   margin-bottom:0!important;
+   padding-bottom:0!important;
+   position:relative!important;
+   bottom:auto!important;
+ }
+ body:has(#joint-own-posts) .joint-own-comment-sheet{
+   gap:0!important;
+ }
+ /* Avoid an artificial empty tail after the composer/footer. */
+ body:has(#joint-own-posts) .joint-own-comment-sheet>*:last-child{
+   margin-bottom:0!important;
+   padding-bottom:0!important;
+ }
+ `;
+ document.head.appendChild(style);
+ const apply=sheet=>{
+   if(!sheet||!document.querySelector('#joint-own-posts'))return;
+   sheet.style.setProperty('display','flex','important');
+   sheet.style.setProperty('flex-direction','column','important');
+   sheet.style.setProperty('min-height','0','important');
+   sheet.style.setProperty('padding-bottom','0','important');
+   sheet.style.setProperty('margin-bottom','0','important');
+   const composer=sheet.querySelector('.joint-comment-form,.joint-comment-composer');
+   const list=sheet.querySelector('.joint-own-comment-list,.joint-comment-list,.comment-list');
+   if(composer){composer.style.setProperty('flex','0 0 auto','important');composer.style.setProperty('margin-bottom','0','important');}
+   if(list){list.style.setProperty('flex','1 1 auto','important');list.style.setProperty('min-height','0','important');list.style.setProperty('max-height','none','important');list.style.setProperty('overflow-y','auto','important');}
+ };
+ const scan=()=>{if(document.querySelector('#joint-own-posts'))document.querySelectorAll('.joint-own-comment-sheet').forEach(apply);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+        social.write_text(js, encoding="utf-8")
 
 if __name__ == "__main__":
     main()
