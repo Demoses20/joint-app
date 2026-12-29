@@ -2653,6 +2653,7 @@ def main():
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_personal_profile_comment_composer_text_width_v41(assets)
     patch_android_personal_profile_posts_visibility_v42(assets)
+    patch_android_personal_profile_posts_visibility_override_v43(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3685,6 +3686,50 @@ def patch_android_personal_profile_comment_composer_text_width_v41(assets: Path)
     text += "\\n" + addition
     social.write_text(text, encoding="utf-8")
 
+
+
+ANDROID_PROFILE_POSTS_OVERRIDE_V43 = "/* JOINT_ANDROID_PROFILE_POSTS_OVERRIDE_V43 */"
+
+def patch_android_personal_profile_posts_visibility_override_v43(assets: Path) -> None:
+    """Android-only: correct the missing body-class hook that made V42's profile CSS inert."""
+    social = assets / "social.js"
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_POSTS_OVERRIDE_V43 in text:
+        return
+    text += r"""
+/* JOINT_ANDROID_PROFILE_POSTS_OVERRIDE_V43 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfilePostsOverrideV43)return;
+ window.__jointAndroidProfilePostsOverrideV43=true;
+ const markProfile=()=>{
+   const target=document.getElementById('joint-own-posts');
+   if(!target)return;
+   document.body.classList.add('joint-personal-profile-page');
+   target.style.setProperty('display','flex','important');
+   target.style.setProperty('flex-direction','column','important');
+   target.style.setProperty('align-items','stretch','important');
+   target.style.setProperty('justify-content','flex-start','important');
+   target.style.setProperty('visibility','visible','important');
+   target.style.setProperty('opacity','1','important');
+   target.style.setProperty('width','100%','important');
+   target.style.setProperty('min-width','0','important');
+   target.style.setProperty('height','auto','important');
+   target.style.setProperty('min-height','1px','important');
+   target.style.setProperty('max-height','none','important');
+   target.style.setProperty('overflow','visible','important');
+   [...target.children].forEach(child=>{
+     child.style.setProperty('visibility','visible','important');
+     child.style.setProperty('opacity','1','important');
+     child.style.setProperty('height','auto','important');
+     child.style.setProperty('max-height','none','important');
+   });
+ };
+ markProfile();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',markProfile,{once:true});
+ new MutationObserver(markProfile).observe(document.documentElement,{childList:true,subtree:true});
+})();
+"""
+    social.write_text(text, encoding="utf-8")
 
 if __name__ == "__main__":
     main()
