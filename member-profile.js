@@ -374,13 +374,29 @@
         try {
           // Resolve the member's hosted-space application, not a course row.
           // course= opens an individual content card; schoolId= opens the hosted space.
-          const { data: spaces, error: spacesError } = await client.from('joint_school_host_applications')
-            .select('id,school_name,updated_at,created_at').eq('owner_id', p.id).eq('status', 'approved')
-            .order('updated_at', { ascending: false }).limit(20);
-          if (spacesError) throw spacesError;
-          const space = (spaces || []).find(row => row.id && row.school_name);
-          if (!space) { window.jointAlert('This member has no approved hosted Novus space yet.'); return; }
-          location.href = 'classes.html?schoolId=' + encodeURIComponent(space.id);
+          // Novus displays hosted spaces from the public directory first. An owner can
+          // have a published public-space row even when the application table is hidden
+          // by RLS or the legacy approval fields differ, so resolve that directory row.
+          let space = null;
+          const { data: publicSpaces, error: publicError } = await client.from('joint_public_schools')
+            .select('*').limit(300);
+          if (publicError) console.warn('Public Novus space lookup unavailable:', publicError.message);
+          space = (publicSpaces || []).find(row => String(row.owner_id || row.created_by || row.host_user_id || '') === String(p.id)
+            && (row.application_id || row.host_application_id || row.id)
+            && (row.school_name || row.institute_name || row.organization_name || row.name || row.title));
+          let spaceId = space && (space.application_id || space.host_application_id || space.id);
+          // Keep approved application lookup as a fallback for older deployments.
+          if (!spaceId) {
+            const { data: applications, error: applicationsError } = await client.from('joint_school_host_applications')
+              .select('id,school_name,updated_at,created_at').eq('owner_id', p.id).eq('status', 'approved')
+              .order('updated_at', { ascending: false }).limit(20);
+            if (applicationsError) console.warn('Approved hosted-space fallback unavailable:', applicationsError.message);
+            const application = (applications || []).find(row => row.id && row.school_name);
+            spaceId = application && application.id;
+          }
+          if (!spaceId) { window.jointAlert('This member has no published Novus hosted space yet.'); return; }
+          // schoolId opens the hosted-space view; course= would open a single content item.
+          location.href = 'classes.html?schoolId=' + encodeURIComponent(String(spaceId));
         } catch (error) {
           console.warn('Could not open member Novus space:', error);
           window.jointAlert('Could not load this member’s Novus space. Please try again.');
