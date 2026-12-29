@@ -2657,9 +2657,61 @@ def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+
+def patch_android_social_post_first_frame(assets: Path) -> None:
+    """Show a captured real video frame instead of WebView's blank/play-glyph placeholder.
+
+    The shared post-video controller stays in charge of controls/playback. This
+    only primes metadata, captures the first decoded frame as poster, and avoids
+    starting playback or changing audio/focus behavior.
+    """
+    controller = assets / "joint-post-video-controls.js"
+    if not controller.is_file():
+        raise SystemExit("Post first-frame poster: joint-post-video-controls.js is missing.")
+    js = controller.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_POST_FIRST_FRAME_POSTER_V1 */"
+    if marker in js:
+        return
+    setup_anchor = " function setup(v){"
+    if js.count(setup_anchor) != 1:
+        raise SystemExit("Post first-frame poster: shared video setup anchor not found.")
+    capture = r"""
+ /* JOINT_ANDROID_POST_FIRST_FRAME_POSTER_V1 */
+ function capturePostFirstFrame(v){
+  if(v.poster||v.dataset.jointAndroidPostFrame==='done'||v.dataset.jointAndroidPostFrame==='pending')return;
+  v.dataset.jointAndroidPostFrame='pending';
+  // Metadata/first-frame loading is silent; it never calls play().
+  if(!v.getAttribute('preload')||v.getAttribute('preload')==='none')v.setAttribute('preload','metadata');
+  const capture=()=>{
+   if(v.poster||!v.videoWidth||!v.videoHeight)return;
+   try{
+    const scale=Math.min(1,720/v.videoWidth,405/v.videoHeight);
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(v.videoWidth*scale));
+    canvas.height=Math.max(1,Math.round(v.videoHeight*scale));
+    const ctx=canvas.getContext('2d');
+    if(!ctx)throw new Error('Canvas context unavailable');
+    ctx.drawImage(v,0,0,canvas.width,canvas.height);
+    v.setAttribute('poster',canvas.toDataURL('image/jpeg',.84));
+    v.dataset.jointAndroidPostFrame='done';
+   }catch(_){v.dataset.jointAndroidPostFrame='blocked';}
+  };
+  v.addEventListener('loadeddata',capture,{once:true});
+  v.addEventListener('seeked',capture,{once:true});
+  if(v.readyState>=2)capture();
+ }
+"""
+    js = js.replace(setup_anchor, capture + setup_anchor, 1)
+    setup_body_anchor = "  v.dataset.jointVideoUi='ready';"
+    if js.count(setup_body_anchor) != 1:
+        raise SystemExit("Post first-frame poster: setup initialization anchor not found.")
+    js = js.replace(setup_body_anchor, setup_body_anchor + "\n  capturePostFirstFrame(v);", 1)
+    controller.write_text(js, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
+        raise SystemExit("Usage: patch_android_frontend_website.py <android-assets-directory>")
     assets = Path(sys.argv[1])
     required = ["chat-backend.js", "conversation.html", "meeting-live.js", "joint-video-thumbnails.js", "joint-post-video-controls.js", "index.html", "social.js", "member-profile.js"]
     missing = [name for name in required if not (assets / name).is_file()]
@@ -2671,6 +2723,7 @@ def main():
     patch_android_home_member_control_spacing(assets)
     patch_android_post_media_focus(assets)
     patch_android_single_post_audio_owner(assets)
+    patch_android_social_post_first_frame(assets)
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
@@ -2694,7 +2747,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied existing Android frontend fixes plus silent first-frame poster capture for social post videos; shared playback/audio behavior remains unchanged.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
