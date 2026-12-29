@@ -323,6 +323,11 @@
     }catch(error){console.error('Could not load JOINT follow list:',error);list.innerHTML='<p class="joint-follow-empty">Could not load this list. Please try again.</p>'}
   }
 
+  if (!document.getElementById('mp-hosted-space-style')) {
+    const style=document.createElement('style');style.id='mp-hosted-space-style';
+    style.textContent='.mp-hosted-space{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;flex:0 0 auto!important;min-width:0!important;padding:8px 11px!important;text-decoration:none!important}';
+    document.head.append(style);
+  }
   function renderProfile() {
     const p = profile;
     const verified=Number(p.follower_count||0)>=100000;
@@ -373,7 +378,7 @@
       });
       interestNode.append(label, chips);
     }
-    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button>';
+    $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button><a class="mp-button mp-secondary mp-hosted-space" id="mp-hosted-space" href="classes.html" title="Visit this member’s Novus hosted space" aria-label="Visit this member’s Novus hosted space"><span aria-hidden="true" style="font-size:1.25rem;line-height:1">✧</span><span class="mp-contact-label">Novus</span></a>';
   }
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
@@ -466,6 +471,23 @@
 
 
       if (p.id !== me.id) {
+        // Novus space is the public school/host detail view, not the private host dashboard.
+        const hostedSpaceBtn = document.getElementById('mp-hosted-space');
+        if (hostedSpaceBtn) {
+          try {
+            const hosted = await client.from('joint_school_host_applications')
+              .select('id,status')
+              .eq('owner_id', p.id).eq('status', 'approved')
+              .order('updated_at', { ascending: false }).limit(1);
+            const space = hosted.data?.[0];
+            if (hosted.error || !space) hostedSpaceBtn.remove();
+            else {
+              hostedSpaceBtn.href = 'classes.html?schoolId=' + encodeURIComponent(space.id);
+              hostedSpaceBtn.title = 'Visit this member’s Novus hosted space';
+              hostedSpaceBtn.setAttribute('aria-label', hostedSpaceBtn.title);
+            }
+          } catch (_) { hostedSpaceBtn?.remove(); }
+        }
         const profileFollowBtn = document.getElementById('mp-profile-follow');
         const profileFollowLabel = profileFollowBtn?.querySelector('.mp-contact-label');
         let profileIsFollowing = false;
