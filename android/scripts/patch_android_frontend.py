@@ -2652,8 +2652,6 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_personal_profile_comment_composer_text_width_v41(assets)
-    patch_android_personal_profile_posts_visibility_v42(assets)
-    patch_android_personal_profile_posts_visibility_override_v43(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -2665,7 +2663,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile media and composer fixes while preserving non-blocking profile initialization and original post loading flow.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
