@@ -2699,6 +2699,7 @@ def main():
     patch_android_personal_profile_comment_field_width_grid_v54(assets)
     patch_android_personal_profile_detached_comment_sheet_width_v55(assets)
     patch_android_personal_profile_comment_composer_home_member_layout_v56(assets)
+    patch_android_personal_profile_comment_textarea_full_width_v57(assets)
     print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, throttled video loading to avoid WebView freezes, fixed profile-loading JavaScript injection and explicit full-width grid input plus targeted flex-width fix for the body-mounted personal-profile comment sheet, and course activity video poster capture, alongside existing compatibility patches.")
 
 
@@ -4414,6 +4415,91 @@ def patch_android_personal_profile_comment_composer_home_member_layout_v56(asset
 """
     social.write_text(js + "\n" + addition, encoding="utf-8")
 
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_TEXTAREA_FULL_WIDTH_V57 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_TEXTAREA_FULL_WIDTH_V57 */"
+
+def patch_android_personal_profile_comment_textarea_full_width_v57(assets: Path) -> None:
+    """Correct nested flex sizing so the own-profile comment text uses the full row before wrapping."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment textarea V57: social.js is missing.")
+    js = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_TEXTAREA_FULL_WIDTH_V57 in js:
+        return
+
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_TEXTAREA_FULL_WIDTH_V57 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentTextareaFullWidthV57)return;
+ window.__jointAndroidPersonalProfileCommentTextareaFullWidthV57=true;
+ const ownPosts=()=>!!document.querySelector('#joint-own-posts');
+ const set=(el,styles)=>{if(el)for(const [k,v] of Object.entries(styles))el.style.setProperty(k,v,'important');};
+ const fix=form=>{
+   if(!ownPosts()||!form||!form.closest('.joint-own-comment-sheet'))return;
+   const sheet=form.closest('.joint-own-comment-sheet');
+   const composer=form.querySelector('.joint-comment-composer');
+   const shell=form.querySelector('.joint-comment-input-shell');
+   const avatar=form.querySelector('.joint-comment-composer-avatar');
+   const field=form.querySelector('textarea[aria-label="Write a comment"],input[aria-label="Write a comment"]');
+   const plus=form.querySelector('button[aria-label="Add sticker, upload or gift"]');
+   const send=form.querySelector('button[type="submit"]');
+   if(!composer||!shell||!avatar||!field||!plus||!send)return;
+
+   /* Prior versions used width:0 + flex-basis:0% on both the shell and
+      textarea. In this nested WebView flex structure those zero bases can
+      resolve to a tiny intrinsic column, making typed text wrap every few
+      characters. Give the shell a growable auto basis and the field the
+      full available width while keeping avatar/actions fixed. */
+   set(sheet,{width:'100%','max-width':'100%', 'box-sizing':'border-box'});
+   set(form,{display:'flex','flex-direction':'row','flex-wrap':'nowrap',
+     'align-items':'center',width:'100%','max-width':'100%','min-width':'0',
+     'box-sizing':'border-box',gap:'0',overflow:'visible'});
+   set(composer,{display:'flex','flex-direction':'row','flex-wrap':'nowrap',
+     'align-items':'center','justify-content':'stretch',
+     flex:'1 1 auto',width:'100%','max-width':'100%','min-width':'0',
+     'box-sizing':'border-box',gap:'6px',overflow:'visible'});
+   set(shell,{display:'flex','flex-direction':'row','flex-wrap':'nowrap',
+     'align-items':'center','justify-content':'flex-start',
+     flex:'1 1 auto', 'flex-basis':'auto',width:'auto',
+     'min-width':'0','max-width':'100%','box-sizing':'border-box',
+     gap:'8px',overflow:'visible'});
+   set(avatar,{display:'inline-flex','flex':'0 0 34px',
+     width:'34px','min-width':'34px','max-width':'34px',
+     height:'34px','box-sizing':'border-box',margin:'0',
+     position:'relative',inset:'auto',transform:'none',
+     order:'0','align-self':'center',overflow:'hidden'});
+   set(field,{display:'block','flex':'1 1 auto','flex-basis':'auto',
+     width:'100%','min-width':'0','max-width':'100%',
+     box-sizing:'border-box',margin:'0',position:'relative',
+     inset:'auto',transform:'none',padding:'7px 5px 7px 8px',
+     'text-align':'left','text-indent':'0','white-space':'pre-wrap',
+     'overflow-wrap':'break-word','word-break':'normal',
+     'overflow-x':'hidden','overflow-y':'auto',
+     height:'auto','min-height':'38px','max-height':'90px',
+     resize:'none','line-height':'22px',order:'1'});
+   if(field.tagName==='TEXTAREA'){field.rows=1;field.setAttribute('wrap','soft');}
+   set(plus,{display:'inline-flex','flex':'0 0 30px',
+     width:'30px','min-width':'30px','max-width':'30px',
+     box-sizing:'border-box',margin:'0',position:'relative',
+     inset:'auto',transform:'none',order:'2','z-index':'2'});
+   set(send,{display:'inline-flex','flex':'0 0 38px',
+     width:'38px','min-width':'38px','max-width':'38px',
+     box-sizing:'border-box',margin:'0',position:'relative',
+     inset:'auto',transform:'none',order:'3','z-index':'2'});
+ };
+ const scan=()=>{
+   if(!ownPosts())return;
+   document.querySelectorAll('.joint-own-comment-sheet .joint-comment-form').forEach(fix);
+ };
+ scan();
+ new MutationObserver(records=>{
+   if(records.some(r=>r.type==='childList'||r.type==='attributes'))scan();
+ }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
+})();
+"""
+    js += "\n" + addition
+    social.write_text(js, encoding="utf-8")
 
 if __name__ == "__main__":
     main()
