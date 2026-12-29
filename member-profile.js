@@ -372,13 +372,15 @@
         if (novusBtn.dataset.pending === '1') return;
         novusBtn.dataset.pending = '1'; novusBtn.disabled = true;
         try {
-          const { data: spaces, error: spacesError } = await client.from('joint_courses')
-            .select('id').eq('owner_id', p.id).eq('status', 'published')
-            .order('published_at', { ascending: false }).limit(1);
+          // Resolve the member's hosted-space application, not a course row.
+          // course= opens an individual content card; schoolId= opens the hosted space.
+          const { data: spaces, error: spacesError } = await client.from('joint_school_host_applications')
+            .select('id,school_name,updated_at,created_at').eq('owner_id', p.id).eq('status', 'approved')
+            .order('updated_at', { ascending: false }).limit(20);
           if (spacesError) throw spacesError;
-          const space = spaces && spaces[0];
-          if (!space) { window.jointAlert('This member has no published Novus space yet.'); return; }
-          location.href = 'classes.html?course=' + encodeURIComponent(space.id);
+          const space = (spaces || []).find(row => row.id && row.school_name);
+          if (!space) { window.jointAlert('This member has no approved hosted Novus space yet.'); return; }
+          location.href = 'classes.html?schoolId=' + encodeURIComponent(space.id);
         } catch (error) {
           console.warn('Could not open member Novus space:', error);
           window.jointAlert('Could not load this member’s Novus space. Please try again.');
