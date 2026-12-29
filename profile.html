@@ -149,31 +149,30 @@
   order:3!important;margin-left:0!important;flex:0 0 38px!important;
 }
 
-/* Personal profile opened-post composer: keep avatar as a separate leading flex item; let the textarea fill the gap before the add (+) control. */
+/* Definitive profile-post comment composer fix: flatten the wrapper so avatar, textarea, plus and send are independent horizontal flex items. */
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft){
-  display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;
+  display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;
+  flex-wrap:nowrap!important;gap:8px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;
 }
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-input-shell{
-  position:static!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;
-  flex:1 1 0%!important;width:0!important;min-width:0!important;max-width:none!important;
-  margin:0!important;padding:0!important;gap:8px!important;box-sizing:border-box!important;
+  display:contents!important;position:static!important;flex:none!important;width:auto!important;min-width:0!important;
+  margin:0!important;padding:0!important;gap:0!important;
 }
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-composer-avatar{
-  position:static!important;left:auto!important;top:auto!important;transform:none!important;
-  order:0!important;display:block!important;align-self:center!important;margin:0!important;
-  width:30px!important;height:30px!important;min-width:30px!important;max-width:30px!important;
-  flex:0 0 30px!important;z-index:auto!important;
+  position:static!important;left:auto!important;top:auto!important;transform:none!important;order:0!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  width:34px!important;height:34px!important;min-width:34px!important;max-width:34px!important;
+  flex:0 0 34px!important;align-self:center!important;margin:0!important;z-index:auto!important;
 }
-#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-input-shell textarea{
-  order:1!important;display:block!important;flex:1 1 0%!important;width:0!important;min-width:0!important;
-  max-width:none!important;text-align:left!important;margin:0!important;padding:6px 2px!important;
-  box-sizing:border-box!important;
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) textarea{
+  display:block!important;order:1!important;flex:1 1 0%!important;width:0!important;min-width:0!important;
+  max-width:none!important;box-sizing:border-box!important;text-align:left!important;margin:0!important;
 }
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Add sticker, upload or gift"]{
-  order:2!important;flex:0 0 30px!important;margin:0 4px 0 0!important;
+  order:2!important;flex:0 0 30px!important;width:30px!important;min-width:30px!important;margin:0 2px 0 0!important;
 }
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Post comment"]{
-  order:3!important;margin:0!important;flex:0 0 38px!important;
+  order:3!important;flex:0 0 38px!important;width:38px!important;min-width:38px!important;margin:0!important;
 }
 </style><script defer src="./joint-error-handler.js"></script>
 <style id="joint-profile-dialog-layer-fix">#joint-app-dialog-backdrop{z-index:2147483646!important}</style>
@@ -276,21 +275,6 @@ body.joint-personal-profile-page #joint-own-posts .joint-user-post .joint-profil
  body.joint-personal-profile-page #joint-own-posts .joint-user-post .joint-profile-action-row{right:7px!important;gap:11px!important;width:46px!important}
  body.joint-personal-profile-page #joint-own-posts .joint-user-post .joint-profile-action{min-width:42px!important;min-height:42px!important}
  body.joint-personal-profile-page #joint-own-posts .joint-user-post .joint-profile-action .jp-icon svg{width:27px!important;height:27px!important}
-}
-/* Personal profile opened-post comment composer: maximize the text field's horizontal room. */
-#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-input-shell{
-  flex:1 1 0%!important;
-  width:0!important;
-  min-width:0!important;
-  padding-left:0!important;
-  box-sizing:border-box!important;
-}
-#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) textarea{
-  flex:1 1 0%!important;
-  width:100%!important;
-  min-width:0!important;
-  max-width:none!important;
-  box-sizing:border-box!important;
 }
 </style>
 </body></html>
