@@ -1269,28 +1269,12 @@ function attachHomeMediaRetry(media,source,kind,card){
   media.dataset.homeMediaRetryDone="1";
  };
  const showFallback=()=>{
+  // Do not replace or hide feed media with a retry card. The browser may
+  // report a transient stalled/timeout state even while the video is playing.
+  // Leave the media element in place and stop this retry watcher quietly.
   if(finished)return;
-  finished=true;clearTimer();
-  fallback=document.createElement("button");
-  fallback.type="button";fallback.className="meta home-media-retry-fallback";
-  fallback.style.cssText="display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:150px;margin:10px 0;padding:20px;border-radius:12px;background:#211331;color:#f1ddff;border:3px solid #a64dff;font-size:16px;font-weight:800;text-align:center;cursor:pointer;position:relative;z-index:5";
-  fallback.textContent=kind==="video"?"▶ Video failed to load — TAP TO RETRY":"↻ Post media failed to load — TAP TO RETRY";
-  fallback.setAttribute("aria-label","Retry loading this post media");
-  fallback.addEventListener("click",()=>{
-   attempts=0;finished=false;removeFallback();
-   media.style.display="";
-   beginAttempt(true);
-  });
-  media.style.display="none";
-  // Put the retry control in the media's actual parent, even if the post card
-  // is temporarily detached during feed/account rendering.
-  const parent=media.parentNode;
-  if(parent&&parent.contains(media))parent.insertBefore(fallback,media.nextSibling);
-  else{
-   // If rendering hasn't attached the media yet, keep a retry control on the card.
-   const holder=card||parent;
-   if(holder){fallback.textContent="↻ Post media failed to load — TAP TO RETRY";holder.appendChild(fallback);}
-  }
+  finished=true;clearTimer();removeFallback();
+  media.style.display="";
  };
  const scheduleWatchdog=()=>{
   clearTimer();
