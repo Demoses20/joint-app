@@ -1646,7 +1646,7 @@ item.appendChild(giftCard)}else{const text=el("p",c.text||"");text.style.cssText
  const picker=el("div",undefined,"joint-comment-reaction-picker");picker.hidden=true;picker.style.cssText="display:none;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;width:max-content;max-width:calc(100vw - 20px);padding:4px 6px;margin:0;background:#fff;border:1px solid #d9c9f0;border-radius:999px;box-shadow:0 6px 24px rgba(25,12,45,.24)";
  const emojis=["❤️","👍","😂","😡"];
  const hideReactionPicker=()=>{picker.hidden=true;picker.style.setProperty("display","none","important");picker.style.position="";picker.style.left="";picker.style.top="";picker.style.zIndex="";if(picker.parentNode===document.body)reactionWrap.appendChild(picker)};
- const showReactionPicker=()=>{document.querySelectorAll(".joint-comment-reaction-picker").forEach(other=>{if(other!==picker){other.hidden=true;other.style.setProperty("display","none","important")}});if(picker.parentNode!==document.body)document.body.appendChild(picker);picker.hidden=false;picker.style.setProperty("display","flex","important");picker.style.cssText+=";position:fixed!important;z-index:2147483500!important;visibility:visible!important;pointer-events:auto!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:center!important;gap:5px!important;width:max-content!important;max-width:calc(100vw - 20px)!important;padding:6px 8px!important;margin:0!important;background:#fff!important;border:1px solid #d9c9f0!important;border-radius:999px!important;box-shadow:0 6px 24px rgba(25,12,45,.24)!important";const rect=item.getBoundingClientRect();const width=Math.min(picker.offsetWidth||148,window.innerWidth-20);const left=Math.max(10,Math.min(window.innerWidth-width-10,rect.left+(rect.width-width)/2));const h=42;const top=rect.top>=h+12?rect.top-h-8:Math.min(window.innerHeight-h-12,rect.bottom+8);picker.style.left=left+"px";picker.style.top=Math.max(8,top)+"px"};
+ const showReactionPicker=()=>{document.querySelectorAll(".joint-comment-reaction-picker").forEach(other=>{if(other!==picker){other.hidden=true;other.style.setProperty("display","none","important")}});if(picker.parentNode!==document.body)document.body.appendChild(picker);picker.hidden=false;picker.style.setProperty("display","flex","important");picker.style.cssText+=";position:fixed!important;z-index:2147483647!important;visibility:visible!important;pointer-events:auto!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:center!important;gap:5px!important;width:max-content!important;max-width:calc(100vw - 20px)!important;padding:6px 8px!important;margin:0!important;background:#fff!important;border:1px solid #d9c9f0!important;border-radius:999px!important;box-shadow:0 6px 24px rgba(25,12,45,.24)!important";const rect=item.getBoundingClientRect();const width=Math.min(picker.offsetWidth||148,window.innerWidth-20);const left=Math.max(10,Math.min(window.innerWidth-width-10,rect.left+(rect.width-width)/2));const h=42;const top=rect.top>=h+12?rect.top-h-8:Math.min(window.innerHeight-h-12,rect.bottom+8);picker.style.left=left+"px";picker.style.top=Math.max(8,top)+"px"};
  emojis.forEach(emoji=>{const b=el("button",emoji);b.type="button";b.setAttribute("aria-label","React "+emoji);b.style.cssText="display:inline-flex;align-items:center;justify-content:center;border:0;background:#f5efff;border-radius:50%;width:28px;height:28px;min-width:28px;padding:0;font-size:17px;line-height:1;cursor:pointer;touch-action:manipulation";b.onclick=()=>{saveCommentReaction("post",p.id,c.id,emoji,reactionWrap,picker,depth>0);hideReactionPicker()};picker.appendChild(b)});
  reactionWrap.append(addReact,picker);addReact.onclick=()=>{if(picker.hidden||picker.style.display==="none")showReactionPicker();else hideReactionPicker()};addReact.style.display="inline-flex";
  let pressTimer=null,pressFired=false,startX=0,startY=0;
@@ -2788,3 +2788,75 @@ html{
   }
 }
 </style>
+
+
+<!-- Focused fixes requested: comment reaction popup stacking + strict home-feed video audio focus. -->
+<style id="joint-comment-reaction-popup-over-sheet-fix">
+  /* Reaction pill is portaled to body and must render above the comments sheet. */
+  body > .joint-comment-reaction-picker:not([hidden]) {
+    position: fixed !important;
+    z-index: 2147483647 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+</style>
+<script id="joint-home-feed-single-current-video-audio-fix">
+(function(){
+  if(window.__jointHomeFeedSingleVideoAudioFixBound)return;
+  window.__jointHomeFeedSingleVideoAudioFixBound=true;
+  const selector="#feed video.joint-autoplay-video, #feed video.home-feed-video";
+  let current=null, muteLockOwner=null;
+  const videos=()=>Array.from(document.querySelectorAll(selector));
+  const visibleRatio=(v)=>{
+    const r=v.getBoundingClientRect(),w=Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left)),
+      h=Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top));
+    return r.width&&r.height?(w*h)/(r.width*r.height):0;
+  };
+  const pauseExcept=(active)=>{
+    videos().forEach(v=>{if(v!==active){try{v.pause();}catch(_){}}});
+  };
+  const chooseCurrent=()=>{
+    const list=videos().map(v=>({v,ratio:visibleRatio(v)})).filter(x=>x.ratio>=0.35);
+    list.sort((a,b)=>b.ratio-a.ratio);
+    const next=list[0]?.v||null;
+    if(muteLockOwner&&!muteLockOwner.muted)muteLockOwner=null;
+    if(muteLockOwner){videos().forEach(v=>{if(v!==muteLockOwner){try{v.pause();}catch(_){}}});current=muteLockOwner;return;}
+    if(next!==current){
+      current=next;
+      pauseExcept(current);
+    }else pauseExcept(current);
+  };
+  document.addEventListener("play",e=>{
+    const v=e.target;
+    if(!v?.matches?.(selector))return;
+    // A playing video is allowed to own audio only while it is the visible post.
+    if(visibleRatio(v)<0.35){try{v.pause();}catch(_){}return;}
+    current=v;
+    pauseExcept(v);
+  },true);
+  document.addEventListener("volumechange",e=>{
+    const v=e.target;
+    if(v?.matches?.(selector)&&v===current){
+      if(v.muted)muteLockOwner=v;
+      else if(muteLockOwner===v)muteLockOwner=null;
+      // A user-muted post holds audio focus until that same post is unmuted.
+      if(muteLockOwner){videos().forEach(other=>{if(other!==muteLockOwner){try{other.pause();}catch(_){}}});}
+      else pauseExcept(v);
+    }
+  },true);
+  if("IntersectionObserver" in window){
+    const observer=new IntersectionObserver(()=>chooseCurrent(),{threshold:[0,0.15,0.35,0.6,0.85,1]});
+    const observe=()=>videos().forEach(v=>observer.observe(v));
+    observe();
+    if("MutationObserver" in window)new MutationObserver(observe).observe(document.getElementById("feed")||document.body,{childList:true,subtree:true});
+  }
+  window.addEventListener("scroll",chooseCurrent,{passive:true});
+  window.addEventListener("resize",chooseCurrent,{passive:true});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseExcept(null);current=null;}else chooseCurrent();});
+  window.addEventListener("pagehide",()=>{pauseExcept(null);current=null;});
+  // Initial enforcement prevents cached/previous posts from continuing audio.
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",chooseCurrent,{once:true});
+  else chooseCurrent();
+})();
+</script>
