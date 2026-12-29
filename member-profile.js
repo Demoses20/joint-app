@@ -474,19 +474,28 @@
         // Novus space is the public school/host detail view, not the private host dashboard.
         const hostedSpaceBtn = document.getElementById('mp-hosted-space');
         if (hostedSpaceBtn) {
+          // Keep the CTA mounted while the hosted-space lookup runs; never flash then remove it.
+          // Default to the member's Novus space route and replace with the approved application ID
+          // as soon as that lookup returns successfully.
+          hostedSpaceBtn.href = 'classes.html?schoolId=' + encodeURIComponent(p.id);
+          hostedSpaceBtn.classList.remove('mp-secondary');
+          hostedSpaceBtn.classList.add('mp-primary');
+          hostedSpaceBtn.title = 'Visit this member’s Novus hosted space';
+          hostedSpaceBtn.setAttribute('aria-label', hostedSpaceBtn.title);
           try {
             const hosted = await client.from('joint_school_host_applications')
               .select('id,status')
               .eq('owner_id', p.id).eq('status', 'approved')
               .order('updated_at', { ascending: false }).limit(1);
             const space = hosted.data?.[0];
-            if (hosted.error || !space) hostedSpaceBtn.remove();
-            else {
+            if (!hosted.error && space) {
               hostedSpaceBtn.href = 'classes.html?schoolId=' + encodeURIComponent(space.id);
-              hostedSpaceBtn.title = 'Visit this member’s Novus hosted space';
-              hostedSpaceBtn.setAttribute('aria-label', hostedSpaceBtn.title);
+            } else if (hosted.error) {
+              console.warn('Could not resolve member Novus hosted space:', hosted.error.message);
             }
-          } catch (_) { hostedSpaceBtn?.remove(); }
+          } catch (error) {
+            console.warn('Could not resolve member Novus hosted space:', error);
+          }
         }
         const profileFollowBtn = document.getElementById('mp-profile-follow');
         const profileFollowLabel = profileFollowBtn?.querySelector('.mp-contact-label');
