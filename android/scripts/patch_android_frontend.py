@@ -2347,6 +2347,25 @@ def patch_android_single_post_audio_owner(assets: Path) -> None:
         js = js.replace(stop_anchor, stop_replacement, 1)
         controller.write_text(js, encoding="utf-8")
 
+    # Home restores feed scroll and media position after back/forward navigation.
+    # The original restore routine also called play() for every saved-playing
+    # video, bypassing the one-video visibility owner and causing layered audio
+    # after repeated navigation. Restore position/settings only; never resume
+    # playback automatically. The user/visibility controller may start one later.
+    home = assets / "index.html"
+    if not home.is_file():
+        raise SystemExit("Single post audio owner: index.html is missing.")
+    html = home.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_HOME_MEDIA_RESTORE_NO_AUTOPLAY_V1 */"
+    if marker not in html:
+        pause_anchor = "try{video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;"
+        play_restore = "if(!item.paused)video.play().catch(()=>{});"
+        if html.count(pause_anchor) != 1 or html.count(play_restore) != 1:
+            raise SystemExit("Home media restore: expected exact saved-video restore anchors were not found.")
+        html = html.replace(pause_anchor, "try{video.pause();video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;", 1)
+        html = html.replace(play_restore, "/* JOINT_ANDROID_HOME_MEDIA_RESTORE_NO_AUTOPLAY_V1 */", 1)
+        home.write_text(html, encoding="utf-8")
+
 
 def patch_android_post_media_focus(assets: Path) -> None:
     """Remove legacy Android duplicate playback-focus scripts; use website controller."""
