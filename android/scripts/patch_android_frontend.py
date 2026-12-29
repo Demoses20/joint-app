@@ -2320,6 +2320,34 @@ body:has(.bottom-nav) .bottom-nav a i {
 
 ANDROID_POST_MEDIA_FOCUS_V2 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V2 */"
 
+def patch_android_single_post_audio_owner(assets: Path) -> None:
+    """Android WebView hardening: prevent multiple post videos from owning audio."""
+    controller = assets / "joint-post-video-controls.js"
+    if not controller.is_file():
+        raise SystemExit("Single post audio owner: joint-post-video-controls.js is missing.")
+    js = controller.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */"
+    if marker not in js:
+        # Don't turn every post video into a native autoplay candidate.
+        autoplay = "v.setAttribute('autoplay','');v.setAttribute('playsinline','');"
+        if js.count(autoplay) != 1:
+            raise SystemExit("Single post audio owner: expected one shared-controller autoplay attribute.")
+        js = js.replace(autoplay, "v.removeAttribute('autoplay');v.setAttribute('playsinline','');", 1)
+        # Home feed playback is already managed by index.html's current-video focus logic.
+        io_anchor = "    const media=e.target;\n    if(!media.isConnected)return;"
+        io_replacement = "    const media=e.target;\n    if(!media.isConnected)return;\n    if(media.closest('#feed'))return; // Home feed playback is owned by index.html."
+        if js.count(io_anchor) != 1:
+            raise SystemExit("Single post audio owner: shared visibility observer anchor not found.")
+        js = js.replace(io_anchor, io_replacement, 1)
+        # Final document-wide guard handles races between WebView autoplay and page callbacks.
+        stop_anchor = " function stopAllMedia(){document.querySelectorAll('video,audio').forEach(pauseMedia);activeMedia=null}"
+        stop_replacement = stop_anchor + "\n /* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */\n document.addEventListener('play',event=>{\n  const active=event.target;\n  if(!(active instanceof HTMLMediaElement))return;\n  document.querySelectorAll('video,audio').forEach(other=>{if(other!==active)pauseMedia(other)});\n  activeMedia=active;\n },true);"
+        if js.count(stop_anchor) != 1:
+            raise SystemExit("Single post audio owner: shared media stop anchor not found.")
+        js = js.replace(stop_anchor, stop_replacement, 1)
+        controller.write_text(js, encoding="utf-8")
+
+
 def patch_android_post_media_focus(assets: Path) -> None:
     """Remove legacy Android duplicate playback-focus scripts; use website controller."""
     targets = ("index.html", "member-profile.html", "profile.html")
@@ -2623,6 +2651,7 @@ def main():
     patch_android_member_profile_nav_fixed_height(assets)
     patch_android_home_member_control_spacing(assets)
     patch_android_post_media_focus(assets)
+    patch_android_single_post_audio_owner(assets)
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
