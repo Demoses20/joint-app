@@ -327,9 +327,23 @@
     const p = profile;
     const verified=Number(p.follower_count||0)>=100000;
     const avatar = '<span data-user-id="' + esc(p.id) + '" class="mp-avatar-frame' + (verified?' joint-profile-avatar-verified':'') + '">' + (p.avatar_url ? '<img class="mp-avatar" src="' + esc(p.avatar_url) + '" alt="' + esc(p.display_name || 'Member') + ' profile picture">' : '<span class="mp-avatar">' + esc(initials(p.display_name)) + '</span>') + (verified?'<span class="joint-verified-avatar-tick" title="Verified · 100k+ followers" aria-label="Verified account">✓</span>':'') + '</span>';
-    $('mp-hero').innerHTML = '<div class="mp-cover-banner">' + (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="Member cover photo">' : '<span>JOINT · YOUR COVER</span>') + '</div><div class="mp-identity">' + avatar + '<div class="mp-details"><h1>' + esc(p.display_name || 'JOINT member') + '</h1><p class="mp-meta">' + esc(p.username ? '@' + p.username : '') + '</p></div></div>'; 
-    if (p.id !== me.id) {
-      const wrap=document.createElement('div');wrap.className='mp-profile-report-wrap';wrap.style.cssText='position:relative;margin-left:auto';const btn=document.createElement('button');btn.type='button';btn.className='mp-post-menu-simple';btn.textContent='⋯';btn.setAttribute('aria-label','Profile options');const menu=document.createElement('div');menu.hidden=true;menu.style.cssText='position:absolute;right:0;top:100%;z-index:50;min-width:190px;background:#fff;border:1px solid #e6e0ee;border-radius:12px;padding:7px;box-shadow:0 10px 28px #20133424';['sexual content','violence','scam','misleading'].forEach(reason=>{const item=document.createElement('button');item.type='button';item.textContent=reason;item.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';item.onclick=async()=>{menu.hidden=true;try{const {data,error}=await client.rpc('joint_submit_report',{p_target_type:'profile',p_reason:reason,p_post_id:null,p_target_user_id:profile.id});if(error)throw error;window.jointAlert(data?.message||'Reported.')}catch(e){window.jointAlert('Could not submit report: '+e.message)}};menu.append(item)});btn.onclick=()=>menu.hidden=!menu.hidden;wrap.append(btn,menu);$('mp-hero').append(wrap); }
+    $('mp-hero').innerHTML = '<div class="mp-cover-banner">' + (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="Member cover photo">' : '<span>JOINT · YOUR COVER</span>') + '</div><div class="mp-identity">' + avatar + '<div class="mp-details"><h1>' + esc(p.display_name || 'JOINT member') + '</h1><p class="mp-meta">' + esc(p.username ? '@' + p.username : '') + '</p></div></div>';
+    // Member profile banner media: show the full asset without cropping and offer a compact enlarged viewer.
+    if (!document.getElementById('joint-member-banner-fit-expand-style')) {
+      const style=document.createElement('style'); style.id='joint-member-banner-fit-expand-style';
+      style.textContent=`.mp-cover-banner{cursor:zoom-in!important;display:flex!important;align-items:center!important;justify-content:center!important;background:#24123f!important;overflow:hidden!important;isolation:isolate!important}.mp-cover-banner img,.mp-cover-banner video{position:absolute!important;inset:4px!important;width:calc(100% - 8px)!important;height:calc(100% - 8px)!important;object-fit:contain!important;object-position:center!important;border-radius:11px!important;background:#24123f!important}.joint-banner-viewer{position:fixed;inset:0;z-index:99999;background:rgba(12,7,22,.88);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.joint-banner-viewer .joint-banner-content{position:relative;width:min(96vw,900px);height:min(82vh,680px);display:flex;align-items:center;justify-content:center;background:#1d1034;border:2px solid #b994f4;border-radius:18px;box-shadow:0 18px 60px #0008;overflow:hidden}.joint-banner-viewer img,.joint-banner-viewer video{width:100%;height:100%;object-fit:contain;object-position:center;background:#1d1034}.joint-banner-viewer .joint-banner-close{position:absolute;right:10px;top:10px;z-index:2;width:40px;height:40px;border:1px solid #fff8;border-radius:50%;background:#fff;color:#32165f;font-size:28px;line-height:1;font-weight:700;box-shadow:0 2px 12px #0005;cursor:pointer}.joint-banner-viewer .joint-banner-content{padding:0}@media(max-width:520px){.joint-banner-viewer{padding:10px}.joint-banner-viewer .joint-banner-content{width:96vw;height:76vh;border-radius:14px}}`;
+      document.head.append(style);
+    }
+    const banner=$('mp-hero').querySelector('.mp-cover-banner');
+    if(banner && p.banner_url){
+      const bannerUrl=String(p.banner_url); const videoMatch=/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(bannerUrl);
+      if(videoMatch){const video=document.createElement('video');video.src=bannerUrl;video.autoplay=true;video.muted=true;video.loop=true;video.playsInline=true;video.setAttribute('aria-label','Member profile banner video');banner.replaceChildren(video);video.play().catch(()=>{});}
+      banner.setAttribute('role','button');banner.setAttribute('tabindex','0');banner.setAttribute('aria-label','Tap to view profile banner larger');
+      const openBanner=()=>{const viewer=document.createElement('div');viewer.className='joint-banner-viewer';viewer.setAttribute('role','dialog');viewer.setAttribute('aria-modal','true');viewer.setAttribute('aria-label','Expanded profile banner');const content=document.createElement('div');content.className='joint-banner-content';const close=document.createElement('button');close.className='joint-banner-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','Close expanded banner');let media;if(videoMatch){media=document.createElement('video');media.src=bannerUrl;media.controls=true;media.autoplay=true;media.muted=true;media.loop=true;media.playsInline=true;media.play().catch(()=>{});}else{media=document.createElement('img');media.src=bannerUrl;media.alt='Expanded member profile banner';}const dismiss=()=>{viewer.remove();document.removeEventListener('keydown',keyClose);};const keyClose=e=>{if(e.key==='Escape')dismiss();};close.addEventListener('click',dismiss);viewer.addEventListener('click',e=>{if(e.target===viewer)dismiss();});document.addEventListener('keydown',keyClose);content.append(media,close);viewer.append(content);document.body.append(viewer);close.focus();};
+      banner.addEventListener('click',openBanner);banner.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openBanner();}});
+    }
+ 
+    if (p.id !== me.id) { const wrap=document.createElement('div');wrap.className='mp-profile-report-wrap';wrap.style.cssText='position:relative;margin-left:auto';const btn=document.createElement('button');btn.type='button';btn.className='mp-post-menu-simple';btn.textContent='⋯';btn.setAttribute('aria-label','Profile options');const menu=document.createElement('div');menu.hidden=true;menu.style.cssText='position:absolute;right:0;top:100%;z-index:50;min-width:190px;background:#fff;border:1px solid #e6e0ee;border-radius:12px;padding:7px;box-shadow:0 10px 28px #20133424';['sexual content','violence','scam','misleading'].forEach(reason=>{const item=document.createElement('button');item.type='button';item.textContent=reason;item.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';item.onclick=async()=>{menu.hidden=true;try{const {data,error}=await client.rpc('joint_submit_report',{p_target_type:'profile',p_reason:reason,p_post_id:null,p_target_user_id:profile.id});if(error)throw error;window.jointAlert(data?.message||'Reported.')}catch(e){window.jointAlert('Could not submit report: '+e.message)}};menu.append(item)});btn.onclick=()=>menu.hidden=!menu.hidden;wrap.append(btn,menu);$('mp-hero').append(wrap); }
     $('mp-bio').textContent = p.bio || 'No introduction has been added yet.';
     const interestNode = $('mp-interests');
     interestNode.replaceChildren();
@@ -360,50 +374,6 @@
       interestNode.append(label, chips);
     }
     $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button>';
-    // Add Novus after rendering profile actions, otherwise innerHTML overwrites it.
-    if (p.id !== me.id) {
-      const novusBtn = document.createElement('button');
-      novusBtn.type = 'button';
-      novusBtn.className = 'mp-button mp-primary mp-novus-space';
-      novusBtn.setAttribute('aria-label', 'Open this member’s Novus space');
-      novusBtn.title = 'Open this member’s Novus space';
-      novusBtn.innerHTML = '<svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.2 9.8 21.5 12 14.2 14.2 12 21.5 9.8 14.2 2.5 12 9.8 9.8Z"/><path d="m19 2 .8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8Z"/></svg><span class="mp-contact-label">Novus</span>';
-      novusBtn.addEventListener('click', async () => {
-        if (novusBtn.dataset.pending === '1') return;
-        novusBtn.dataset.pending = '1'; novusBtn.disabled = true;
-        try {
-          // Resolve the member's hosted-space application, not a course row.
-          // course= opens an individual content card; schoolId= opens the hosted space.
-          // Novus displays hosted spaces from the public directory first. An owner can
-          // have a published public-space row even when the application table is hidden
-          // by RLS or the legacy approval fields differ, so resolve that directory row.
-          let space = null;
-          const { data: publicSpaces, error: publicError } = await client.from('joint_public_schools')
-            .select('*').limit(300);
-          if (publicError) console.warn('Public Novus space lookup unavailable:', publicError.message);
-          space = (publicSpaces || []).find(row => String(row.owner_id || row.created_by || row.host_user_id || '') === String(p.id)
-            && (row.application_id || row.host_application_id || row.id)
-            && (row.school_name || row.institute_name || row.organization_name || row.name || row.title));
-          let spaceId = space && (space.application_id || space.host_application_id || space.id);
-          // Keep approved application lookup as a fallback for older deployments.
-          if (!spaceId) {
-            const { data: applications, error: applicationsError } = await client.from('joint_school_host_applications')
-              .select('id,school_name,updated_at,created_at').eq('owner_id', p.id).eq('status', 'approved')
-              .order('updated_at', { ascending: false }).limit(20);
-            if (applicationsError) console.warn('Approved hosted-space fallback unavailable:', applicationsError.message);
-            const application = (applications || []).find(row => row.id && row.school_name);
-            spaceId = application && application.id;
-          }
-          if (!spaceId) { window.jointAlert('This member has no published Novus hosted space yet.'); return; }
-          // schoolId opens the hosted-space view; course= would open a single content item.
-          location.href = 'classes.html?schoolId=' + encodeURIComponent(String(spaceId));
-        } catch (error) {
-          console.warn('Could not open member Novus space:', error);
-          window.jointAlert('Could not load this member’s Novus space. Please try again.');
-        } finally { novusBtn.dataset.pending = '0'; novusBtn.disabled = false; }
-      });
-      $('mp-actions').appendChild(novusBtn);
-    }
   }
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
