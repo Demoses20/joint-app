@@ -2652,6 +2652,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
     patch_android_personal_profile_comment_composer_text_width_v41(assets)
+    patch_android_personal_profile_posts_visibility_v42(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3572,6 +3573,39 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
+
+
+ANDROID_PROFILE_POSTS_VISIBILITY_V42 = "/* JOINT_ANDROID_PROFILE_POSTS_VISIBILITY_V42 */"
+
+def patch_android_personal_profile_posts_visibility_v42(assets: Path) -> None:
+    """Android-only: prevent own-profile post area from appearing blank when cards/status render."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Android personal profile posts visibility V42: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_POSTS_VISIBILITY_V42 in text:
+        return
+    old_call = "      renderOwnPosts(postsTarget, profile);"
+    new_call = "      await renderOwnPosts(postsTarget, profile);"
+    if text.count(old_call) != 1:
+        raise SystemExit("Android personal profile posts V42: expected one initial renderOwnPosts call.")
+    text = text.replace(old_call, new_call, 1)
+    text += r'''/* JOINT_ANDROID_PROFILE_POSTS_VISIBILITY_V42 */
+(()=>{'use strict';
+ if(window.__jointAndroidProfilePostsVisibilityV42)return;
+ window.__jointAndroidProfilePostsVisibilityV42=true;
+ const css=document.createElement('style');
+ css.id='joint-android-profile-posts-visibility-v42';
+ css.textContent=`
+ body.joint-personal-profile-page #joint-own-posts{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;visibility:visible!important;opacity:1!important;position:relative!important;width:100%!important;min-width:0!important;height:auto!important;min-height:1px!important;max-height:none!important;overflow:visible!important;}
+ body.joint-personal-profile-page #joint-own-posts>*,body.joint-personal-profile-page #joint-own-posts .card,body.joint-personal-profile-page #joint-own-posts article{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;}
+ body.joint-personal-profile-page #joint-own-posts>.card.muted{padding:16px!important;margin:0 0 14px!important;border:1px solid #e6dcf4!important;border-radius:16px!important;background:#fff!important;color:#5b5267!important;font-size:14px!important;line-height:1.5!important;}
+ body.joint-personal-profile-page #joint-own-posts video,body.joint-personal-profile-page #joint-own-posts img{visibility:visible!important;opacity:1!important;}
+ `;
+ document.head.appendChild(css);
+})();
+'''
+    social.write_text(text, encoding="utf-8")
 
 ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 */"
 
