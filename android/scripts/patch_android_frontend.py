@@ -2053,112 +2053,6 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
-
-ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1 = "/* JOINT_ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1 */"
-
-def patch_android_home_comments_and_single_video_audio(assets: Path) -> None:
-    """Android Home only: reclaim 70px below comment composer and isolate feed video audio."""
-    page = assets / "index.html"
-    if not page.is_file():
-        raise SystemExit("Home comments/audio V1: index.html is missing.")
-    text = page.read_text(encoding="utf-8")
-    marker = ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1
-    if marker in text:
-        return
-    addition = r'''<style id="joint-android-home-comments-compact-v1">
-/* Home page only: reclaim the marked 70px below the comment composer. */
-#feed .comments.open {
-  padding-bottom: 0 !important;
-  margin-bottom: -70px !important;
-}
-/* Give the open comments/replies more vertical room before scrolling. */
-#feed .comments.open > .comment-list,
-.comments.open > .comment-list {
-  max-height: 78vh !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important;
-}
-</style>
-<script id="joint-android-home-single-video-audio-v1">
-/* JOINT_ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1 */
-(()=>{'use strict';
- if(window.__jointAndroidHomeSingleVideoAudioV1)return;
- window.__jointAndroidHomeSingleVideoAudioV1=true;
- const feedVideoSelector='.home-media-stage video,.joint-post-card video,.post-card video,[data-post-id] video';
- const excluded='.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages';
- const isFeedVideo=el=>el instanceof HTMLVideoElement&&el.matches(feedVideoSelector)&&!el.closest(excluded);
- const feedVideos=()=>[...document.querySelectorAll('video')].filter(isFeedVideo);
- const allSoundMedia=()=>[...document.querySelectorAll('audio,video')];
- let active=null,scrollPending=false,userMuted=true;
- const pause=media=>{try{media.pause();}catch(_){}};
- const silenceOtherMedia=keep=>{
-   allSoundMedia().forEach(media=>{
-     if(media!==keep){pause(media);if('muted'in media)media.muted=true;}
-   });
- };
- const area=video=>{
-   const r=video.getBoundingClientRect();
-   const w=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
-   const h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
-   return w*h;
- };
- const currentVisible=()=>feedVideos().filter(v=>area(v)>0).sort((a,b)=>area(b)-area(a))[0]||null;
- function chooseVideo(){
-   const next=currentVisible();
-   if(!next){feedVideos().forEach(pause);active=null;silenceOtherMedia(null);return;}
-   if(next!==active){
-     if(active)pause(active);
-     active=next;
-     // Preserve the user's mute choice; never allow another post's audio to leak.
-     next.muted=userMuted;
-     silenceOtherMedia(next);
-     try{const result=next.play();if(result?.catch)result.catch(()=>{});}catch(_){}
-   }else silenceOtherMedia(active);
- }
- function scheduleChoose(){if(scrollPending)return;scrollPending=true;requestAnimationFrame(()=>{scrollPending=false;chooseVideo();});}
- document.addEventListener('play',event=>{
-   const media=event.target;
-   if(media instanceof HTMLVideoElement&&isFeedVideo(media)){
-     if(active&&active!==media)pause(active);
-     active=media;media.muted=userMuted;silenceOtherMedia(media);
-   }else if(media instanceof HTMLMediaElement){
-     // Home-page audio tracks, voice notes, animated stickers, and non-feed
-     // videos must not create background sound.
-     pause(media);if('muted'in media)media.muted=true;
-   }
- },true);
- document.addEventListener('volumechange',event=>{
-   const media=event.target;
-   if(media instanceof HTMLVideoElement&&isFeedVideo(media)&&media===active){
-     userMuted=!!media.muted;
-     silenceOtherMedia(active);
-   }
- },true);
- const observer=new IntersectionObserver(entries=>{
-   entries.forEach(entry=>{if(isFeedVideo(entry.target)&&entry.intersectionRatio<.05)pause(entry.target);});
-   scheduleChoose();
- },{threshold:[0,.05,.2,.5,.75,1]});
- function scan(root=document){
-   if(root instanceof HTMLVideoElement&&isFeedVideo(root)&&!root.__jointHomeAudioObserved){root.__jointHomeAudioObserved=true;observer.observe(root);}
-   root.querySelectorAll?.('video').forEach(v=>{if(isFeedVideo(v)&&!v.__jointHomeAudioObserved){v.__jointHomeAudioObserved=true;observer.observe(v);}});
-   root.querySelectorAll?.('audio').forEach(a=>{pause(a);a.muted=true;});
- }
- new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n);}))).observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)allSoundMedia().forEach(pause);else{scan();scheduleChoose();}});
- window.addEventListener('pagehide',()=>allSoundMedia().forEach(pause));
- window.addEventListener('blur',()=>allSoundMedia().forEach(pause));
- window.addEventListener('scroll',scheduleChoose,{passive:true});
- window.addEventListener('resize',scheduleChoose,{passive:true});
- scan();scheduleChoose();
-})();
-</script>
-'''
-    if "</body>" not in text:
-        raise SystemExit("Home comments/audio V1: index.html has no </body> anchor.")
-    text = text.replace("</body>", addition + "\\n</body>", 1)
-    page.write_text(text, encoding="utf-8")
-
-
 ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V5 = "joint-bottom-nav-adaptive-cross-device-v7"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
@@ -2733,6 +2627,52 @@ def patch_android_personal_profile_comment_composer_nav_clearance_v40(assets: Pa
 
 
 
+
+ANDROID_HOME_POST_COMMENT_SHEET_SPACING_V60 = "joint-android-home-post-comment-sheet-spacing-v60"
+
+def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
+    """Android-only: reduce the Home opened-post-comments sheet footer gap and show more comments/replies."""
+    path = assets / "index.html"
+    if not path.is_file():
+        raise SystemExit("Home post comment sheet spacing V60: index.html is missing.")
+    text = path.read_text(encoding="utf-8")
+    style = """<style id="joint-android-home-post-comment-sheet-spacing-v60">
+/* Android Home feed only: compact the space below the composer and expand visible comment/reply area. */
+#feed .comments.open {
+  padding-bottom: 4px !important;
+  margin-bottom: 0 !important;
+  box-sizing: border-box !important;
+}
+#feed .comments.open > .comment-list {
+  max-height: 72vh !important;
+  padding-bottom: 2px !important;
+  margin-bottom: 0 !important;
+  overflow-y: auto !important;
+}
+#feed .comments.open > .comment-form {
+  flex-shrink: 0 !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+#feed .comments.open > .comment-form + *,
+#feed .comments.open .comment-composer-footer {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+</style>"""
+    marker = f'id="{ANDROID_HOME_POST_COMMENT_SHEET_SPACING_V60}"'
+    if marker in text:
+        pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-home-post-comment-sheet-spacing-v60['\"])[^>]*>.*?</style>", re.I | re.S)
+        text, count = pattern.subn(style, text, count=1)
+        if count != 1:
+            raise SystemExit("Home post comment sheet spacing V60: could not safely update existing style.")
+    else:
+        if "</body>" not in text:
+            raise SystemExit("Home post comment sheet spacing V60: index.html has no </body> anchor.")
+        text = text.replace("</body>", style + "\n</body>", 1)
+    path.write_text(text, encoding="utf-8")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2756,8 +2696,7 @@ def main():
     patch_android_profile_video_stage_fix(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_home_member_comment_composer(assets)
-    patch_android_home_comments_and_single_video_audio(assets)
-    patch_android_home_comment_composer_keyboard(assets)
+    patch_android_home_post_comment_sheet_spacing_v60(assets)
     patch_android_personal_profile_simple_comment_composer_v58(assets)
     patch_android_personal_profile_send_button_visible_v59(assets)
     patch_android_profile_modal_forward(assets)
@@ -3845,101 +3784,6 @@ def patch_android_personal_profile_send_button_visible_v59(assets: Path) -> None
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
-
-
-
-HOME_COMMENT_COMPOSER_KEYBOARD_V2 = "/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V2 */"
-
-def patch_android_home_comment_composer_keyboard(assets: Path) -> None:
-    """Home only: keep comment composer above Android navigation and the open keyboard."""
-    page = assets / "index.html"
-    if not page.is_file():
-        raise SystemExit("Home comment composer keyboard V2: index.html is missing.")
-    text = page.read_text(encoding="utf-8")
-
-    addition = r"""<style id="joint-android-home-comment-composer-keyboard-v2">
-/* Home only: give the comment list room and pin its composer to the visible screen edge. */
-#feed .comments.open,
-.comments.open {
-  display: flex !important;
-  flex-direction: column !important;
-  box-sizing: border-box !important;
-  height: auto !important;
-  max-height: calc(100dvh - var(--joint-home-keyboard-inset, 0px) - 8px) !important;
-  bottom: calc(var(--joint-home-keyboard-inset, 0px) + 8px) !important;
-  padding-bottom: 52px !important;
-  overflow: hidden !important;
-}
-#feed .comments.open .comment-list,
-.comments.open .comment-list {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important;
-  padding-bottom: 8px !important;
-}
-#feed .comments.open .comment-form,
-.comments.open .comment-form {
-  position: fixed !important;
-  left: 12px !important;
-  right: 12px !important;
-  bottom: calc(var(--joint-home-keyboard-inset, 0px) + var(--joint-home-system-nav-height, 28px)) !important;
-  width: auto !important;
-  z-index: 100002 !important;
-  display: flex !important;
-  flex: 0 0 auto !important;
-  box-sizing: border-box !important;
-  margin: 0 !important;
-  padding: 6px 8px !important;
-  background: #fff !important;
-  border-radius: 28px !important;
-  box-shadow: 0 0 0 1px #ded9e5 !important;
-}
-html.joint-home-comments-open .bottom-nav {
-  display: none !important;
-}
-</style>
-<script id="joint-android-home-comment-composer-keyboard-v2">
-/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V2 */
-(()=>{'use strict';
- if(window.__jointAndroidHomeCommentComposerKeyboardV2)return;
- window.__jointAndroidHomeCommentComposerKeyboardV2=true;
- const root=document.documentElement;
- const vv=window.visualViewport;
- const panelSelector='#feed .comments.open,.comments.open';
- function update(){
-   let inset=0;
-   if(vv) inset=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
-   root.style.setProperty('--joint-home-keyboard-inset',Math.round(inset)+'px');
-   root.style.setProperty('--joint-home-system-nav-height',inset>140?'8px':'28px');
-   const open=!!document.querySelector(panelSelector);
-   root.classList.toggle('joint-home-comments-open',open);
- }
- update();
- vv?.addEventListener('resize',update);
- vv?.addEventListener('scroll',update);
- window.addEventListener('resize',update,{passive:true});
- window.addEventListener('orientationchange',()=>setTimeout(update,120));
- new MutationObserver(update).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
-})();
-</script>
-"""
-    # Replace prior v1/v2 patch blocks instead of returning early, so upgrading
-    # an already-patched asset actually corrects the selector and escaped newline.
-    patterns = [
-        re.compile(r"<style\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v1['\\\"])[^>]*>.*?</style>", re.I | re.S),
-        re.compile(r"<script\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v1['\\\"])[^>]*>.*?</script>", re.I | re.S),
-        re.compile(r"<style\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v2['\\\"])[^>]*>.*?</style>", re.I | re.S),
-        re.compile(r"<script\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v2['\\\"])[^>]*>.*?</script>", re.I | re.S),
-    ]
-    for pattern in patterns:
-        text = pattern.sub("", text)
-    if "</body>" not in text:
-        raise SystemExit("Home comment composer keyboard V2: index.html has no </body> anchor.")
-    # IMPORTANT: use a real newline here, not the literal backslash-n sequence.
-    text = text.replace("</body>", addition + "\n</body>", 1)
-    page.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
