@@ -2641,6 +2641,7 @@ def main():
     patch_android_home_member_control_spacing(assets)
     patch_android_post_media_focus(assets)
     patch_android_social_video_loading(assets)
+    patch_android_profile_post_video_visibility_v42(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
     patch_android_personal_profile_white_background(assets)
@@ -3616,6 +3617,46 @@ def patch_android_personal_profile_comment_input_width_v41(assets: Path) -> None
 """
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
+
+
+ANDROID_PROFILE_POST_VIDEO_VISIBILITY_V42 = "/* JOINT_ANDROID_PROFILE_POST_VIDEO_VISIBILITY_V42 */"
+
+def patch_android_profile_post_video_visibility_v42(assets: Path) -> None:
+    """Keep personal-profile post videos visible while Android's loader prepares the first frame."""
+    controller = assets / "joint-post-video-controls.js"
+    if not controller.is_file():
+        raise SystemExit("Profile post video visibility V42: joint-post-video-controls.js is missing.")
+    js = controller.read_text(encoding="utf-8")
+    if ANDROID_PROFILE_POST_VIDEO_VISIBILITY_V42 in js:
+        return
+
+    # The Android loading UI currently sets video opacity to zero until
+    # loadeddata/canplay/playing. If the WebView never fires one of those events,
+    # the visible post stage stays as a gray panel with three permanent dots.
+    hidden_video_rule = r".joint-video-player.joint-video-loading>video{opacity:0!important;transition:opacity .18s ease}"
+    visible_video_rule = r".joint-video-player.joint-video-loading>video{opacity:1!important;transition:opacity .18s ease}"
+    if hidden_video_rule not in js:
+        raise SystemExit("Profile post video visibility V42: expected Android video-hide CSS was not found.")
+    js = js.replace(hidden_video_rule, visible_video_rule, 1)
+
+    # Own-profile posts are already rendered in the active page. Start their
+    # media load directly rather than depending only on IntersectionObserver,
+    # which can fail to fire for nested/translated full-bleed stages in WebView.
+    old_observe = "if(preloadObserver)preloadObserver.observe(v);else queuePreload(v)"
+    new_observe = "if(v.closest('.joint-own-media-stage,#joint-own-posts'))queuePreload(v);else if(preloadObserver)preloadObserver.observe(v);else queuePreload(v)"
+    if old_observe not in js:
+        raise SystemExit("Profile post video visibility V42: expected preload observer fallback was not found.")
+    js = js.replace(old_observe, new_observe, 1)
+
+    # A load that never emits loadeddata/error should not leave an endless spinner.
+    old_timeout = "setTimeout(finish,18000)"
+    new_timeout = "setTimeout(()=>{if(!done){const p=v.closest('.joint-video-player'),l=p?.querySelector('.joint-video-loading-dots');if(p)p.classList.add('joint-video-error');if(l){l.hidden=false;l.textContent='Video could not load';}finish()}},18000)"
+    if old_timeout not in js:
+        raise SystemExit("Profile post video visibility V42: expected media-load timeout was not found.")
+    js = js.replace(old_timeout, new_timeout, 1)
+
+    js += "\n" + ANDROID_PROFILE_POST_VIDEO_VISIBILITY_V42 + "\n"
+    controller.write_text(js, encoding="utf-8")
 
 if __name__ == "__main__":
     main()
