@@ -1,6 +1,10 @@
 /* JOINT profile integration. Profile, posts, follows and post interactions use Supabase. */
 (() => {
   'use strict';
+  const jointBannerVideoStyle=document.createElement('style');
+  jointBannerVideoStyle.textContent=`#joint-profile-summary .joint-profile-cover video{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;object-position:center;border-radius:10px}#profile-banner-video-preview{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;border-radius:12px;z-index:1}#profile-banner-video-preview[hidden]{display:none!important}`;
+  document.head.appendChild(jointBannerVideoStyle);
+
   const compactJointCount=value=>{const n=Math.max(0,Number(value)||0);if(n>=1e9)return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'')+'b';if(n>=1e6)return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+'m';if(n>=1e3)return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'')+'k';return String(Math.floor(n))};
   /* Profile post comments: hidden forms must stay hidden despite inline flex;
      keep nested reply lists independently scrollable on mobile. */
@@ -661,6 +665,19 @@
     return fallbackProfile();
   }
 
+  function jointBannerIsVideo(url) { return /\\.(mp4|webm|mov|m4v)(?:[?#].*)?$/i.test(String(url||'')); }
+  function jointSetBannerPreview(url, fileObjectUrl=null) {
+    const image=document.getElementById('profile-banner-preview');
+    if(!image)return;
+    let video=image.parentElement.querySelector('#profile-banner-video-preview');
+    const isVideo=jointBannerIsVideo(url) || !!fileObjectUrl;
+    if(isVideo){
+      if(!video){video=document.createElement('video');video.id='profile-banner-video-preview';video.muted=true;video.defaultMuted=true;video.loop=true;video.autoplay=true;video.playsInline=true;video.setAttribute('muted','');video.setAttribute('loop','');video.setAttribute('autoplay','');video.setAttribute('playsinline','');image.parentElement.insertBefore(video,image);}
+      video.src=fileObjectUrl||url;video.hidden=false;image.hidden=true;video.play().catch(()=>{});
+    }else{if(video){video.pause();video.hidden=true;}image.src=url;image.hidden=false;}
+    image.nextElementSibling?.style.setProperty('display','none');
+  }
+
   function profileCard(profile) {
     const root = document.getElementById('joint-profile-summary');
     if (!root) return;
@@ -669,10 +686,17 @@
     const cover = document.createElement('div');
     cover.className = 'joint-profile-cover';
     if (profile.banner_url) {
-      const coverImage = document.createElement('img');
-      coverImage.src = profile.banner_url;
-      coverImage.alt = 'Profile cover photo';
-      cover.appendChild(coverImage);
+      if (jointBannerIsVideo(profile.banner_url)) {
+        const coverVideo=document.createElement('video');
+        coverVideo.src=profile.banner_url;coverVideo.autoplay=true;coverVideo.muted=true;coverVideo.defaultMuted=true;coverVideo.loop=true;coverVideo.playsInline=true;
+        coverVideo.setAttribute('autoplay','');coverVideo.setAttribute('muted','');coverVideo.setAttribute('loop','');coverVideo.setAttribute('playsinline','');
+        coverVideo.setAttribute('aria-label','Profile cover animation');cover.appendChild(coverVideo);coverVideo.play().catch(()=>{});
+      } else {
+        const coverImage = document.createElement('img');
+        coverImage.src = profile.banner_url;
+        coverImage.alt = 'Profile cover photo';
+        cover.appendChild(coverImage);
+      }
     } else {
       const coverFallback = document.createElement('span');
       coverFallback.textContent = 'JOINT · YOUR COVER';
@@ -1731,8 +1755,17 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
 
   async function uploadProfileBanner(client, file) {
     if (!file) return remoteProfile?.banner_url || null;
-    if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Choose a horizontal image smaller than 5 MB.');
-    const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const isImage=/^image\//i.test(file.type);
+    const isVideo=/^video\/(mp4|webm|quicktime|x-m4v)$/i.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+    if ((!isImage && !isVideo) || file.size > (isVideo ? 20 : 5) * 1024 * 1024) throw new Error('Choose a horizontal image under 5 MB, or a short MP4/WebM/MOV video under 20 MB.');
+    if (isVideo) {
+      const objectUrl=URL.createObjectURL(file);
+      try {
+        const duration=await new Promise((resolve,reject)=>{const probe=document.createElement('video');probe.preload='metadata';probe.onloadedmetadata=()=>resolve(probe.duration);probe.onerror=()=>reject(new Error('This banner video could not be read.'));probe.src=objectUrl;});
+        if (!Number.isFinite(duration) || duration<=0 || duration>15) throw new Error('Banner videos must be 15 seconds or shorter.');
+      } finally { URL.revokeObjectURL(objectUrl); }
+    }
+    const extension=(file.name.split('.').pop()|| (isVideo?'mp4':'jpg')).toLowerCase().replace(/[^a-z0-9]/g,'')||(isVideo?'mp4':'jpg');
     const path=`${currentUser.id}/${Date.now()}.${extension}`;
     const {error}=await client.storage.from('joint-avatars').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
     if(error)throw error;
@@ -2082,9 +2115,10 @@ trimApply.onclick=async()=>{const original=selectedMediaFile;if(!original)return
       }
       const bannerInput=document.getElementById('profile-banner');
       const bannerPreview=document.getElementById('profile-banner-preview');
-      if(bannerPreview&&profile.banner_url){bannerPreview.src=profile.banner_url;bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}
+      if(bannerInput)bannerInput.accept='image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+      if(bannerPreview&&profile.banner_url)jointSetBannerPreview(profile.banner_url);
       let selectedBannerFile=null;
-      if(bannerInput)bannerInput.addEventListener('change',()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;if(!/^image\//.test(selectedBannerFile.type)||selectedBannerFile.size>5*1024*1024){window.jointAlert('Choose a horizontal image smaller than 5 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(bannerPreview){bannerPreview.src=URL.createObjectURL(selectedBannerFile);bannerPreview.hidden=false;bannerPreview.nextElementSibling?.style.setProperty('display','none');}});
+      if(bannerInput)bannerInput.addEventListener('change',async()=>{selectedBannerFile=bannerInput.files?.[0]||null;if(!selectedBannerFile)return;const isImage=/^image\//i.test(selectedBannerFile.type);const isVideo=/^video\/(mp4|webm|quicktime|x-m4v)$/i.test(selectedBannerFile.type)||/\.(mp4|webm|mov|m4v)$/i.test(selectedBannerFile.name);if((!isImage&&!isVideo)||selectedBannerFile.size>(isVideo?20:5)*1024*1024){window.jointAlert('Choose a horizontal image under 5 MB, or a short MP4/WebM/MOV video under 20 MB.');bannerInput.value='';selectedBannerFile=null;return;}if(isVideo){const url=URL.createObjectURL(selectedBannerFile);try{const duration=await new Promise((resolve,reject)=>{const probe=document.createElement('video');probe.preload='metadata';probe.onloadedmetadata=()=>resolve(probe.duration);probe.onerror=()=>reject(new Error('Video could not be read'));probe.src=url;});if(!Number.isFinite(duration)||duration<=0||duration>15)throw new Error('Banner videos must be 15 seconds or shorter.');jointSetBannerPreview(url,url);}catch(error){window.jointAlert(error.message);bannerInput.value='';selectedBannerFile=null;}}else if(bannerPreview){jointSetBannerPreview(URL.createObjectURL(selectedBannerFile));}});
       const picture = document.getElementById('profile-picture');
       if (picture) picture.addEventListener('change', () => {
         selectedAvatarFile = picture.files?.[0] || null;
