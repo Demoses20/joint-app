@@ -3848,74 +3848,97 @@ def patch_android_personal_profile_send_button_visible_v59(assets: Path) -> None
 
 
 
-HOME_COMMENT_COMPOSER_KEYBOARD_V1 = "/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V1 */"
+HOME_COMMENT_COMPOSER_KEYBOARD_V2 = "/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V2 */"
 
 def patch_android_home_comment_composer_keyboard(assets: Path) -> None:
-    'Home only: pin comments composer above Android navigation or the open keyboard.'
+    """Home only: keep comment composer above Android navigation and the open keyboard."""
     page = assets / "index.html"
     if not page.is_file():
-        raise SystemExit("Home comment composer keyboard V1: index.html is missing.")
+        raise SystemExit("Home comment composer keyboard V2: index.html is missing.")
     text = page.read_text(encoding="utf-8")
-    if HOME_COMMENT_COMPOSER_KEYBOARD_V1 in text:
-        return
-    addition = r"""<style id="joint-android-home-comment-composer-keyboard-v1">
-/* Home only: keep the comment sheet and composer inside the visible device area. */
+
+    addition = r"""<style id="joint-android-home-comment-composer-keyboard-v2">
+/* Home only: give the comment list room and pin its composer to the visible screen edge. */
 #feed .comments.open,
 .comments.open {
-  box-sizing: border-box !important;
   display: flex !important;
   flex-direction: column !important;
+  box-sizing: border-box !important;
   height: auto !important;
-  max-height: calc(100dvh - var(--joint-home-keyboard-inset, 0px) - var(--joint-home-bottom-gap, 24px) - 12px) !important;
-  bottom: calc(var(--joint-home-keyboard-inset, 0px) + var(--joint-home-bottom-gap, 24px)) !important;
+  max-height: calc(100dvh - var(--joint-home-keyboard-inset, 0px) - 8px) !important;
+  bottom: calc(var(--joint-home-keyboard-inset, 0px) + 8px) !important;
+  padding-bottom: 52px !important;
   overflow: hidden !important;
 }
-#feed .comments.open > .comment-list,
-.comments.open > .comment-list {
+#feed .comments.open .comment-list,
+.comments.open .comment-list {
   flex: 1 1 auto !important;
   min-height: 0 !important;
   max-height: none !important;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
+  padding-bottom: 8px !important;
 }
-#feed .comments.open > .comment-form,
-.comments.open > .comment-form {
-  position: sticky !important;
-  bottom: 0 !important;
-  z-index: 20 !important;
+#feed .comments.open .comment-form,
+.comments.open .comment-form {
+  position: fixed !important;
+  left: 12px !important;
+  right: 12px !important;
+  bottom: calc(var(--joint-home-keyboard-inset, 0px) + var(--joint-home-system-nav-height, 28px)) !important;
+  width: auto !important;
+  z-index: 100002 !important;
+  display: flex !important;
   flex: 0 0 auto !important;
-  width: 100% !important;
   box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 6px 8px !important;
   background: #fff !important;
+  border-radius: 28px !important;
+  box-shadow: 0 0 0 1px #ded9e5 !important;
+}
+html.joint-home-comments-open .bottom-nav {
+  display: none !important;
 }
 </style>
-<script id="joint-android-home-comment-composer-keyboard-v1">
-/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V1 */
+<script id="joint-android-home-comment-composer-keyboard-v2">
+/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V2 */
 (()=>{'use strict';
- if(window.__jointAndroidHomeCommentComposerKeyboardV1)return;
- window.__jointAndroidHomeCommentComposerKeyboardV1=true;
+ if(window.__jointAndroidHomeCommentComposerKeyboardV2)return;
+ window.__jointAndroidHomeCommentComposerKeyboardV2=true;
  const root=document.documentElement;
  const vv=window.visualViewport;
+ const panelSelector='#feed .comments.open,.comments.open';
  function update(){
-   let inset=0,keyboard=false;
-   if(vv){
-     inset=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
-     keyboard=inset>140;
-   }
+   let inset=0;
+   if(vv) inset=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
    root.style.setProperty('--joint-home-keyboard-inset',Math.round(inset)+'px');
-   root.style.setProperty('--joint-home-bottom-gap',keyboard?'4px':'24px');
+   root.style.setProperty('--joint-home-system-nav-height',inset>140?'8px':'28px');
+   const open=!!document.querySelector(panelSelector);
+   root.classList.toggle('joint-home-comments-open',open);
  }
  update();
  vv?.addEventListener('resize',update);
  vv?.addEventListener('scroll',update);
  window.addEventListener('resize',update,{passive:true});
- window.addEventListener('orientationchange',()=>setTimeout(update,100));
+ window.addEventListener('orientationchange',()=>setTimeout(update,120));
+ new MutationObserver(update).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
 })();
 </script>
 """
+    # Replace prior v1/v2 patch blocks instead of returning early, so upgrading
+    # an already-patched asset actually corrects the selector and escaped newline.
+    patterns = [
+        re.compile(r"<style\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v1['\\\"])[^>]*>.*?</style>", re.I | re.S),
+        re.compile(r"<script\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v1['\\\"])[^>]*>.*?</script>", re.I | re.S),
+        re.compile(r"<style\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v2['\\\"])[^>]*>.*?</style>", re.I | re.S),
+        re.compile(r"<script\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-composer-keyboard-v2['\\\"])[^>]*>.*?</script>", re.I | re.S),
+    ]
+    for pattern in patterns:
+        text = pattern.sub("", text)
     if "</body>" not in text:
-        raise SystemExit("Home comment composer keyboard V1: index.html has no </body> anchor.")
-    text = text.replace("</body>", addition + "\\n</body>", 1)
+        raise SystemExit("Home comment composer keyboard V2: index.html has no </body> anchor.")
+    # IMPORTANT: use a real newline here, not the literal backslash-n sequence.
+    text = text.replace("</body>", addition + "\n</body>", 1)
     page.write_text(text, encoding="utf-8")
 
 
