@@ -2321,85 +2321,22 @@ body:has(.bottom-nav) .bottom-nav a i {
 ANDROID_POST_MEDIA_FOCUS_V2 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V2 */"
 
 def patch_android_post_media_focus(assets: Path) -> None:
-    """Allow sound from one visible home-feed post video only; switch focus on scroll."""
-    runtime = r'''<script id="joint-android-post-media-focus-v2">
-/* JOINT_ANDROID_POST_MEDIA_FOCUS_V2 */
-(()=>{'use strict';
- if(window.__jointAndroidPostMediaFocusV2)return;
- window.__jointAndroidPostMediaFocusV2=true;
- const postScope='.home-media-stage,.mp-own-media-stage,.joint-own-media-stage,.joint-post-card,.post-card,[data-post-id]';
- const excluded='.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages';
- const isPostVideo=el=>el instanceof HTMLVideoElement&&el.closest(postScope)&&!el.closest(excluded);
- const videos=()=>[...document.querySelectorAll('video')].filter(isPostVideo);
- let focused=null,scrollQueued=false;
- const pause=el=>{try{el.pause();}catch(_){}};
- function pauseAllExcept(current){videos().forEach(v=>{if(v!==current)pause(v);});}
- function visibleScore(v){
-   const r=v.getBoundingClientRect(),w=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
-   const h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
-   return w*h;
- }
- function bestVisible(){
-   const list=videos().filter(v=>visibleScore(v)>0);
-   list.sort((a,b)=>visibleScore(b)-visibleScore(a));
-   return list[0]||null;
- }
- function switchToCurrent(){
-   const next=bestVisible();
-   if(!next){videos().forEach(pause);focused=null;return;}
-   if(next!==focused){
-     const previous=focused;focused=next;pauseAllExcept(next);
-     // Scrolling to a different post transfers playback focus. Never restart
-     // the same video merely because it was paused or the page was rescanned.
-     if(previous&&previous!==next){
-       try{const result=next.play();if(result&&result.catch)result.catch(()=>{});}catch(_){}
-     }
-   }else pauseAllExcept(focused);
- }
- document.addEventListener('play',event=>{
-   const el=event.target;if(!isPostVideo(el))return;
-   if(focused&&focused!==el)pause(focused);
-   focused=el;pauseAllExcept(el);
- },true);
- const observer=new IntersectionObserver(entries=>{
-   entries.forEach(entry=>{const el=entry.target;if(!isPostVideo(el))return;
-     if(entry.intersectionRatio<.08)pause(el);
-   });
-   queueSwitch();
- },{threshold:[0,.08,.25,.5,.75,1]});
- function scan(root=document){
-   if(root instanceof HTMLVideoElement&&isPostVideo(root)&&!root.__jointPostFocusObserved){root.__jointPostFocusObserved=true;observer.observe(root);}
-   root.querySelectorAll?.('video').forEach(v=>{if(isPostVideo(v)&&!v.__jointPostFocusObserved){v.__jointPostFocusObserved=true;observer.observe(v);}});
- }
- function queueSwitch(){if(scrollQueued)return;scrollQueued=true;requestAnimationFrame(()=>{scrollQueued=false;switchToCurrent();});}
- const mutation=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n);})));
- mutation.observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)videos().forEach(pause);else{scan();queueSwitch();}});
- window.addEventListener('pagehide',()=>videos().forEach(pause));
- window.addEventListener('blur',()=>videos().forEach(pause));
- window.addEventListener('scroll',queueSwitch,{passive:true});
- window.addEventListener('resize',queueSwitch,{passive:true});
- scan();queueSwitch();
-})();
-</script>
-'''
-    for name in ("index.html", "member-profile.html", "profile.html"):
+    """Remove legacy Android duplicate playback-focus scripts; use website controller."""
+    targets = ("index.html", "member-profile.html", "profile.html")
+    patterns = (
+        re.compile(r"\s*<script\b(?=[^>]*\bid=['\"]joint-android-post-media-focus-v[12]['\"])[^>]*>.*?</script>\s*", re.I | re.S),
+        re.compile(r"\s*<script\b(?=[^>]*JOINT_ANDROID_POST_MEDIA_FOCUS_V[12])[^>]*>.*?</script>\s*", re.I | re.S),
+    )
+    for name in targets:
         path = assets / name
         if not path.is_file():
-            raise SystemExit(f"Post media focus: required asset {name} is missing.")
+            raise SystemExit(f"Post media focus cleanup: required asset {name} is missing.")
         text = path.read_text(encoding="utf-8")
-        if ANDROID_POST_MEDIA_FOCUS_V2 in text:
-            continue
-        old_start = text.find('<script id="joint-android-post-media-focus-v1">')
-        old_end = text.find('</script>', old_start) + len('</script>') if old_start >= 0 else -1
-        if old_start >= 0 and old_end > old_start:
-            text = text[:old_start] + runtime + text[old_end:]
-        else:
-            if "</body>" not in text:
-                raise SystemExit(f"Post media focus: {name} has no </body> anchor.")
-            text = text.replace("</body>", runtime + "\n</body>", 1)
-        path.write_text(text, encoding="utf-8")
-
+        original = text
+        for pattern in patterns:
+            text = pattern.sub("\n", text)
+        if text != original:
+            path.write_text(text, encoding="utf-8")
 
 
 ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 */"
