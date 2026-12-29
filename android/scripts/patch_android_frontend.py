@@ -2053,6 +2053,112 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
 
 
 
+
+ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1 = "/* JOINT_ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1 */"
+
+def patch_android_home_comments_and_single_video_audio(assets: Path) -> None:
+    """Android Home only: reclaim 70px below comment composer and isolate feed video audio."""
+    page = assets / "index.html"
+    if not page.is_file():
+        raise SystemExit("Home comments/audio V1: index.html is missing.")
+    text = page.read_text(encoding="utf-8")
+    marker = ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1
+    if marker in text:
+        return
+    addition = r'''<style id="joint-android-home-comments-compact-v1">
+/* Home page only: reclaim the marked 70px below the comment composer. */
+#feed .comments.open {
+  padding-bottom: 0 !important;
+  margin-bottom: -70px !important;
+}
+/* Give the open comments/replies more vertical room before scrolling. */
+#feed .comments.open > .comment-list,
+.comments.open > .comment-list {
+  max-height: 78vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+</style>
+<script id="joint-android-home-single-video-audio-v1">
+/* JOINT_ANDROID_HOME_COMMENTS_AND_SINGLE_VIDEO_AUDIO_V1 */
+(()=>{'use strict';
+ if(window.__jointAndroidHomeSingleVideoAudioV1)return;
+ window.__jointAndroidHomeSingleVideoAudioV1=true;
+ const feedVideoSelector='.home-media-stage video,.joint-post-card video,.post-card video,[data-post-id] video';
+ const excluded='.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages';
+ const isFeedVideo=el=>el instanceof HTMLVideoElement&&el.matches(feedVideoSelector)&&!el.closest(excluded);
+ const feedVideos=()=>[...document.querySelectorAll('video')].filter(isFeedVideo);
+ const allSoundMedia=()=>[...document.querySelectorAll('audio,video')];
+ let active=null,scrollPending=false,userMuted=true;
+ const pause=media=>{try{media.pause();}catch(_){}};
+ const silenceOtherMedia=keep=>{
+   allSoundMedia().forEach(media=>{
+     if(media!==keep){pause(media);if('muted'in media)media.muted=true;}
+   });
+ };
+ const area=video=>{
+   const r=video.getBoundingClientRect();
+   const w=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
+   const h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
+   return w*h;
+ };
+ const currentVisible=()=>feedVideos().filter(v=>area(v)>0).sort((a,b)=>area(b)-area(a))[0]||null;
+ function chooseVideo(){
+   const next=currentVisible();
+   if(!next){feedVideos().forEach(pause);active=null;silenceOtherMedia(null);return;}
+   if(next!==active){
+     if(active)pause(active);
+     active=next;
+     // Preserve the user's mute choice; never allow another post's audio to leak.
+     next.muted=userMuted;
+     silenceOtherMedia(next);
+     try{const result=next.play();if(result?.catch)result.catch(()=>{});}catch(_){}
+   }else silenceOtherMedia(active);
+ }
+ function scheduleChoose(){if(scrollPending)return;scrollPending=true;requestAnimationFrame(()=>{scrollPending=false;chooseVideo();});}
+ document.addEventListener('play',event=>{
+   const media=event.target;
+   if(media instanceof HTMLVideoElement&&isFeedVideo(media)){
+     if(active&&active!==media)pause(active);
+     active=media;media.muted=userMuted;silenceOtherMedia(media);
+   }else if(media instanceof HTMLMediaElement){
+     // Home-page audio tracks, voice notes, animated stickers, and non-feed
+     // videos must not create background sound.
+     pause(media);if('muted'in media)media.muted=true;
+   }
+ },true);
+ document.addEventListener('volumechange',event=>{
+   const media=event.target;
+   if(media instanceof HTMLVideoElement&&isFeedVideo(media)&&media===active){
+     userMuted=!!media.muted;
+     silenceOtherMedia(active);
+   }
+ },true);
+ const observer=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{if(isFeedVideo(entry.target)&&entry.intersectionRatio<.05)pause(entry.target);});
+   scheduleChoose();
+ },{threshold:[0,.05,.2,.5,.75,1]});
+ function scan(root=document){
+   if(root instanceof HTMLVideoElement&&isFeedVideo(root)&&!root.__jointHomeAudioObserved){root.__jointHomeAudioObserved=true;observer.observe(root);}
+   root.querySelectorAll?.('video').forEach(v=>{if(isFeedVideo(v)&&!v.__jointHomeAudioObserved){v.__jointHomeAudioObserved=true;observer.observe(v);}});
+   root.querySelectorAll?.('audio').forEach(a=>{pause(a);a.muted=true;});
+ }
+ new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n);}))).observe(document.documentElement,{childList:true,subtree:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)allSoundMedia().forEach(pause);else{scan();scheduleChoose();}});
+ window.addEventListener('pagehide',()=>allSoundMedia().forEach(pause));
+ window.addEventListener('blur',()=>allSoundMedia().forEach(pause));
+ window.addEventListener('scroll',scheduleChoose,{passive:true});
+ window.addEventListener('resize',scheduleChoose,{passive:true});
+ scan();scheduleChoose();
+})();
+</script>
+'''
+    if "</body>" not in text:
+        raise SystemExit("Home comments/audio V1: index.html has no </body> anchor.")
+    text = text.replace("</body>", addition + "\\n</body>", 1)
+    page.write_text(text, encoding="utf-8")
+
+
 ANDROID_BOTTOM_NAV_EXACT_WEBSITE_V5 = "joint-bottom-nav-adaptive-cross-device-v7"
 
 def patch_android_bottom_nav_exact_website(assets: Path) -> None:
@@ -2650,6 +2756,7 @@ def main():
     patch_android_profile_video_stage_fix(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_home_member_comment_composer(assets)
+    patch_android_home_comments_and_single_video_audio(assets)
     patch_android_personal_profile_simple_comment_composer_v58(assets)
     patch_android_personal_profile_send_button_visible_v59(assets)
     patch_android_profile_modal_forward(assets)
