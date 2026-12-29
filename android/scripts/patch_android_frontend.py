@@ -2651,6 +2651,7 @@ def main():
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
+    patch_android_personal_profile_comment_composer_text_width_v41(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3570,6 +3571,86 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
 """
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
+
+
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 */"
+
+def patch_android_personal_profile_comment_composer_text_width_v41(assets: Path) -> None:
+    """Android-only: let the personal-profile comment input fill the space between avatar and actions."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment composer text width V41: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentComposerTextWidthV41)return;
+ window.__jointAndroidPersonalProfileCommentComposerTextWidthV41=true;
+ const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
+ const apply=composer=>{
+   if(!ownProfile()||!composer)return;
+   const shell=composer.querySelector('.joint-comment-input-shell');
+   const field=composer.querySelector('textarea,input');
+   const plus=[...composer.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||b.title||'').toLowerCase().includes('add sticker'));
+   const send=[...composer.querySelectorAll('button')].find(b=>b!==plus&&(b.type==='submit'||/send|post comment|submit comment/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''))))||
+     [...composer.querySelectorAll('button')].find(b=>b!==plus);
+   if(!shell||!field||!plus||!send)return;
+   composer.style.setProperty('display','grid','important');
+   composer.style.setProperty('grid-template-columns','minmax(0,1fr) 30px 38px','important');
+   composer.style.setProperty('grid-template-rows','auto','important');
+   composer.style.setProperty('align-items','center','important');
+   composer.style.setProperty('justify-content','stretch','important');
+   composer.style.setProperty('column-gap','5px','important');
+   composer.style.setProperty('width','100%','important');
+   composer.style.setProperty('min-width','0','important');
+   composer.style.setProperty('box-sizing','border-box','important');
+   shell.style.setProperty('grid-column','1','important');
+   shell.style.setProperty('grid-row','1','important');
+   shell.style.setProperty('display','flex','important');
+   shell.style.setProperty('flex','1 1 auto','important');
+   shell.style.setProperty('width','100%','important');
+   shell.style.setProperty('min-width','0','important');
+   shell.style.setProperty('max-width','100%','important');
+   shell.style.setProperty('box-sizing','border-box','important');
+   shell.style.setProperty('gap','7px','important');
+   shell.style.setProperty('overflow','visible','important');
+   field.style.setProperty('flex','1 1 0%','important');
+   field.style.setProperty('width','0','important');
+   field.style.setProperty('min-width','0','important');
+   field.style.setProperty('max-width','100%','important');
+   field.style.setProperty('box-sizing','border-box','important');
+   field.style.setProperty('text-align','left','important');
+   field.style.setProperty('margin','0','important');
+   const place=(el,col,width)=>{
+     el.style.setProperty('grid-column',String(col),'important');
+     el.style.setProperty('grid-row','1','important');
+     el.style.setProperty('justify-self','center','important');
+     el.style.setProperty('align-self','center','important');
+     el.style.setProperty('position','relative','important');
+     el.style.setProperty('inset','auto','important');
+     el.style.setProperty('transform','none','important');
+     el.style.setProperty('margin','0','important');
+     el.style.setProperty('width',width+'px','important');
+     el.style.setProperty('min-width',width+'px','important');
+     el.style.setProperty('max-width',width+'px','important');
+     el.style.setProperty('flex','none','important');
+   };
+   place(plus,2,30);
+   place(send,3,38);
+   const sticker=composer.querySelector('.joint-comment-sticker-draft');
+   if(sticker){sticker.style.setProperty('grid-column','1 / -1','important');sticker.style.setProperty('grid-row','2','important');}
+ };
+ const scan=()=>{if(ownProfile())composers().forEach(apply);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+    text += "\\n" + addition
+    social.write_text(text, encoding="utf-8")
+
 
 if __name__ == "__main__":
     main()
