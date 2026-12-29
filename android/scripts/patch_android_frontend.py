@@ -2627,81 +2627,6 @@ def patch_android_personal_profile_comment_composer_nav_clearance_v40(assets: Pa
 
 
 
-
-
-ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_SPACE_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_SPACE_V41 */"
-
-def patch_android_personal_profile_comment_composer_input_space_v41(assets: Path) -> None:
-    """Android-only: expand the personal-profile post comment input between avatar and action icons."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Personal profile comment composer input space V41: social.js is missing.")
-    text = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_SPACE_V41 in text:
-        return
-    addition = r"""
-/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_INPUT_SPACE_V41 */
-(()=>{'use strict';
- if(window.__jointAndroidPersonalProfileCommentComposerInputSpaceV41)return;
- window.__jointAndroidPersonalProfileCommentComposerInputSpaceV41=true;
- const active=()=>!!document.querySelector('#joint-own-posts');
- const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
- const apply=composer=>{
-   if(!active()||!composer)return;
-   const field=composer.querySelector('textarea,input');
-   const buttons=[...composer.querySelectorAll('button')];
-   const plus=buttons.find(b=>(b.getAttribute('aria-label')||b.title||'').toLowerCase().includes('add sticker'));
-   const send=buttons.find(b=>b!==plus&&(b.type==='submit'||/send|post comment|submit comment/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''))))||
-      buttons.find(b=>b!==plus);
-   let avatar=composer.querySelector('.joint-comment-avatar,.comment-avatar,.user-avatar,.avatar,[data-comment-composer-avatar]');
-   if(!avatar){
-     const img=[...composer.querySelectorAll('img')].find(i=>!i.closest('.joint-comment-sticker-draft'));
-     if(img){avatar=img;while(avatar.parentElement&&avatar.parentElement!==composer)avatar=avatar.parentElement;if(avatar.parentElement!==composer)avatar=null;}
-   }
-   if(!field||!plus||!send||!avatar)return;
-   composer.style.setProperty('display','grid','important');
-   composer.style.setProperty('grid-template-columns','36px minmax(0,1fr) 30px 30px','important');
-   composer.style.setProperty('grid-auto-flow','row','important');
-   composer.style.setProperty('align-items','center','important');
-   composer.style.setProperty('justify-content','stretch','important');
-   composer.style.setProperty('column-gap','5px','important');
-   composer.style.setProperty('width','100%','important');
-   composer.style.setProperty('max-width','100%','important');
-   composer.style.setProperty('min-width','0','important');
-   composer.style.setProperty('box-sizing','border-box','important');
-   avatar.style.setProperty('grid-column','1','important');
-   avatar.style.setProperty('grid-row','1','important');
-   field.style.setProperty('grid-column','2','important');
-   field.style.setProperty('grid-row','1','important');
-   field.style.setProperty('width','100%','important');
-   field.style.setProperty('max-width','none','important');
-   field.style.setProperty('min-width','0','important');
-   field.style.setProperty('flex','1 1 auto','important');
-   field.style.setProperty('box-sizing','border-box','important');
-   field.style.setProperty('margin','0','important');
-   field.style.setProperty('text-align','left','important');
-   plus.style.setProperty('grid-column','3','important');
-   plus.style.setProperty('grid-row','1','important');
-   plus.style.setProperty('width','30px','important');
-   plus.style.setProperty('min-width','30px','important');
-   plus.style.setProperty('max-width','30px','important');
-   plus.style.setProperty('margin','0','important');
-   send.style.setProperty('grid-column','4','important');
-   send.style.setProperty('grid-row','1','important');
-   send.style.setProperty('width','30px','important');
-   send.style.setProperty('min-width','30px','important');
-   send.style.setProperty('max-width','30px','important');
-   send.style.setProperty('margin','0','important');
- };
- const scan=()=>composers().forEach(apply);
- scan();
- new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
- window.addEventListener('resize',scan,{passive:true});
-})();
-"""
-    social.write_text(text + "\\n" + addition, encoding="utf-8")
-
-
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2726,7 +2651,7 @@ def main():
     patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_personal_profile_comment_composer_send_v37(assets)
-    patch_android_personal_profile_comment_composer_input_space_v41(assets)
+    patch_android_personal_profile_comment_input_width_v41(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
@@ -3640,6 +3565,51 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
    if(sticker){sticker.style.setProperty('grid-column','1 / -1','important');sticker.style.setProperty('grid-row','2','important');}
  };
  const scan=()=>{if(ownProfile())composers().forEach(apply);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+})();
+"""
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 */"
+
+def patch_android_personal_profile_comment_input_width_v41(assets: Path) -> None:
+    """Android-only: expand the personal profile own-post comment text field horizontally; preserve composer behavior."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile comment input width V41: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_INPUT_WIDTH_V41 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileCommentInputWidthV41)return;
+ window.__jointAndroidPersonalProfileCommentInputWidthV41=true;
+ const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
+ const expandInput=composer=>{
+   if(!ownProfile()||!composer)return;
+   const field=composer.querySelector('textarea,input');
+   if(!field)return;
+   /* Keep avatar, sticker/add and send controls in their existing positions;
+      only let the text field consume the available middle horizontal space. */
+   composer.style.setProperty('grid-template-columns','36px minmax(0,1fr) 30px 38px','important');
+   composer.style.setProperty('width','100%','important');
+   composer.style.setProperty('min-width','0','important');
+   composer.style.setProperty('box-sizing','border-box','important');
+   field.style.setProperty('grid-column','2','important');
+   field.style.setProperty('grid-row','1','important');
+   field.style.setProperty('display','block','important');
+   field.style.setProperty('width','100%','important');
+   field.style.setProperty('min-width','0','important');
+   field.style.setProperty('max-width','none','important');
+   field.style.setProperty('flex','1 1 0%','important');
+   field.style.setProperty('box-sizing','border-box','important');
+   field.style.setProperty('text-align','left','important');
+ };
+ const scan=()=>{if(ownProfile())composers().forEach(expandInput);};
  scan();
  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
 })();
