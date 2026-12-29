@@ -474,12 +474,12 @@
         // Novus space is the public school/host detail view, not the private host dashboard.
         const hostedSpaceBtn = document.getElementById('mp-hosted-space');
         if (hostedSpaceBtn) {
-          // Keep the CTA mounted while the hosted-space lookup runs; never flash then remove it.
-          // Default to the member's Novus space route and replace with the approved application ID
-          // as soon as that lookup returns successfully.
-          hostedSpaceBtn.href = 'classes.html?schoolId=' + encodeURIComponent(p.id);
+          // The previous version removed the button when this lookup failed (often due to
+          // RLS/no approved row), which caused the visible flash. Keep it mounted and styled.
           hostedSpaceBtn.classList.remove('mp-secondary');
           hostedSpaceBtn.classList.add('mp-primary');
+          hostedSpaceBtn.style.cssText += ';background:linear-gradient(135deg,#7c3aed,#5b21b6 70%,#4f46e5)!important;color:#fff!important;box-shadow:0 7px 20px #6d28d933!important;border:1px solid #8b5cf6!important';
+          hostedSpaceBtn.href = 'classes.html?schoolId=' + encodeURIComponent(p.id);
           hostedSpaceBtn.title = 'Visit this member’s Novus hosted space';
           hostedSpaceBtn.setAttribute('aria-label', hostedSpaceBtn.title);
           try {
