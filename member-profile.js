@@ -474,28 +474,64 @@
         // Novus space is the public school/host detail view, not the private host dashboard.
         const hostedSpaceBtn = document.getElementById('mp-hosted-space');
         if (hostedSpaceBtn) {
-          // The previous version removed the button when this lookup failed (often due to
-          // RLS/no approved row), which caused the visible flash. Keep it mounted and styled.
           hostedSpaceBtn.classList.remove('mp-secondary');
           hostedSpaceBtn.classList.add('mp-primary');
           hostedSpaceBtn.style.cssText += ';background:linear-gradient(135deg,#7c3aed,#5b21b6 70%,#4f46e5)!important;color:#fff!important;box-shadow:0 7px 20px #6d28d933!important;border:1px solid #8b5cf6!important';
-          hostedSpaceBtn.href = 'classes.html?schoolId=' + encodeURIComponent(p.id);
+          hostedSpaceBtn.href = 'classes.html';
           hostedSpaceBtn.title = 'Visit this member’s Novus hosted space';
           hostedSpaceBtn.setAttribute('aria-label', hostedSpaceBtn.title);
-          try {
-            const hosted = await client.from('joint_school_host_applications')
-              .select('id,status')
-              .eq('owner_id', p.id).eq('status', 'approved')
-              .order('updated_at', { ascending: false }).limit(1);
-            const space = hosted.data?.[0];
-            if (!hosted.error && space) {
-              hostedSpaceBtn.href = 'classes.html?schoolId=' + encodeURIComponent(space.id);
-            } else if (hosted.error) {
-              console.warn('Could not resolve member Novus hosted space:', hosted.error.message);
+
+          // Resolve the public Novus space using the profile's actual user ID.
+          // Novus opens spaces by application ID (schoolId), not by user ID;
+          // never pass a user ID into the search box as a fallback.
+          const resolveMemberSpace = async () => {
+            let applicationId = '';
+            try {
+              const publicRows = await client.from('joint_public_schools')
+                .select('*').eq('owner_id', p.id).limit(20);
+              if (!publicRows.error) {
+                const row = (publicRows.data || []).find(x =>
+                  x && (x.application_id || x.host_application_id || x.id));
+                if (row) applicationId = String(row.application_id || row.host_application_id || row.id);
+              }
+            } catch (_) {}
+            if (!applicationId) {
+              try {
+                const hostedRows = await client.from('joint_school_host_applications')
+                  .select('*').eq('owner_id', p.id).eq('status', 'approved')
+                  .order('updated_at', { ascending: false }).limit(20);
+                if (!hostedRows.error) {
+                  const row = (hostedRows.data || []).find(x =>
+                    x && x.status === 'approved' && x.id &&
+                    x.application_data?.joint_school_is_published !== false);
+                  if (row) applicationId = String(row.application_id || row.host_application_id || row.id);
+                }
+              } catch (_) {}
             }
-          } catch (error) {
-            console.warn('Could not resolve member Novus hosted space:', error);
-          }
+            return applicationId;
+          };
+          hostedSpaceBtn.addEventListener('click', async event => {
+            event.preventDefault();
+            if (hostedSpaceBtn.dataset.resolving === '1') return;
+            hostedSpaceBtn.dataset.resolving = '1';
+            const originalLabel = hostedSpaceBtn.querySelector('.mp-contact-label')?.textContent;
+            const label = hostedSpaceBtn.querySelector('.mp-contact-label');
+            if (label) label.textContent = 'Opening…';
+            try {
+              const applicationId = await resolveMemberSpace();
+              if (!applicationId) {
+                window.jointAlert?.('This member has no published Novus hosted space available to visit yet.');
+                return;
+              }
+              window.location.href = 'classes.html?schoolId=' + encodeURIComponent(applicationId);
+            } catch (error) {
+              console.warn('Could not resolve member Novus space:', error);
+              window.jointAlert?.('Could not open this member’s Novus space. Please try again.');
+            } finally {
+              delete hostedSpaceBtn.dataset.resolving;
+              if (label && document.contains(label)) label.textContent = originalLabel || 'Novus space';
+            }
+          });
         }
         const profileFollowBtn = document.getElementById('mp-profile-follow');
         const profileFollowLabel = profileFollowBtn?.querySelector('.mp-contact-label');
