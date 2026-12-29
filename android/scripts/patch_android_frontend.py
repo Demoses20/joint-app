@@ -2651,6 +2651,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_personal_profile_simple_comment_composer_v58(assets)
+    patch_android_personal_profile_send_button_visible_v59(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
@@ -3665,6 +3666,72 @@ def patch_android_personal_profile_simple_comment_composer_v58(assets: Path) -> 
  }
  `;
  document.head.appendChild(style);
+})();
+"""
+    text += "\n" + addition
+    social.write_text(text, encoding="utf-8")
+
+
+
+
+ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 = "/* JOINT_ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 */"
+
+def patch_android_personal_profile_send_button_visible_v59(assets: Path) -> None:
+    """Reveal and style the existing personal-profile comment submit button only; preserve V58 layout and handlers."""
+    social = assets / "social.js"
+    if not social.is_file():
+        raise SystemExit("Personal profile send button V59: social.js is missing.")
+    text = social.read_text(encoding="utf-8")
+    if ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 in text:
+        return
+    addition = r"""
+/* JOINT_ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 */
+(()=>{'use strict';
+ if(window.__jointAndroidPersonalProfileSendButtonVisibleV59)return;
+ window.__jointAndroidPersonalProfileSendButtonVisibleV59=true;
+ const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const apply=composer=>{
+   if(!ownProfile()||!composer)return;
+   const form=composer.closest('form')||composer;
+   const buttons=[...form.querySelectorAll('button,[role="button"],input[type="submit"]')];
+   const plus=buttons.find(b=>/add sticker|sticker|upload|gift/i.test(
+      (b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||'')));
+   let send=buttons.find(b=>b!==plus&&(b.type==='submit'||b.matches('input[type="submit"]')||
+      /send comment|post comment|submit comment|send|reply/i.test(
+      (b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''))));
+   if(!send)send=[...buttons].reverse().find(b=>b!==plus);
+   if(!send)return;
+   const set=(el,k,v)=>el.style.setProperty(k,v,'important');
+   ['display','visibility','opacity'].forEach((k,i)=>set(send,k,['inline-flex','visible','1'][i]));
+   set(send,'flex','0 0 38px');set(send,'width','38px');set(send,'min-width','38px');
+   set(send,'max-width','38px');set(send,'height','38px');set(send,'min-height','38px');
+   set(send,'max-height','38px');set(send,'align-items','center');set(send,'justify-content','center');
+   set(send,'position','relative');set(send,'inset','auto');set(send,'transform','none');
+   set(send,'box-sizing','border-box');set(send,'margin','0');set(send,'padding','0');
+   set(send,'border','0');set(send,'border-radius','50%');set(send,'background','#7138c8');
+   set(send,'background-color','#7138c8');set(send,'color','#fff');set(send,'overflow','visible');
+   set(send,'z-index','3');set(send,'box-shadow','0 2px 5px rgba(90,45,160,.22)');
+   /* Make the existing paper-plane SVG/icon visible; do not replace click/submit logic. */
+   send.querySelectorAll('svg').forEach(svg=>{
+     ['display:block','visibility:visible','opacity:1','width:22px','height:22px',
+      'overflow:visible','color:#fff','stroke:#fff','fill:none'].forEach(rule=>{
+        const [k,v]=rule.split(':');set(svg,k,v);
+     });
+   });
+   send.querySelectorAll('svg path,svg polyline,svg line,svg polygon').forEach(shape=>{
+     set(shape,'visibility','visible');set(shape,'opacity','1');set(shape,'stroke','#fff');
+     set(shape,'stroke-width','2.2');set(shape,'fill','none');
+   });
+   const icon=send.querySelector('i,[class*="icon"],[class*="plane"],[class*="send"]');
+   if(icon){set(icon,'display','inline-block');set(icon,'visibility','visible');
+     set(icon,'opacity','1');set(icon,'color','#fff');set(icon,'font-size','22px');}
+ };
+ const scan=()=>{if(ownProfile())document.querySelectorAll(
+   '#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer'
+ ).forEach(apply);};
+ scan();
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,
+   attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
 })();
 """
     text += "\n" + addition
