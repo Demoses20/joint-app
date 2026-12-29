@@ -2757,6 +2757,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_home_comments_and_single_video_audio(assets)
+    patch_android_home_comment_composer_keyboard(assets)
     patch_android_personal_profile_simple_comment_composer_v58(assets)
     patch_android_personal_profile_send_button_visible_v59(assets)
     patch_android_profile_modal_forward(assets)
@@ -3844,6 +3845,78 @@ def patch_android_personal_profile_send_button_visible_v59(assets: Path) -> None
     text += "\n" + addition
     social.write_text(text, encoding="utf-8")
 
+
+
+
+HOME_COMMENT_COMPOSER_KEYBOARD_V1 = "/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V1 */"
+
+def patch_android_home_comment_composer_keyboard(assets: Path) -> None:
+    'Home only: pin comments composer above Android navigation or the open keyboard.'
+    page = assets / "index.html"
+    if not page.is_file():
+        raise SystemExit("Home comment composer keyboard V1: index.html is missing.")
+    text = page.read_text(encoding="utf-8")
+    if HOME_COMMENT_COMPOSER_KEYBOARD_V1 in text:
+        return
+    addition = r"""<style id="joint-android-home-comment-composer-keyboard-v1">
+/* Home only: keep the comment sheet and composer inside the visible device area. */
+#feed .comments.open,
+.comments.open {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  height: auto !important;
+  max-height: calc(100dvh - var(--joint-home-keyboard-inset, 0px) - var(--joint-home-bottom-gap, 24px) - 12px) !important;
+  bottom: calc(var(--joint-home-keyboard-inset, 0px) + var(--joint-home-bottom-gap, 24px)) !important;
+  overflow: hidden !important;
+}
+#feed .comments.open > .comment-list,
+.comments.open > .comment-list {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+#feed .comments.open > .comment-form,
+.comments.open > .comment-form {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 20 !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+}
+</style>
+<script id="joint-android-home-comment-composer-keyboard-v1">
+/* JOINT_ANDROID_HOME_COMMENT_COMPOSER_KEYBOARD_V1 */
+(()=>{'use strict';
+ if(window.__jointAndroidHomeCommentComposerKeyboardV1)return;
+ window.__jointAndroidHomeCommentComposerKeyboardV1=true;
+ const root=document.documentElement;
+ const vv=window.visualViewport;
+ function update(){
+   let inset=0,keyboard=false;
+   if(vv){
+     inset=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+     keyboard=inset>140;
+   }
+   root.style.setProperty('--joint-home-keyboard-inset',Math.round(inset)+'px');
+   root.style.setProperty('--joint-home-bottom-gap',keyboard?'4px':'24px');
+ }
+ update();
+ vv?.addEventListener('resize',update);
+ vv?.addEventListener('scroll',update);
+ window.addEventListener('resize',update,{passive:true});
+ window.addEventListener('orientationchange',()=>setTimeout(update,100));
+})();
+</script>
+"""
+    if "</body>" not in text:
+        raise SystemExit("Home comment composer keyboard V1: index.html has no </body> anchor.")
+    text = text.replace("</body>", addition + "\\n</body>", 1)
+    page.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
