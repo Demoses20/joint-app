@@ -329,30 +329,6 @@
     const avatar = '<span data-user-id="' + esc(p.id) + '" class="mp-avatar-frame' + (verified?' joint-profile-avatar-verified':'') + '">' + (p.avatar_url ? '<img class="mp-avatar" src="' + esc(p.avatar_url) + '" alt="' + esc(p.display_name || 'Member') + ' profile picture">' : '<span class="mp-avatar">' + esc(initials(p.display_name)) + '</span>') + (verified?'<span class="joint-verified-avatar-tick" title="Verified · 100k+ followers" aria-label="Verified account">✓</span>':'') + '</span>';
     $('mp-hero').innerHTML = '<div class="mp-cover-banner">' + (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="Member cover photo">' : '<span>JOINT · YOUR COVER</span>') + '</div><div class="mp-identity">' + avatar + '<div class="mp-details"><h1>' + esc(p.display_name || 'JOINT member') + '</h1><p class="mp-meta">' + esc(p.username ? '@' + p.username : '') + '</p></div></div>'; 
     if (p.id !== me.id) {
-      // Novus shortcut opens this member's published hosted space directly.
-      const novusBtn = document.createElement('button');
-      novusBtn.type = 'button';
-      novusBtn.className = 'mp-button mp-primary mp-novus-space';
-      novusBtn.setAttribute('aria-label', 'Open this member’s Novus space');
-      novusBtn.title = 'Open this member’s Novus space';
-      novusBtn.innerHTML = '<svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.2 9.8 21.5 12 14.2 14.2 12 21.5 9.8 14.2 2.5 12 9.8 9.8Z"/><path d="m19 2 .8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8Z"/></svg><span class="mp-contact-label">Novus</span>';
-      $('mp-actions').appendChild(novusBtn);
-      novusBtn.addEventListener('click', async () => {
-        if (novusBtn.dataset.pending === '1') return;
-        novusBtn.dataset.pending = '1'; novusBtn.disabled = true;
-        try {
-          const { data: spaces, error: spacesError } = await client.from('joint_courses')
-            .select('id').eq('owner_id', p.id).eq('status', 'published')
-            .order('published_at', { ascending: false }).limit(1);
-          if (spacesError) throw spacesError;
-          const space = spaces && spaces[0];
-          if (!space) { window.jointAlert('This member has no published Novus space yet.'); return; }
-          location.href = 'classes.html?course=' + encodeURIComponent(space.id);
-        } catch (error) {
-          console.warn('Could not open member Novus space:', error);
-          window.jointAlert('Could not load this member’s Novus space. Please try again.');
-        } finally { novusBtn.dataset.pending = '0'; novusBtn.disabled = false; }
-      });
       const wrap=document.createElement('div');wrap.className='mp-profile-report-wrap';wrap.style.cssText='position:relative;margin-left:auto';const btn=document.createElement('button');btn.type='button';btn.className='mp-post-menu-simple';btn.textContent='⋯';btn.setAttribute('aria-label','Profile options');const menu=document.createElement('div');menu.hidden=true;menu.style.cssText='position:absolute;right:0;top:100%;z-index:50;min-width:190px;background:#fff;border:1px solid #e6e0ee;border-radius:12px;padding:7px;box-shadow:0 10px 28px #20133424';['sexual content','violence','scam','misleading'].forEach(reason=>{const item=document.createElement('button');item.type='button';item.textContent=reason;item.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#fff;color:#292238';item.onclick=async()=>{menu.hidden=true;try{const {data,error}=await client.rpc('joint_submit_report',{p_target_type:'profile',p_reason:reason,p_post_id:null,p_target_user_id:profile.id});if(error)throw error;window.jointAlert(data?.message||'Reported.')}catch(e){window.jointAlert('Could not submit report: '+e.message)}};menu.append(item)});btn.onclick=()=>menu.hidden=!menu.hidden;wrap.append(btn,menu);$('mp-hero').append(wrap); }
     $('mp-bio').textContent = p.bio || 'No introduction has been added yet.';
     const interestNode = $('mp-interests');
@@ -384,6 +360,32 @@
       interestNode.append(label, chips);
     }
     $('mp-actions').innerHTML = p.id === me.id ? '<a class="mp-button mp-primary" href="profile.html">✎ Edit profile</a><a class="mp-button mp-secondary" href="profile.html#joint-post-form">＋ Create a post</a>' : '<a class="mp-button mp-primary mp-message" href="conversation.html?user=' + encodeURIComponent(p.id) + '"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.1a8.5 8.5 0 1 1 16.1-4.4Z"/></svg><span class="mp-contact-label">Message</span></a><button type="button" id="mp-profile-follow" class="mp-button mp-primary" aria-pressed="false"><svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M19 8v6M16 11h6"/></svg><span class="mp-contact-label">Follow</span></button>';
+    // Add Novus after rendering profile actions, otherwise innerHTML overwrites it.
+    if (p.id !== me.id) {
+      const novusBtn = document.createElement('button');
+      novusBtn.type = 'button';
+      novusBtn.className = 'mp-button mp-primary mp-novus-space';
+      novusBtn.setAttribute('aria-label', 'Open this member’s Novus space');
+      novusBtn.title = 'Open this member’s Novus space';
+      novusBtn.innerHTML = '<svg class="mp-contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.2 9.8 21.5 12 14.2 14.2 12 21.5 9.8 14.2 2.5 12 9.8 9.8Z"/><path d="m19 2 .8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8Z"/></svg><span class="mp-contact-label">Novus</span>';
+      novusBtn.addEventListener('click', async () => {
+        if (novusBtn.dataset.pending === '1') return;
+        novusBtn.dataset.pending = '1'; novusBtn.disabled = true;
+        try {
+          const { data: spaces, error: spacesError } = await client.from('joint_courses')
+            .select('id').eq('owner_id', p.id).eq('status', 'published')
+            .order('published_at', { ascending: false }).limit(1);
+          if (spacesError) throw spacesError;
+          const space = spaces && spaces[0];
+          if (!space) { window.jointAlert('This member has no published Novus space yet.'); return; }
+          location.href = 'classes.html?course=' + encodeURIComponent(space.id);
+        } catch (error) {
+          console.warn('Could not open member Novus space:', error);
+          window.jointAlert('Could not load this member’s Novus space. Please try again.');
+        } finally { novusBtn.dataset.pending = '0'; novusBtn.disabled = false; }
+      });
+      $('mp-actions').appendChild(novusBtn);
+    }
   }
   async function load() {
     if (!memberId) { status('This profile link is missing its member ID.'); return; }
