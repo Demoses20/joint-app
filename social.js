@@ -125,6 +125,16 @@
     #joint-profile-summary .joint-profile-interest{display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-width:0;box-sizing:border-box;padding:7px 12px;border:1px solid #e5d9fb;border-radius:999px;background:linear-gradient(135deg,#f4efff 0%,#ebe2ff 100%);color:#5424b5;font-size:11px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 5px rgba(83,43,150,.045)}
     #profile-edit-panel[hidden],#create-post-panel[hidden]{display:none!important}
     @media(max-width:380px){#joint-profile-summary{grid-template-columns:80px minmax(0,1fr);column-gap:12px;row-gap:13px;padding:13px!important}#joint-profile-summary .joint-profile-photo{width:80px;height:80px;min-width:80px}#joint-profile-summary .joint-follow-stats{gap:5px}#joint-profile-summary .joint-follow-pill{gap:3px;padding:8px 3px;font-size:10px}#joint-profile-summary .joint-profile-interest{padding:7px 10px}}
+
+    /* Updated personal profile card: avatar overlaps the cover edge; profile details use the full card width below it. */
+    #joint-profile-summary.joint-profile-card-cover-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:120px auto auto auto auto!important;align-items:start!important;row-gap:14px!important}
+    #joint-profile-summary .joint-profile-cover{grid-column:1/-1!important;grid-row:1!important;width:100%!important;height:120px!important}
+    #joint-profile-summary .joint-profile-photo{grid-column:1!important;grid-row:1!important;justify-self:start!important;align-self:end!important;width:92px!important;height:92px!important;min-width:92px!important;min-height:92px!important;margin:0 0 -46px 18px!important;z-index:3!important}
+    #joint-profile-summary .joint-profile-details{grid-column:1/-1!important;grid-row:2!important;width:100%!important;box-sizing:border-box!important;padding-top:48px!important;align-items:flex-start!important}
+    #joint-profile-summary .joint-follow-stats{grid-column:1/-1!important;grid-row:3!important}
+    #joint-profile-summary .joint-profile-interest-section{grid-column:1/-1!important;grid-row:4!important}
+    #joint-profile-summary .joint-profile-post-switch{grid-column:1/-1!important;grid-row:5!important}
+    @media(max-width:480px){#joint-profile-summary.joint-profile-card-cover-layout{grid-template-rows:100px auto auto auto auto!important}#joint-profile-summary .joint-profile-cover{height:100px!important}#joint-profile-summary .joint-profile-photo{width:84px!important;height:84px!important;min-width:84px!important;min-height:84px!important;margin:0 0 -42px 14px!important}#joint-profile-summary .joint-profile-details{padding-top:44px!important}}
   `;
   document.head.appendChild(jointProfileUiStyle);
 
