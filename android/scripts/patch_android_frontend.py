@@ -2318,56 +2318,95 @@ body:has(.bottom-nav) .bottom-nav a i {
     page.write_text(html, encoding="utf-8")
 
 
-ANDROID_POST_MEDIA_FOCUS_V2 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V2 */"
+ANDROID_POST_MEDIA_FOCUS_V3 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V3 */"
 
 def patch_android_post_media_focus(assets: Path) -> None:
-    """Home-feed only: allow sound from the one post video currently watched."""
+    """Allow sound from one visible home-feed post video only; switch focus on scroll."""
     runtime = r'''<script id="joint-android-post-media-focus-v3">
 /* JOINT_ANDROID_POST_MEDIA_FOCUS_V3 */
 (()=>{'use strict';
  if(window.__jointAndroidPostMediaFocusV3)return;
  window.__jointAndroidPostMediaFocusV3=true;
- const postScope='.home-media-stage,.joint-post-card,.post-card,[data-post-id]';
+ const postScope='.home-media-stage,.mp-own-media-stage,.joint-own-media-stage,.joint-post-card,.post-card,[data-post-id]';
  const excluded='.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages';
- const isFeedVideo=el=>el instanceof HTMLVideoElement&&el.closest(postScope)&&!el.closest(excluded);
- const media=()=>[...document.querySelectorAll('video,audio')];
- const feedVideos=()=>media().filter(isFeedVideo);
- let focused=null,queued=false;
+ const isPostVideo=el=>el instanceof HTMLVideoElement&&el.closest(postScope)&&!el.closest(excluded);
+ const videos=()=>[...document.querySelectorAll('video')].filter(isPostVideo);
+ let focused=null,scrollQueued=false,suspended=false;
  const pause=el=>{try{el.pause();}catch(_){}};
- function silenceOthers(current){media().forEach(el=>{if(el!==current){pause(el);el.muted=true;el.volume=0;}});}
- function score(v){const r=v.getBoundingClientRect(),w=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0)),h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));return w*h;}
- function best(){return feedVideos().filter(v=>score(v)>0).sort((a,b)=>score(b)-score(a))[0]||null;}
- function switchFocus(){const next=best();if(!next){feedVideos().forEach(pause);focused=null;silenceOthers(null);return;}if(next!==focused){const prev=focused;focused=next;silenceOthers(next);next.muted=false;next.volume=1;if(prev&&prev!==next){try{const p=next.play();p&&p.catch&&p.catch(()=>{});}catch(_){}}}else silenceOthers(focused);}
- document.addEventListener('play',e=>{const el=e.target;if(!isFeedVideo(el)){pause(el);el.muted=true;el.volume=0;return;}if(focused&&focused!==el)pause(focused);focused=el;silenceOthers(el);el.muted=false;el.volume=1;},true);
- const observer=new IntersectionObserver(entries=>{entries.forEach(e=>{if(isFeedVideo(e.target)&&e.intersectionRatio<.08)pause(e.target);});schedule();},{threshold:[0,.08,.25,.5,.75,1]});
- function scan(root=document){if(root instanceof HTMLVideoElement&&isFeedVideo(root)&&!root.__jointPostFocusObserved){root.__jointPostFocusObserved=true;observer.observe(root);}root.querySelectorAll?.('video,audio').forEach(v=>{if(isFeedVideo(v)){if(!v.__jointPostFocusObserved){v.__jointPostFocusObserved=true;observer.observe(v);}}else{pause(v);v.muted=true;v.volume=0;}});}
- function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;switchFocus();});}
- new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n);}))).observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)media().forEach(pause);else{scan();schedule();}});
- window.addEventListener('pagehide',()=>media().forEach(pause));window.addEventListener('blur',()=>media().forEach(pause));window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});
- scan();silenceOthers(null);schedule();
+ function pauseAllExcept(current){videos().forEach(v=>{if(v!==current)pause(v);});}
+ function visibleScore(v){
+   const r=v.getBoundingClientRect(),w=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
+   const h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
+   return w*h;
+ }
+ function bestVisible(){
+   const list=videos().filter(v=>visibleScore(v)>0);
+   list.sort((a,b)=>visibleScore(b)-visibleScore(a));
+   return list[0]||null;
+ }
+ function switchToCurrent(){
+   const next=bestVisible();
+   if(!next){videos().forEach(pause);focused=null;return;}
+   if(next!==focused){
+     const previous=focused;focused=next;pauseAllExcept(next);
+     // Scrolling to a different post transfers playback focus. Never restart
+     // the same video merely because it was paused or the page was rescanned.
+     if(previous&&previous!==next){
+       try{const result=next.play();if(result&&result.catch)result.catch(()=>{});}catch(_){}
+     }
+   }else pauseAllExcept(focused);
+ }
+ document.addEventListener('play',event=>{
+   const el=event.target;if(!isPostVideo(el))return;
+   if(suspended||document.hidden){pause(el);return;}
+   if(focused&&focused!==el)pause(focused);
+   focused=el;pauseAllExcept(el);
+ },true);
+ const observer=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{const el=entry.target;if(!isPostVideo(el))return;
+     if(entry.intersectionRatio<.08)pause(el);
+   });
+   queueSwitch();
+ },{threshold:[0,.08,.25,.5,.75,1]});
+ function scan(root=document){
+   if(root instanceof HTMLVideoElement&&isPostVideo(root)&&!root.__jointPostFocusObserved){root.__jointPostFocusObserved=true;observer.observe(root);}
+   root.querySelectorAll?.('video').forEach(v=>{if(isPostVideo(v)&&!v.__jointPostFocusObserved){v.__jointPostFocusObserved=true;observer.observe(v);}});
+ }
+ function queueSwitch(){if(scrollQueued)return;scrollQueued=true;requestAnimationFrame(()=>{scrollQueued=false;switchToCurrent();});}
+ const mutation=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n);})));
+ mutation.observe(document.documentElement,{childList:true,subtree:true});
+ function suspendMedia(){
+   suspended=true;
+   document.querySelectorAll('video,audio').forEach(el=>{pause(el);try{el.muted=true;el.volume=0;}catch(_){}});
+   focused=null;
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendMedia();else{scan();videos().forEach(pause);focused=null;suspended=false;}});
+ window.addEventListener('pagehide',suspendMedia);
+ window.addEventListener('blur',suspendMedia);
+ window.addEventListener('pageshow',()=>{scan();document.querySelectorAll('video,audio').forEach(pause);focused=null;suspended=false;});
+ window.addEventListener('scroll',queueSwitch,{passive:true});
+ window.addEventListener('resize',queueSwitch,{passive:true});
+ scan();queueSwitch();
 })();
 </script>
 '''
-    path = assets / "index.html"
-    if not path.is_file():
-        raise SystemExit("Home post media focus: index.html is missing.")
-    text = path.read_text(encoding="utf-8")
-    marker = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V3 */"
-    if marker in text:
-        return
-    old_start = text.find('<script id="joint-android-post-media-focus-v1">')
-    old_end = text.find('</script>', old_start) + len('</script>') if old_start >= 0 else -1
-    v2_start = text.find('<script id="joint-android-post-media-focus-v2">')
-    v2_end = text.find('</script>', v2_start) + len('</script>') if v2_start >= 0 else -1
-    start_at, end_at = (v2_start, v2_end) if v2_start >= 0 and v2_end > v2_start else (old_start, old_end)
-    if start_at >= 0 and end_at > start_at:
-        text = text[:start_at] + runtime + text[end_at:]
-    else:
-        if "</body>" not in text:
-            raise SystemExit("Home post media focus: index.html has no </body> anchor.")
-        text = text.replace("</body>", runtime + "\\n</body>", 1)
-    path.write_text(text, encoding="utf-8")
+    for name in ("index.html",):
+        path = assets / name
+        if not path.is_file():
+            raise SystemExit(f"Post media focus: required asset {name} is missing.")
+        text = path.read_text(encoding="utf-8")
+        if ANDROID_POST_MEDIA_FOCUS_V3 in text:
+            continue
+        old_start = text.find('<script id="joint-android-post-media-focus-v1">')
+        old_end = text.find('</script>', old_start) + len('</script>') if old_start >= 0 else -1
+        if old_start >= 0 and old_end > old_start:
+            text = text[:old_start] + runtime + text[old_end:]
+        else:
+            if "</body>" not in text:
+                raise SystemExit(f"Post media focus: {name} has no </body> anchor.")
+            text = text.replace("</body>", runtime + "\n</body>", 1)
+        path.write_text(text, encoding="utf-8")
+
 
 
 ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_AVATAR_V34 */"
@@ -2595,52 +2634,6 @@ def patch_android_personal_profile_comment_composer_nav_clearance_v40(assets: Pa
 
 
 
-
-ANDROID_HOME_POST_COMMENT_SHEET_SPACING_V60 = "joint-android-home-post-comment-sheet-spacing-v60"
-
-def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
-    """Android-only: reduce the Home opened-post-comments sheet footer gap and show more comments/replies."""
-    path = assets / "index.html"
-    if not path.is_file():
-        raise SystemExit("Home post comment sheet spacing V60: index.html is missing.")
-    text = path.read_text(encoding="utf-8")
-    style = """<style id="joint-android-home-post-comment-sheet-spacing-v60">
-/* Android Home feed only: compact the space below the composer and expand visible comment/reply area. */
-#feed .comments.open {
-  padding-bottom: 4px !important;
-  margin-bottom: 0 !important;
-  box-sizing: border-box !important;
-}
-#feed .comments.open > .comment-list {
-  max-height: 72vh !important;
-  padding-bottom: 2px !important;
-  margin-bottom: 0 !important;
-  overflow-y: auto !important;
-}
-#feed .comments.open > .comment-form {
-  flex-shrink: 0 !important;
-  margin-bottom: 0 !important;
-  padding-bottom: 0 !important;
-}
-#feed .comments.open > .comment-form + *,
-#feed .comments.open .comment-composer-footer {
-  margin-bottom: 0 !important;
-  padding-bottom: 0 !important;
-}
-</style>"""
-    marker = f'id="{ANDROID_HOME_POST_COMMENT_SHEET_SPACING_V60}"'
-    if marker in text:
-        pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-home-post-comment-sheet-spacing-v60['\"])[^>]*>.*?</style>", re.I | re.S)
-        text, count = pattern.subn(style, text, count=1)
-        if count != 1:
-            raise SystemExit("Home post comment sheet spacing V60: could not safely update existing style.")
-    else:
-        if "</body>" not in text:
-            raise SystemExit("Home post comment sheet spacing V60: index.html has no </body> anchor.")
-        text = text.replace("</body>", style + "\n</body>", 1)
-    path.write_text(text, encoding="utf-8")
-
-
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
@@ -2662,11 +2655,11 @@ def main():
     patch_android_personal_profile_comment_composer_nav_clearance_v40(assets)
     patch_android_profile_media_normalize(assets)
     patch_android_profile_video_stage_fix(assets)
+    patch_android_profile_comment_composer_and_controls(assets)
     patch_android_personal_profile_comment_composer_avatar(assets)
+    patch_android_personal_profile_comment_composer_send_v37(assets)
+    patch_android_personal_profile_comment_composer_text_width_v41(assets)
     patch_android_home_member_comment_composer(assets)
-    patch_android_home_post_comment_sheet_spacing_v60(assets)
-    patch_android_personal_profile_simple_comment_composer_v58(assets)
-    patch_android_personal_profile_send_button_visible_v59(assets)
     patch_android_profile_modal_forward(assets)
     patch_chat_backend(assets / "chat-backend.js")
     patch_v16_chat_stability(assets / "chat-backend.js")
@@ -3587,171 +3580,83 @@ def patch_android_personal_profile_comment_composer_send_v37(assets: Path) -> No
     social.write_text(text, encoding="utf-8")
 
 
-ANDROID_PERSONAL_PROFILE_SIMPLE_COMMENT_COMPOSER_V58 = "/* JOINT_ANDROID_PERSONAL_PROFILE_SIMPLE_COMMENT_COMPOSER_V58 */"
+ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 = "/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 */"
 
-def patch_android_personal_profile_simple_comment_composer_v58(assets: Path) -> None:
-    """Rebuild only the personal-profile post comment composer using a simple Home-like horizontal row."""
+def patch_android_personal_profile_comment_composer_text_width_v41(assets: Path) -> None:
+    """Android-only: let the personal-profile comment input fill the space between avatar and actions."""
     social = assets / "social.js"
     if not social.is_file():
-        raise SystemExit("Personal profile simple comment composer V58: social.js is missing.")
+        raise SystemExit("Personal profile comment composer text width V41: social.js is missing.")
     text = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_SIMPLE_COMMENT_COMPOSER_V58 in text:
-        return
-
-    addition = r"""
-/* JOINT_ANDROID_PERSONAL_PROFILE_SIMPLE_COMMENT_COMPOSER_V58 */
-(()=>{'use strict';
- if(window.__jointAndroidPersonalProfileSimpleCommentComposerV58)return;
- window.__jointAndroidPersonalProfileSimpleCommentComposerV58=true;
- const style=document.createElement('style');
- style.id='joint-android-personal-profile-simple-comment-composer-v58';
- style.textContent=`
- /* Rebuilt simple Home-like row: avatar | flexible text | plus | send.
-    Scoped only to the personal profile's own-post comment sheet. */
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer,
- #joint-own-posts .joint-comment-composer {
-   display:flex!important;
-   flex-flow:row nowrap!important;
-   align-items:center!important;
-   justify-content:stretch!important;
-   gap:6px!important;
-   width:100%!important;
-   max-width:100%!important;
-   min-width:0!important;
-   box-sizing:border-box!important;
-   padding:6px 8px!important;
-   overflow:visible!important;
- }
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer textarea,
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer input,
- #joint-own-posts .joint-comment-composer textarea,
- #joint-own-posts .joint-comment-composer input {
-   display:block!important;
-   flex:1 1 0%!important;
-   width:0!important;
-   min-width:0!important;
-   max-width:none!important;
-   box-sizing:border-box!important;
-   margin:0!important;
-   text-align:left!important;
-   white-space:pre-wrap!important;
-   overflow-wrap:anywhere!important;
-   word-break:normal!important;
-   line-height:22px!important;
-   min-height:36px!important;
-   height:auto!important;
-   max-height:88px!important;
-   padding:6px 8px!important;
-   resize:none!important;
- }
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer img,
- #joint-own-posts .joint-comment-composer img {
-   flex:0 0 36px!important;
-   width:36px!important;
-   min-width:36px!important;
-   max-width:36px!important;
-   height:36px!important;
-   min-height:36px!important;
-   max-height:36px!important;
-   object-fit:cover!important;
-   border-radius:50%!important;
- }
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer button,
- #joint-own-posts .joint-comment-composer button {
-   flex:0 0 auto!important;
-   min-width:30px!important;
-   max-width:42px!important;
-   margin:0!important;
-   position:relative!important;
-   inset:auto!important;
-   transform:none!important;
-   align-self:center!important;
-   box-sizing:border-box!important;
- }
- body:has(#joint-own-posts) .joint-own-comment-sheet .joint-comment-composer button[type="submit"],
- #joint-own-posts .joint-comment-composer button[type="submit"] {
-   flex:0 0 38px!important;
-   width:38px!important;
-   min-width:38px!important;
-   max-width:38px!important;
-   height:38px!important;
-   min-height:38px!important;
-   max-height:38px!important;
-   border-radius:50%!important;
- }
- `;
- document.head.appendChild(style);
-})();
-"""
-    text += "\n" + addition
-    social.write_text(text, encoding="utf-8")
-
-
-
-
-ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 = "/* JOINT_ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 */"
-
-def patch_android_personal_profile_send_button_visible_v59(assets: Path) -> None:
-    """Reveal and style the existing personal-profile comment submit button only; preserve V58 layout and handlers."""
-    social = assets / "social.js"
-    if not social.is_file():
-        raise SystemExit("Personal profile send button V59: social.js is missing.")
-    text = social.read_text(encoding="utf-8")
-    if ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 in text:
+    if ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 in text:
         return
     addition = r"""
-/* JOINT_ANDROID_PERSONAL_PROFILE_SEND_BUTTON_VISIBLE_V59 */
+/* JOINT_ANDROID_PERSONAL_PROFILE_COMMENT_COMPOSER_TEXT_WIDTH_V41 */
 (()=>{'use strict';
- if(window.__jointAndroidPersonalProfileSendButtonVisibleV59)return;
- window.__jointAndroidPersonalProfileSendButtonVisibleV59=true;
+ if(window.__jointAndroidPersonalProfileCommentComposerTextWidthV41)return;
+ window.__jointAndroidPersonalProfileCommentComposerTextWidthV41=true;
  const ownProfile=()=>!!document.querySelector('#joint-own-posts');
+ const composers=()=>document.querySelectorAll('#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer');
  const apply=composer=>{
    if(!ownProfile()||!composer)return;
-   const form=composer.closest('form')||composer;
-   const buttons=[...form.querySelectorAll('button,[role="button"],input[type="submit"]')];
-   const plus=buttons.find(b=>/add sticker|sticker|upload|gift/i.test(
-      (b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||'')));
-   let send=buttons.find(b=>b!==plus&&(b.type==='submit'||b.matches('input[type="submit"]')||
-      /send comment|post comment|submit comment|send|reply/i.test(
-      (b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''))));
-   if(!send)send=[...buttons].reverse().find(b=>b!==plus);
-   if(!send)return;
-   const set=(el,k,v)=>el.style.setProperty(k,v,'important');
-   ['display','visibility','opacity'].forEach((k,i)=>set(send,k,['inline-flex','visible','1'][i]));
-   set(send,'flex','0 0 38px');set(send,'width','38px');set(send,'min-width','38px');
-   set(send,'max-width','38px');set(send,'height','38px');set(send,'min-height','38px');
-   set(send,'max-height','38px');set(send,'align-items','center');set(send,'justify-content','center');
-   set(send,'position','relative');set(send,'inset','auto');set(send,'transform','none');
-   set(send,'box-sizing','border-box');set(send,'margin','0');set(send,'padding','0');
-   set(send,'border','0');set(send,'border-radius','50%');set(send,'background','#7138c8');
-   set(send,'background-color','#7138c8');set(send,'color','#fff');set(send,'overflow','visible');
-   set(send,'z-index','3');set(send,'box-shadow','0 2px 5px rgba(90,45,160,.22)');
-   /* Make the existing paper-plane SVG/icon visible; do not replace click/submit logic. */
-   send.querySelectorAll('svg').forEach(svg=>{
-     ['display:block','visibility:visible','opacity:1','width:22px','height:22px',
-      'overflow:visible','color:#fff','stroke:#fff','fill:none'].forEach(rule=>{
-        const [k,v]=rule.split(':');set(svg,k,v);
-     });
-   });
-   send.querySelectorAll('svg path,svg polyline,svg line,svg polygon').forEach(shape=>{
-     set(shape,'visibility','visible');set(shape,'opacity','1');set(shape,'stroke','#fff');
-     set(shape,'stroke-width','2.2');set(shape,'fill','none');
-   });
-   const icon=send.querySelector('i,[class*="icon"],[class*="plane"],[class*="send"]');
-   if(icon){set(icon,'display','inline-block');set(icon,'visibility','visible');
-     set(icon,'opacity','1');set(icon,'color','#fff');set(icon,'font-size','22px');}
+   const shell=composer.querySelector('.joint-comment-input-shell');
+   const field=composer.querySelector('textarea,input');
+   const plus=[...composer.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||b.title||'').toLowerCase().includes('add sticker'));
+   const send=[...composer.querySelectorAll('button')].find(b=>b!==plus&&(b.type==='submit'||/send|post comment|submit comment/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.textContent||''))))||
+     [...composer.querySelectorAll('button')].find(b=>b!==plus);
+   if(!shell||!field||!plus||!send)return;
+   composer.style.setProperty('display','grid','important');
+   composer.style.setProperty('grid-template-columns','minmax(0,1fr) 30px 38px','important');
+   composer.style.setProperty('grid-template-rows','auto','important');
+   composer.style.setProperty('align-items','center','important');
+   composer.style.setProperty('justify-content','stretch','important');
+   composer.style.setProperty('column-gap','5px','important');
+   composer.style.setProperty('width','100%','important');
+   composer.style.setProperty('min-width','0','important');
+   composer.style.setProperty('box-sizing','border-box','important');
+   shell.style.setProperty('grid-column','1','important');
+   shell.style.setProperty('grid-row','1','important');
+   shell.style.setProperty('display','flex','important');
+   shell.style.setProperty('flex','1 1 auto','important');
+   shell.style.setProperty('width','100%','important');
+   shell.style.setProperty('min-width','0','important');
+   shell.style.setProperty('max-width','100%','important');
+   shell.style.setProperty('box-sizing','border-box','important');
+   shell.style.setProperty('gap','7px','important');
+   shell.style.setProperty('overflow','visible','important');
+   field.style.setProperty('flex','1 1 0%','important');
+   field.style.setProperty('width','0','important');
+   field.style.setProperty('min-width','0','important');
+   field.style.setProperty('max-width','100%','important');
+   field.style.setProperty('box-sizing','border-box','important');
+   field.style.setProperty('text-align','left','important');
+   field.style.setProperty('margin','0','important');
+   const place=(el,col,width)=>{
+     el.style.setProperty('grid-column',String(col),'important');
+     el.style.setProperty('grid-row','1','important');
+     el.style.setProperty('justify-self','center','important');
+     el.style.setProperty('align-self','center','important');
+     el.style.setProperty('position','relative','important');
+     el.style.setProperty('inset','auto','important');
+     el.style.setProperty('transform','none','important');
+     el.style.setProperty('margin','0','important');
+     el.style.setProperty('width',width+'px','important');
+     el.style.setProperty('min-width',width+'px','important');
+     el.style.setProperty('max-width',width+'px','important');
+     el.style.setProperty('flex','none','important');
+   };
+   place(plus,2,30);
+   place(send,3,38);
+   const sticker=composer.querySelector('.joint-comment-sticker-draft');
+   if(sticker){sticker.style.setProperty('grid-column','1 / -1','important');sticker.style.setProperty('grid-row','2','important');}
  };
- const scan=()=>{if(ownProfile())document.querySelectorAll(
-   '#joint-own-posts .joint-comment-composer,.joint-own-comment-sheet .joint-comment-composer'
- ).forEach(apply);};
+ const scan=()=>{if(ownProfile())composers().forEach(apply);};
  scan();
- new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,
-   attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
+ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
 })();
 """
-    text += "\n" + addition
+    text += "\\n" + addition
     social.write_text(text, encoding="utf-8")
-
 
 
 if __name__ == "__main__":
