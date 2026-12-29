@@ -2041,7 +2041,7 @@ def patch_android_home_member_comment_composer(assets: Path) -> None:
         marker = f'id=\"{ANDROID_HOME_MEMBER_COMMENT_COMPOSER_V29}\"'
         if marker in text:
             pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-home-member-comment-composer-v29['\"])[^>]*>.*?</style>", re.I | re.S)
-            text, count = pattern.subn(style, text, count=1)
+            text, count = pattern.subn(lambda _match: style, text, count=1)
             if count != 1:
                 raise SystemExit(f"Home/member comment composer V29: could not safely update {name}.")
         else:
@@ -2663,7 +2663,7 @@ def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
     marker = f'id="{ANDROID_HOME_POST_COMMENT_SHEET_SPACING_V60}"'
     if marker in text:
         pattern = re.compile(r"<style\b(?=[^>]*\bid=['\"]joint-android-home-post-comment-sheet-spacing-v60['\"])[^>]*>.*?</style>", re.I | re.S)
-        text, count = pattern.subn(style, text, count=1)
+        text, count = pattern.subn(lambda _match: style, text, count=1)
         if count != 1:
             raise SystemExit("Home post comment sheet spacing V60: could not safely update existing style.")
     else:
@@ -2672,6 +2672,133 @@ def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
         text = text.replace("</body>", style + "\n</body>", 1)
     path.write_text(text, encoding="utf-8")
 
+
+
+ANDROID_HOME_COMMENT_MENU_AND_AUDIO_FOCUS_V61 = "joint-android-home-comment-menu-audio-focus-v61"
+
+def patch_android_home_comment_menu_and_audio_focus_v61(assets: Path) -> None:
+    'Android Home only: lift comment menus above opened comment sheets and isolate post-video audio.'
+    path = assets / "index.html"
+    if not path.is_file():
+        raise SystemExit("Home comment menu/audio focus V61: index.html is missing.")
+    text = path.read_text(encoding="utf-8")
+    marker = f'id="{ANDROID_HOME_COMMENT_MENU_AND_AUDIO_FOCUS_V61}"'
+    style = r'''<style id="joint-android-home-comment-menu-audio-focus-v61">
+/* Home feed only: comment/reply action menus must render above the opened comments panel. */
+#feed .comments.open .comment-card,
+#feed .comments.open .comment,
+#feed .comments.open .reply,
+#feed .comments.open .comment-item,
+#feed .comments.open .reply-item { overflow: visible !important; }
+#feed .comments.open [role="menu"],
+#feed .comments.open [role="dialog"],
+#feed .comments.open .comment-menu,
+#feed .comments.open .comment-actions-menu,
+#feed .comments.open .comment-reaction-menu,
+#feed .comments.open .reaction-picker,
+#feed .comments.open .dropdown-menu,
+#feed .comments.open .popover,
+#feed .comments.open .menu-popover,
+.joint-android-home-comment-menu-v61 {
+  z-index: 2147483647 !important;
+}
+.joint-android-home-comment-menu-v61 { position: fixed !important; }
+</style>
+<script id="joint-android-home-comment-menu-audio-focus-v61">
+/* JOINT_ANDROID_HOME_COMMENT_MENU_AND_AUDIO_FOCUS_V61 */
+(()=>{'use strict';
+ if(window.__jointAndroidHomeCommentMenuAudioFocusV61)return;
+ window.__jointAndroidHomeCommentMenuAudioFocusV61=true;
+ const inHome=()=>!!document.querySelector('#feed');
+ const commentScope='#feed .comments.open';
+ const menuSelector='[role="menu"],[role="dialog"],.comment-menu,.comment-actions-menu,.comment-reaction-menu,.reaction-picker,.dropdown-menu,.popover,.menu-popover';
+ // Promote the menu opened from a comment/reply into a fixed top layer. This
+ // avoids the opened comment sheet/card clipping it or painting over it.
+ function promoteMenu(menu){
+   if(!menu||!menu.isConnected||!inHome())return;
+   menu.classList.add('joint-android-home-comment-menu-v61');
+   menu.style.setProperty('z-index','2147483647','important');
+   const rect=menu.getBoundingClientRect();
+   if(getComputedStyle(menu).position!=='fixed'){
+     menu.style.setProperty('position','fixed','important');
+     menu.style.setProperty('max-width','calc(100vw - 16px)','important');
+     menu.style.setProperty('max-height','calc(100dvh - 16px)','important');
+     menu.style.setProperty('overflow-y','auto','important');
+     menu.style.setProperty('left',Math.max(8,Math.min(rect.left,innerWidth-rect.width-8))+'px','important');
+     menu.style.setProperty('top',Math.max(8,Math.min(rect.top,innerHeight-rect.height-8))+'px','important');
+   }
+ }
+ function scanMenus(root=document){
+   if(!inHome())return;
+   root.querySelectorAll?.(commentScope+' '+menuSelector).forEach(promoteMenu);
+   root.querySelectorAll?.('.joint-android-home-comment-menu-v61').forEach(promoteMenu);
+ }
+ document.addEventListener('click',event=>{
+   const button=event.target.closest?.('#feed .comments.open button,#feed .comments.open [role="button"]');
+   if(!button)return;
+   const label=((button.getAttribute('aria-label')||button.title||button.textContent||'')+'').trim();
+   const isDots=/^(\s*[.·⋯…]{2,}\s*)$/.test(label)||/more|options|menu|reaction/i.test(label)||button.matches('[aria-haspopup="menu"],[aria-haspopup="dialog"]');
+   if(!isDots)return;
+   setTimeout(()=>scanMenus(),0);setTimeout(()=>scanMenus(),60);setTimeout(()=>scanMenus(),180);
+ },true);
+ new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scanMenus(n);}))).observe(document.documentElement,{childList:true,subtree:true});
+ scanMenus();
+
+ // Feed video sound policy: one active Home post video can produce sound. When
+ // playback focus changes, stop the previous clip's audio and start the new
+ // clip muted; the viewer can explicitly unmute that current clip in its controls.
+ const postScope='.home-media-stage,.joint-post-card,.post-card,[data-post-id]';
+ const excluded='.joint-gift-comment-card,.joint-comment-sticker-wrap,.joint-comment-sticker-draft,.joint-sticker-preview-overlay,.joint-post-preview-content,.jconv-messages';
+ const isFeedVideo=v=>v instanceof HTMLVideoElement&&v.closest('#feed '+postScope)&&!v.closest(excluded);
+ const feedVideos=()=>[...document.querySelectorAll('#feed video')].filter(isFeedVideo);
+ let current=null,mutedByUser=true,scrollQueued=false;
+ const pause=v=>{try{v.pause();}catch(_){}};
+ function stopOtherMedia(active){
+   feedVideos().forEach(v=>{if(v!==active){pause(v);try{v.muted=true;v.defaultMuted=true;}catch(_){}}});
+   document.querySelectorAll('#feed audio').forEach(a=>{pause(a);try{a.muted=true;}catch(_){}});
+ }
+ function visibleArea(v){const r=v.getBoundingClientRect();return Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0))*Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));}
+ function chooseCurrent(){
+   const visible=feedVideos().filter(v=>visibleArea(v)>0).sort((a,b)=>visibleArea(b)-visibleArea(a));
+   const next=visible[0]||null;
+   if(next!==current){
+     if(current)pause(current);
+     current=next;mutedByUser=true;
+     if(current){try{current.muted=true;current.defaultMuted=true;current.setAttribute('muted','');}catch(_){}}
+     stopOtherMedia(current);
+   }else stopOtherMedia(current);
+ }
+ document.addEventListener('play',event=>{
+   const v=event.target;if(!isFeedVideo(v))return;
+   if(current&&current!==v)pause(current);
+   current=v;stopOtherMedia(v);
+   // Do not allow an offscreen/background video to retain audible playback.
+   if(visibleArea(v)<=0){pause(v);return;}
+   if(mutedByUser){try{v.muted=true;v.defaultMuted=true;v.setAttribute('muted','');}catch(_){}}
+ },true);
+ document.addEventListener('volumechange',event=>{
+   const v=event.target;if(!isFeedVideo(v)||v!==current)return;
+   mutedByUser=!!v.muted;
+   if(v.muted){document.querySelectorAll('#feed audio').forEach(pause);feedVideos().forEach(other=>{if(other!==v){pause(other);other.muted=true;}});}
+ },true);
+ function queueChoose(){if(scrollQueued)return;scrollQueued=true;requestAnimationFrame(()=>{scrollQueued=false;chooseCurrent();});}
+ window.addEventListener('scroll',queueChoose,{passive:true});window.addEventListener('resize',queueChoose,{passive:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){feedVideos().forEach(pause);document.querySelectorAll('#feed audio').forEach(pause);}else queueChoose();});
+ window.addEventListener('pagehide',()=>{feedVideos().forEach(pause);document.querySelectorAll('#feed audio').forEach(pause);});
+ new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)queueChoose();}))).observe(document.documentElement,{childList:true,subtree:true});
+ queueChoose();
+})();
+</script>'''
+    if marker in text:
+        pattern = re.compile(r"<style\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-menu-audio-focus-v61['\\\"])[^>]*>.*?</style>\s*<script\b(?=[^>]*\bid=['\\\"]joint-android-home-comment-menu-audio-focus-v61['\\\"])[^>]*>.*?</script>", re.I | re.S)
+        text, count = pattern.subn(lambda _match: style, text, count=1)
+        if count != 1:
+            raise SystemExit("Home comment menu/audio focus V61: could not safely refresh existing patch.")
+    else:
+        if "</body>" not in text:
+            raise SystemExit("Home comment menu/audio focus V61: index.html has no </body> anchor.")
+        text = text.replace("</body>", style + "\n</body>", 1)
+    path.write_text(text, encoding="utf-8")
 
 def main():
     if len(sys.argv) != 2:
@@ -2697,6 +2824,7 @@ def main():
     patch_android_personal_profile_comment_composer_avatar(assets)
     patch_android_home_member_comment_composer(assets)
     patch_android_home_post_comment_sheet_spacing_v60(assets)
+    patch_android_home_comment_menu_and_audio_focus_v61(assets)
     patch_android_personal_profile_simple_comment_composer_v58(assets)
     patch_android_personal_profile_send_button_visible_v59(assets)
     patch_android_profile_modal_forward(assets)
@@ -2709,7 +2837,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, and Home comment-menu/audio-focus fixes, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
