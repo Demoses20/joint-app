@@ -148,6 +148,33 @@
 #joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Post comment"]{
   order:3!important;margin-left:0!important;flex:0 0 38px!important;
 }
+
+/* Personal profile opened-post composer: keep avatar as a separate leading flex item; let the textarea fill the gap before the add (+) control. */
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft){
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-input-shell{
+  position:static!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  flex:1 1 0%!important;width:0!important;min-width:0!important;max-width:none!important;
+  margin:0!important;padding:0!important;gap:8px!important;box-sizing:border-box!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-composer-avatar{
+  position:static!important;left:auto!important;top:auto!important;transform:none!important;
+  order:0!important;display:block!important;align-self:center!important;margin:0!important;
+  width:30px!important;height:30px!important;min-width:30px!important;max-width:30px!important;
+  flex:0 0 30px!important;z-index:auto!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) .joint-comment-input-shell textarea{
+  order:1!important;display:block!important;flex:1 1 0%!important;width:0!important;min-width:0!important;
+  max-width:none!important;text-align:left!important;margin:0!important;padding:6px 2px!important;
+  box-sizing:border-box!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Add sticker, upload or gift"]{
+  order:2!important;flex:0 0 30px!important;margin:0 4px 0 0!important;
+}
+#joint-own-posts .joint-comment-composer:not(.has-sticker-draft) button[aria-label="Post comment"]{
+  order:3!important;margin:0!important;flex:0 0 38px!important;
+}
 </style><script defer src="./joint-error-handler.js"></script>
 <style id="joint-profile-dialog-layer-fix">#joint-app-dialog-backdrop{z-index:2147483646!important}</style>
 <style id="joint-profile-post-layout-correction">
