@@ -90,8 +90,40 @@ list=list.filter(p=>(!myLocation.country||String(p.country||'').toLowerCase()===
 }
 return list.filter(p=>!q||[p.display_name,p.username,p.bio].some(x=>String(x||'').toLowerCase().includes(q)))}
 function render(){const root=$('people-grid');root.replaceChildren();const list=currentPeople();if(!list.length){const e=document.createElement('div');e.className='people-empty';e.textContent=view==='following'?'You are not following any members yet.':view==='followers'?'No followers to show yet.':'No members match your location or search. Search by name or username to discover members elsewhere.';root.append(e);return}list.forEach(p=>{const card=document.createElement('article');card.className='person-card';const banner=document.createElement('div');banner.className='person-banner';if(p.banner_url){const mediaUrl=String(p.banner_url);const isVideo=/\\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(mediaUrl);const cover=document.createElement(isVideo?'video':'img');cover.src=mediaUrl;if(isVideo){cover.muted=true;cover.defaultMuted=true;cover.loop=true;cover.autoplay=true;cover.playsInline=true;cover.preload='metadata';cover.setAttribute('muted','');cover.setAttribute('autoplay','');cover.setAttribute('loop','');cover.setAttribute('playsinline','');cover.addEventListener('loadeddata',()=>cover.play().catch(()=>{}),{once:true})}else{cover.alt=(p.display_name||'Member')+' profile banner';cover.loading='lazy';cover.decoding='async'}cover.onerror=()=>{cover.remove();banner.classList.add('joint-banner-empty');banner.textContent='JOINT'};banner.append(cover)}else{banner.classList.add('joint-banner-empty');banner.textContent='JOINT'}card.append(banner);const head=document.createElement('div');head.className='person-head';const profileLink=document.createElement('a');profileLink.href='member-profile.html?id='+encodeURIComponent(p.id);profileLink.className='person-profile-link';profileLink.style.cssText='display:flex;gap:12px;align-items:center;min-width:0;flex:1;color:inherit;text-decoration:none';const avatar=document.createElement('div');avatar.className='person-avatar';if(p.avatar_url){const img=document.createElement('img');img.src=p.avatar_url;img.alt=(p.display_name||'Member')+' profile picture';img.loading='lazy';avatar.append(img)}else avatar.textContent=initials(p.display_name);const info=document.createElement('div');info.style.minWidth='0';const name=document.createElement('h3');name.className='person-name';name.textContent=p.display_name||'JOINT member';const meta=document.createElement('p');meta.className='person-meta';meta.textContent=p.username?'@'+p.username:'';if(meta.textContent)info.append(name,meta);else info.append(name);profileLink.append(avatar,info);head.append(profileLink);card.append(head);if(p.bio){const bio=document.createElement('p');bio.className='person-bio';bio.textContent=p.bio;card.append(bio)}const fcount=followRows.filter(r=>r.followed_user_id===p.id).length;if(fcount>=100000){avatar.classList.add('joint-avatar-verified');const tick=document.createElement('span');tick.className='joint-verified-avatar-tick';tick.textContent='✓';tick.title='Verified · 100k+ followers';tick.setAttribute('aria-label','Verified account');avatar.append(tick)}const count=document.createElement('p');count.className='people-count';count.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19v-1.2a5.8 5.8 0 0 1 11.6 0V19"></path><circle cx="17" cy="9" r="2.4"></circle><path d="M16.2 14.2a4.8 4.8 0 0 1 4.8 4.8V19"></path></svg><span>'+compactCount(fcount)+' follower'+(fcount===1?'':'s')+'</span>';card.append(count);const b=document.createElement('button');b.type='button';b.className='person-action'+(followsId(p.id)?' following':'');b.textContent=followsId(p.id)?'✓ Following':'＋ Follow';b.disabled=busy.has(p.id);b.onclick=()=>toggleFollow(p.id,b);card.append(b);root.append(card)})}
-async function toggleFollow(id,button){if(busy.has(id))return;busy.add(id);button.disabled=true;try{const existing=followRows.find(r=>r.follower_id===user.id&&r.followed_user_id===id);let result;if(existing){result=await client.from('joint_follows').delete().eq('follower_id',user.id).eq('followed_user_id',id)}else{result=await client.from('joint_follows').insert({follower_id:user.id,followed_user_id:id})}if(result.error)throw result.error;const refreshed=await client.from('joint_follows').select('follower_id,followed_user_id');if(refreshed.error)throw refreshed.error;followRows=refreshed.data||[];updateCounts();render();try{sessionStorage.setItem('joint_people_cache_v2_'+user.id,JSON.stringify({savedAt:Date.now(),profiles,followRows,myLocation,view,search:$('people-search').value}));}catch(_){}status(existing?'You unfollowed this member.':'You are now following this member.')}catch(e){console.error(e);status('Could not update follow: '+e.message,true);button.disabled=false}finally{busy.delete(id)}}
-
+async function toggleFollow(id,button){
+  if(busy.has(id))return;
+  busy.add(id);
+  const existing=followRows.find(r=>r.follower_id===user.id&&r.followed_user_id===id);
+  const optimisticRow={follower_id:user.id,followed_user_id:id};
+  // Update the local relationship first so the button, tab counts and card list
+  // respond immediately; restore the previous state if Supabase rejects it.
+  if(existing)followRows=followRows.filter(r=>!(r.follower_id===user.id&&r.followed_user_id===id));
+  else followRows=[...followRows,optimisticRow];
+  updateCounts();
+  render();
+  const saveCache=()=>{try{sessionStorage.setItem('joint_people_cache_v2_'+user.id,JSON.stringify({savedAt:Date.now(),profiles,followRows,myLocation,view,search:$('people-search').value}));}catch(_){}};
+  saveCache();
+  try{
+    let result;
+    if(existing)result=await client.from('joint_follows').delete().eq('follower_id',user.id).eq('followed_user_id',id);
+    else result=await client.from('joint_follows').insert(optimisticRow);
+    if(result.error)throw result.error;
+    status(existing?'You unfollowed this member.':'You are now following this member.');
+    saveCache();
+  }catch(e){
+    console.error(e);
+    // Roll back the optimistic UI to match the persisted relationship.
+    if(existing)followRows=[...followRows,existing];
+    else followRows=followRows.filter(r=>!(r.follower_id===user.id&&r.followed_user_id===id));
+    updateCounts();
+    render();
+    saveCache();
+    status('Could not update follow: '+(e.message||'Please try again.'),true);
+  }finally{
+    busy.delete(id);
+    render();
+  }
+}
 // Hide the legacy account-type label in Friends cards only; keep names, bios, and follow controls.
 function removeLegacyStudentLabels(){
   document.querySelectorAll('#people-grid .person-card').forEach(card=>{
