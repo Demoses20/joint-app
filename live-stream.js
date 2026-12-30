@@ -40,7 +40,7 @@
   const people=[state.host,...state.guests].filter(Boolean).slice(0,4),layout=$("videoLayout");
   layout.className="video-layout "+(["one","two","three","four"][Math.max(0,people.length-1)]);
   layout.innerHTML=people.map(tile).join("");
-  if(localStream){const v=layout.querySelector(".tile video");if(v){v.srcObject=localStream;v.muted=true;v.play().catch(()=>{});}}
+  if(localStream){const hostTile=layout.querySelector(".tile"),v=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(v){v.autoplay=true;v.playsInline=true;v.muted=true;v.srcObject=localStream;v.play().catch(err=>console.warn("Camera preview autoplay was blocked:",err));}}
   layout.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{const i=Number(b.dataset.remove);if(i>0){state.guests.splice(i-1,1);renderTiles();}}));
   $("streamTitle").textContent=state.title;$("streamHost").textContent=(state.host?.handle||"")+" · Host";const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar">`;av.style.padding="0";av.style.overflow="hidden";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
@@ -105,6 +105,7 @@
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
    state.activeLiveId=result.id;state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
+   status.textContent="Requesting camera/microphone and connecting to live media server…";
    await publishCamera();closeCreateForm();openStage();toast("You are live — camera and microphone are broadcasting.");
   }catch(e){console.error("Create public live failed:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}if(state.activeLiveId&&currentUser){try{await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(_){}}state.activeLiveId=null;status.textContent=e?.message||"Unable to start live stream. Check camera, microphone, permissions and live media server settings.";toast(status.textContent);}
   finally{button.disabled=false;button.textContent="Go Live";}
