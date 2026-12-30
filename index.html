@@ -2801,4 +2801,13 @@ html{
     pointer-events: auto !important;
   }
 </style>
-
+<style id="joint-home-comment-picker-layer-fix">
+/* Home-feed sticker/gift/animated picker must sit above the comment bottom sheet.
+   Keep the comment sheet below the picker and its backdrop in the same top-level layer. */
+#feed .comments.open{z-index:2147481000!important}
+body>.mp-comment-tools-backdrop,.mp-comment-tools-backdrop{position:fixed!important;inset:0!important;z-index:2147483000!important}
+body>.mp-comment-tools-panel,#feed .mp-comment-tools-panel,.mp-comment-tools-panel{
+ position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+ z-index:2147483001!important;transform:none!important;isolation:isolate!important;
+}
+</style>
