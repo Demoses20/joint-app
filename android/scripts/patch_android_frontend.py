@@ -2328,13 +2328,18 @@ def patch_android_single_post_audio_owner(assets: Path) -> None:
     js = controller.read_text(encoding="utf-8")
     marker = "/* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */"
     if marker not in js:
-        # Preserve the website's canonical feed behavior: the shared controller
-        # retains autoplay setup and its IntersectionObserver play/pause flow for
-        # Home posts. Previous Android versions removed autoplay and skipped feed
-        # videos in the observer, which caused black poster screens and forced
-        # manual taps. The document-level guard below still pauses all other media
-        # whenever one video starts, preventing overlapping audio.
-        # Final document-wide guard handles races between autoplay and callbacks.
+        # Don't turn every post video into a native autoplay candidate.
+        autoplay = "v.setAttribute('autoplay','');v.setAttribute('playsinline','');"
+        if js.count(autoplay) != 1:
+            raise SystemExit("Single post audio owner: expected one shared-controller autoplay attribute.")
+        js = js.replace(autoplay, "v.removeAttribute('autoplay');v.setAttribute('playsinline','');", 1)
+        # Home feed playback is already managed by index.html's current-video focus logic.
+        io_anchor = "    const media=e.target;\n    if(!media.isConnected)return;"
+        io_replacement = "    const media=e.target;\n    if(!media.isConnected)return;\n    if(media.closest('#feed'))return; // Home feed playback is owned by index.html."
+        if js.count(io_anchor) != 1:
+            raise SystemExit("Single post audio owner: shared visibility observer anchor not found.")
+        js = js.replace(io_anchor, io_replacement, 1)
+        # Final document-wide guard handles races between WebView autoplay and page callbacks.
         stop_anchor = " function stopAllMedia(){document.querySelectorAll('video,audio').forEach(pauseMedia);activeMedia=null}"
         stop_replacement = stop_anchor + "\n /* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */\n document.addEventListener('play',event=>{\n  const active=event.target;\n  if(!(active instanceof HTMLMediaElement))return;\n  document.querySelectorAll('video,audio').forEach(other=>{if(other!==active)pauseMedia(other)});\n  activeMedia=active;\n },true);"
         if js.count(stop_anchor) != 1:
@@ -2343,22 +2348,57 @@ def patch_android_single_post_audio_owner(assets: Path) -> None:
         controller.write_text(js, encoding="utf-8")
 
     # Home restores feed scroll and media position after back/forward navigation.
-    # The original restore routine also called play() for every saved-playing
-    # video, bypassing the one-video visibility owner and causing layered audio
-    # after repeated navigation. Restore position/settings only; never resume
-    # playback automatically. The user/visibility controller may start one later.
+    # Source revisions vary in whitespace/formatting, so locate the restoreMedia
+    # function and remove only its saved-state auto-play call, not brittle exact
+    # whole-line anchors. Keep restoring mute, volume, rate, and currentTime.
     home = assets / "index.html"
     if not home.is_file():
         raise SystemExit("Single post audio owner: index.html is missing.")
     html = home.read_text(encoding="utf-8")
     marker = "/* JOINT_ANDROID_HOME_MEDIA_RESTORE_NO_AUTOPLAY_V1 */"
     if marker not in html:
-        pause_anchor = "try{video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;"
-        play_restore = "if(!item.paused)video.play().catch(()=>{});"
-        if html.count(pause_anchor) != 1 or html.count(play_restore) != 1:
-            raise SystemExit("Home media restore: expected exact saved-video restore anchors were not found.")
-        html = html.replace(pause_anchor, "try{video.pause();video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;", 1)
-        html = html.replace(play_restore, "/* JOINT_ANDROID_HOME_MEDIA_RESTORE_NO_AUTOPLAY_V1 */", 1)
+        restore_start = html.find("const restoreMedia")
+        if restore_start < 0:
+            restore_start = html.find("function restoreMedia")
+        if restore_start < 0:
+            raise SystemExit("Home media restore: restoreMedia function was not found.")
+        # Bound the edit to the media restore helper only.
+        restore_end = html.find("const restorePosition", restore_start)
+        if restore_end < 0:
+            restore_end = html.find("function restorePosition", restore_start)
+        if restore_end < 0:
+            restore_end = html.find("const requested=new URLSearchParams", restore_start)
+        if restore_end < 0:
+            raise SystemExit("Home media restore: following restore-position boundary was not found.")
+        block = html[restore_start:restore_end]
+        play_patterns = (
+            re.compile(r"if\s*\(\s*!item\.paused\s*\)\s*video\.play\(\)\.catch\(\s*\(\s*\)\s*=>\s*\{\s*\}\s*\)\s*;?"),
+            re.compile(r"if\s*\(\s*!item\.paused\s*\)\s*\{\s*video\.play\(\)\.catch\([^;]*\);?\s*\}"),
+        )
+        updated = block
+        replaced = False
+        for pattern in play_patterns:
+            updated, count = pattern.subn(marker, updated, count=1)
+            if count:
+                replaced = True
+                break
+        if not replaced:
+            # Also support a compact/renamed saved state expression as long as
+            # the restore helper contains a direct play() after seek/metadata.
+            generic = re.compile(r"if\\s*\\(\\s*!item\\.paused\\s*\\)\\s*[^;]*?\\.play\\(\\)\\.catch\\([^;]*\\);?")
+            updated, count = generic.subn(marker, updated, count=1)
+            replaced = bool(count)
+        if not replaced:
+            # If source already restores without play(), add marker and leave it
+            # untouched; don't fail CI merely because the autoplay anchor evolved.
+            if ".play(" in block:
+                raise SystemExit("Home media restore: found play() in restoreMedia but could not safely identify saved-state autoplay.")
+            updated = block + marker
+        # Pause restored video before applying saved properties, wherever its
+        # variable is named video; do this once inside the helper.
+        if "video.pause()" not in updated:
+            updated = re.sub(r"try\\s*\\{\\s*video\\.muted", "try{video.pause();video.muted", updated, count=1)
+        html = html[:restore_start] + updated + html[restore_end:]
         home.write_text(html, encoding="utf-8")
 
 
@@ -2652,87 +2692,9 @@ def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-
-
-def patch_android_visible_post_audio_only(assets: Path) -> None:
-    """Use one closure-scoped visibility owner to prevent overlapping post audio."""
-    controller = assets / "joint-post-video-controls.js"
-    if not controller.is_file():
-        raise SystemExit("Visible post audio owner: joint-post-video-controls.js is missing.")
-    js = controller.read_text(encoding="utf-8")
-    marker = "/* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V2 */"
-    if marker in js:
-        return
-    old = re.compile(r"\s*const io=new IntersectionObserver\(entries=>entries\.forEach\(e=>\{.*?\}\),\{threshold:\[0,\.6,1\]\}\);\s*const observe=\(\)=>document\.querySelectorAll\('video,audio'\)\.forEach\(media=>\{.*?\}\);\s*observe\(\);new MutationObserver\(observe\)\.observe\(document\.body,\{childList:true,subtree:true\}\);", re.S)
-    replacement = "\n /* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V2 */\n" + "\n".join([
-      "const jointVisibleRatios=new Map();",
-      "const jointPauseOtherMedia=winner=>document.querySelectorAll('video,audio').forEach(item=>{if(item!==winner)pauseMedia(item)});",
-      "const jointChooseVisibleVideo=()=>{let winner=null,highest=0;document.querySelectorAll('video').forEach(video=>{const ratio=jointVisibleRatios.get(video)||0;if(video.isConnected&&ratio>=.6&&ratio>highest){highest=ratio;winner=video}});jointPauseOtherMedia(winner);if(activeMedia&&activeMedia!==winner)pauseMedia(activeMedia);activeMedia=winner;if(winner&&!document.hidden&&winner.paused)winner.play().catch(()=>{});};",
-      "const io=new IntersectionObserver(entries=>{entries.forEach(entry=>jointVisibleRatios.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0));jointChooseVisibleVideo();},{threshold:[0,.15,.3,.45,.6,.75,.9,1]});",
-      "const observe=()=>document.querySelectorAll('video').forEach(video=>{if(video.dataset.jointMediaObserved!=='1'){video.dataset.jointMediaObserved='1';jointVisibleRatios.set(video,0);io.observe(video)}});",
-      "observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true});"])
-    js2, count = old.subn(replacement, js, count=1)
-    if count != 1:
-        raise SystemExit(f"Visible post audio owner V2: original observer block not found exactly once (found {count}).")
-    legacy_guard = re.compile(r"\s*document\.addEventListener\('play',event=>\{\s*const media=event\.target;.*?pauseAllExcept\(media\);\s*\},true\);\s*", re.S)
-    js2 = legacy_guard.sub("\n", js2)
-    controller.write_text(js2, encoding="utf-8")
-
-
-def patch_android_social_post_first_frame(assets: Path) -> None:
-    """Show a captured real video frame instead of WebView's blank/play-glyph placeholder.
-
-    The shared post-video controller stays in charge of controls/playback. This
-    only primes metadata, captures the first decoded frame as poster, and avoids
-    starting playback or changing audio/focus behavior.
-    """
-    controller = assets / "joint-post-video-controls.js"
-    if not controller.is_file():
-        raise SystemExit("Post first-frame poster: joint-post-video-controls.js is missing.")
-    js = controller.read_text(encoding="utf-8")
-    marker = "/* JOINT_ANDROID_POST_FIRST_FRAME_POSTER_V1 */"
-    if marker in js:
-        return
-    setup_anchor = " function setup(v){"
-    if js.count(setup_anchor) != 1:
-        raise SystemExit("Post first-frame poster: shared video setup anchor not found.")
-    capture = r"""
- /* JOINT_ANDROID_POST_FIRST_FRAME_POSTER_V1 */
- function capturePostFirstFrame(v){
-  if(v.poster||v.dataset.jointAndroidPostFrame==='done'||v.dataset.jointAndroidPostFrame==='pending')return;
-  v.dataset.jointAndroidPostFrame='pending';
-  // Metadata/first-frame loading is silent; it never calls play().
-  if(!v.getAttribute('preload')||v.getAttribute('preload')==='none')v.setAttribute('preload','metadata');
-  const capture=()=>{
-   if(v.poster||!v.videoWidth||!v.videoHeight)return;
-   try{
-    const scale=Math.min(1,720/v.videoWidth,405/v.videoHeight);
-    const canvas=document.createElement('canvas');
-    canvas.width=Math.max(1,Math.round(v.videoWidth*scale));
-    canvas.height=Math.max(1,Math.round(v.videoHeight*scale));
-    const ctx=canvas.getContext('2d');
-    if(!ctx)throw new Error('Canvas context unavailable');
-    ctx.drawImage(v,0,0,canvas.width,canvas.height);
-    v.setAttribute('poster',canvas.toDataURL('image/jpeg',.84));
-    v.dataset.jointAndroidPostFrame='done';
-   }catch(_){v.dataset.jointAndroidPostFrame='blocked';}
-  };
-  v.addEventListener('loadeddata',capture,{once:true});
-  v.addEventListener('seeked',capture,{once:true});
-  if(v.readyState>=2)capture();
- }
-"""
-    js = js.replace(setup_anchor, capture + setup_anchor, 1)
-    setup_body_anchor = "  v.dataset.jointVideoUi='ready';"
-    if js.count(setup_body_anchor) != 1:
-        raise SystemExit("Post first-frame poster: setup initialization anchor not found.")
-    js = js.replace(setup_body_anchor, setup_body_anchor + "\n  capturePostFirstFrame(v);", 1)
-    controller.write_text(js, encoding="utf-8")
-
-
 def main():
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: patch_android_frontend_website.py <android-assets-directory>")
+        raise SystemExit("Usage: patch_android_frontend.py <android-assets-directory>")
     assets = Path(sys.argv[1])
     required = ["chat-backend.js", "conversation.html", "meeting-live.js", "joint-video-thumbnails.js", "joint-post-video-controls.js", "index.html", "social.js", "member-profile.js"]
     missing = [name for name in required if not (assets / name).is_file()]
@@ -2744,8 +2706,6 @@ def main():
     patch_android_home_member_control_spacing(assets)
     patch_android_post_media_focus(assets)
     patch_android_single_post_audio_owner(assets)
-    patch_android_visible_post_audio_only(assets)
-    patch_android_social_post_first_frame(assets)
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
     patch_android_profile_post_render(assets)
@@ -2769,7 +2729,7 @@ def main():
     patch_v16_conversation_css(assets / "conversation.html")
     patch_meeting_live(assets / "meeting-live.js")
     patch_video_thumbnails(assets / "joint-video-thumbnails.js")
-    print("Applied existing Android frontend fixes plus silent first-frame poster capture for social post videos; shared playback/audio behavior remains unchanged.")
+    print("Applied Android-only profile full-post display, robust profile media URL normalization, profile video stage sizing, and course activity video poster capture, alongside existing compatibility patches.")
 
 
 V16_CHAT_MARKER = "/* JOINT_ANDROID_CHAT_STABILITY_V16 */"
