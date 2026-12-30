@@ -2666,12 +2666,12 @@ def patch_android_visible_post_audio_only(assets: Path) -> None:
     pattern = re.compile(r"\s*const io=new IntersectionObserver\(entries=>entries\.forEach\(e=>\{.*?\}\),\{threshold:\[0,\.6,1\]\}\);\s*const observe=\(\)=>document\.querySelectorAll\('video,audio'\)\.forEach\(media=>\{.*?\}\);\s*observe\(\);new MutationObserver\(observe\)\.observe\(document\.body,\{childList:true,subtree:true\}\);", re.S)
     replacement = """ /* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V1 */
    // Keep intersection ratios for every post and arbitrate one visible winner.
-   const visibility=new Map();
+   const visibility=window.__jointAndroidPostVisibility||(window.__jointAndroidPostVisibility=new Map());
    const pauseAllExcept=winner=>document.querySelectorAll('video,audio').forEach(other=>{if(other!==winner)pauseMedia(other)});
    const chooseVisibleOwner=()=>{
     let winner=null,best=0;
     document.querySelectorAll('video').forEach(video=>{const ratio=visibility.get(video)||0;if(video.isConnected&&ratio>=.6&&ratio>best){best=ratio;winner=video;}});
-    pauseAllExcept(winner);activeMedia=winner;
+    pauseAllExcept(winner);activeMedia=winner;window.__jointAndroidPostActiveMedia=winner;
     if(winner&&!document.hidden&&winner.paused)winner.play().catch(()=>{});
    };
    const io=new IntersectionObserver(entries=>{entries.forEach(entry=>visibility.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0));chooseVisibleOwner();},{threshold:[0,.15,.3,.45,.6,.75,.9,1]});
@@ -2684,7 +2684,7 @@ def patch_android_visible_post_audio_only(assets: Path) -> None:
     guard = """ document.addEventListener('play',event=>{
    const media=event.target;
    if(!(media instanceof HTMLMediaElement))return;
-   if(media instanceof HTMLVideoElement){const ratio=visibility.get(media)||0;if(!media.isConnected||ratio<.6||media!==activeMedia){pauseMedia(media);return;}}
+   if(media instanceof HTMLVideoElement){const ratio=(window.__jointAndroidPostVisibility&&window.__jointAndroidPostVisibility.get(media))||0;if(!media.isConnected||ratio<.6||media!==(window.__jointAndroidPostActiveMedia||activeMedia)){pauseMedia(media);return;}}
    else{pauseMedia(media);return;}
    pauseAllExcept(media);
   },true);
