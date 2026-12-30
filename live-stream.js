@@ -93,7 +93,11 @@
  async function sendMessage(){const input=$("messageInput"),text=input.value.trim();if(!text)return;input.value="";if(!window.LiveBackend?.sendChat){toast("Live chat integration will be connected next.");return;}try{const item=await window.LiveBackend.sendChat(state.activeLiveId,text);if(item){state.chat.push(item);renderChat();}}catch{toast("Unable to send message.");}}
  $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
  $("sendMessageBtn").onclick=sendMessage;
- $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");$("diamondBtn").onclick=()=>toast("Diamond wallet integration will be connected next.");$("extraBtn").onclick=()=>toast("Stream controls will be connected next.");
+ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");
+ async function leaveLiveNow(){ $("leavePopover").classList.add("hidden"); try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();}
+ $("extraBtn").onclick=e=>{e.stopPropagation();$("leavePopover").classList.toggle("hidden");};
+ $("leaveLiveBtn").onclick=leaveLiveNow;
+ document.addEventListener("click",e=>{if(!$("leavePopover").contains(e.target)&&e.target!==$("extraBtn"))$("leavePopover").classList.add("hidden");});
  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
  setInterval(()=>{if(state.isLive){state.seconds=Math.floor((Date.now()-state.startAt)/1000);const h=String(Math.floor(state.seconds/3600)).padStart(2,"0"),m=String(Math.floor(state.seconds%3600/60)).padStart(2,"0"),s=String(state.seconds%60).padStart(2,"0");$("timer").textContent=`${h}:${m}:${s}`;}},1000);
  (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}loadLives();})();
