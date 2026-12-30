@@ -43,7 +43,7 @@
   layout.className="video-layout "+(["one","two","three","four"][Math.max(0,people.length-1)]);
   layout.innerHTML=people.map(tile).join("");
   layout.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{const i=Number(b.dataset.remove);if(i>0){state.guests.splice(i-1,1);renderTiles();}}));
-  $("streamTitle").textContent=state.title;$("streamHost").textContent=(state.host?.handle||"")+" · Host";$("hostAvatar").textContent=state.host?.avatar||"👤";
+  $("streamTitle").textContent=state.title;$("streamHost").textContent=(state.host?.handle||"")+" · Host";const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar">`;av.style.padding="0";av.style.overflow="hidden";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>`<div class="chat-line"><span class="avatar">${esc(m.avatar||"👤")}</span><span class="message"><b>${esc(m.user||"")}</b><br>${esc(m.text||"")}</span></div>`).join("");}
  function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=Date.now();renderTiles();renderChat(); }
