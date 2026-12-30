@@ -25,7 +25,7 @@
 .side-social{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 190px);z-index:18;display:flex;flex-direction:column;align-items:center;gap:12px}.heart-btn{width:58px;height:58px;border-radius:50%;background:#f20b79;border:2px solid #ff9bce;font-size:30px;box-shadow:0 0 20px #ed197a55}.social-btn{width:54px;height:54px;border-radius:50%;background:#190b27b9;border:1px solid #a98bc7;font-size:25px}.heart-count{font-size:12px;font-weight:800;margin-top:-9px}
 .bottom-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:10px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,#10051cf5 22%);display:flex;align-items:center;gap:9px}.spark{width:49px;height:49px;border-radius:50%;background:#21102d;border:2px solid #ffc94a;color:#ffc94a;font-size:22px;flex:none}.chat-input{flex:1;min-width:0;border:1px solid #8865a1;background:#25132f;border-radius:30px;padding:13px 15px;color:white;outline:none}.chat-input::placeholder{color:#c9bad5}.gift-btn{width:49px;height:49px;border-radius:50%;background:#21102d;border:1px solid #68358c;font-size:23px;flex:none}.tabs{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 74px);left:0;right:0;z-index:17;display:flex;gap:5px;padding:7px 10px;background:#170725dd;overflow-x:auto}.tab{flex:1;min-width:75px;border-radius:20px;background:transparent;padding:9px 6px;color:#d4bedf;font-size:11px;white-space:nowrap}.tab.active{background:#8c1acb;border:1px solid #d54cff;color:white}
 #toast{position:absolute;z-index:40;top:50%;left:50%;transform:translate(-50%,-50%);background:#29103e;border:1px solid #c34aff;border-radius:15px;padding:14px 20px;box-shadow:0 8px 40px #0008;font-size:14px;max-width:90%;text-align:center}
-.modal{position:absolute;z-index:30;inset:0;background:#09030ccc;display:grid;place-items:center;padding:18px}.modal-box{width:min(430px,100%);background:#1c0a2c;border:1px solid #8b36bd;border-radius:22px;padding:22px;box-shadow:0 20px 60px #0009}.modal-box h2{margin:0 0 15px}.modal-box label{display:block;color:#cdb7dd;font-size:12px;margin:12px 0 6px}.modal-box input{width:100%;border:1px solid #67358b;background:#12071e;border-radius:12px;padding:12px;color:white}.modal-buttons{display:flex;gap:10px;margin-top:18px}.modal-buttons button{flex:1;border-radius:25px;padding:12px;font-weight:700}.btn-secondary{background:#321647}.btn-primary{background:linear-gradient(135deg,#f20b79,#9c20e6)}
+.modal{position:absolute;z-index:30;inset:0;background:#09030ccc;display:grid;place-items:center;padding:18px}.modal-box{width:min(430px,100%);background:#1c0a2c;border:1px solid #8b36bd;border-radius:22px;padding:22px;box-shadow:0 20px 60px #0009}.modal-box h2{margin:0 0 15px}.modal-box label{display:block;color:#cdb7dd;font-size:12px;margin:12px 0 6px}.modal-box input,.modal-box textarea,.modal-box select{width:100%;border:1px solid #67358b;background:#12071e;border-radius:12px;padding:12px;color:white;font:inherit}.modal-buttons{display:flex;gap:10px;margin-top:18px}.modal-buttons button{flex:1;border-radius:25px;padding:12px;font-weight:700}.btn-secondary{background:#321647}.btn-primary{background:linear-gradient(135deg,#f20b79,#9c20e6)}
 @media(max-width:700px){#lobby{padding-top:18px}.actions{grid-template-columns:1fr 1fr}.action-card{padding:16px;min-height:125px}.live-grid{grid-template-columns:1fr 1fr}.thumb{height:130px}.stage-header{padding-left:10px;padding-right:10px}.stream-profile{max-width:65vw}.profile-text strong{font-size:12px}.profile-text small{font-size:10px}.avatar{width:36px;height:36px}.follow{padding:9px 12px;font-size:12px}.stat{font-size:11px;padding:8px}.close{width:34px;height:34px}.video-layout.two{padding-top:calc(env(safe-area-inset-top) + 120px);padding-bottom:calc(env(safe-area-inset-bottom) + 225px)}.video-layout.three,.video-layout.four{padding-top:calc(env(safe-area-inset-top) + 120px);padding-bottom:calc(env(safe-area-inset-bottom) + 225px)}.overlay-tools{right:9px;top:37%;gap:7px}.tool{width:48px;height:48px;border-radius:15px;font-size:20px}.chat-area{left:10px;right:65px;bottom:calc(env(safe-area-inset-bottom) + 75px);max-height:30%;gap:6px}.chat-line{font-size:11px;padding:6px 8px}.side-social{right:9px;bottom:calc(env(safe-area-inset-bottom) + 170px);gap:8px}.heart-btn{width:49px;height:49px;font-size:25px}.social-btn{width:46px;height:46px}.bottom-bar{padding-left:9px;padding-right:9px;gap:6px}.spark,.gift-btn{width:43px;height:43px}.chat-input{padding:12px 13px;font-size:13px}.tabs{bottom:calc(env(safe-area-inset-bottom) + 63px)}}
 @media(max-width:390px){.live-grid{grid-template-columns:1fr}.thumb{height:170px}.head-right .stat{display:none}.profile-text strong{max-width:110px;overflow:hidden;text-overflow:ellipsis}.video-layout.two{grid-template-columns:1fr 1fr}.chat-area{right:60px}.gift-btn:nth-last-child(2){display:none}}
 </style>
@@ -41,15 +41,29 @@
   </div>
   <div class="section-head"><h2>Discover live now</h2><button class="pill" id="refreshLives">↻ Refresh</button></div>
   <div class="live-grid" id="liveGrid"></div>
-  <p style="color:#8f76a4;font-size:11px;margin-top:24px">Live preview UI • Connect the adapter methods in live-stream.js to your streaming and database backend.</p>
  </div>
 </section>
+
+<div id="createLiveModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="createLiveHeading">
+ <form class="modal-box" id="createLiveForm">
+  <h2 id="createLiveHeading">Create a public live</h2>
+  <label for="newLiveTitle">Live title</label>
+  <input id="newLiveTitle" name="title" maxlength="100" required placeholder="What are you going live about?">
+  <label for="newLiveDescription">Description</label>
+  <textarea id="newLiveDescription" name="description" maxlength="500" rows="4" placeholder="Tell viewers what this live is about"></textarea>
+  <label for="newLiveCategory">Category</label>
+  <select id="newLiveCategory" name="category"><option value="general">General</option><option value="conversation">Conversation</option><option value="education">Education</option><option value="entertainment">Entertainment</option><option value="music">Music</option><option value="gaming">Gaming</option></select>
+  <div class="modal-buttons"><button type="button" class="btn-secondary" id="cancelCreateLive">Cancel</button><button type="submit" class="btn-primary" id="submitCreateLive">Go Live</button></div>
+  <p id="createLiveStatus" role="status" style="color:#cdb7dd;font-size:12px;margin-top:12px"></p>
+ </form>
+</div>
+
 <section id="stage" class="hidden" aria-label="Live stream">
  <header class="stage-header">
   <div class="stream-profile"><div class="avatar" id="hostAvatar">👩🏽</div><div class="profile-text"><strong id="streamTitle">Kendra Live 💎 ✓</strong><small id="streamHost">@kendralive · Host</small></div><button class="follow" id="followBtn">＋ Follow</button></div>
-  <div class="head-right"><div class="stat">♟ <span id="viewerCount">18.4K</span></div><button class="close" id="closeStage" aria-label="Close live">×</button></div>
+  <div class="head-right"><div class="stat">♟ <span id="viewerCount">0</span></div><button class="close" id="closeStage" aria-label="Close live">×</button></div>
  </header>
- <div class="live-clock"><b>LIVE</b><span id="timer">00:00:00</span> ▥</div><div class="gems">💎 <span id="diamondCount">125,400</span> <button id="addGems" style="background:transparent">＋</button></div>
+ <div class="live-clock"><b>LIVE</b><span id="timer">00:00:00</span> ▥</div><div class="gems">💎 <span id="diamondCount">0</span> <button id="addGems" style="background:transparent">＋</button></div>
  <div class="video-layout one" id="videoLayout"></div>
  <div class="overlay-tools">
   <div class="tool-wrap"><button class="tool" id="goalsBtn">🎯</button><small>Goals</small></div>
@@ -58,12 +72,13 @@
   <div class="tool-wrap"><button class="tool" id="moreBtn">▦</button><small>More</small></div>
  </div>
  <div class="chat-area" id="chatArea"></div>
- <div class="side-social"><button class="heart-btn" id="likeBtn">♡</button><div class="heart-count" id="likeCount">46.8K</div><button class="social-btn" id="shareBtn">↗</button></div>
+ <div class="side-social"><button class="heart-btn" id="likeBtn">♡</button><div class="heart-count" id="likeCount">0</div><button class="social-btn" id="shareBtn">↗</button></div>
  <div class="tabs" id="streamTabs"><button class="tab active" data-tab="chat">▣ Live Chat</button><button class="tab" data-tab="supporters">🏆 Top Supporters</button><button class="tab" data-tab="goals">🎯 Live Goals</button><button class="tab" data-tab="events">▦ Events</button></div>
  <div class="bottom-bar"><button class="spark" id="sparkBtn">✦</button><input class="chat-input" id="messageInput" placeholder="Type a message…" autocomplete="off"><button class="gift-btn" id="roseBtn">🌹</button><button class="gift-btn" id="giftBtn">🎁</button><button class="gift-btn" id="diamondBtn">💎</button><button class="gift-btn" id="extraBtn">•••</button></div>
  <div id="toast" class="hidden"></div>
  <div id="modal" class="modal hidden"><div class="modal-box"><h2 id="modalTitle">Invite a guest</h2><div id="modalContent"></div><div class="modal-buttons"><button class="btn-secondary" id="modalCancel">Cancel</button><button class="btn-primary" id="modalConfirm">Confirm</button></div></div></div>
 </section>
+<script src="supabase.js"></script>
 <script src="live-stream.js"></script>
 </body>
 </html>
