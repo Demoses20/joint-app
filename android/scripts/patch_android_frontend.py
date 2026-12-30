@@ -2655,43 +2655,27 @@ def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
 
 
 def patch_android_visible_post_audio_only(assets: Path) -> None:
-    """Make one sufficiently visible post video the only media allowed to play sound."""
+    """Use one closure-scoped visibility owner to prevent overlapping post audio."""
     controller = assets / "joint-post-video-controls.js"
     if not controller.is_file():
         raise SystemExit("Visible post audio owner: joint-post-video-controls.js is missing.")
     js = controller.read_text(encoding="utf-8")
-    marker = "/* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V1 */"
+    marker = "/* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V2 */"
     if marker in js:
         return
-    pattern = re.compile(r"\s*const io=new IntersectionObserver\(entries=>entries\.forEach\(e=>\{.*?\}\),\{threshold:\[0,\.6,1\]\}\);\s*const observe=\(\)=>document\.querySelectorAll\('video,audio'\)\.forEach\(media=>\{.*?\}\);\s*observe\(\);new MutationObserver\(observe\)\.observe\(document\.body,\{childList:true,subtree:true\}\);", re.S)
-    replacement = """ /* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V1 */
-   // Keep intersection ratios for every post and arbitrate one visible winner.
-   const visibility=window.__jointAndroidPostVisibility||(window.__jointAndroidPostVisibility=new Map());
-   const pauseAllExcept=winner=>document.querySelectorAll('video,audio').forEach(other=>{if(other!==winner)pauseMedia(other)});
-   const chooseVisibleOwner=()=>{
-    let winner=null,best=0;
-    document.querySelectorAll('video').forEach(video=>{const ratio=visibility.get(video)||0;if(video.isConnected&&ratio>=.6&&ratio>best){best=ratio;winner=video;}});
-    pauseAllExcept(winner);activeMedia=winner;window.__jointAndroidPostActiveMedia=winner;
-    if(winner&&!document.hidden&&winner.paused)winner.play().catch(()=>{});
-   };
-   const io=new IntersectionObserver(entries=>{entries.forEach(entry=>visibility.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0));chooseVisibleOwner();},{threshold:[0,.15,.3,.45,.6,.75,.9,1]});
-   const observe=()=>document.querySelectorAll('video').forEach(media=>{if(media.dataset.jointMediaObserved!=='1'){media.dataset.jointMediaObserved='1';visibility.set(media,0);io.observe(media)}});
-   observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true});"""
-    js2, count = pattern.subn("\\n" + replacement, js, count=1)
+    old = re.compile(r"\s*const io=new IntersectionObserver\(entries=>entries\.forEach\(e=>\{.*?\}\),\{threshold:\[0,\.6,1\]\}\);\s*const observe=\(\)=>document\.querySelectorAll\('video,audio'\)\.forEach\(media=>\{.*?\}\);\s*observe\(\);new MutationObserver\(observe\)\.observe\(document\.body,\{childList:true,subtree:true\}\);", re.S)
+    replacement = "\n /* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V2 */\n" + "\n".join([
+      "const jointVisibleRatios=new Map();",
+      "const jointPauseOtherMedia=winner=>document.querySelectorAll('video,audio').forEach(item=>{if(item!==winner)pauseMedia(item)});",
+      "const jointChooseVisibleVideo=()=>{let winner=null,highest=0;document.querySelectorAll('video').forEach(video=>{const ratio=jointVisibleRatios.get(video)||0;if(video.isConnected&&ratio>=.6&&ratio>highest){highest=ratio;winner=video}});jointPauseOtherMedia(winner);if(activeMedia&&activeMedia!==winner)pauseMedia(activeMedia);activeMedia=winner;if(winner&&!document.hidden&&winner.paused)winner.play().catch(()=>{});};",
+      "const io=new IntersectionObserver(entries=>{entries.forEach(entry=>jointVisibleRatios.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0));jointChooseVisibleVideo();},{threshold:[0,.15,.3,.45,.6,.75,.9,1]});",
+      "const observe=()=>document.querySelectorAll('video').forEach(video=>{if(video.dataset.jointMediaObserved!=='1'){video.dataset.jointMediaObserved='1';jointVisibleRatios.set(video,0);io.observe(video)}});",
+      "observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true});"])
+    js2, count = old.subn(replacement, js, count=1)
     if count != 1:
-        raise SystemExit(f"Visible post audio owner: visibility observer not found exactly once (found {count}).")
-    play_anchor = " document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllMedia()});"
-    guard = """ document.addEventListener('play',event=>{
-   const media=event.target;
-   if(!(media instanceof HTMLMediaElement))return;
-   if(media instanceof HTMLVideoElement){const ratio=(window.__jointAndroidPostVisibility&&window.__jointAndroidPostVisibility.get(media))||0;if(!media.isConnected||ratio<.6||media!==(window.__jointAndroidPostActiveMedia||activeMedia)){pauseMedia(media);return;}}
-   else{pauseMedia(media);return;}
-   pauseAllExcept(media);
-  },true);
-"""
-    if js2.count(play_anchor) != 1:
-        raise SystemExit("Visible post audio owner: visibilitychange anchor missing.")
-    js2 = js2.replace(play_anchor, guard + play_anchor, 1)
+        raise SystemExit(f"Visible post audio owner V2: original observer block not found exactly once (found {count}).")
+    legacy_guard = re.compile(r"\s*document\.addEventListener\('play',event=>\{\s*const media=event\.target;.*?pauseAllExcept\(media\);\s*\},true\);\s*", re.S)
+    js2 = legacy_guard.sub("\n", js2)
     controller.write_text(js2, encoding="utf-8")
 
 
