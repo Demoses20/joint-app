@@ -213,7 +213,7 @@
  $("cancelCreateLive").onclick=closeCreateForm;
  $("createLiveModal").addEventListener("click",e=>{if(e.target===$("createLiveModal"))closeCreateForm();});
  $("joinRandom").onclick=()=>{const first=$("liveGrid").querySelector("[data-live]");if(first)joinLive(first.dataset.live);else toast("No active public streams to join.");};
- $("refreshLives").onclick=loadLives;
+ $("refreshLives").onclick=()=>{const b=$("refreshLives");b.disabled=true;b.textContent="↻ Refreshing…";location.reload();};
  $("followBtn").onclick=async()=>{if(!window.LiveBackend?.followHost){toast("Follow integration will be connected next.");return;}try{await window.LiveBackend.followHost(state.host);state.followed=!state.followed;$("followBtn").textContent=state.followed?"✓ Following":"＋ Follow";}catch{toast("Unable to follow host.");}};
  $("addGems").onclick=()=>toast("Diamond wallet integration will be connected next.");
  $("likeBtn").onclick=async()=>{if(!window.LiveBackend?.toggleLike){toast("Like integration will be connected next.");return;}try{const result=await window.LiveBackend.toggleLike(state.activeLiveId);if(result&&typeof result.count==="number")$("likeCount").textContent=fmt(result.count);}catch{toast("Unable to send like.");}};
@@ -225,20 +225,32 @@
  async function leaveLiveNow(){
   $("leavePopover").classList.add("hidden");
   const isHost=!!(currentUser&&state.host&&state.host.id===currentUser.id);
+  const liveId=state.activeLiveId;
+  // Close the live screen immediately; do not depend on a page refresh to exit.
+  state.isLive=false;clearLiveRecovery();
+  if(liveChannel){try{db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
+  if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}
+  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});
+  publisherPeers.clear();publisherSubscribed.clear();
+  if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
+  if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}
+  $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");
+  toast("You left the live.");
+  // Update the live session/participant in the background after closing the screen.
   try{
     if(isHost){
-      if(window.LiveBackend?.leaveLive) await window.LiveBackend.leaveLive(state.activeLiveId);
-      else if(db&&state.activeLiveId){
-        const ended=await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);
+      if(window.LiveBackend?.leaveLive) await window.LiveBackend.leaveLive(liveId);
+      else if(db&&liveId){
+        const ended=await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",liveId).eq("host_user_id",currentUser.id);
         if(ended.error)throw ended.error;
       }
-    }else if(db&&state.activeLiveId&&currentUser){
-      // Viewer/co-host departure only marks this participant as left.
-      const left=await db.from("joint_live_participants").update({status:"left"}).eq("session_id",state.activeLiveId).eq("user_id",currentUser.id);
+    }else if(db&&liveId&&currentUser){
+      const left=await db.from("joint_live_participants").update({status:"left"}).eq("session_id",liveId).eq("user_id",currentUser.id);
       if(left.error)throw left.error;
     }
-  }catch(e){console.warn("Could not end/leave live:",e);toast(e?.message||"Unable to leave live.");return;}
-  state.isLive=false;clearLiveRecovery();if(liveChannel){try{db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}if(sfuPeer){sfuPeer.close();sfuPeer=null;}publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();}
+  }catch(e){console.warn("Could not end/leave live:",e);toast("You left the screen, but the live status update failed: "+(e?.message||"server error"));}
+  await loadLives();
+ }
  async function requestCohost(){
   if(!state.activeLiveId||!currentUser||!liveChannel){toast("Join a live stream first.");return;}
   try{
