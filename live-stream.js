@@ -4,6 +4,9 @@
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,sfuRole="viewer",mediaVideo=null,remoteVideos=new Map();
+ const LIVE_RECOVERY_KEY="joint-live-active-v1";
+ const saveLiveRecovery=()=>{try{localStorage.setItem(LIVE_RECOVERY_KEY,JSON.stringify({id:state.activeLiveId,title:state.title,description:state.description,host:state.host,startedAt:state.startedAt||Date.now()}));}catch(e){console.warn("Live recovery state could not be saved",e);}};
+ const clearLiveRecovery=()=>{try{localStorage.removeItem(LIVE_RECOVERY_KEY);}catch(_){}};
  const makeRoomCode = () => { const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const bytes=new Uint8Array(8); crypto.getRandomValues(bytes); return Array.from(bytes,b=>chars[b%chars.length]).join(''); };
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=n=>Number(n||0).toLocaleString("en-US");
@@ -40,12 +43,12 @@
   const people=[state.host,...state.guests].filter(Boolean).slice(0,4),layout=$("videoLayout");
   layout.className="video-layout "+(["one","two","three","four"][Math.max(0,people.length-1)]);
   layout.innerHTML=people.map(tile).join("");
-  if(localStream){const hostTile=layout.querySelector(".tile"),v=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(v){v.autoplay=true;v.playsInline=true;v.muted=true;v.srcObject=localStream;v.play().catch(err=>console.warn("Camera preview autoplay was blocked:",err));}}
+  if(localStream){const hostTile=layout.querySelector(".tile"),v=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(v){v.autoplay=true;v.playsInline=true;v.muted=true;v.setAttribute("muted","");v.srcObject=localStream;v.style.display="block";v.style.opacity="1";v.play().catch(err=>console.warn("Camera preview autoplay was blocked:",err));}}
   layout.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{const i=Number(b.dataset.remove);if(i>0){state.guests.splice(i-1,1);renderTiles();}}));
   $("streamTitle").textContent=state.title;$("streamHost").textContent=(state.host?.handle||"")+" · Host";const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar">`;av.style.padding="0";av.style.overflow="hidden";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>`<div class="chat-line"><span class="avatar">${esc(m.avatar||"👤")}</span><span class="message"><b>${esc(m.user||"")}</b><br>${esc(m.text||"")}</span></div>`).join("");}
- function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=Date.now();renderTiles();renderChat(); }
+ function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
  async function sfuCall(action,extra={}){
@@ -64,7 +67,7 @@
    catch(e){const name=e?.name||"";if(name==="NotAllowedError"||name==="PermissionDeniedError")throw new Error("Camera or microphone permission was denied. Allow both permissions in your browser/site settings, then tap Go Live again.");if(name==="NotFoundError"||name==="DevicesNotFoundError")throw new Error("This device could not find a camera or microphone.");if(name==="NotReadableError"||name==="TrackStartError")throw new Error("Your camera or microphone is already being used by another app. Close it and try again.");throw new Error("Could not start camera and microphone: "+(e?.message||name||"unknown media error"));}
    const videoTrack=localStream.getVideoTracks()[0],audioTrack=localStream.getAudioTracks()[0];
    if(!videoTrack||!audioTrack||videoTrack.readyState!=="live"||audioTrack.readyState!=="live"){localStream.getTracks().forEach(t=>t.stop());localStream=null;throw new Error("Camera and microphone did not both start. Check device permissions and retry.");}
-   renderTiles();const preview=$("videoLayout").querySelector(".tile video");if(preview){preview.srcObject=localStream;preview.muted=true;preview.autoplay=true;preview.playsInline=true;try{await preview.play();}catch(_){}}
+   renderTiles();const hostTile=$("videoLayout").querySelector(".tile"),preview=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(preview){preview.srcObject=localStream;preview.muted=true;preview.setAttribute("muted","");preview.autoplay=true;preview.playsInline=true;preview.style.display="block";preview.style.opacity="1";try{await preview.play();}catch(e){console.warn("Local camera preview play failed",e);}}
    return localStream;
  }
  async function publishCamera(){
@@ -103,12 +106,24 @@
     if(error)throw error;result=data;
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
-   state.activeLiveId=result.id;state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;
+   state.activeLiveId=result.id;state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();saveLiveRecovery();
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
-   await publishCamera();closeCreateForm();openStage();toast("You are live — camera and microphone are broadcasting.");
+   await publishCamera();closeCreateForm();openStage();saveLiveRecovery();toast("You are live — camera and microphone are broadcasting.");
   }catch(e){console.error("Create public live failed:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}if(state.activeLiveId&&currentUser){try{await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(_){}}state.activeLiveId=null;status.textContent=e?.message||"Unable to start live stream. Check camera, microphone, permissions and live media server settings.";toast(status.textContent);}
   finally{button.disabled=false;button.textContent="Go Live";}
+ }
+
+ async function restoreHostLive(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(LIVE_RECOVERY_KEY)||"null");}catch(_){}
+  if(!saved?.id)return false;
+  try{await initAuth();
+   // Verify that the stored session still exists and is live, but never end it on a reload failure.
+   let row=null;try{const q=await db.from("joint_live_sessions").select("id,title,description,host_user_id,status,started_at").eq("id",saved.id).maybeSingle();if(!q.error)row=q.data;}catch(_){}
+   if(row&&(row.status!=="live"||row.host_user_id!==currentUser.id)){clearLiveRecovery();return false;}
+   state.activeLiveId=saved.id;state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();
+   toast("Restoring your live stream and reconnecting camera/microphone…");await publishCamera();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
+  }catch(e){console.error("Live restore failed; session is left active for retry:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}toast("Your live session is still saved, but camera/media reconnect failed. Allow camera and microphone, then refresh to retry.");return false;}
  }
  async function joinLive(id){
   try{
@@ -133,12 +148,12 @@
  $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
  $("sendMessageBtn").onclick=sendMessage;
  $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");
- async function leaveLiveNow(){ $("leavePopover").classList.add("hidden"); try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;if(sfuPeer){sfuPeer.close();sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();}
+ async function leaveLiveNow(){ $("leavePopover").classList.add("hidden"); try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;clearLiveRecovery();if(sfuPeer){sfuPeer.close();sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();}
  $("inviteCoHost").onclick=async()=>{const code=state.activeLiveId?String(state.activeLiveId):"";const link=location.origin+location.pathname+"?live="+encodeURIComponent(code);try{if(navigator.share)await navigator.share({title:"Join my JOINT Live",text:"Join as co-host using this live link",url:link});else{await navigator.clipboard.writeText(link);toast("Co-host invite link copied.");}}catch(_){toast("Share the live link to invite a co-host.");}};
  $("extraBtn").onclick=e=>{e.stopPropagation();$("leavePopover").classList.toggle("hidden");};
  $("leaveLiveBtn").onclick=leaveLiveNow;
  document.addEventListener("click",e=>{if(!$("leavePopover").contains(e.target)&&e.target!==$("extraBtn"))$("leavePopover").classList.add("hidden");});
  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
  setInterval(()=>{if(state.isLive){state.seconds=Math.floor((Date.now()-state.startAt)/1000);const h=String(Math.floor(state.seconds/3600)).padStart(2,"0"),m=String(Math.floor(state.seconds%3600/60)).padStart(2,"0"),s=String(state.seconds%60).padStart(2,"0");$("timer").textContent=`${h}:${m}:${s}`;}},1000);
- (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}loadLives();})();
+ (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}const restored=await restoreHostLive();if(!restored)loadLives();})();
 })();
