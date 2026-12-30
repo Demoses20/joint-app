@@ -86,7 +86,6 @@
  $("createLiveModal").addEventListener("click",e=>{if(e.target===$("createLiveModal"))closeCreateForm();});
  $("joinRandom").onclick=()=>{const first=$("liveGrid").querySelector("[data-live]");if(first)joinLive(first.dataset.live);else toast("No active public streams to join.");};
  $("refreshLives").onclick=loadLives;
- $("closeStage").onclick=async()=>{try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();};
  $("followBtn").onclick=async()=>{if(!window.LiveBackend?.followHost){toast("Follow integration will be connected next.");return;}try{await window.LiveBackend.followHost(state.host);state.followed=!state.followed;$("followBtn").textContent=state.followed?"✓ Following":"＋ Follow";}catch{toast("Unable to follow host.");}};
  $("addGems").onclick=()=>toast("Diamond wallet integration will be connected next.");
  $("likeBtn").onclick=async()=>{if(!window.LiveBackend?.toggleLike){toast("Like integration will be connected next.");return;}try{const result=await window.LiveBackend.toggleLike(state.activeLiveId);if(result&&typeof result.count==="number")$("likeCount").textContent=fmt(result.count);}catch{toast("Unable to send like.");}};
