@@ -6,7 +6,7 @@
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={};
- const makeRoomCode=()=>Math.random().toString(36).slice(2,8).toUpperCase();
+ const makeRoomCode = () => { const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const bytes=new Uint8Array(8); crypto.getRandomValues(bytes); return Array.from(bytes,b=>chars[b%chars.length]).join(''); };
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=n=>Number(n||0).toLocaleString("en-US");
  function toast(msg){const t=$("toast");if(!t)return;t.textContent=msg;t.classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add("hidden"),2600);}
