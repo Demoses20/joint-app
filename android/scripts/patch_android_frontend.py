@@ -2328,18 +2328,13 @@ def patch_android_single_post_audio_owner(assets: Path) -> None:
     js = controller.read_text(encoding="utf-8")
     marker = "/* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */"
     if marker not in js:
-        # Don't turn every post video into a native autoplay candidate.
-        autoplay = "v.setAttribute('autoplay','');v.setAttribute('playsinline','');"
-        if js.count(autoplay) != 1:
-            raise SystemExit("Single post audio owner: expected one shared-controller autoplay attribute.")
-        js = js.replace(autoplay, "v.removeAttribute('autoplay');v.setAttribute('playsinline','');", 1)
-        # Home feed playback is already managed by index.html's current-video focus logic.
-        io_anchor = "    const media=e.target;\n    if(!media.isConnected)return;"
-        io_replacement = "    const media=e.target;\n    if(!media.isConnected)return;\n    if(media.closest('#feed'))return; // Home feed playback is owned by index.html."
-        if js.count(io_anchor) != 1:
-            raise SystemExit("Single post audio owner: shared visibility observer anchor not found.")
-        js = js.replace(io_anchor, io_replacement, 1)
-        # Final document-wide guard handles races between WebView autoplay and page callbacks.
+        # Preserve the website's canonical feed behavior: the shared controller
+        # retains autoplay setup and its IntersectionObserver play/pause flow for
+        # Home posts. Previous Android versions removed autoplay and skipped feed
+        # videos in the observer, which caused black poster screens and forced
+        # manual taps. The document-level guard below still pauses all other media
+        # whenever one video starts, preventing overlapping audio.
+        # Final document-wide guard handles races between autoplay and callbacks.
         stop_anchor = " function stopAllMedia(){document.querySelectorAll('video,audio').forEach(pauseMedia);activeMedia=null}"
         stop_replacement = stop_anchor + "\n /* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */\n document.addEventListener('play',event=>{\n  const active=event.target;\n  if(!(active instanceof HTMLMediaElement))return;\n  document.querySelectorAll('video,audio').forEach(other=>{if(other!==active)pauseMedia(other)});\n  activeMedia=active;\n },true);"
         if js.count(stop_anchor) != 1:
