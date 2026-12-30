@@ -1790,7 +1790,7 @@ function render(){
    if(fresh!==saved.container)fresh.replaceWith(saved.container);
    const oldVideo=saved.video;
    try{oldVideo.muted=saved.muted;oldVideo.volume=saved.volume;oldVideo.playbackRate=saved.playbackRate;if(Number.isFinite(saved.currentTime)&&saved.currentTime>=0&&oldVideo.readyState>=1)oldVideo.currentTime=Math.min(saved.currentTime,Number.isFinite(oldVideo.duration)?oldVideo.duration:saved.currentTime)}catch(_){}
-   if(!saved.paused)requestAnimationFrame(()=>oldVideo.play().catch(()=>{}));
+   try{oldVideo.pause();}catch(_){} // Restored feed media stays paused; visibility controller chooses the sole active post.
   });
  });
  for(const id of openComments){
@@ -1839,7 +1839,7 @@ async function loadSharedFeed(){try{client=await window.jointSupabaseConnection;
  if(!window.__jointHomeBoostRealtime&&client.channel){window.__jointHomeBoostRealtime=client.channel('joint-home-post-boosts').on('postgres_changes',{event:'*',schema:'public',table:'joint_promotions'},()=>refreshSharedBoostBadges()).subscribe()}
 if(homeRestore){
  const snapshot=homeRestore;homeRestore=null;
- const restoreMedia=()=>{(snapshot.videos||[]).forEach(item=>{const card=[...document.querySelectorAll("#feed .post")].find(node=>String(node.dataset.postId)===String(item.postId));if(!card)return;const videos=[...card.querySelectorAll("video")].filter(v=>v.dataset.jointCommentSticker!=="1"&&!v.classList.contains("comment-sticker")&&!v.classList.contains("joint-comment-sticker-media"));const video=videos[Number(item.index)||0];if(!video)return;try{video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;video.playbackRate=Number(item.playbackRate)||1;const seek=()=>{try{if(Number.isFinite(item.currentTime)&&item.currentTime>=0)video.currentTime=Math.min(item.currentTime,Number.isFinite(video.duration)?video.duration:item.currentTime);if(!item.paused)video.play().catch(()=>{});}catch(_){}};if(video.readyState>=1)seek();else video.addEventListener("loadedmetadata",seek,{once:true});}catch(_){}});};
+ const restoreMedia=()=>{(snapshot.videos||[]).forEach(item=>{const card=[...document.querySelectorAll("#feed .post")].find(node=>String(node.dataset.postId)===String(item.postId));if(!card)return;const videos=[...card.querySelectorAll("video")].filter(v=>v.dataset.jointCommentSticker!=="1"&&!v.classList.contains("comment-sticker")&&!v.classList.contains("joint-comment-sticker-media"));const video=videos[Number(item.index)||0];if(!video)return;try{video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;video.playbackRate=Number(item.playbackRate)||1;const seek=()=>{try{if(Number.isFinite(item.currentTime)&&item.currentTime>=0)video.currentTime=Math.min(item.currentTime,Number.isFinite(video.duration)?video.duration:item.currentTime);video.pause(); // Restore position only; the feed visibility controller owns autoplay.}catch(_){}};if(video.readyState>=1)seek();else video.addEventListener("loadedmetadata",seek,{once:true});}catch(_){}});};
  const restorePosition=()=>{if(Number.isFinite(snapshot.scrollY))window.scrollTo({top:snapshot.scrollY,left:0,behavior:"instant"});restoreMedia();};
  requestAnimationFrame(()=>requestAnimationFrame(restorePosition));setTimeout(restorePosition,350);
 }
@@ -2801,62 +2801,4 @@ html{
     pointer-events: auto !important;
   }
 </style>
-<script id="joint-home-feed-single-current-video-audio-fix">
-(function(){
-  if(window.__jointHomeFeedSingleVideoAudioFixBound)return;
-  window.__jointHomeFeedSingleVideoAudioFixBound=true;
-  const selector="#feed video.joint-autoplay-video, #feed video.home-feed-video";
-  let current=null, muteLockOwner=null;
-  const videos=()=>Array.from(document.querySelectorAll(selector));
-  const visibleRatio=(v)=>{
-    const r=v.getBoundingClientRect(),w=Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left)),
-      h=Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top));
-    return r.width&&r.height?(w*h)/(r.width*r.height):0;
-  };
-  const pauseExcept=(active)=>{
-    videos().forEach(v=>{if(v!==active){try{v.pause();}catch(_){}}});
-  };
-  const chooseCurrent=()=>{
-    const list=videos().map(v=>({v,ratio:visibleRatio(v)})).filter(x=>x.ratio>=0.35);
-    list.sort((a,b)=>b.ratio-a.ratio);
-    const next=list[0]?.v||null;
-    if(muteLockOwner&&!muteLockOwner.muted)muteLockOwner=null;
-    if(muteLockOwner){videos().forEach(v=>{if(v!==muteLockOwner){try{v.pause();}catch(_){}}});current=muteLockOwner;return;}
-    if(next!==current){
-      current=next;
-      pauseExcept(current);
-    }else pauseExcept(current);
-  };
-  document.addEventListener("play",e=>{
-    const v=e.target;
-    if(!v?.matches?.(selector))return;
-    // A playing video is allowed to own audio only while it is the visible post.
-    if(visibleRatio(v)<0.35){try{v.pause();}catch(_){}return;}
-    current=v;
-    pauseExcept(v);
-  },true);
-  document.addEventListener("volumechange",e=>{
-    const v=e.target;
-    if(v?.matches?.(selector)&&v===current){
-      if(v.muted)muteLockOwner=v;
-      else if(muteLockOwner===v)muteLockOwner=null;
-      // A user-muted post holds audio focus until that same post is unmuted.
-      if(muteLockOwner){videos().forEach(other=>{if(other!==muteLockOwner){try{other.pause();}catch(_){}}});}
-      else pauseExcept(v);
-    }
-  },true);
-  if("IntersectionObserver" in window){
-    const observer=new IntersectionObserver(()=>chooseCurrent(),{threshold:[0,0.15,0.35,0.6,0.85,1]});
-    const observe=()=>videos().forEach(v=>observer.observe(v));
-    observe();
-    if("MutationObserver" in window)new MutationObserver(observe).observe(document.getElementById("feed")||document.body,{childList:true,subtree:true});
-  }
-  window.addEventListener("scroll",chooseCurrent,{passive:true});
-  window.addEventListener("resize",chooseCurrent,{passive:true});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseExcept(null);current=null;}else chooseCurrent();});
-  window.addEventListener("pagehide",()=>{pauseExcept(null);current=null;});
-  // Initial enforcement prevents cached/previous posts from continuing audio.
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",chooseCurrent,{once:true});
-  else chooseCurrent();
-})();
-</script>
+
