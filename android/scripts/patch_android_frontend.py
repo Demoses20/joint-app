@@ -2653,6 +2653,48 @@ def patch_android_home_post_comment_sheet_spacing_v60(assets: Path) -> None:
 
 
 
+
+def patch_android_visible_post_audio_only(assets: Path) -> None:
+    """Make one sufficiently visible post video the only media allowed to play sound."""
+    controller = assets / "joint-post-video-controls.js"
+    if not controller.is_file():
+        raise SystemExit("Visible post audio owner: joint-post-video-controls.js is missing.")
+    js = controller.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V1 */"
+    if marker in js:
+        return
+    pattern = re.compile(r"\s*const io=new IntersectionObserver\(entries=>entries\.forEach\(e=>\{.*?\}\),\{threshold:\[0,\.6,1\]\}\);\s*const observe=\(\)=>document\.querySelectorAll\('video,audio'\)\.forEach\(media=>\{.*?\}\);\s*observe\(\);new MutationObserver\(observe\)\.observe\(document\.body,\{childList:true,subtree:true\}\);", re.S)
+    replacement = """ /* JOINT_ANDROID_VISIBLE_POST_AUDIO_ONLY_V1 */
+   // Keep intersection ratios for every post and arbitrate one visible winner.
+   const visibility=new Map();
+   const pauseAllExcept=winner=>document.querySelectorAll('video,audio').forEach(other=>{if(other!==winner)pauseMedia(other)});
+   const chooseVisibleOwner=()=>{
+    let winner=null,best=0;
+    document.querySelectorAll('video').forEach(video=>{const ratio=visibility.get(video)||0;if(video.isConnected&&ratio>=.6&&ratio>best){best=ratio;winner=video;}});
+    pauseAllExcept(winner);activeMedia=winner;
+    if(winner&&!document.hidden&&winner.paused)winner.play().catch(()=>{});
+   };
+   const io=new IntersectionObserver(entries=>{entries.forEach(entry=>visibility.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0));chooseVisibleOwner();},{threshold:[0,.15,.3,.45,.6,.75,.9,1]});
+   const observe=()=>document.querySelectorAll('video').forEach(media=>{if(media.dataset.jointMediaObserved!=='1'){media.dataset.jointMediaObserved='1';visibility.set(media,0);io.observe(media)}});
+   observe();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true});"""
+    js2, count = pattern.subn("\\n" + replacement, js, count=1)
+    if count != 1:
+        raise SystemExit(f"Visible post audio owner: visibility observer not found exactly once (found {count}).")
+    play_anchor = " document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllMedia()});"
+    guard = """ document.addEventListener('play',event=>{
+   const media=event.target;
+   if(!(media instanceof HTMLMediaElement))return;
+   if(media instanceof HTMLVideoElement){const ratio=visibility.get(media)||0;if(!media.isConnected||ratio<.6||media!==activeMedia){pauseMedia(media);return;}}
+   else{pauseMedia(media);return;}
+   pauseAllExcept(media);
+  },true);
+"""
+    if js2.count(play_anchor) != 1:
+        raise SystemExit("Visible post audio owner: visibilitychange anchor missing.")
+    js2 = js2.replace(play_anchor, guard + play_anchor, 1)
+    controller.write_text(js2, encoding="utf-8")
+
+
 def patch_android_social_post_first_frame(assets: Path) -> None:
     """Show a captured real video frame instead of WebView's blank/play-glyph placeholder.
 
@@ -2718,6 +2760,7 @@ def main():
     patch_android_home_member_control_spacing(assets)
     patch_android_post_media_focus(assets)
     patch_android_single_post_audio_owner(assets)
+    patch_android_visible_post_audio_only(assets)
     patch_android_social_post_first_frame(assets)
     patch_android_social_video_loading(assets)
     patch_android_profile_and_activity_poster(assets)
