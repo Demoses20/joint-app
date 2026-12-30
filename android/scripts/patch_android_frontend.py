@@ -2321,55 +2321,51 @@ body:has(.bottom-nav) .bottom-nav a i {
 ANDROID_POST_MEDIA_FOCUS_V2 = "/* JOINT_ANDROID_POST_MEDIA_FOCUS_V2 */"
 
 def patch_android_single_post_audio_owner(assets: Path) -> None:
-    """Home-only fix: restore feed playback to the shared website controller.
-
-    The shared controller's IntersectionObserver already starts the visible
-    video and pauses other media. Android must not disable or duplicate that
-    controller. Only remove Home history restoration's independent play().
-    """
+    """Android WebView hardening: prevent multiple post videos from owning audio."""
     controller = assets / "joint-post-video-controls.js"
     if not controller.is_file():
-        raise SystemExit("Home post video playback: joint-post-video-controls.js is missing.")
-    # Intentionally preserve the controller byte-for-byte. Earlier Android
-    # guards removed autoplay and skipped #feed in its observer, leaving Home
-    # posts black/not starting while other pages still worked.
+        raise SystemExit("Single post audio owner: joint-post-video-controls.js is missing.")
+    js = controller.read_text(encoding="utf-8")
+    marker = "/* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */"
+    if marker not in js:
+        # Don't turn every post video into a native autoplay candidate.
+        autoplay = "v.setAttribute('autoplay','');v.setAttribute('playsinline','');"
+        if js.count(autoplay) != 1:
+            raise SystemExit("Single post audio owner: expected one shared-controller autoplay attribute.")
+        js = js.replace(autoplay, "v.removeAttribute('autoplay');v.setAttribute('playsinline','');", 1)
+        # Home feed playback is already managed by index.html's current-video focus logic.
+        io_anchor = "    const media=e.target;\n    if(!media.isConnected)return;"
+        io_replacement = "    const media=e.target;\n    if(!media.isConnected)return;\n    if(media.closest('#feed'))return; // Home feed playback is owned by index.html."
+        if js.count(io_anchor) != 1:
+            raise SystemExit("Single post audio owner: shared visibility observer anchor not found.")
+        js = js.replace(io_anchor, io_replacement, 1)
+        # Final document-wide guard handles races between WebView autoplay and page callbacks.
+        stop_anchor = " function stopAllMedia(){document.querySelectorAll('video,audio').forEach(pauseMedia);activeMedia=null}"
+        stop_replacement = stop_anchor + "\n /* JOINT_ANDROID_SINGLE_POST_AUDIO_OWNER_V1 */\n document.addEventListener('play',event=>{\n  const active=event.target;\n  if(!(active instanceof HTMLMediaElement))return;\n  document.querySelectorAll('video,audio').forEach(other=>{if(other!==active)pauseMedia(other)});\n  activeMedia=active;\n },true);"
+        if js.count(stop_anchor) != 1:
+            raise SystemExit("Single post audio owner: shared media stop anchor not found.")
+        js = js.replace(stop_anchor, stop_replacement, 1)
+        controller.write_text(js, encoding="utf-8")
+
+    # Home restores feed scroll and media position after back/forward navigation.
+    # The original restore routine also called play() for every saved-playing
+    # video, bypassing the one-video visibility owner and causing layered audio
+    # after repeated navigation. Restore position/settings only; never resume
+    # playback automatically. The user/visibility controller may start one later.
     home = assets / "index.html"
     if not home.is_file():
-        raise SystemExit("Home post video playback: index.html is missing.")
+        raise SystemExit("Single post audio owner: index.html is missing.")
     html = home.read_text(encoding="utf-8")
     marker = "/* JOINT_ANDROID_HOME_MEDIA_RESTORE_NO_AUTOPLAY_V1 */"
     if marker not in html:
-        restore_start = html.find("const restoreMedia")
-        if restore_start < 0:
-            restore_start = html.find("function restoreMedia")
-        if restore_start >= 0:
-            restore_end = html.find("const restorePosition", restore_start)
-            if restore_end < 0:
-                restore_end = html.find("function restorePosition", restore_start)
-            if restore_end < 0:
-                restore_end = html.find("const requested=new URLSearchParams", restore_start)
-            if restore_end >= 0:
-                block = html[restore_start:restore_end]
-                # Remove only the restoration auto-play call; keep position,
-                # mute, volume and playback-rate restoration.
-                patterns = [
-                    re.compile(r"""if\s*\(\s*!item\.paused\s*\)\s*video\.play\(\)\.catch\([^;]*?\)\s*;?"""),
-                    re.compile(r"""if\s*\(\s*!item\.paused\s*\)\s*\{\s*video\.play\(\)\.catch\([^;]*?\)\s*;?\s*\}"""),
-                ]
-                replaced = False
-                for pattern in patterns:
-                    block, count = pattern.subn(marker, block, count=1)
-                    if count:
-                        replaced = True
-                        break
-                if not replaced and "video.play(" in block:
-                    # Avoid unsafe broad edits if this website revision changed
-                    # restoration syntax; report useful detail instead.
-                    raise SystemExit("Home media restore: found changed play() logic; refusing unsafe rewrite.")
-                if not replaced:
-                    block += marker
-                html = html[:restore_start] + block + html[restore_end:]
-                home.write_text(html, encoding="utf-8")
+        pause_anchor = "try{video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;"
+        play_restore = "if(!item.paused)video.play().catch(()=>{});"
+        if html.count(pause_anchor) != 1 or html.count(play_restore) != 1:
+            raise SystemExit("Home media restore: expected exact saved-video restore anchors were not found.")
+        html = html.replace(pause_anchor, "try{video.pause();video.muted=!!item.muted;video.volume=Number.isFinite(item.volume)?item.volume:1;", 1)
+        html = html.replace(play_restore, "/* JOINT_ANDROID_HOME_MEDIA_RESTORE_NO_AUTOPLAY_V1 */", 1)
+        home.write_text(html, encoding="utf-8")
+
 
 def patch_android_post_media_focus(assets: Path) -> None:
     """Remove legacy Android duplicate playback-focus scripts; use website controller."""
