@@ -28,6 +28,36 @@
 .modal{position:absolute;z-index:30;inset:0;background:#09030ccc;display:grid;place-items:center;padding:18px}.modal-box{width:min(430px,100%);background:#1c0a2c;border:1px solid #8b36bd;border-radius:22px;padding:22px;box-shadow:0 20px 60px #0009}.modal-box h2{margin:0 0 15px}.modal-box label{display:block;color:#cdb7dd;font-size:12px;margin:12px 0 6px}.modal-box input,.modal-box textarea,.modal-box select{width:100%;border:1px solid #67358b;background:#12071e;border-radius:12px;padding:12px;color:white;font:inherit}.modal-buttons{display:flex;gap:10px;margin-top:18px}.modal-buttons button{flex:1;border-radius:25px;padding:12px;font-weight:700}.btn-secondary{background:#321647}.btn-primary{background:linear-gradient(135deg,#f20b79,#9c20e6)}
 @media(max-width:700px){#lobby{padding-top:18px}.actions{grid-template-columns:1fr 1fr}.action-card{padding:16px;min-height:125px}.live-grid{grid-template-columns:1fr 1fr}.thumb{height:130px}.stage-header{padding-left:10px;padding-right:10px}.stream-profile{max-width:65vw}.profile-text strong{font-size:12px}.profile-text small{font-size:10px}.avatar{width:36px;height:36px}.follow{padding:9px 12px;font-size:12px}.stat{font-size:11px;padding:8px}.close{width:34px;height:34px}.video-layout.two{padding-top:calc(env(safe-area-inset-top) + 120px);padding-bottom:calc(env(safe-area-inset-bottom) + 225px)}.video-layout.three,.video-layout.four{padding-top:calc(env(safe-area-inset-top) + 120px);padding-bottom:calc(env(safe-area-inset-bottom) + 225px)}.overlay-tools{right:9px;top:37%;gap:7px}.tool{width:48px;height:48px;border-radius:15px;font-size:20px}.chat-area{left:10px;right:65px;bottom:calc(env(safe-area-inset-bottom) + 75px);max-height:30%;gap:6px}.chat-line{font-size:11px;padding:6px 8px}.side-social{right:9px;bottom:calc(env(safe-area-inset-bottom) + 170px);gap:8px}.heart-btn{width:49px;height:49px;font-size:25px}.social-btn{width:46px;height:46px}.bottom-bar{padding-left:9px;padding-right:9px;gap:6px}.spark,.gift-btn{width:43px;height:43px}.chat-input{padding:12px 13px;font-size:13px}.tabs{bottom:calc(env(safe-area-inset-bottom) + 63px)}}
 @media(max-width:390px){.live-grid{grid-template-columns:1fr}.thumb{height:170px}.head-right .stat{display:none}.profile-text strong{max-width:110px;overflow:hidden;text-overflow:ellipsis}.video-layout.two{grid-template-columns:1fr 1fr}.chat-area{right:60px}.gift-btn:nth-last-child(2){display:none}}
+
+/* Compact, transparent live-room controls */
+#stage .stream-profile,#stage .stat,#stage .live-clock,#stage .gems{background:transparent;border-color:transparent;box-shadow:none}
+#stage .stream-profile{gap:5px;padding:2px 5px 2px 2px;border-radius:0}
+#stage .avatar{width:29px;height:29px;border:0;background:transparent;font-size:18px}
+#stage .profile-text strong{font-size:11px}#stage .profile-text small{font-size:9px;margin-top:0}
+#stage .follow{background:transparent;border:0;border-radius:0;padding:5px 7px;font-size:10px}
+#stage .head-right{gap:3px}#stage .stat{padding:4px 6px;font-size:10px}
+#stage .close{width:27px;height:27px;background:transparent;border:0;border-radius:0;font-size:22px}
+#stage .live-clock{padding:4px 6px;gap:5px;font-size:10px}#stage .live-clock b{padding:3px 6px;font-size:9px}
+#stage .gems{padding:4px 7px;font-size:10px}
+#stage .overlay-tools{right:7px;gap:4px}#stage .tool-wrap{font-size:10px;line-height:1.05}
+#stage .tool{width:34px;height:34px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:17px}
+#stage .tool small{font-size:8px;margin-top:0}
+#stage .chat-area{left:8px;right:49px;gap:4px;max-height:28%}
+#stage .chat-line{background:#10051c55;border:0;border-radius:8px;padding:4px 6px;gap:5px;font-size:10px;box-shadow:none}
+#stage .chat-line .avatar{width:22px;height:22px;font-size:12px;border:0;background:transparent}
+#stage .gift-line{background:#10051c55;border:0;box-shadow:none}
+#stage .side-social{right:6px;bottom:calc(env(safe-area-inset-bottom) + 145px);gap:4px}
+#stage .heart-btn,#stage .social-btn{width:34px;height:34px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:19px}
+#stage .heart-count{font-size:9px;margin-top:-2px}
+#stage .bottom-bar{padding:5px 6px calc(env(safe-area-inset-bottom) + 7px);gap:4px;background:linear-gradient(transparent,#10051c99 20%)}
+#stage .spark,#stage .gift-btn{width:31px;height:31px;min-width:31px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:17px;padding:0}
+#stage .chat-input{height:31px;padding:5px 9px;border:0;border-radius:0;background:#ffffff12;font-size:11px;box-shadow:none}
+#stage .chat-input::placeholder{color:#d8cce1}
+#stage .tabs{bottom:calc(env(safe-area-inset-bottom) + 43px);gap:2px;padding:3px 5px;background:#10051c66}
+#stage .tab{min-width:0;padding:5px 3px;border:0;border-radius:0;background:transparent;font-size:9px;color:#d4bedf}
+#stage .tab.active{background:transparent;border:0;color:#ff8de0;text-shadow:0 0 8px #e42bff}
+@media(max-width:700px){#stage .spark,#stage .gift-btn{width:30px;height:30px;min-width:30px}#stage .chat-input{padding:4px 8px;font-size:11px}#stage .tool{width:32px;height:32px;font-size:16px}#stage .heart-btn,#stage .social-btn{width:31px;height:31px;font-size:17px}}
+
 </style>
 </head>
 <body>
