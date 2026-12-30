@@ -402,6 +402,12 @@ body>.mp-comment-tools-panel{z-index:2147482990!important}
 #feed .comments.open .view-replies-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;align-self:flex-start!important;min-width:22px!important;min-height:22px!important;padding:0 3px!important;margin:0 0 0 2px!important;border:0!important;background:transparent!important;color:#5424b5!important;font-size:16px!important;font-weight:900!important;line-height:1!important}
 /* The profile sticker/gift picker uses this exact compact panel and grid density. */
 body>.mp-comment-tools-panel,#feed .mp-comment-tools-panel{z-index:2147482990!important;height:min(50vh,480px)!important;max-height:50vh!important;min-height:0!important;padding:12px 14px calc(10px + env(safe-area-inset-bottom))!important;gap:8px!important;border-radius:20px 20px 0 0!important;background:#fff!important;grid-template-rows:auto auto minmax(0,1fr) auto!important;box-shadow:0 -10px 35px #20133130!important}
+/* When the comment sticker/gift picker is open, lower the comments sheet
+   in the stacking order so the body-level picker paints in front of it.
+   The picker keeps its existing fixed position and dimensions. */
+body:has(> .mp-comment-tools-panel:not([hidden])) #feed .comments.open{z-index:2147482000!important}
+body:has(> .mp-comment-tools-panel:not([hidden])) .mp-comment-tools-backdrop{z-index:2147482980!important}
+body:has(> .mp-comment-tools-panel:not([hidden])) > .mp-comment-tools-panel{z-index:2147482990!important}
 .mp-comment-tools-panel [style*="grid-template-columns:repeat(5"]{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important}
 .mp-comment-tools-panel [style*="grid-template-columns:repeat(4"]{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}
 .mp-comment-tools-panel .joint-comment-pin-prompt{padding:8px!important;gap:6px!important;border-radius:12px!important;background:#fff!important}
