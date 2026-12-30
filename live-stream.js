@@ -56,19 +56,28 @@
  }
  function waitIce(pc){if(pc.iceGatheringState==="complete")return Promise.resolve();return new Promise(resolve=>{const t=setTimeout(resolve,10000);pc.addEventListener("icegatheringstatechange",()=>{if(pc.iceGatheringState==="complete"){clearTimeout(t);resolve();}},{once:true});});}
  async function startCamera(){
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera/microphone require HTTPS and browser permission.");
-   if(localStream?.getTracks().some(t=>t.readyState==="live"))return localStream;
-   localStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:true});
-   renderTiles();return localStream;
+   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error("Camera and microphone access requires HTTPS and a supported browser. Open JOINT over https:// and try again.");
+   const healthy=localStream?.getTracks?.()||[];
+   if(healthy.some(t=>t.kind==="video"&&t.readyState==="live")&&healthy.some(t=>t.kind==="audio"&&t.readyState==="live"))return localStream;
+   if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}
+   try{localStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"user"},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:true,noiseSuppression:true}});}
+   catch(e){const name=e?.name||"";if(name==="NotAllowedError"||name==="PermissionDeniedError")throw new Error("Camera or microphone permission was denied. Allow both permissions in your browser/site settings, then tap Go Live again.");if(name==="NotFoundError"||name==="DevicesNotFoundError")throw new Error("This device could not find a camera or microphone.");if(name==="NotReadableError"||name==="TrackStartError")throw new Error("Your camera or microphone is already being used by another app. Close it and try again.");throw new Error("Could not start camera and microphone: "+(e?.message||name||"unknown media error"));}
+   const videoTrack=localStream.getVideoTracks()[0],audioTrack=localStream.getAudioTracks()[0];
+   if(!videoTrack||!audioTrack||videoTrack.readyState!=="live"||audioTrack.readyState!=="live"){localStream.getTracks().forEach(t=>t.stop());localStream=null;throw new Error("Camera and microphone did not both start. Check device permissions and retry.");}
+   renderTiles();const preview=$("videoLayout").querySelector(".tile video");if(preview){preview.srcObject=localStream;preview.muted=true;preview.autoplay=true;preview.playsInline=true;try{await preview.play();}catch(_){}}
+   return localStream;
  }
  async function publishCamera(){
    await startCamera();const created=await sfuCall("create-session");
    const pc=new RTCPeerConnection({iceServers:created.iceServers?.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});sfuPeer=pc;
-   localStream.getTracks().forEach(track=>pc.addTransceiver(track,{direction:"sendonly",streams:[localStream]}));
+   localStream.getTracks().filter(t=>t.readyState==="live").forEach(track=>pc.addTransceiver(track,{direction:"sendonly",streams:[localStream]}));
    const offer=await pc.createOffer();await pc.setLocalDescription(offer);await waitIce(pc);
-   const tracks=pc.getTransceivers().filter(t=>t.sender.track).map(t=>({location:"local",mid:String(t.mid),trackName:t.sender.track.kind==="audio"?"microphone":"camera"}));
-   const answer=await sfuCall("publish",{session_description:{type:pc.localDescription.type,sdp:pc.localDescription.sdp},tracks});
+   const desc=pc.localDescription;if(!desc||desc.type!=="offer"||!desc.sdp)throw new Error("Browser did not create a valid live video/audio offer.");
+   const tracks=pc.getTransceivers().filter(t=>t.sender.track&&t.sender.track.readyState==="live").map(t=>({location:"local",mid:String(t.mid),trackName:t.sender.track.kind==="audio"?"microphone":"camera"}));
+   if(tracks.length<2)throw new Error("Camera and microphone tracks are not ready to publish.");
+   const answer=await sfuCall("publish",{session_description:{type:desc.type,sdp:desc.sdp},tracks});
    if(!answer.sessionDescription)throw new Error("Live server did not return a media answer.");await pc.setRemoteDescription(answer.sessionDescription);
+   if(pc.connectionState==="failed"||pc.iceConnectionState==="failed")throw new Error("Live media connection failed. Check your network and SFU/TURN configuration.");
  }
  async function watchCamera(){
    const created=await sfuCall("create-session");const pc=new RTCPeerConnection({iceServers:created.iceServers?.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});sfuPeer=pc;
@@ -95,8 +104,9 @@
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
    state.activeLiveId=result.id;state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;
-   closeCreateForm();openStage();await publishCamera();toast("You are live — camera and microphone connected.");
-  }catch(e){console.error("Create public live failed:",e);status.textContent=e?.message||"Unable to create live stream. Check your connection and live-stream table permissions.";toast(status.textContent);}
+   button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
+   await publishCamera();closeCreateForm();openStage();toast("You are live — camera and microphone are broadcasting.");
+  }catch(e){console.error("Create public live failed:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}if(state.activeLiveId&&currentUser){try{await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(_){}}state.activeLiveId=null;status.textContent=e?.message||"Unable to start live stream. Check camera, microphone, permissions and live media server settings.";toast(status.textContent);}
   finally{button.disabled=false;button.textContent="Go Live";}
  }
  async function joinLive(id){
