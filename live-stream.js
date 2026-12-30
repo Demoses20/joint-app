@@ -91,12 +91,11 @@
  $("addGems").onclick=()=>toast("Diamond wallet integration will be connected next.");
  $("likeBtn").onclick=async()=>{if(!window.LiveBackend?.toggleLike){toast("Like integration will be connected next.");return;}try{const result=await window.LiveBackend.toggleLike(state.activeLiveId);if(result&&typeof result.count==="number")$("likeCount").textContent=fmt(result.count);}catch{toast("Unable to send like.");}};
  $("shareBtn").onclick=()=>{if(navigator.share)navigator.share({title:state.title,url:location.href}).catch(()=>{});else toast("Share this live: "+location.href);};
- $("messageInput").addEventListener("keydown",async e=>{if(e.key==="Enter"&&e.target.value.trim()){const text=e.target.value.trim();e.target.value="";if(!window.LiveBackend?.sendChat){toast("Live chat integration will be connected next.");return;}try{const item=await window.LiveBackend.sendChat(state.activeLiveId,text);if(item){state.chat.push(item);renderChat();}}catch{toast("Unable to send message.");}}});
- $("inviteBtn").onclick=()=>toast("Co-host invitations will be connected next.");
- $("goalsBtn").onclick=()=>toast("Live goals will be connected next.");$("eventsBtn").onclick=()=>toast("Live events will be connected next.");$("moreBtn").onclick=()=>toast("Stream controls will be connected next.");
- $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("roseBtn").onclick=()=>toast("Live gifts will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");$("diamondBtn").onclick=()=>toast("Diamond wallet integration will be connected next.");$("extraBtn").onclick=()=>toast("Stream controls will be connected next.");
+ async function sendMessage(){const input=$("messageInput"),text=input.value.trim();if(!text)return;input.value="";if(!window.LiveBackend?.sendChat){toast("Live chat integration will be connected next.");return;}try{const item=await window.LiveBackend.sendChat(state.activeLiveId,text);if(item){state.chat.push(item);renderChat();}}catch{toast("Unable to send message.");}}
+ $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
+ $("sendMessageBtn").onclick=sendMessage;
+ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");$("diamondBtn").onclick=()=>toast("Diamond wallet integration will be connected next.");$("extraBtn").onclick=()=>toast("Stream controls will be connected next.");
  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
- $("streamTabs").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.activeTab=b.dataset.tab;$("streamTabs").querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));});
  setInterval(()=>{if(state.isLive){state.seconds=Math.floor((Date.now()-state.startAt)/1000);const h=String(Math.floor(state.seconds/3600)).padStart(2,"0"),m=String(Math.floor(state.seconds%3600/60)).padStart(2,"0"),s=String(state.seconds%60).padStart(2,"0");$("timer").textContent=`${h}:${m}:${s}`;}},1000);
  (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}loadLives();})();
 })();
