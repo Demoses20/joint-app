@@ -35,7 +35,7 @@
    const {data,error}=await db.from("joint_live_sessions").select("id,title,description,host_user_id,thumbnail_url,viewer_count,created_at").eq("audience","public").eq("status","live").order("created_at",{ascending:false}).limit(30);
    if(error)throw error;
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id).filter(Boolean))];
-   if(ids.length){try{const prof=await db.from("joint_profiles").select("id,full_name,name,display_name,username,handle,avatar_url,profile_picture,photo_url").in("id",ids);const map=new Map((prof.data||[]).map(p=>[p.id,p]));rows.forEach(l=>{const p=map.get(l.host_user_id);if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||l.host_avatar_url;}});}catch(_){}}
+   if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[p.id,p]));rows.forEach(l=>{const p=map.get(l.host_user_id);if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||l.host_avatar_url;}});}catch(_){}}
    renderLives(rows);
   }catch(e){console.warn("Active JOINT Live streams could not be loaded.",e);renderLives([]);}
  }
