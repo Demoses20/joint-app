@@ -930,6 +930,58 @@ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-notice
   transform:translateY(2px)!important;box-shadow:0 1px 0 #ad91dc!important;
 }
 </style>
+
+<style id="joint-live-viewer-fullscreen-stage-and-host-sized-controls">
+/* Viewer only: use the full live-room viewport for video and place host-sized
+   reaction/action buttons directly below it, eliminating unused lower space. */
+body.joint-live-room-active #live-call-panel.viewer-mode{
+  height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;
+  display:flex!important;flex-direction:column!important;
+  padding:0!important;gap:0!important;overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode .live-room-compact-top,
+body.joint-live-room-active #live-call-panel.viewer-mode #live-call-status{
+  flex:0 0 auto!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode .live-stage-shell{
+  flex:1 1 0!important;min-height:0!important;height:auto!important;
+  display:flex!important;flex-direction:column!important;overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid{
+  flex:1 1 0!important;min-height:0!important;height:100%!important;
+  padding:4px!important;gap:5px!important;overflow:hidden!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid .live-video-tile{
+  flex:1 1 0!important;width:100%!important;height:100%!important;
+  min-height:0!important;max-height:none!important;aspect-ratio:auto!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-video-grid .live-video-tile video{
+  width:100%!important;height:100%!important;object-fit:cover!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+  flex:0 0 auto!important;grid-template-rows:56px 56px!important;
+  grid-auto-rows:56px!important;gap:6px!important;
+  margin:0!important;padding:5px 4px max(5px,env(safe-area-inset-bottom))!important;
+  width:100%!important;box-sizing:border-box!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
+  height:56px!important;min-height:56px!important;max-height:56px!important;
+  font-size:clamp(1.15rem,4vw,1.45rem)!important;border-radius:12px!important;
+}
+body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel #live-reaction-options{
+  grid-column:1/-1!important;display:contents!important;
+}
+@media(max-width:480px){
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel{
+   grid-template-rows:52px 52px!important;grid-auto-rows:52px!important;
+   gap:5px!important;padding-bottom:max(5px,env(safe-area-inset-bottom))!important;
+ }
+ body.joint-live-room-active #live-call-panel.viewer-mode #live-engagement-panel .live-reaction{
+   height:52px!important;min-height:52px!important;max-height:52px!important;
+ }
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
