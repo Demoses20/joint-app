@@ -25,14 +25,14 @@
    state.host={id:currentUser.id,name,handle,avatar:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||"👤"};
  }
  function renderLives(items=[]){
-  $("liveGrid").innerHTML=items.length?items.map(l=>`<article class="live-card" data-live="${esc(l.id)}"><div class="thumb">${l.thumbnail_url?`<img src="${esc(l.thumbnail_url)}" alt="">`:""}<span class="live-badge">● LIVE</span><span class="viewers">♟ ${esc(l.viewer_count??0)}</span></div><div class="card-info"><strong>${esc(l.title||"Live stream")}</strong><p>${esc(l.description||"")}</p><div class="host-row">${esc(l.host_name||"Host")}</div></div></article>`).join(""):`<div class="empty">No public live streams are currently available.</div>`;
+  $("liveGrid").innerHTML=items.length?items.map(l=>`<article class="live-card" data-live="${esc(l.id)}"><div class="thumb">${l.thumbnail_url?`<img src="${esc(l.thumbnail_url)}" alt="">`:""}<span class="live-badge">● LIVE</span><span class="viewers">♟ ${esc(l.viewer_count??0)}</span></div><div class="card-info"><strong>${esc(l.title||"Live stream")}</strong><p>${esc(l.description||"")}</p><div class="host-row"><span class="host-card-avatar">${l.host_avatar_url?`<img src="${esc(l.host_avatar_url)}" alt="">`:"👤"}</span><span>${esc(l.host_name||l.host_username||"Host")}</span></div></div></article>`).join(""):`<div class="empty">No public live streams are currently available.</div>`;
   $("liveGrid").querySelectorAll("[data-live]").forEach(el=>el.addEventListener("click",()=>joinLive(el.dataset.live)));
  }
  async function loadLives(){
   try{
    if(window.LiveBackend&&typeof window.LiveBackend.listActiveLives==="function"){renderLives(await window.LiveBackend.listActiveLives());return;}
    if(!db){db=await window.jointSupabaseConnection;}
-   const {data,error}=await db.from("joint_live_sessions").select("id,title,description,host_user_id,host_name,host_username,host_avatar_url,thumbnail_url,viewer_count,created_at").eq("audience","public").eq("status","live").order("created_at",{ascending:false}).limit(30);
+   const {data,error}=await db.from("joint_live_sessions").select("id,title,description,host_user_id,thumbnail_url,viewer_count,created_at").eq("audience","public").eq("status","live").order("created_at",{ascending:false}).limit(30);
    if(error)throw error;
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id).filter(Boolean))];
    if(ids.length){try{const prof=await db.from("joint_profiles").select("id,full_name,name,display_name,username,handle,avatar_url,profile_picture,photo_url").in("id",ids);const map=new Map((prof.data||[]).map(p=>[p.id,p]));rows.forEach(l=>{const p=map.get(l.host_user_id);if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||l.host_avatar_url;}});}catch(_){}}
@@ -171,7 +171,7 @@
    if(window.LiveBackend&&typeof window.LiveBackend.createPublicLive==="function"){
     result=await window.LiveBackend.createPublicLive({title,description,category,visibility:"public",status:"live"});
    }else{
-    const payload={host_user_id:currentUser.id,host_name:state.host?.name||"Host",host_username:state.host?.handle||"",host_avatar_url:state.host?.avatar||null,title,description,audience:"public",room_code:makeRoomCode(),status:"live",started_at:new Date().toISOString()};
+    const payload={host_user_id:currentUser.id,title,description,audience:"public",room_code:makeRoomCode(),status:"live",started_at:new Date().toISOString()};
     const {data,error}=await db.from("joint_live_sessions").insert(payload).select("id,title,description,host_user_id,room_code,audience,status,started_at").single();
     if(error)throw error;result=data;
    }
