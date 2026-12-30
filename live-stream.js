@@ -180,7 +180,9 @@
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
    await publishCamera();closeCreateForm();openStage();saveLiveRecovery();await discoverPublishers();watchCamera();toast("You are live — camera and microphone are broadcasting.");
-  }catch(e){console.error("Create public live failed:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}if(state.activeLiveId&&currentUser){try{await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(_){}}state.activeLiveId=null;status.textContent=e?.message||"Unable to start live stream. Check camera, microphone, permissions and live media server settings.";toast(status.textContent);}
+  }catch(e){console.error("Create public live failed:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}// A camera/SFU reconnect or UI setup failure must not terminate an already-created live session. Keep its recovery record so refresh/retry can restore it. Only the explicit Leave Live action ends a host session.
+   if(!state.activeLiveId)clearLiveRecovery();
+   status.textContent=e?.message||"Unable to start live stream. Check camera, microphone, permissions and live media server settings.";toast(status.textContent);}
   finally{button.disabled=false;button.textContent="Go Live";}
  }
 
@@ -226,12 +228,16 @@
   try{
     if(isHost){
       if(window.LiveBackend?.leaveLive) await window.LiveBackend.leaveLive(state.activeLiveId);
-      else if(db&&state.activeLiveId) await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);
+      else if(db&&state.activeLiveId){
+        const ended=await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);
+        if(ended.error)throw ended.error;
+      }
     }else if(db&&state.activeLiveId&&currentUser){
-      // Leaving as a viewer/co-host only disconnects this participant; never end the host's session.
-      await db.from("joint_live_participants").update({status:"left"}).eq("session_id",state.activeLiveId).eq("user_id",currentUser.id);
+      // Viewer/co-host departure only marks this participant as left.
+      const left=await db.from("joint_live_participants").update({status:"left"}).eq("session_id",state.activeLiveId).eq("user_id",currentUser.id);
+      if(left.error)throw left.error;
     }
-  }catch(e){console.warn("Could not end/leave live:",e);}
+  }catch(e){console.warn("Could not end/leave live:",e);toast(e?.message||"Unable to leave live.");return;}
   state.isLive=false;clearLiveRecovery();if(liveChannel){try{db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}if(sfuPeer){sfuPeer.close();sfuPeer=null;}publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();}
  async function requestCohost(){
   if(!state.activeLiveId||!currentUser||!liveChannel){toast("Join a live stream first.");return;}
