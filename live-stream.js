@@ -6,6 +6,7 @@
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={};
+ const makeRoomCode=()=>Math.random().toString(36).slice(2,8).toUpperCase();
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=n=>Number(n||0).toLocaleString("en-US");
  function toast(msg){const t=$("toast");if(!t)return;t.textContent=msg;t.classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add("hidden"),2600);}
@@ -27,7 +28,7 @@
   try{
    if(window.LiveBackend&&typeof window.LiveBackend.listActiveLives==="function"){renderLives(await window.LiveBackend.listActiveLives());return;}
    if(!db){db=await window.jointSupabaseConnection;}
-   const {data,error}=await db.from("joint_live_streams").select("id,title,description,host_name,thumbnail_url,viewer_count,created_at").eq("visibility","public").eq("status","live").order("created_at",{ascending:false}).limit(30);
+   const {data,error}=await db.from("joint_live_sessions").select("id,title,description,host_name,thumbnail_url,viewer_count,created_at").eq("audience","public").eq("status","live").order("created_at",{ascending:false}).limit(30);
    if(error)throw error;renderLives(data||[]);
   }catch(e){console.warn("Active JOINT Live streams could not be loaded.",e);renderLives([]);}
  }
@@ -60,8 +61,8 @@
    if(window.LiveBackend&&typeof window.LiveBackend.createPublicLive==="function"){
     result=await window.LiveBackend.createPublicLive({title,description,category,visibility:"public",status:"live"});
    }else{
-    const payload={host_user_id:currentUser.id,user_id:currentUser.id,title,description,category,visibility:"public",status:"live",host_name:state.host.name,host_handle:state.host.handle,host_avatar_url:typeof state.host.avatar==="string"&&/^https?:\/\//i.test(state.host.avatar)?state.host.avatar:null,started_at:new Date().toISOString(),created_at:new Date().toISOString()};
-    const {data,error}=await db.from("joint_live_streams").insert(payload).select("id,title,description,category,visibility,status,created_at").single();
+    const payload={host_user_id:currentUser.id,title,description,audience:"public",room_code:makeRoomCode(),status:"live",started_at:new Date().toISOString()};
+    const {data,error}=await db.from("joint_live_sessions").insert(payload).select("id,title,description,host_user_id,room_code,audience,status,started_at").single();
     if(error)throw error;result=data;
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
@@ -74,7 +75,7 @@
   try{
    let result;
    if(window.LiveBackend&&typeof window.LiveBackend.joinLive==="function")result=await window.LiveBackend.joinLive(id);
-   else{const {data,error}=await db.from("joint_live_streams").select("*").eq("id",id).eq("status","live").single();if(error)throw error;result=data;}
+   else{const {data,error}=await db.from("joint_live_sessions").select("*").eq("id",id).eq("status","live").single();if(error)throw error;result=data;}
    if(!result||result.success===false)throw new Error("Unable to join this stream.");
    state.activeLiveId=result.id||id;state.joined=true;state.host=result.host||{id:result.host_user_id,name:result.host_name||"Host",handle:result.host_handle||"",avatar:result.host_avatar_url||"👤"};state.guests=result.guests||[];state.title=result.title||"";state.chat=result.chat||[];openStage();
   }catch(e){toast(e?.message||"Unable to join this stream.");}
@@ -85,7 +86,7 @@
  $("createLiveModal").addEventListener("click",e=>{if(e.target===$("createLiveModal"))closeCreateForm();});
  $("joinRandom").onclick=()=>{const first=$("liveGrid").querySelector("[data-live]");if(first)joinLive(first.dataset.live);else toast("No active public streams to join.");};
  $("refreshLives").onclick=loadLives;
- $("closeStage").onclick=async()=>{try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_streams").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();};
+ $("closeStage").onclick=async()=>{try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();};
  $("followBtn").onclick=async()=>{if(!window.LiveBackend?.followHost){toast("Follow integration will be connected next.");return;}try{await window.LiveBackend.followHost(state.host);state.followed=!state.followed;$("followBtn").textContent=state.followed?"✓ Following":"＋ Follow";}catch{toast("Unable to follow host.");}};
  $("addGems").onclick=()=>toast("Diamond wallet integration will be connected next.");
  $("likeBtn").onclick=async()=>{if(!window.LiveBackend?.toggleLike){toast("Like integration will be connected next.");return;}try{const result=await window.LiveBackend.toggleLike(state.activeLiveId);if(result&&typeof result.count==="number")$("likeCount").textContent=fmt(result.count);}catch{toast("Unable to send like.");}};
