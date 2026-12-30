@@ -84,7 +84,7 @@
  }
  async function watchCamera(){
    const created=await sfuCall("create-session");const pc=new RTCPeerConnection({iceServers:created.iceServers?.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});sfuPeer=pc;
-   pc.ontrack=e=>{let v=$("videoLayout").querySelector(".tile video");if(!v){v=document.createElement("video");v.className="live-person-video";$("videoLayout").appendChild(v);}v.autoplay=true;v.playsInline=true;v.srcObject=e.streams[0];v.muted=false;v.play().catch(()=>{});};
+   pc.ontrack=e=>{const hostTile=$("videoLayout").querySelector(".tile");let v=hostTile?.querySelector("video");if(!v&&hostTile){v=document.createElement("video");v.className="live-person-video";hostTile.appendChild(v);}if(hostTile)hostTile.classList.add("camera-active");if(v){v.autoplay=true;v.playsInline=true;v.srcObject=e.streams[0];v.muted=false;v.style.display="block";v.style.opacity="1";v.play().catch(()=>{});}};
    const sub=await sfuCall("subscribe",{publisher_user_id:state.host?.id});if(!sub.sessionDescription)throw new Error("Host is not publishing yet. Try joining again shortly.");
    await pc.setRemoteDescription(sub.sessionDescription);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitIce(pc);
    await sfuCall("renegotiate",{session_description:{type:"answer",sdp:pc.localDescription.sdp}});
@@ -106,7 +106,7 @@
     if(error)throw error;result=data;
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
-   state.activeLiveId=result.id;state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();saveLiveRecovery();
+   state.activeLiveId=result.id;state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();saveLiveRecovery();
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
    await publishCamera();closeCreateForm();openStage();saveLiveRecovery();toast("You are live — camera and microphone are broadcasting.");
@@ -131,7 +131,7 @@
    if(window.LiveBackend&&typeof window.LiveBackend.joinLive==="function")result=await window.LiveBackend.joinLive(id);
    else{const {data,error}=await db.from("joint_live_sessions").select("*").eq("id",id).eq("status","live").single();if(error)throw error;result=data;}
    if(!result||result.success===false)throw new Error("Unable to join this stream.");
-   state.activeLiveId=result.id||id;state.joined=true;state.host=result.host||{id:result.host_user_id,name:result.host_name||"Host",handle:result.host_handle||"",avatar:result.host_avatar_url||"👤"};state.guests=result.guests||[];state.title=result.title||"";state.chat=result.chat||[];openStage();await watchCamera();
+   state.activeLiveId=result.id||id;state.joined=true;sfuRole="viewer";state.host=result.host||{id:result.host_user_id,name:result.host_name||"Host",handle:result.host_handle||"",avatar:result.host_avatar_url||"👤"};state.guests=result.guests||[];state.title=result.title||"";state.chat=result.chat||[];openStage();await watchCamera();
   }catch(e){toast(e?.message||"Unable to join this stream.");}
  }
  $("createLive").onclick=openCreateForm;
