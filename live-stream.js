@@ -1,11 +1,9 @@
-/* JOINT Live: public stream creation and stage navigation.
-   Creates a persisted public stream through the authenticated JOINT Supabase client.
-   Live video transport/co-host realtime will be integrated in subsequent steps. */
+/* JOINT Live: public stream creation, camera publishing and SFU playback. */
 (() => {
  "use strict";
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
- let db=null,currentUser=null,hostProfile={};
+ let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,sfuRole="viewer",mediaVideo=null,remoteVideos=new Map();
  const makeRoomCode = () => { const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const bytes=new Uint8Array(8); crypto.getRandomValues(bytes); return Array.from(bytes,b=>chars[b%chars.length]).join(''); };
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=n=>Number(n||0).toLocaleString("en-US");
@@ -36,12 +34,13 @@
   const role=index===0?"👑 Host":"🎙 Co-Host";
   const avatar=person.avatar_url||person.avatar||"👤";
   const avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);
-  return `<div class="tile"><div class="person">${avatarMarkup}</div><span class="role">${role}</span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0?`<button class="more" data-remove="${index}" aria-label="Guest options">•••</button>`:""}</div>`;
+  return `<div class="tile" data-user="${esc(person.id||"")}"><div class="person">${avatarMarkup}</div><video class="live-person-video" autoplay playsinline ${index===0?'muted':''}></video><span class="role">${role}</span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0?`<button class="more" data-remove="${index}" aria-label="Guest options">•••</button>`:""}</div>`;
  }
  function renderTiles(){
   const people=[state.host,...state.guests].filter(Boolean).slice(0,4),layout=$("videoLayout");
   layout.className="video-layout "+(["one","two","three","four"][Math.max(0,people.length-1)]);
   layout.innerHTML=people.map(tile).join("");
+  if(localStream){const v=layout.querySelector(".tile video");if(v){v.srcObject=localStream;v.muted=true;v.play().catch(()=>{});}}
   layout.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{const i=Number(b.dataset.remove);if(i>0){state.guests.splice(i-1,1);renderTiles();}}));
   $("streamTitle").textContent=state.title;$("streamHost").textContent=(state.host?.handle||"")+" · Host";const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar">`;av.style.padding="0";av.style.overflow="hidden";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
@@ -49,6 +48,35 @@
  function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=Date.now();renderTiles();renderChat(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
+ async function sfuCall(action,extra={}){
+   const {data:{session}}=await db.auth.getSession();if(!session?.access_token)throw new Error("Your sign-in expired. Please sign in again.");
+   const {data,error}=await db.functions.invoke("joint-live-sfu",{body:{action,live_session_id:state.activeLiveId,...extra}});
+   if(error){let detail=error.message||"Live media server request failed.";try{const r=error.context?.clone?error.context.clone():error.context;const p=r?.json?await r.json():null;if(p?.error||p?.message)detail=p.error||p.message;if(r?.status)detail+=" (HTTP "+r.status+")";}catch(_){}throw new Error(detail);}
+   if(!data||data.ok===false)throw new Error(data?.error||"Live media server request failed.");return data;
+ }
+ function waitIce(pc){if(pc.iceGatheringState==="complete")return Promise.resolve();return new Promise(resolve=>{const t=setTimeout(resolve,10000);pc.addEventListener("icegatheringstatechange",()=>{if(pc.iceGatheringState==="complete"){clearTimeout(t);resolve();}},{once:true});});}
+ async function startCamera(){
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error("Camera/microphone require HTTPS and browser permission.");
+   if(localStream?.getTracks().some(t=>t.readyState==="live"))return localStream;
+   localStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:true});
+   renderTiles();return localStream;
+ }
+ async function publishCamera(){
+   await startCamera();const created=await sfuCall("create-session");
+   const pc=new RTCPeerConnection({iceServers:created.iceServers?.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});sfuPeer=pc;
+   localStream.getTracks().forEach(track=>pc.addTransceiver(track,{direction:"sendonly",streams:[localStream]}));
+   const offer=await pc.createOffer();await pc.setLocalDescription(offer);await waitIce(pc);
+   const tracks=pc.getTransceivers().filter(t=>t.sender.track).map(t=>({location:"local",mid:String(t.mid),trackName:t.sender.track.kind==="audio"?"microphone":"camera"}));
+   const answer=await sfuCall("publish",{session_description:{type:pc.localDescription.type,sdp:pc.localDescription.sdp},tracks});
+   if(!answer.sessionDescription)throw new Error("Live server did not return a media answer.");await pc.setRemoteDescription(answer.sessionDescription);
+ }
+ async function watchCamera(){
+   const created=await sfuCall("create-session");const pc=new RTCPeerConnection({iceServers:created.iceServers?.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});sfuPeer=pc;
+   pc.ontrack=e=>{let v=$("videoLayout").querySelector(".tile video");if(!v){v=document.createElement("video");v.className="live-person-video";$("videoLayout").appendChild(v);}v.autoplay=true;v.playsInline=true;v.srcObject=e.streams[0];v.muted=false;v.play().catch(()=>{});};
+   const sub=await sfuCall("subscribe",{publisher_user_id:state.host?.id});if(!sub.sessionDescription)throw new Error("Host is not publishing yet. Try joining again shortly.");
+   await pc.setRemoteDescription(sub.sessionDescription);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitIce(pc);
+   await sfuCall("renegotiate",{session_description:{type:"answer",sdp:pc.localDescription.sdp}});
+ }
  async function createLive(event){
   event?.preventDefault();
   const title=$("newLiveTitle").value.trim(),description=$("newLiveDescription").value.trim(),category=$("newLiveCategory").value;
@@ -67,7 +95,7 @@
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
    state.activeLiveId=result.id;state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;
-   closeCreateForm();openStage();
+   closeCreateForm();openStage();await publishCamera();toast("You are live — camera and microphone connected.");
   }catch(e){console.error("Create public live failed:",e);status.textContent=e?.message||"Unable to create live stream. Check your connection and live-stream table permissions.";toast(status.textContent);}
   finally{button.disabled=false;button.textContent="Go Live";}
  }
@@ -77,7 +105,7 @@
    if(window.LiveBackend&&typeof window.LiveBackend.joinLive==="function")result=await window.LiveBackend.joinLive(id);
    else{const {data,error}=await db.from("joint_live_sessions").select("*").eq("id",id).eq("status","live").single();if(error)throw error;result=data;}
    if(!result||result.success===false)throw new Error("Unable to join this stream.");
-   state.activeLiveId=result.id||id;state.joined=true;state.host=result.host||{id:result.host_user_id,name:result.host_name||"Host",handle:result.host_handle||"",avatar:result.host_avatar_url||"👤"};state.guests=result.guests||[];state.title=result.title||"";state.chat=result.chat||[];openStage();
+   state.activeLiveId=result.id||id;state.joined=true;state.host=result.host||{id:result.host_user_id,name:result.host_name||"Host",handle:result.host_handle||"",avatar:result.host_avatar_url||"👤"};state.guests=result.guests||[];state.title=result.title||"";state.chat=result.chat||[];openStage();await watchCamera();
   }catch(e){toast(e?.message||"Unable to join this stream.");}
  }
  $("createLive").onclick=openCreateForm;
@@ -94,7 +122,8 @@
  $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
  $("sendMessageBtn").onclick=sendMessage;
  $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");
- async function leaveLiveNow(){ $("leavePopover").classList.add("hidden"); try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();}
+ async function leaveLiveNow(){ $("leavePopover").classList.add("hidden"); try{if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(state.activeLiveId);else if(db&&state.activeLiveId&&state.host?.id===currentUser?.id)await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id);}catch(e){console.warn("Could not end/leave live:",e);}state.isLive=false;if(sfuPeer){sfuPeer.close();sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");loadLives();}
+ $("inviteCoHost").onclick=async()=>{const code=state.activeLiveId?String(state.activeLiveId):"";const link=location.origin+location.pathname+"?live="+encodeURIComponent(code);try{if(navigator.share)await navigator.share({title:"Join my JOINT Live",text:"Join as co-host using this live link",url:link});else{await navigator.clipboard.writeText(link);toast("Co-host invite link copied.");}}catch(_){toast("Share the live link to invite a co-host.");}};
  $("extraBtn").onclick=e=>{e.stopPropagation();$("leavePopover").classList.toggle("hidden");};
  $("leaveLiveBtn").onclick=leaveLiveNow;
  document.addEventListener("click",e=>{if(!$("leavePopover").contains(e.target)&&e.target!==$("extraBtn"))$("leavePopover").classList.add("hidden");});
