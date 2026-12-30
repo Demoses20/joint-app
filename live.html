@@ -9,7 +9,7 @@
 :root{--bg:#10051c;--panel:#1b0b2c;--panel2:#25103a;--purple:#a92cff;--purple2:#d34dff;--pink:#f20b79;--pink2:#ff3b9a;--text:#fff;--muted:#c8b8d5;--line:#7540a1;--gold:#ffc94a}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input{font:inherit}button{cursor:pointer;color:inherit;border:0} .hidden{display:none!important}
 #lobby{min-height:100dvh;background:radial-gradient(ellipse at top,#42105c 0,#180727 52%,#10051c 100%);padding:24px max(16px,env(safe-area-inset-right)) 30px max(16px,env(safe-area-inset-left))}
-.wrap{max-width:1000px;margin:auto}.brand{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:850;letter-spacing:-.5px}.brand-home{text-decoration:none;color:inherit}.brand-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#ff278b,#9e26ff);display:grid;place-items:center;box-shadow:0 0 24px #a12bff66}.brand small{display:block;color:#c7b4d7;font-size:12px;font-weight:500;letter-spacing:0;margin-top:2px}
+.wrap{max-width:1000px;margin:auto}.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:23px;font-weight:850;letter-spacing:-.5px}.brand-main{display:flex;align-items:center;gap:12px}.return-settings{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border:1px solid #8b43b4;border-radius:999px;background:linear-gradient(135deg,#2b1040,#1a0828);color:#fff;text-decoration:none;font-size:14px;font-weight:650;box-shadow:0 4px 18px #0003}.return-settings:active{transform:scale(.97)}@media(max-width:420px){.return-settings{padding:9px 11px;font-size:12px}.brand{font-size:20px}}.brand-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#ff278b,#9e26ff);display:grid;place-items:center;box-shadow:0 0 24px #a12bff66}.brand small{display:block;color:#c7b4d7;font-size:12px;font-weight:500;letter-spacing:0;margin-top:2px}
 .hero{margin:34px 0 25px}.hero h1{font-size:clamp(28px,5vw,46px);line-height:1.05;margin:0 0 12px;letter-spacing:-1.5px}.hero p{color:#c9b6d8;margin:0;max-width:620px;line-height:1.55}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 30px}.action-card{background:linear-gradient(140deg,#30104b,#1b0a2a);border:1px solid #7d35b3;border-radius:20px;padding:22px;text-align:left;min-height:142px;box-shadow:0 12px 35px #0003}.action-card.primary{background:linear-gradient(135deg,#c50c75,#8a1de2);border-color:#ef65c3}.action-card .big{font-size:28px}.action-card strong{display:block;font-size:18px;margin:10px 0 6px}.action-card span{font-size:13px;color:#eadcf5}
 .section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 15px}.section-head h2{margin:0;font-size:20px}.pill{border:1px solid #67358d;background:#2a1240;color:#e9d8f8;border-radius:30px;padding:7px 12px;font-size:12px}
@@ -33,7 +33,7 @@
 <body>
 <section id="lobby">
  <div class="wrap">
-  <div class="brand"><a href="index.html" class="brand-home" aria-label="Back to Joint home"><div class="brand-mark">✦</div></a><div>JOINT LIVE<small>Connect. Create. Go live.</small></div></div>
+  <div class="brand"><div class="brand-main"><div class="brand-mark">✦</div><div>JOINT LIVE<small>Connect. Create. Go live.</small></div></div><a class="return-settings" href="settings.html" aria-label="Return to Settings">← <span>Back to Settings</span></a></div>
   <div class="hero"><h1>Live moments.<br><span style="color:#d24bff">Together.</span></h1><p>Start a public live stream, invite co-hosts, and connect with your community in real time.</p></div>
   <div class="actions">
    <button class="action-card primary" id="createLive"><div class="big">＋ 📹</div><strong>Create public live</strong><span>Go live now and let everyone discover your stream.</span></button>
@@ -41,15 +41,15 @@
   </div>
   <div class="section-head"><h2>Discover live now</h2><button class="pill" id="refreshLives">↻ Refresh</button></div>
   <div class="live-grid" id="liveGrid"></div>
-
+  <p style="color:#8f76a4;font-size:11px;margin-top:24px">Live preview UI • Connect the adapter methods in live-stream.js to your streaming and database backend.</p>
  </div>
 </section>
 <section id="stage" class="hidden" aria-label="Live stream">
  <header class="stage-header">
-  <div class="stream-profile"><div class="avatar" id="hostAvatar"></div><div class="profile-text"><strong id="streamTitle"></strong><small id="streamHost"></small></div><button class="follow" id="followBtn">＋ Follow</button></div>
-  <div class="head-right"><div class="stat">♟ <span id="viewerCount">0</span></div><button class="close" id="closeStage" aria-label="Close live">×</button></div>
+  <div class="stream-profile"><div class="avatar" id="hostAvatar">👩🏽</div><div class="profile-text"><strong id="streamTitle">Kendra Live 💎 ✓</strong><small id="streamHost">@kendralive · Host</small></div><button class="follow" id="followBtn">＋ Follow</button></div>
+  <div class="head-right"><div class="stat">♟ <span id="viewerCount">18.4K</span></div><button class="close" id="closeStage" aria-label="Close live">×</button></div>
  </header>
- <div class="live-clock"><b>LIVE</b><span id="timer">00:00:00</span> ▥</div><div class="gems">💎 <span id="diamondCount">0</span> <button id="addGems" style="background:transparent">＋</button></div>
+ <div class="live-clock"><b>LIVE</b><span id="timer">00:00:00</span> ▥</div><div class="gems">💎 <span id="diamondCount">125,400</span> <button id="addGems" style="background:transparent">＋</button></div>
  <div class="video-layout one" id="videoLayout"></div>
  <div class="overlay-tools">
   <div class="tool-wrap"><button class="tool" id="goalsBtn">🎯</button><small>Goals</small></div>
@@ -58,14 +58,12 @@
   <div class="tool-wrap"><button class="tool" id="moreBtn">▦</button><small>More</small></div>
  </div>
  <div class="chat-area" id="chatArea"></div>
- <div class="side-social"><button class="heart-btn" id="likeBtn">♡</button><div class="heart-count" id="likeCount">0</div><button class="social-btn" id="shareBtn">↗</button></div>
+ <div class="side-social"><button class="heart-btn" id="likeBtn">♡</button><div class="heart-count" id="likeCount">46.8K</div><button class="social-btn" id="shareBtn">↗</button></div>
  <div class="tabs" id="streamTabs"><button class="tab active" data-tab="chat">▣ Live Chat</button><button class="tab" data-tab="supporters">🏆 Top Supporters</button><button class="tab" data-tab="goals">🎯 Live Goals</button><button class="tab" data-tab="events">▦ Events</button></div>
  <div class="bottom-bar"><button class="spark" id="sparkBtn">✦</button><input class="chat-input" id="messageInput" placeholder="Type a message…" autocomplete="off"><button class="gift-btn" id="roseBtn">🌹</button><button class="gift-btn" id="giftBtn">🎁</button><button class="gift-btn" id="diamondBtn">💎</button><button class="gift-btn" id="extraBtn">•••</button></div>
  <div id="toast" class="hidden"></div>
  <div id="modal" class="modal hidden"><div class="modal-box"><h2 id="modalTitle">Invite a guest</h2><div id="modalContent"></div><div class="modal-buttons"><button class="btn-secondary" id="modalCancel">Cancel</button><button class="btn-primary" id="modalConfirm">Confirm</button></div></div></div>
 </section>
-<script src="supabase.js"></script>
-<script src="navigation.js"></script>
 <script src="live-stream.js"></script>
 </body>
 </html>
