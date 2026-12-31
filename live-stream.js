@@ -463,8 +463,13 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  async function sendMessage(){
   const input=$("messageInput"),text=input.value.trim();if(!text)return;
   if(!db||!currentUser||!state.activeLiveId){toast("Join a live stream before commenting.");return;}
-  const sender=state.host?.name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"JOINT member";
-  const payload={text:text.slice(0,300),sender,from:currentUser.id,avatar_url:state.host?.avatar||""};
+  // A live host is not necessarily the person writing a comment. Resolve the
+  // commenter from the signed-in user's own profile so viewer/co-host messages
+  // always carry their own display name and avatar on every device.
+  const ownProfile=hostProfile||{};
+  const sender=publicDisplayName(ownProfile,currentUser,currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"JOINT member");
+  const ownAvatar=ownProfile.avatar_url||ownProfile.profile_picture||ownProfile.photo_url||ownProfile.avatar||ownProfile.image_url||currentUser.user_metadata?.avatar_url||currentUser.user_metadata?.picture||"";
+  const payload={text:text.slice(0,300),sender,user:sender,username:ownProfile.username||ownProfile.handle||currentUser.user_metadata?.username||"",from:currentUser.id,avatar_url:ownAvatar,avatar:ownAvatar};
   try{
     if(liveChannel) await liveChannel.send({type:"broadcast",event:"live-comment",payload});
     const saved=await db.from("joint_live_events").insert({session_id:state.activeLiveId,user_id:currentUser.id,kind:"comment",reaction:text.slice(0,300),recipient_user_id:null,diamond_value:0});
