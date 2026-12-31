@@ -249,7 +249,18 @@ async function followLivePeople(){
 }
 async function toggleFollowLive(){
   const button=$("followBtn");if(button.dataset.busy==="1")return;button.dataset.busy="1";button.disabled=true;
-  try{await initAuth();if(!currentUser)throw Error("Sign in to follow the live host or co-host.");const ids=await getLiveFollowTargetIds();if(!ids.length)throw Error("Could not resolve live host/co-host profile IDs.");
+  try{
+   await initAuth();
+   if(!currentUser)throw Error("Sign in to follow the live host or co-host.");
+   // Check the raw live account IDs before the resolver removes the signed-in
+   // user's own ID. This lets the host/co-host get a clear self-follow message.
+   const ownIds=[state.host?.id,state.host?.user_id,state.host?.host_user_id,...state.guests.flatMap(g=>[g.id,g.user_id,g.profile_id])].filter(Boolean).map(String);
+   if(state.activeLiveId){
+    try{const owner=await db.from("joint_live_sessions").select("host_user_id").eq("id",state.activeLiveId).maybeSingle();if(owner.error)throw owner.error;if(owner.data?.host_user_id)ownIds.push(String(owner.data.host_user_id));}
+    catch(e){console.warn("Live self-follow check session lookup unavailable:",e);}
+   }
+   if(ownIds.includes(String(currentUser.id))){toast("You cannot follow yourself.");return;}
+   const ids=await getLiveFollowTargetIds();if(!ids.length)throw Error("Could not resolve live host/co-host profile IDs.");
    if(state.followed){const r=await db.from("joint_follows").delete().eq("follower_id",currentUser.id).in("followed_user_id",ids);if(r.error)throw r.error;state.followed=false;}
    else{for(const id of ids){const r=await db.from("joint_follows").insert({follower_id:currentUser.id,followed_user_id:id});if(r.error&&r.error.code!=="23505")throw r.error;}state.followed=true;}
    button.textContent=state.followed?"✓ Following":"＋ Follow";toast(state.followed?"Following live host/co-host.":"Unfollowed live host/co-host.");
@@ -306,16 +317,32 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
   if(leavingLive)return;leavingLive=true;
   const leaveButton=$("leaveLiveBtn");leaveButton.disabled=true;leaveButton.textContent="Leaving…";
   $("leavePopover").classList.add("hidden");
-  // Hide the live immediately on the first tap while backend cleanup completes.
+  // Hide the live and release camera/mic immediately, before any backend request
+  // can stall. This prevents the host device camera staying active after Leave.
   $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");
+  try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(e){console.warn("Immediate camera/mic shutdown failed:",e);}
+  try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){}
+  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();
+  if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
   const liveId=state.activeLiveId,viewerId=currentUser?.id;
   if(!liveId){state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");await loadLives();return;}
   let ownerId=state.host?.id||state.host?.user_id||state.host?.host_user_id;
   try{const owner=await db.from("joint_live_sessions").select("host_user_id,status").eq("id",liveId).maybeSingle();if(owner.error)throw owner.error;if(owner.data?.host_user_id)ownerId=owner.data.host_user_id;}catch(e){console.warn("Live owner lookup failed during leave:",e);}
   const isHost=!!(viewerId&&ownerId&&String(viewerId)===String(ownerId));
   try{
-   if(isHost){if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(liveId);else{const ended=await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",liveId).eq("host_user_id",viewerId);if(ended.error)throw ended.error;}}
-   else if(db&&viewerId){const left=await db.from("joint_live_participants").update({status:"left",left_at:new Date().toISOString()}).eq("session_id",liveId).eq("user_id",viewerId);if(left.error)throw left.error;}
+   if(isHost){
+    // Only the actual host ends the shared live session for everyone.
+    if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(liveId);
+    else{
+     const ended=await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",liveId).eq("host_user_id",viewerId);
+     if(ended.error)throw ended.error;
+    }
+   }else if(db&&viewerId){
+    // Viewers and co-hosts leave only their own participant record. Never
+    // update the session status or call the global LiveBackend end operation.
+    const left=await db.from("joint_live_participants").update({status:"left",left_at:new Date().toISOString()}).eq("session_id",liveId).eq("user_id",viewerId);
+    if(left.error)throw left.error;
+   }
   }catch(e){console.error("Leave/end live backend update failed:",e);toast("Exit update failed: "+(e.code?"["+e.code+"] ":"")+(e.message||"unknown server error"));}
   state.isLive=false;state.joined=false;state.activeLiveId=null;state.host=null;state.guests=[];state.chat=[];state.followed=false;state.viewers=0;clearLiveRecovery();
   try{if(liveChannel){await db.removeChannel(liveChannel);liveChannel=null;}}catch(e){console.warn("Channel cleanup failed:",e);}
@@ -325,8 +352,10 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
   if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}
   $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");$("leavePopover").classList.add("hidden");
   $("timer").textContent="00:00:00";$("viewerCount").textContent="0";$("diamondCount").textContent="0";$("likeCount").textContent="0";
-  toast(isHost?"Live ended.":"You left the live.");await loadLives();
-  setTimeout(()=>location.reload(),250);
+  toast(isHost?"Live ended.":"You left the live.");
+  try{await loadLives();}catch(e){console.warn("Live list refresh failed after leave:",e);}
+  // Force a full document navigation after leaving, regardless of list refresh.
+  setTimeout(()=>{try{window.location.reload();}catch(_){window.location.href=window.location.href;}},150);
 }
 async function requestCohost(){
   if(!state.activeLiveId||!currentUser||!liveChannel){toast("Join a live stream first.");return;}
