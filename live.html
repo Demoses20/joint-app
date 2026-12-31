@@ -202,3 +202,11 @@
 #stage .avatar img{width:100%;height:100%;object-fit:contain;object-position:center;border-radius:50%;display:block}
 @media(max-width:390px){#liveGrid .live-card{grid-template-columns:46px minmax(0,1fr) auto;gap:8px;padding:10px}#liveGrid .host-card-avatar{width:44px;height:44px;flex-basis:44px}#liveGrid .watch-live{padding:8px 10px;font-size:11px}}
 </style>
+<style id="joint-live-avatar-discovery-fix">
+/* Hard override legacy theme/avatar rules that were shrinking host images inside the circle. */
+#stage #hostAvatar{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;max-width:42px!important;max-height:42px!important;flex:0 0 42px!important;aspect-ratio:1/1!important;border-radius:50%!important;overflow:hidden!important;display:grid!important;place-items:center!important;padding:0!important;line-height:0!important}
+#stage #hostAvatar img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important;transform:none!important}
+#liveGrid .host-card-avatar{width:54px!important;height:54px!important;min-width:54px!important;min-height:54px!important;flex:0 0 54px!important;aspect-ratio:1/1!important;border-radius:50%!important;overflow:hidden!important;padding:0!important}
+#liveGrid .host-card-avatar img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important;transform:none!important}
+@media(max-width:420px){#liveGrid .host-card-avatar{width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;flex-basis:46px!important}}
+</style>

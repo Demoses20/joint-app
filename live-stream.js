@@ -38,12 +38,24 @@
  }
  async function loadLives(){
   try{
-   if(window.LiveBackend&&typeof window.LiveBackend.listActiveLives==="function"){renderLives(await window.LiveBackend.listActiveLives());return;}
    if(!db){db=await window.jointSupabaseConnection;}
-   const {data,error}=await db.from("joint_live_sessions").select("id,title,description,host_user_id,thumbnail_url,viewer_count,created_at").eq("audience","public").eq("status","live").order("created_at",{ascending:false}).limit(30);
-   if(error)throw error;
-   const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id).filter(Boolean))];
-   if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[p.id,p]));rows.forEach(l=>{const p=map.get(l.host_user_id);if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
+   // Query the source table first. Backend adapters may return stale/empty arrays or omit host profile fields.
+   let data=null,queryError=null;
+   const liveQuery=await db.from("joint_live_sessions").select("*").eq("status","live").order("created_at",{ascending:false}).limit(50);
+   data=liveQuery.data;queryError=liveQuery.error;
+   // Some installs store public audience in a separate field; don't exclude valid live rows if that field differs.
+   if(queryError){
+     const fallback=await db.from("joint_live_sessions").select("*").order("created_at",{ascending:false}).limit(100);
+     if(fallback.error)throw fallback.error;
+     data=(fallback.data||[]).filter(x=>["live","active"].includes(String(x.status||"").toLowerCase())&&(!x.audience||String(x.audience).toLowerCase()==="public"));
+   }else{
+     data=(data||[]).filter(x=>!x.audience||String(x.audience).toLowerCase()==="public");
+   }
+   if(!data?.length&&window.LiveBackend&&typeof window.LiveBackend.listActiveLives==="function"){
+     try{const backendRows=await window.LiveBackend.listActiveLives();if(Array.isArray(backendRows)&&backendRows.length)data=backendRows;}catch(e){console.debug("LiveBackend discovery fallback unavailable",e);}
+   }
+   const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id||x.user_id).filter(Boolean))];
+   if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[String(p.id),p]));rows.forEach(l=>{const p=map.get(String(l.host_user_id||l.user_id));if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
    renderLives(rows);
   }catch(e){console.warn("Active JOINT Live streams could not be loaded.",e);renderLives([]);}
  }
@@ -60,7 +72,7 @@
   layout.innerHTML=people.map(tile).join("");
   if(localStream){const hostTile=layout.querySelector(".tile"),v=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(v){v.autoplay=true;v.playsInline=true;v.muted=true;v.setAttribute("muted","");v.srcObject=localStream;v.style.display="block";v.style.opacity="1";v.play().catch(err=>console.warn("Camera preview autoplay was blocked:",err));}}
   layout.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{const i=Number(b.dataset.remove);if(i>0){state.guests.splice(i-1,1);renderTiles();}}));
-  $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar">`;av.style.padding="0";av.style.overflow="hidden";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
+  $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar" style="display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:100%!important;min-height:100%!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important">`;av.style.padding="0";av.style.overflow="hidden";av.style.borderRadius="50%";av.style.width="42px";av.style.height="42px";av.style.flex="0 0 42px";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>{const avatar=m.avatar_url||m.avatar||"👤",avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);return `<div class="chat-line"><span class="avatar">${avatarMarkup}</span><span class="message"><b>${esc(m.user||m.sender||m.username||"Viewer")}</b><span class="chat-text">${esc(m.text||m.message||"")}</span></span></div>`;}).join("");}
  function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat(); }
