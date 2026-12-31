@@ -145,20 +145,6 @@
   if(!db||!state.activeLiveId||!currentUser)return;
   if(liveChannel){try{await db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
   liveChannel=db.channel("joint-live-engagement-"+state.activeLiveId,{config:{broadcast:{self:false},presence:{key:currentUser.id}}});
-  liveChannel.on("broadcast",{event:"live-activity"},async({payload})=>{
-   if(!payload||payload.kind!=="gift")return;
-   if(payload.from===currentUser.id)return;
-   const recipient=payload.recipient_user_id;
-   if(recipient===currentUser.id){
-     toast("🎁 "+(payload.sender||"Someone")+" sent you "+(payload.gift_name||"a gift")+"!");
-     if(!$("jointGiftPanel").classList.contains("hidden")&&$("receivedGiftRows"))await refreshReceivedGifts();
-   }
-   // Keep gift totals in sync on all devices while preserving the current layout.
-   loadEngagementTotals();
-  });
-  liveChannel.on("broadcast",{event:"live-comment"},({payload})=>{
-   if(payload&&payload.from!==currentUser.id){state.chat.push({user:payload.sender||"Viewer",text:payload.text||"",avatar:payload.avatar_url||"👤"});renderChat();}
-  });
   liveChannel.on("broadcast",{event:"live-call-request"},async({payload})=>{
    if(state.host?.id!==currentUser.id||!payload?.from||payload.from===currentUser.id)return;
    liveCallRequests.set(payload.from,{id:payload.from,requester_user_id:payload.from,requester_name:payload.username||"JOINT member",requester_username:payload.username||"viewer",requester_avatar_url:payload.avatar_url||null});
@@ -190,7 +176,7 @@
     if(error)throw error;result=data;
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
-   state.activeLiveId=result.id;state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();saveLiveRecovery();await setupOldLiveBackendChannel();
+   state.activeLiveId=result.id;state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
    await publishCamera();closeCreateForm();openStage();saveLiveRecovery();await discoverPublishers();watchCamera();toast("You are live — camera and microphone are broadcasting.");
@@ -207,7 +193,7 @@
    // Verify that the stored session still exists and is live, but never end it on a reload failure.
    let row=null;try{const q=await db.from("joint_live_sessions").select("id,title,description,host_user_id,status,started_at").eq("id",saved.id).maybeSingle();if(!q.error)row=q.data;}catch(_){}
    if(row&&(row.status!=="live"||row.host_user_id!==currentUser.id)){clearLiveRecovery();return false;}
-   state.activeLiveId=saved.id;state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();
+   state.activeLiveId=saved.id;state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();
    toast("Restoring your live stream and reconnecting camera/microphone…");await publishCamera();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
   }catch(e){console.error("Live restore failed; session is left active for retry:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}toast("Your live session is still saved, but camera/media reconnect failed. Allow camera and microphone, then refresh to retry.");return false;}
  }
@@ -224,7 +210,7 @@
    if(!result||result.success===false)throw new Error("Unable to join this stream.");
    state.activeLiveId=result.id||id;state.joined=true;sfuRole="viewer";const rawHost=result.host||{};state.host={...rawHost,id:rawHost.id||rawHost.user_id||rawHost.host_user_id||result.host_user_id||check.data.host_user_id||result.owner_id||result.user_id,name:rawHost.name||rawHost.full_name||result.host_name||"Host",handle:rawHost.handle||rawHost.username||result.host_handle||"",avatar:rawHost.avatar||rawHost.avatar_url||result.host_avatar_url||"👤"};
    try{const hp=await db.from("joint_profiles").select("*").eq("id",state.host.id).maybeSingle();if(hp.data){const p=hp.data;state.host.name=p.full_name||p.name||p.display_name||p.username||state.host.name;state.host.handle="@"+(p.username||p.handle||state.host.id.slice(0,8));state.host.avatar=p.avatar_url||p.profile_picture||p.photo_url||state.host.avatar;}}catch(_){}
-   state.guests=(result.guests||result.cohosts||result.co_hosts||[]).map(g=>({...g,id:g.id||g.user_id||g.profile_id||g.host_user_id,name:g.name||g.full_name||g.username||"Co-host",avatar:g.avatar||g.avatar_url||g.profile_picture})).filter(g=>g.id);state.title=result.title||"";state.chat=result.chat||[];await setupOldLiveBackendChannel();openStage();await watchCamera();await followLivePeople();await loadEngagementTotals();
+   state.guests=(result.guests||result.cohosts||result.co_hosts||[]).map(g=>({...g,id:g.id||g.user_id||g.profile_id||g.host_user_id,name:g.name||g.full_name||g.username||"Co-host",avatar:g.avatar||g.avatar_url||g.profile_picture})).filter(g=>g.id);state.title=result.title||"";state.chat=result.chat||[];updateLeaveButtonLabel();await setupOldLiveBackendChannel();openStage();await watchCamera();await followLivePeople();await loadEngagementTotals();
   }catch(e){toast(e?.message||"Unable to join this stream.");}
  }
 
@@ -340,23 +326,18 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
  
  const giftPanel=$("jointGiftPanel"),giftContent=$("jointGiftContent");
  $("jointGiftClose").onclick=()=>giftPanel.classList.add("hidden");
- const refreshReceivedGifts=async()=>{
-   const list=$("receivedGiftRows");if(!list||!db||!state.activeLiveId||!currentUser)return;
-   list.textContent="Refreshing received gifts…";
-   try{
-     const q=await db.from("joint_live_events").select("user_id,gift_name,gift_emoji,diamond_value,created_at,recipient_user_id").eq("session_id",state.activeLiveId).eq("kind","gift").eq("recipient_user_id",currentUser.id).order("created_at",{ascending:false}).limit(100);
-     if(q.error)throw q.error;const rows=q.data||[],ids=[...new Set(rows.map(x=>x.user_id).filter(Boolean))];let profiles={};
-     if(ids.length){const p=await db.from("joint_profiles").select("id,username,handle,full_name,name,avatar_url,profile_picture,photo_url").in("id",ids);if(p.error)throw p.error;(p.data||[]).forEach(x=>profiles[x.id]=x);}
-     list.innerHTML=rows.length?rows.map(x=>{const p=profiles[x.user_id]||{},avatar=p.avatar_url||p.profile_picture||p.photo_url||"",name=p.username||p.handle||p.full_name||p.name||"JOINT member";return `<div style="display:flex;gap:9px;align-items:center;padding:8px;border-bottom:1px solid #49305b"><img src="${esc(avatar)}" alt="${esc(name)}" style="width:38px;height:38px;border-radius:50%;object-fit:cover" onerror="this.style.display='none'"><span><b>${esc(name)}</b><br>${esc(x.gift_emoji||"🎁")} ${esc(x.gift_name||"Gift")} · ${fmt(x.diamond_value)} diamonds<br><small>${esc(new Date(x.created_at).toLocaleTimeString())}</small></span></div>`}).join(""):"No gifts received yet.";
-   }catch(e){list.textContent="Gift history unavailable: "+e.message;}
- };
  const openGiftPanel=async()=>{
    if(!db||!state.activeLiveId){toast("Join a live stream first.");return;}
    giftPanel.classList.remove("hidden");giftContent.innerHTML="<p>Loading gifts…</p>";
    const isStreamer=state.host?.id===currentUser?.id||state.guests.some(g=>g.id===currentUser?.id);
    if(isStreamer){
      giftContent.innerHTML="<p>Gifts received by you during this live:</p><div id='receivedGiftRows'>Loading…</div>";
-     await refreshReceivedGifts();
+     try{
+       const q=await db.from("joint_live_events").select("user_id,gift_name,gift_emoji,diamond_value,created_at,recipient_user_id").eq("session_id",state.activeLiveId).eq("kind","gift").eq("recipient_user_id",currentUser.id).order("created_at",{ascending:false}).limit(100);
+       if(q.error)throw q.error; const rows=q.data||[]; const ids=[...new Set(rows.map(x=>x.user_id).filter(Boolean))];
+       let profiles={};if(ids.length){const p=await db.from("joint_profiles").select("id,username,full_name,avatar_url").in("id",ids);(p.data||[]).forEach(x=>profiles[x.id]=x);}
+       $("receivedGiftRows").innerHTML=rows.length?rows.map(x=>{let p=profiles[x.user_id]||{};return `<div style="display:flex;gap:9px;align-items:center;padding:8px;border-bottom:1px solid #49305b"><img src="${esc(p.avatar_url||'')}" style="width:36px;height:36px;border-radius:50%;object-fit:cover"><span><b>${esc(p.username||p.full_name||'Member')}</b><br>${esc(x.gift_emoji||'🎁')} ${esc(x.gift_name||'Gift')} · ${fmt(x.diamond_value)} diamonds</span></div>`}).join(""):"No gifts received yet.";
+     }catch(e){$("receivedGiftRows").textContent="Gift history unavailable: "+e.message;}
      return;
    }
    try{
@@ -366,16 +347,10 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
     giftContent.innerHTML=`<p>Choose a streamer and gift:</p><select id="giftTarget" class="chat-input" style="width:100%;margin-bottom:10px">${people.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")}<option value="all">All streamers</option></select><div id="giftOptions"></div><label>6-digit Diamond Wallet PIN <input id="giftPin" inputmode="numeric" maxlength="6" type="password"></label><p id="giftStatus"></p>`;
     $("giftOptions").innerHTML=(cat.data||[]).map(g=>`<button class="btn-primary" style="margin:5px" data-gift="${esc(g.id)}" data-name="${esc(g.gift_name)}" data-price="${esc(g.diamond_price)}">🎁 ${esc(g.gift_name)} · ${fmt(g.diamond_price)} 💎</button>`).join("")||"No gifts available.";
     $("giftOptions").querySelectorAll("[data-gift]").forEach(btn=>btn.onclick=async()=>{
-      const targets=$("giftTarget").value==="all"?people:people.filter(p=>p.id===$("giftTarget").value),pin=$("giftPin").value,total=Number(btn.dataset.price);
+      const targets=$("giftTarget").value==="all"?people:people.filter(p=>p.id===$("giftTarget").value),pin=$("giftPin").value;
       if(!/^\\d{6}$/.test(pin)){$("giftStatus").textContent="Enter your six-digit wallet PIN.";return;}
-      if(!targets.length){$("giftStatus").textContent="Choose a valid streamer.";return;}
-      const base=Math.floor(total/targets.length),remainder=total%targets.length;
       btn.disabled=true;$("giftStatus").textContent="Processing securely…";
-      try{for(let i=0;i<targets.length;i++){const p=targets[i],amount=targets.length>1?base+(i<remainder?1:0):total;if(amount<=0)continue;
-        const r=await db.rpc("joint_live_send_catalog_gift",{p_session_id:state.activeLiveId,p_gift_id:btn.dataset.gift,p_diamond_amount:amount,p_is_split:targets.length>1,p_pin:pin,p_recipient_user_id:p.id,p_idempotency_key:crypto.randomUUID()});if(r.error||!r.data?.ok)throw new Error(r.error?.message||r.data?.message||"Gift payment failed.");
-        const event={kind:"gift",gift_name:btn.dataset.name,emoji:"🎁",gift_emoji:"🎁",diamond_value:amount,recipient_user_id:p.id,user_id:currentUser.id,from:currentUser.id,sender:state.host?.name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"JOINT member",avatar_url:state.host?.avatar||""};
-        if(liveChannel)try{await liveChannel.send({type:"broadcast",event:"live-activity",payload:event});}catch(broadcastError){console.warn("Gift broadcast failed after payment:",broadcastError);}
-      }
+      try{for(const p of targets){const r=await db.rpc("joint_live_send_catalog_gift",{p_session_id:state.activeLiveId,p_gift_id:btn.dataset.gift,p_diamond_amount:Number(btn.dataset.price),p_is_split:targets.length>1,p_pin:pin,p_recipient_user_id:p.id,p_idempotency_key:crypto.randomUUID()});if(r.error||!r.data?.ok)throw new Error(r.error?.message||r.data?.message||"Gift payment failed.");}
        $("giftStatus").textContent="Gift sent!";toast("Gift sent successfully.");}
       catch(e){$("giftStatus").textContent=e.message;}finally{btn.disabled=false;}
     });
@@ -383,37 +358,59 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
  };
  $("giftBtn").onclick=openGiftPanel;
  let leavingLive=false;
+ function updateLeaveButtonLabel(){
+   const button=$("leaveLiveBtn");if(!button)return;
+   const hostId=state.host?.id||state.host?.user_id||state.host?.host_user_id;
+   button.textContent=currentUser?.id&&hostId&&String(currentUser.id)===String(hostId)?"End live stream":"Leave live";
+ }
  async function leaveLiveNow(){
   if(leavingLive)return;leavingLive=true;
-  const leaveButton=$("leaveLiveBtn");leaveButton.disabled=true;leaveButton.textContent="Leaving…";
-  $("leavePopover").classList.add("hidden");
-  // Hide the live and release camera/mic immediately, before any backend request
-  // can stall. This prevents the host device camera staying active after Leave.
-  $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");
-  try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(e){console.warn("Immediate camera/mic shutdown failed:",e);}
-  try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){}
-  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();
-  if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
+  const leaveButton=$("leaveLiveBtn");leaveButton.disabled=true;
   const liveId=state.activeLiveId,viewerId=currentUser?.id;
-  if(!liveId){state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");await loadLives();return;}
+  if(!liveId){
+   leavingLive=false;leaveButton.disabled=false;
+   state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");await loadLives();return;
+  }
   let ownerId=state.host?.id||state.host?.user_id||state.host?.host_user_id;
-  try{const owner=await db.from("joint_live_sessions").select("host_user_id,status").eq("id",liveId).maybeSingle();if(owner.error)throw owner.error;if(owner.data?.host_user_id)ownerId=owner.data.host_user_id;}catch(e){console.warn("Live owner lookup failed during leave:",e);}
+  let sessionStatus=null;
+  try{
+   const owner=await db.from("joint_live_sessions").select("host_user_id,status").eq("id",liveId).maybeSingle();
+   if(owner.error)throw owner.error;
+   if(!owner.data)throw new Error("Live session was not found. It may already have ended.");
+   if(owner.data.host_user_id)ownerId=owner.data.host_user_id;sessionStatus=owner.data.status;
+  }catch(e){
+   console.error("Live owner lookup failed:",e);toast("Could not verify stream owner: "+(e.message||"unknown error"));
+   leavingLive=false;leaveButton.disabled=false;updateLeaveButtonLabel();return;
+  }
   const isHost=!!(viewerId&&ownerId&&String(viewerId)===String(ownerId));
+  leaveButton.textContent=isHost?"Ending live…":"Leaving…";
+  $("leavePopover").classList.add("hidden");
   try{
    if(isHost){
-    // Only the actual host ends the shared live session for everyone.
-    if(window.LiveBackend?.leaveLive)await window.LiveBackend.leaveLive(liveId);
-    else{
-     const ended=await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",liveId).eq("host_user_id",viewerId);
+    // The old LiveBackend.leaveLive method is a participant-exit operation, not a guaranteed session-ending operation.
+    // End the actual shared session directly and verify the host-owned live row was changed.
+    if(sessionStatus!=="ended"){
+     const ended=await db.from("joint_live_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",liveId).eq("host_user_id",viewerId).eq("status","live").select("id,status").maybeSingle();
      if(ended.error)throw ended.error;
+     if(!ended.data||ended.data.status!=="ended")throw new Error("The live session was not ended by the backend. Check host permissions or session status and try again.");
     }
+    try{if(liveChannel)await liveChannel.send({type:"broadcast",event:"live-ended",payload:{session_id:liveId,host_user_id:viewerId}});}catch(e){console.warn("Live-ended broadcast failed after ending session:",e);}
    }else if(db&&viewerId){
-    // Viewers and co-hosts leave only their own participant record. Never
-    // update the session status or call the global LiveBackend end operation.
     const left=await db.from("joint_live_participants").update({status:"left",left_at:new Date().toISOString()}).eq("session_id",liveId).eq("user_id",viewerId);
     if(left.error)throw left.error;
    }
-  }catch(e){console.error("Leave/end live backend update failed:",e);toast("Exit update failed: "+(e.code?"["+e.code+"] ":"")+(e.message||"unknown server error"));}
+  }catch(e){
+   console.error("Leave/end live backend update failed:",e);toast("Could not end/leave live: "+(e.code?"["+e.code+"] ":"")+(e.message||"unknown server error"));
+   leavingLive=false;leaveButton.disabled=false;updateLeaveButtonLabel();
+   // Keep the live screen and host camera running so the owner can retry.
+   return;
+  }
+  // Backend action succeeded. Now release media and transition away.
+  $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");
+  try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(e){console.warn("Camera/mic shutdown failed:",e);}
+  try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){}
+  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();
+  if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
   state.isLive=false;state.joined=false;state.activeLiveId=null;state.host=null;state.guests=[];state.chat=[];state.followed=false;state.viewers=0;clearLiveRecovery();
   try{if(liveChannel){await db.removeChannel(liveChannel);liveChannel=null;}}catch(e){console.warn("Channel cleanup failed:",e);}
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){}
