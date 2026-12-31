@@ -4,7 +4,7 @@
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,sfuRole="viewer",mediaVideo=null,remoteVideos=new Map();
- let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null;
+ let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null,publisherPoll=null;
  const liveCallRequests=new Map();
  const publisherPeers=new Map(),publisherSubscribed=new Set();
  const LIVE_RECOVERY_KEY="joint-live-active-v1";
