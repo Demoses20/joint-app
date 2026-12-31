@@ -14,13 +14,19 @@
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=n=>Number(n||0).toLocaleString("en-US");
  function toast(msg){const t=$("toast");if(!t)return;t.textContent=msg;t.classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add("hidden"),2600);}
- async function initAuth(){
+ function publicDisplayName(profile={},user=null,fallback="JOINT member"){
+   const meta=user?.user_metadata||profile?.user_metadata||{};
+   const candidates=[profile.display_name,profile.public_name,profile.nickname,profile.username,profile.handle,meta.display_name,meta.public_name,meta.nickname,meta.username];
+   const value=candidates.find(v=>typeof v==="string"&&v.trim()&&!/^@/.test(v.trim()));
+   return String(value||fallback).trim();
+ }
+  async function initAuth(){
    db=await window.jointSupabaseConnection;
    if(!db)throw new Error("Supabase connection is unavailable.");
    const {data,error}=await db.auth.getUser();if(error)throw error;
    currentUser=data?.user;if(!currentUser)throw new Error("Please sign in before creating a live stream.");
    try{const r=await db.from("joint_profiles").select("*").eq("id",currentUser.id).maybeSingle();if(!r.error&&r.data)hostProfile=r.data;}catch(_){}
-   const name=hostProfile.full_name||hostProfile.name||hostProfile.username||hostProfile.handle||currentUser.user_metadata?.full_name||currentUser.email?.split("@")[0]||"JOINT member";
+   const name=publicDisplayName(hostProfile,currentUser,"JOINT member");
    const handle="@"+(hostProfile.username||hostProfile.handle||currentUser.user_metadata?.username||currentUser.id.slice(0,8));
    state.host={id:currentUser.id,name,handle,avatar:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||"👤"};
  }
@@ -70,7 +76,7 @@
    }else data=(liveQuery.data||[]).filter(sessionIsFresh);
    data=(data||[]).filter(x=>!x.audience||String(x.audience).toLowerCase()==="public");
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id||x.user_id).filter(Boolean))];
-   if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[String(p.id),p]));rows.forEach(l=>{const p=map.get(String(l.host_user_id||l.user_id));if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
+   if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[String(p.id),p]));rows.forEach(l=>{const p=map.get(String(l.host_user_id||l.user_id));if(p){l.host_name=publicDisplayName(p,null,l.host_username||l.host_name||"Live host");l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
    renderLives(rows);
   }catch(e){console.warn("Active JOINT Live streams could not be loaded.",e);renderLives([]);}
  }
@@ -227,7 +233,7 @@
   liveChannel.on("broadcast",{event:"live-call-accepted"},async({payload})=>{
    if(payload?.to!==currentUser.id||!state.activeLiveId)return;
    clearInterval(requestPoll);requestPoll=null;sfuRole="cohost";
-   const p=hostProfile||{},name=p.full_name||p.name||p.display_name||p.username||currentUser.email?.split("@")[0]||"Co-host";
+   const p=hostProfile||{},name=publicDisplayName(p,currentUser,"Co-host");
    state.guests.push({id:currentUser.id,name,handle:"@"+(p.username||p.handle||currentUser.id.slice(0,8)),avatar:p.avatar_url||p.profile_picture||p.photo_url});renderTiles();
    try{await publishCamera();await discoverPublishers();toast("Host accepted. You joined as co-host.");}catch(e){toast(e.message||"Accepted, but camera publishing failed.");}
   });
@@ -287,13 +293,13 @@
    // session row is the canonical owner; load the real profile for display only.
    state.activeLiveId=String(session.id);state.joined=true;sfuRole="viewer";
    state.title=String(session.title||"Live stream");state.description=String(session.description||"");
-   state.chat=[];state.host={id:hostId,name:"Live host",handle:"",avatar:"👤",role:"host"};
+   state.chat=[];state.guests=[];state.host={id:hostId,name:"Live host",handle:"",avatar:"👤",role:"host"};
    try{
     const profile=await db.from("joint_profiles").select("*").eq("id",hostId).maybeSingle();
     if(profile.error)console.warn("Host profile lookup failed; keeping session host ID",profile.error);
     if(profile.data){
      const p=profile.data;
-     state.host={...state.host,name:p.full_name||p.display_name||p.name||p.username||"Live host",
+     state.host={...state.host,name:publicDisplayName(p,null,p.username||p.handle||"Live host"),
        handle:"@"+String(p.username||p.handle||hostId.slice(0,8)).replace(/^@/,""),
        avatar:p.avatar_url||p.profile_picture_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||"👤"};
     }
@@ -312,7 +318,7 @@
      const byId=new Map((profiles.data||[]).map(p=>[String(p.id),p]));
      state.guests=guestIds.map(uid=>{
       const p=byId.get(uid)||{};
-      return {id:uid,name:p.full_name||p.display_name||p.name||p.username||"Co-host",
+      return {id:uid,name:publicDisplayName(p,null,p.username||p.handle||"Co-host"),
        handle:"@"+String(p.username||p.handle||uid.slice(0,8)).replace(/^@/,""),
        avatar:p.avatar_url||p.profile_picture_url||p.profile_picture||p.photo_url||p.avatar||"👤"};
      });
