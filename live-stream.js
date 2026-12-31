@@ -225,11 +225,18 @@
   }catch(e){console.warn("Live engagement totals unavailable",e);}
  }
  async function getLiveFollowTargetIds(){
+  // Follow records use the same joint_follows(follower_id, followed_user_id)
+  // relationship as profile pages. Resolve the host and every connected co-host.
   const ids=[];if(!db||!state.activeLiveId)return ids;
   const session=await db.from("joint_live_sessions").select("id,host_user_id,status").eq("id",state.activeLiveId).maybeSingle();if(session.error)throw session.error;
   if(session.data?.host_user_id)ids.push(session.data.host_user_id);
-  const participants=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("status","connected");if(participants.error)throw participants.error;
-  (participants.data||[]).filter(p=>["guest","cohost","co-host","host"].includes(String(p.role||"").toLowerCase())).forEach(p=>{if(p.user_id)ids.push(p.user_id);});
+  // The live participant table may be unavailable on older live deployments;
+  // state.host/state.guests still provide usable profile IDs in that case.
+  try{
+    const participants=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("status","connected");
+    if(!participants.error)(participants.data||[]).filter(p=>["guest","cohost","co-host","host"].includes(String(p.role||"").toLowerCase())).forEach(p=>{if(p.user_id)ids.push(p.user_id);});
+    else console.warn("Live follow participant lookup unavailable; using live profile data:",participants.error);
+  }catch(e){console.warn("Live follow participant lookup unavailable; using live profile data:",e);}
   [state.host?.id,state.host?.user_id,state.host?.host_user_id,...state.guests.flatMap(g=>[g.id,g.user_id,g.profile_id])].forEach(id=>{if(id)ids.push(id);});
   return [...new Set(ids.map(String).filter(id=>id&&id!==String(currentUser?.id)))];
 }
@@ -241,11 +248,13 @@ async function followLivePeople(){
   }catch(e){console.error("Live follow state lookup failed:",e);toast("Follow status lookup failed: "+(e.message||e.code||"database error"));}
 }
 async function toggleFollowLive(){
-  try{await initAuth();const ids=await getLiveFollowTargetIds();if(!ids.length)throw Error("Could not resolve live host/co-host account IDs from the live session and connected participants.");
+  const button=$("followBtn");if(button.dataset.busy==="1")return;button.dataset.busy="1";button.disabled=true;
+  try{await initAuth();if(!currentUser)throw Error("Sign in to follow the live host or co-host.");const ids=await getLiveFollowTargetIds();if(!ids.length)throw Error("Could not resolve live host/co-host profile IDs.");
    if(state.followed){const r=await db.from("joint_follows").delete().eq("follower_id",currentUser.id).in("followed_user_id",ids);if(r.error)throw r.error;state.followed=false;}
    else{for(const id of ids){const r=await db.from("joint_follows").insert({follower_id:currentUser.id,followed_user_id:id});if(r.error&&r.error.code!=="23505")throw r.error;}state.followed=true;}
-   $("followBtn").textContent=state.followed?"✓ Following":"＋ Follow";toast(state.followed?"Following live host/co-host.":"Unfollowed live host/co-host.");
+   button.textContent=state.followed?"✓ Following":"＋ Follow";toast(state.followed?"Following live host/co-host.":"Unfollowed live host/co-host.");
   }catch(e){console.error("Live follow action failed:",e);toast("Follow failed"+(e.code?" ["+e.code+"]":"")+": "+(e.message||e.details||"unknown database error"));}
+  finally{button.dataset.busy="0";button.disabled=false;}
 }
 async function sendLiveReaction(reaction){
   try{await initAuth();if(!state.activeLiveId)throw Error("Join a live stream first.");
@@ -292,8 +301,13 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
  $("sendMessageBtn").onclick=sendMessage;
  $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");
+ let leavingLive=false;
  async function leaveLiveNow(){
+  if(leavingLive)return;leavingLive=true;
+  const leaveButton=$("leaveLiveBtn");leaveButton.disabled=true;leaveButton.textContent="Leaving…";
   $("leavePopover").classList.add("hidden");
+  // Hide the live immediately on the first tap while backend cleanup completes.
+  $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");
   const liveId=state.activeLiveId,viewerId=currentUser?.id;
   if(!liveId){state.isLive=false;$("stage").classList.add("hidden");$("lobby").classList.remove("hidden");await loadLives();return;}
   let ownerId=state.host?.id||state.host?.user_id||state.host?.host_user_id;
@@ -312,7 +326,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
   $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");$("leavePopover").classList.add("hidden");
   $("timer").textContent="00:00:00";$("viewerCount").textContent="0";$("diamondCount").textContent="0";$("likeCount").textContent="0";
   toast(isHost?"Live ended.":"You left the live.");await loadLives();
-  setTimeout(()=>{if(!$("stage").classList.contains("hidden"))location.reload();},250);
+  setTimeout(()=>location.reload(),250);
 }
 async function requestCohost(){
   if(!state.activeLiveId||!currentUser||!liveChannel){toast("Join a live stream first.");return;}
