@@ -280,7 +280,7 @@
  async function joinLive(id){
   try{
    await initAuth();
-   const clean=String(id||"").replace(/[,()]/g,"");
+   const clean=String(id||"").trim().replace(/[,()]/g,"");
    const check=await db.from("joint_live_sessions").select("*")
      .or("id.eq."+clean+",room_code.eq."+clean).maybeSingle();
    if(check.error)throw check.error;
@@ -425,7 +425,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
   if(!modal){modal=document.createElement("div");modal.id="joinLinkModal";modal.className="modal";
    modal.innerHTML='<form class="modal-box join-link-box" style="max-width:440px"><h2>Join a live by link</h2><p>Paste the live stream URL or room code to watch and chat. This does not request co-host access.</p><input id="joinLiveUrlInput" placeholder="Paste live URL or room code" required style="width:100%;padding:13px;border-radius:12px;margin:12px 0"><p id="joinLinkStatus" role="status"></p><div class="modal-actions"><button type="button" class="btn-secondary" id="cancelJoinLink">Cancel</button><button type="submit" class="btn-primary join-open-btn">▶ Open live</button></div></form>';
    document.body.appendChild(modal);
-   modal.querySelector("form").onsubmit=async e=>{e.preventDefault();const raw=$("joinLiveUrlInput").value.trim();let code=raw;try{const u=new URL(raw);code=u.searchParams.get("live")||u.searchParams.get("room")||u.searchParams.get("id")||u.pathname.split("/").filter(Boolean).pop()||raw;}catch(_){}$("joinLinkStatus").textContent="Looking up active live stream…";const open=modal.querySelector(".join-open-btn");open.disabled=true;try{await joinLive(code);if(state.activeLiveId){modal.classList.add("hidden");$("joinLinkStatus").textContent="";}}catch(err){$("joinLinkStatus").textContent=(err.message||"Could not open live.")+" If the live has ended or the link is invalid, try another live URL or room code."; }finally{open.disabled=false;}};
+   modal.querySelector("form").onsubmit=async e=>{e.preventDefault();const raw=$("joinLiveUrlInput").value.trim();let code=raw;try{const u=new URL(raw);code=u.searchParams.get("live")||u.searchParams.get("room")||u.searchParams.get("id")||u.searchParams.get("session")||u.searchParams.get("live_id")||u.hash.replace(/^#(?:live=)?/i,"")||"";if(!code){const parts=u.pathname.split("/").filter(Boolean);const last=parts[parts.length-1]||"";code=/^(live|live\.html|index\.html)$/i.test(last)?(u.searchParams.get("code")||""):last;}if(!code)throw new Error("This share URL does not contain a live session ID or room code.");}catch(parseError){if(parseError instanceof TypeError){code=raw;}else throw parseError;}$("joinLinkStatus").textContent="Looking up active live stream…";const open=modal.querySelector(".join-open-btn");open.disabled=true;try{await joinLive(code);if(state.activeLiveId){modal.classList.add("hidden");$("joinLinkStatus").textContent="";}}catch(err){$("joinLinkStatus").textContent=(err.message||"Could not open live.")+" If the live has ended or the link is invalid, try another live URL or room code."; }finally{open.disabled=false;}};
    $("cancelJoinLink").onclick=()=>modal.classList.add("hidden");
   }
   modal.classList.remove("hidden");$("joinLiveUrlInput").focus();
@@ -440,7 +440,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  $("followBtn").onclick=toggleFollowLive;
  $("addGems").onclick=()=>toast("Diamonds gifted to the host/co-host are recorded in live activity.");
  $("likeBtn").onclick=()=>{if(longPressTriggered){longPressTriggered=false;return;}const picked=reactionOptions.find(x=>x[1]===selectedReaction)?.[0]||"❤️";floatLiveReaction(picked);sendLiveReaction(selectedReaction);};setupReactionButton();
- $("shareBtn").onclick=()=>{if(navigator.share)navigator.share({title:state.title,url:location.href}).catch(()=>{});else toast("Share this live: "+location.href);};
+ $("shareBtn").onclick=()=>{const shareUrl=new URL(location.pathname,location.origin);shareUrl.search="";shareUrl.hash="";shareUrl.searchParams.set("live",String(state.activeLiveId||""));const url=shareUrl.toString();if(navigator.share)navigator.share({title:state.title||"JOINT Live",text:"Join and watch this live stream on JOINT",url}).catch(()=>{});else if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>toast("Viewer share link copied: "+url)).catch(()=>toast("Share this live: "+url));else toast("Share this live: "+url);};
  async function sendMessage(){
   const input=$("messageInput"),text=input.value.trim();if(!text)return;
   if(!db||!currentUser||!state.activeLiveId){toast("Join a live stream before commenting.");return;}
