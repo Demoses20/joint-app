@@ -25,8 +25,16 @@
    state.host={id:currentUser.id,name,handle,avatar:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||"👤"};
  }
  function renderLives(items=[]){
-  $("liveGrid").innerHTML=items.length?items.map(l=>`<article class="live-card" data-live="${esc(l.id)}"><div class="thumb">${l.thumbnail_url?`<img src="${esc(l.thumbnail_url)}" alt="">`:""}<span class="live-badge">● LIVE</span><span class="viewers">♟ ${esc(l.viewer_count??0)}</span></div><div class="card-info"><strong>${esc(l.title||"Live stream")}</strong><p>${esc(l.description||"")}</p><div class="host-row"><span class="host-card-avatar">${l.host_avatar_url?`<img src="${esc(l.host_avatar_url)}" alt="">`:"👤"}</span><span>${esc(l.host_name||l.host_username||"Host")}</span></div></div></article>`).join(""):`<div class="empty">No public live streams are currently available.</div>`;
-  $("liveGrid").querySelectorAll("[data-live]").forEach(el=>el.addEventListener("click",()=>joinLive(el.dataset.live)));
+  const grid=$("liveGrid");
+  grid.innerHTML=items.length?items.map(l=>{
+   const avatar=l.host_avatar_url||l.host_avatar||l.avatar_url||"";
+   const host=l.host_name||l.host_username||l.host_handle||"Host";
+   const username=l.host_username||l.host_handle||"";
+   const verified=!!(l.host_verified||l.is_verified||l.verified);
+   const viewers=Math.max(0,Number(l.viewer_count||l.viewers||0));
+   return `<article class="live-card" data-live-card="${esc(l.id)}"><span class="host-card-avatar">${avatar&&/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="${esc(host)} profile picture">`:`<span aria-label="Host profile placeholder">👤</span>`}</span><div class="card-info"><div class="live-card-title"><strong>${esc(l.title||"Live stream")}</strong><span class="live-badge">● LIVE</span></div><p>${esc(l.description||"Live now — join the conversation.")}</p><div class="host-row"><span class="host-name">${esc(host)}</span>${verified?`<span class="verified-badge" title="Verified host" aria-label="Verified host">✓</span>`:""}${username?`<span class="host-username">${esc(username.startsWith("@")?username:"@"+username)}</span>`:""}<span class="viewer-count">◉ ${fmt(viewers)} watching</span></div></div><button class="watch-live" type="button" data-watch="${esc(l.id)}">▶ Watch</button></article>`;
+  }).join(""):`<div class="empty">No public live streams are currently available.</div>`;
+  grid.querySelectorAll("[data-watch]").forEach(el=>el.addEventListener("click",()=>joinLive(el.dataset.watch)));
  }
  async function loadLives(){
   try{
@@ -35,7 +43,7 @@
    const {data,error}=await db.from("joint_live_sessions").select("id,title,description,host_user_id,thumbnail_url,viewer_count,created_at").eq("audience","public").eq("status","live").order("created_at",{ascending:false}).limit(30);
    if(error)throw error;
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id).filter(Boolean))];
-   if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[p.id,p]));rows.forEach(l=>{const p=map.get(l.host_user_id);if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||l.host_avatar_url;}});}catch(_){}}
+   if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[p.id,p]));rows.forEach(l=>{const p=map.get(l.host_user_id);if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
    renderLives(rows);
   }catch(e){console.warn("Active JOINT Live streams could not be loaded.",e);renderLives([]);}
  }
@@ -321,7 +329,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  $("cancelCreateLive").onclick=closeCreateForm;
  $("createLiveModal").addEventListener("click",e=>{if(e.target===$("createLiveModal"))closeCreateForm();});
  $("joinRandom").onclick=openJoinLinkForm;
- $("refreshLives").onclick=()=>{const b=$("refreshLives");b.disabled=true;b.textContent="↻ Refreshing…";location.reload();};
+ $("refreshLives").onclick=async()=>{const b=$("refreshLives");b.disabled=true;b.textContent="↻ Refreshing…";try{await loadLives();}finally{b.disabled=false;b.textContent="↻ Refresh";}};
  $("followBtn").onclick=toggleFollowLive;
  $("addGems").onclick=()=>toast("Diamonds gifted to the host/co-host are recorded in live activity.");
  $("likeBtn").onclick=()=>{if(longPressTriggered){longPressTriggered=false;return;}const picked=reactionOptions.find(x=>x[1]===selectedReaction)?.[0]||"❤️";floatLiveReaction(picked);sendLiveReaction(selectedReaction);};setupReactionButton();
@@ -487,5 +495,5 @@ async function requestCohost(){
    const cutoff=new Date(Date.now()-45000).toISOString(),q=await db.from("joint_live_viewers").select("user_id").eq("live_session_id",state.activeLiveId).neq("user_id",state.host?.id||"").gte("last_seen_at",cutoff);
    if(!q.error){state.viewers=q.data?.length||0;$("viewerCount").textContent=fmt(state.viewers);await db.from("joint_live_sessions").update({viewer_count:state.viewers}).eq("id",state.activeLiveId);}
   }catch(e){console.warn("Viewer presence/count update failed",e);}},15000);
- (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}const restored=await restoreHostLive();if(!restored)loadLives();})();
+ (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}const restored=await restoreHostLive();if(!restored)loadLives();if(db&&typeof db.channel==="function"){try{db.channel("joint-live-discovery-feed").on("postgres_changes",{event:"*",schema:"public",table:"joint_live_sessions"},()=>{if($("stage").classList.contains("hidden"))loadLives();}).subscribe();}catch(e){console.debug("Live discovery realtime subscription unavailable; polling remains active.",e);}}})();
 })();

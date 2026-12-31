@@ -114,6 +114,30 @@
 @media(max-width:390px){.chat-line{font-size:10px}.chat-line .avatar{width:23px;height:23px;flex-basis:23px}#stage.multi-live .chat-line{font-size:10px}}
 
 </style>
+
+<style>
+/* JOINT LIVE discovery upgrade: compact premium cards, realtime metadata and circular host portraits. */
+#liveGrid{display:grid;grid-template-columns:1fr;gap:10px}
+#liveGrid .live-card{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 13px;border:1px solid #56316e;border-radius:17px;background:linear-gradient(115deg,#251037,#180a27 72%);box-shadow:0 5px 16px #0002;cursor:default;transition:border-color .18s,transform .18s}
+#liveGrid .live-card:hover{transform:translateY(-1px);border-color:#b84bfa}
+#liveGrid .host-card-avatar{width:56px;height:56px;flex:0 0 56px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#30143d;border:2px solid #b04bdf;box-shadow:0 0 0 3px #a92cff18}
+#liveGrid .host-card-avatar img{width:100%;height:100%;object-fit:contain;object-position:center;border-radius:50%;display:block}
+#liveGrid .card-info{padding:0;min-width:0}
+#liveGrid .live-card-title{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:4px}
+#liveGrid .live-card-title strong{font-size:14px;line-height:1.25;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#liveGrid .live-badge{position:static;flex:none;border-radius:6px;padding:3px 6px;font-size:9px;letter-spacing:.2px}
+#liveGrid .card-info p{font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;color:#cbb8da}
+#liveGrid .host-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;font-size:10px;color:#cbb8da}
+#liveGrid .host-name{font-weight:750;color:#f7eaff}
+#liveGrid .host-username{color:#a995bc}
+#liveGrid .verified-badge{width:14px;height:14px;display:inline-grid;place-items:center;border-radius:50%;background:#28a9ff;color:white;font-size:9px;font-weight:900}
+#liveGrid .viewer-count{color:#e2c9f4;background:#ffffff0a;border:1px solid #ffffff14;border-radius:20px;padding:3px 6px;white-space:nowrap}
+#liveGrid .watch-live{border:0;border-radius:24px;background:linear-gradient(135deg,#f20b79,#9228d6);color:#fff;font-weight:850;padding:10px 13px;white-space:nowrap;cursor:pointer;box-shadow:0 3px 10px #a11c8c40}
+#liveGrid .watch-live:active{transform:scale(.96)}
+#stage .avatar img{width:100%;height:100%;display:block;object-fit:contain;object-position:center;border-radius:50%;}
+@media(max-width:420px){#liveGrid{gap:8px}#liveGrid .live-card{grid-template-columns:46px minmax(0,1fr) auto;gap:8px;padding:10px}#liveGrid .host-card-avatar{width:46px;height:46px;flex-basis:46px}#liveGrid .live-card-title strong{font-size:12px}#liveGrid .card-info p{font-size:11px}#liveGrid .host-row{font-size:9px;gap:5px}#liveGrid .watch-live{padding:8px 10px;font-size:11px}}
+</style>
+
 </head>
 <body>
 <section id="lobby">
@@ -163,3 +187,18 @@
 <script src="live-stream.js"></script>
 </body>
 </html>
+<style>
+/* Compact discover cards + fully circular, uncropped host avatars */
+#liveGrid .live-card{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px;border-radius:16px;cursor:default}
+#liveGrid .thumb{display:none}
+#liveGrid .card-info{padding:0;min-width:0}
+#liveGrid .card-info strong{font-size:14px;line-height:1.3;margin:0 0 4px}
+#liveGrid .card-info p{font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#liveGrid .host-row{margin-top:6px;gap:6px}
+#liveGrid .host-card-avatar{width:54px;height:54px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:0 0 54px;background:#30143d;border:1px solid #b04bdf}
+#liveGrid .host-card-avatar img{width:100%;height:100%;object-fit:contain;object-position:center;border-radius:50%;display:block}
+#liveGrid .watch-live{border:0;border-radius:24px;background:linear-gradient(135deg,#f20b79,#9228d6);color:#fff;font-weight:800;padding:10px 14px;white-space:nowrap;cursor:pointer}
+#stage .avatar{border-radius:50%;overflow:hidden;display:grid;place-items:center}
+#stage .avatar img{width:100%;height:100%;object-fit:contain;object-position:center;border-radius:50%;display:block}
+@media(max-width:390px){#liveGrid .live-card{grid-template-columns:46px minmax(0,1fr) auto;gap:8px;padding:10px}#liveGrid .host-card-avatar{width:44px;height:44px;flex-basis:44px}#liveGrid .watch-live{padding:8px 10px;font-size:11px}}
+</style>
