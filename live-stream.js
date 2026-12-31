@@ -278,14 +278,23 @@
   }catch(e){console.error("Live restore failed; session is left active for retry:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}toast("Your live session is still saved, but camera/media reconnect failed. Allow camera and microphone, then refresh to retry.");return false;}
  }
  async function joinLive(id){
-  try{
-   await initAuth();
-   const clean=String(id||"").trim().replace(/[,()]/g,"");
-   const check=await db.from("joint_live_sessions").select("*")
-     .or("id.eq."+clean+",room_code.eq."+clean).maybeSingle();
-   if(check.error)throw check.error;
-   const session=check.data;
-   if(!session||!sessionIsFresh(session))throw new Error("This live stream is no longer active. Refresh Discover Live and choose a current stream.");
+  await initAuth();
+  const clean=String(id||"").trim().replace(/[,()]/g,"");
+  if(!clean)throw new Error("Paste a live session URL, ID, or room code.");
+  // Resolve UUID/session IDs and room codes independently. A combined PostgREST
+  // OR query can fail when a room code is compared against a UUID column.
+  let session=null,lookupError=null;
+  const looksLikeId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clean);
+  if(looksLikeId){
+   const byId=await db.from("joint_live_sessions").select("*").eq("id",clean).maybeSingle();
+   if(byId.error)lookupError=byId.error;else session=byId.data;
+  }
+  if(!session){
+   const byRoom=await db.from("joint_live_sessions").select("*").ilike("room_code",clean).maybeSingle();
+   if(byRoom.error)lookupError=byRoom.error;else session=byRoom.data;
+  }
+  if(!session&&lookupError)throw new Error("Live lookup failed: "+(lookupError.message||lookupError.details||"database query error"));
+  if(!session||!sessionIsFresh(session))throw new Error("No active live stream matches this link. Confirm the host is still live and copy the latest share link.");
    const hostId=String(session.host_user_id||session.user_id||session.owner_id||"");
    if(!hostId)throw new Error("This live session has no host account ID. The host must restart the live stream.");
    if(hostId===String(currentUser.id))throw new Error("You are already hosting this live. Open your host live screen instead.");
@@ -334,7 +343,6 @@
    if(!publisherPoll)publisherPoll=setInterval(()=>{if(state.isLive&&sfuRole==="viewer")discoverPublishers();},3000);
    await followLivePeople();await loadEngagementTotals();
    toast("Joining "+state.host.name+"'s live video and audio…");
-  }catch(e){console.error("Viewer could not join active JOINT Live",e);toast(e?.message||"Unable to join this stream.");}
  }
 
  async function loadEngagementTotals(){
@@ -425,7 +433,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
   if(!modal){modal=document.createElement("div");modal.id="joinLinkModal";modal.className="modal";
    modal.innerHTML='<form class="modal-box join-link-box" style="max-width:440px"><h2>Join a live by link</h2><p>Paste the live stream URL or room code to watch and chat. This does not request co-host access.</p><input id="joinLiveUrlInput" placeholder="Paste live URL or room code" required style="width:100%;padding:13px;border-radius:12px;margin:12px 0"><p id="joinLinkStatus" role="status"></p><div class="modal-actions"><button type="button" class="btn-secondary" id="cancelJoinLink">Cancel</button><button type="submit" class="btn-primary join-open-btn">▶ Open live</button></div></form>';
    document.body.appendChild(modal);
-   modal.querySelector("form").onsubmit=async e=>{e.preventDefault();const raw=$("joinLiveUrlInput").value.trim();let code=raw;try{const u=new URL(raw);code=u.searchParams.get("live")||u.searchParams.get("room")||u.searchParams.get("id")||u.searchParams.get("session")||u.searchParams.get("live_id")||u.hash.replace(/^#(?:live=)?/i,"")||"";if(!code){const parts=u.pathname.split("/").filter(Boolean);const last=parts[parts.length-1]||"";code=/^(live|live\.html|index\.html)$/i.test(last)?(u.searchParams.get("code")||""):last;}if(!code)throw new Error("This share URL does not contain a live session ID or room code.");}catch(parseError){if(parseError instanceof TypeError){code=raw;}else throw parseError;}$("joinLinkStatus").textContent="Looking up active live stream…";const open=modal.querySelector(".join-open-btn");open.disabled=true;try{await joinLive(code);if(state.activeLiveId){modal.classList.add("hidden");$("joinLinkStatus").textContent="";}}catch(err){$("joinLinkStatus").textContent=(err.message||"Could not open live.")+" If the live has ended or the link is invalid, try another live URL or room code."; }finally{open.disabled=false;}};
+   modal.querySelector("form").onsubmit=async e=>{e.preventDefault();const raw=$("joinLiveUrlInput").value.trim();let code=raw;try{const u=new URL(raw);code=u.searchParams.get("live")||u.searchParams.get("room")||u.searchParams.get("id")||u.searchParams.get("session")||u.searchParams.get("live_id")||u.hash.replace(/^#(?:live=)?/i,"")||"";if(!code){const parts=u.pathname.split("/").filter(Boolean);const last=parts[parts.length-1]||"";code=/^(live|live\.html|index\.html)$/i.test(last)?(u.searchParams.get("code")||""):last;}if(!code)throw new Error("This share URL does not contain a live session ID or room code.");}catch(parseError){if(parseError instanceof TypeError){code=raw;}else throw parseError;}$("joinLinkStatus").textContent="Looking up active live stream…";const open=modal.querySelector(".join-open-btn");open.disabled=true;try{await joinLive(code);if(state.isLive&&state.joined&&String(state.activeLiveId)){modal.classList.add("hidden");$("joinLinkStatus").textContent="";}else{$("joinLinkStatus").textContent="Live was found but viewer screen did not open. Please retry.";}}catch(err){console.error("Join by link failed",err);$("joinLinkStatus").textContent=(err.message||"Could not open live.")+" Check the link and confirm the host is still live.";}finally{open.disabled=false;}};
    $("cancelJoinLink").onclick=()=>modal.classList.add("hidden");
   }
   modal.classList.remove("hidden");$("joinLiveUrlInput").focus();
