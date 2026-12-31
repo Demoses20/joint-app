@@ -457,7 +457,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
    if(!liveId&&db&&currentUser){try{const q=await db.from("joint_live_sessions").select("id,room_code,status,created_at").eq("host_user_id",currentUser.id).in("status",["live","active"]).order("created_at",{ascending:false}).limit(1).maybeSingle();if(!q.error&&q.data){liveId=String(q.data.id||"");roomCode=String(q.data.room_code||"");state.activeLiveId=liveId;}}catch(_){}}
    if(!liveId){toast("Could not find the active live session ID. Make sure your live is running, then try sharing again.");return;}
    const shareUrl=new URL("/live.html",location.origin);shareUrl.searchParams.set("live",liveId);if(roomCode)shareUrl.searchParams.set("room",roomCode);const url=shareUrl.toString();
-   if(navigator.share){try{await navigator.share({title:state.title||"JOINT Live",text:"Join and watch this exact live stream on JOINT (viewer access)",url});}catch(e){if(e?.name!=="AbortError")console.warn("Native live share failed",e);}}
+   if(navigator.share){try{await navigator.share({url});}catch(e){if(e?.name!=="AbortError")console.warn("Native live share failed",e);}}
    else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast("Viewer share link copied: "+url);}else toast("Share this live: "+url);
   }catch(e){console.error("Live share link generation failed",e);toast("Could not generate the live share link. Please try again.");}};
  async function sendMessage(){
