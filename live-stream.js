@@ -78,7 +78,7 @@
   const role=index===0?"👑 Host":"🎙 Co-Host";
   const avatar=person.avatar_url||person.avatar||"👤";
   const avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);
-  return `<div class="tile" data-user="${esc(person.id||"")}"><div class="person">${avatarMarkup}</div><video class="live-person-video" autoplay playsinline ${index===0?'muted':''}></video><span class="role">${role}</span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0?`<button class="more" data-remove="${index}" aria-label="Guest options">•••</button>`:""}</div>`;
+  return `<div class="tile" data-user="${esc(person.id||"")}"><div class="person">${avatarMarkup}</div><video class="live-person-video" autoplay playsinline ${index===0?'muted':''}></video><span class="media-waiting">Connecting to live video…</span><span class="role">${role}</span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0?`<button class="more" data-remove="${index}" aria-label="Guest options">•••</button>`:""}</div>`;
  }
  function renderTiles(){
   const people=[state.host,...state.guests].filter(Boolean).slice(0,4),layout=$("videoLayout");
@@ -124,58 +124,84 @@
    if(!answer.sessionDescription)throw new Error("Live server did not return a media answer.");await pc.setRemoteDescription(answer.sessionDescription);
    if(pc.connectionState==="failed"||pc.iceConnectionState==="failed")throw new Error("Live media connection failed. Check your network and SFU/TURN configuration.");
  }
+ async function waitForSignalingStable(pc,timeout=12000){
+   if(pc.signalingState==='stable')return;
+   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pc.removeEventListener('signalingstatechange',check);reject(new Error('Live media negotiation timed out.'));},timeout);function check(){if(pc.signalingState==='stable'){clearTimeout(timer);pc.removeEventListener('signalingstatechange',check);resolve();}}pc.addEventListener('signalingstatechange',check);});
+ }
+ async function waitForPeerConnected(pc,timeout=18000){
+   if(pc.connectionState==='connected'||pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed')return;
+   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pc.removeEventListener('connectionstatechange',check);pc.removeEventListener('iceconnectionstatechange',check);reject(new Error('The host media connection is taking too long. Check network/SFU TURN configuration.'));},timeout);function check(){if(pc.connectionState==='connected'||pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed'){clearTimeout(timer);pc.removeEventListener('connectionstatechange',check);pc.removeEventListener('iceconnectionstatechange',check);resolve();}else if(pc.connectionState==='failed'||pc.iceConnectionState==='failed'){clearTimeout(timer);pc.removeEventListener('connectionstatechange',check);pc.removeEventListener('iceconnectionstatechange',check);reject(new Error('The live video connection failed.'));}}pc.addEventListener('connectionstatechange',check);pc.addEventListener('iceconnectionstatechange',check);check();});
+ }
  async function ensureSubscriberPeer(){
    if(sfuPeer)return sfuPeer;
    const created=await sfuCall("create-session");
-   sfuPeer=new RTCPeerConnection({iceServers:created.iceServers?.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});
+   sfuPeer=new RTCPeerConnection({iceServers:Array.isArray(created.iceServers)&&created.iceServers.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});
    sfuPeer.ontrack=e=>{
-     const publisherId=sfuPeer._jointPublisherInProgress;
-     const tile=$("videoLayout").querySelector(`.tile[data-user="${CSS.escape(publisherId||"")}"]`)||$("videoLayout").querySelector(".tile:not(.camera-active)");
-     let v=tile?.querySelector("video");
-     if(!v&&tile){v=document.createElement("video");v.className="live-person-video";tile.appendChild(v);}
-     if(tile)tile.classList.add("camera-active");
-     if(v){v.autoplay=true;v.playsInline=true;v.srcObject=e.streams[0];v.muted=false;v.style.display="block";v.style.opacity="1";v.play().catch(()=>{});}
+     const publisherId=sfuPeer._jointPublisherInProgress||state.host?.id;
+     const stream=e.streams?.[0]||new MediaStream([e.track]);
+     if(e.track.kind==='audio'){
+       let audio=[...document.querySelectorAll('audio[data-joint-live-audio]')].find(a=>a.dataset.userId===String(publisherId));
+       if(!audio){audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.dataset.jointLiveAudio='1';audio.style.display='none';document.body.appendChild(audio);}
+       audio.dataset.userId=String(publisherId||'');
+       const audioStream=e.streams?.[0]||new MediaStream([e.track]);audio.srcObject=audioStream;audio.muted=false;audio.play().catch(()=>{toast('Live audio is connected. Tap the video once to enable sound.');});
+       return;
+     }
+     if(e.track.kind!=='video')return;
+     const layout=$('videoLayout');
+     let tile=layout.querySelector(`.tile[data-user="${CSS.escape(String(publisherId||''))}"]`);
+     if(!tile&&publisherId===state.host?.id)tile=layout.querySelector('.tile:first-child');
+     if(!tile)tile=layout.querySelector('.tile:not(.camera-active)');
+     if(!tile){tile=document.createElement('div');tile.className='tile';tile.dataset.user=String(publisherId||'');layout.appendChild(tile);}
+     let v=tile.querySelector('video.live-person-video');
+     if(!v){v=document.createElement('video');v.className='live-person-video';tile.appendChild(v);}
+     tile.classList.add('camera-active');tile.classList.add('remote-connected');
+     v.autoplay=true;v.playsInline=true;v.controls=false;v.muted=false;v.removeAttribute('muted');
+     v.srcObject=stream;v.style.display='block';v.style.opacity='1';v.style.zIndex='1';
+     const person=tile.querySelector('.person');if(person)person.style.display='none';
+     v.play().catch(()=>{toast('Live video is connected. Tap the video to start playback.');});
    };
+   sfuPeer.onconnectionstatechange=()=>{if(sfuPeer?.connectionState==='failed')toast('Live video connection failed. Check your network or SFU/TURN settings.');};
    return sfuPeer;
  }
  async function subscribePublisher(publisherId,person){
    if(!publisherId||publisherId===currentUser?.id||publisherSubscribed.has(publisherId))return;
    const pc=await ensureSubscriberPeer();
-   pc._jointPublisherInProgress=publisherId;
+   if(publisherPeers.has(publisherId))return;
+   publisherPeers.set(publisherId,true);
    try{
+     // Serialize subscribe/renegotiate calls just like the proven original backend flow.
+     await waitForSignalingStable(pc);
+     pc._jointPublisherInProgress=publisherId;
      const sub=await sfuCall("subscribe",{publisher_user_id:publisherId});
-     if(!sub.sessionDescription)throw new Error("Publisher is not publishing yet.");
-     if(sub.sessionDescription.type==="offer"){
-       await pc.setRemoteDescription(sub.sessionDescription);
-       const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitIce(pc);
-       await sfuCall("renegotiate",{session_description:{type:"answer",sdp:pc.localDescription.sdp}});
-     }else if(sub.requiresImmediateRenegotiation){
-       await pc.setRemoteDescription(sub.sessionDescription);
-       const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitIce(pc);
-       await sfuCall("renegotiate",{session_description:{type:"answer",sdp:pc.localDescription.sdp}});
-     }
+     if(!sub.sessionDescription)throw new Error(sub.error||"The host has not published camera/microphone tracks yet.");
+     if(sub.sessionDescription.type!=='offer')throw new Error('The live server did not return a subscriber offer.');
+     await waitForSignalingStable(pc);
+     await pc.setRemoteDescription(sub.sessionDescription);
+     const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitIce(pc);
+     if(!pc.localDescription?.sdp)throw new Error('Viewer answer SDP is missing.');
+     await sfuCall("renegotiate",{session_description:{type:"answer",sdp:pc.localDescription.sdp}});
+     await waitForSignalingStable(pc);
      publisherSubscribed.add(publisherId);
-   }catch(e){console.debug("Publisher subscription will retry",publisherId,e.message);throw e;}
+     await waitForPeerConnected(pc).catch(e=>console.debug('Viewer peer connection still establishing',e.message));
+   }catch(e){publisherPeers.delete(publisherId);console.debug("Publisher subscription will retry",publisherId,e.message);throw e;}
  }
  async function discoverPublishers(){
-   if(!state.activeLiveId||!db||!currentUser)return;
+   if(!state.activeLiveId||!db||!currentUser||!state.isLive)return;
    try{
-     const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("status","connected").in("role",["host","guest"]);
+     const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("status","connected").in("role",["host","guest","cohost","co-host"]);
      if(q.error)throw q.error;
-     const people=[state.host,...state.guests].filter(Boolean);
-     for(const row of q.data||[]){
-       if(row.user_id===currentUser.id||publisherSubscribed.has(row.user_id)||publisherPeers.has(row.user_id))continue;
-       let person=people.find(p=>p.id===row.user_id);
-       if(!person){
-         try{const p=await db.from("joint_profiles").select("id,full_name,name,display_name,username,handle,avatar_url,profile_picture,photo_url").eq("id",row.user_id).maybeSingle();if(p.data){person={id:p.data.id,name:p.data.full_name||p.data.name||p.data.display_name||p.data.username||"Co-host",handle:"@"+(p.data.username||p.data.handle||p.data.id.slice(0,8)),avatar:p.data.avatar_url||p.data.profile_picture||p.data.photo_url};state.guests.push(person);renderTiles();}}catch(_){}
-       }
-       try{await subscribePublisher(row.user_id,person);}catch(e){console.debug("Publisher is not ready yet",row.user_id,e.message);}
+     const ids=[...new Set([state.host?.id,...(q.data||[]).map(row=>row.user_id)].filter(Boolean))];
+     for(const id of ids){
+       if(id===currentUser.id||publisherSubscribed.has(id))continue;
+       let person=[state.host,...state.guests].filter(Boolean).find(p=>String(p.id)===String(id));
+       if(!person&&id){try{const p=await db.from("joint_profiles").select("id,full_name,name,display_name,username,handle,avatar_url,profile_picture,photo_url").eq("id",id).maybeSingle();if(p.data){person={id:p.data.id,name:p.data.full_name||p.data.name||p.data.display_name||p.data.username||"Live host",handle:"@"+(p.data.username||p.data.handle||p.data.id.slice(0,8)),avatar:p.data.avatar_url||p.data.profile_picture||p.data.photo_url};state.guests.push(person);renderTiles();}}catch(_){}}
+       try{await subscribePublisher(id,person);}catch(e){console.debug('Waiting for publisher media',id,e.message);}
      }
    }catch(e){console.debug("Publisher discovery pending",e.message);}
  }
  async function watchCamera(){
    await discoverPublishers();
-   if(!publisherPoll)publisherPoll=setInterval(()=>{if(state.isLive)discoverPublishers();},3500);
+   if(!publisherPoll)publisherPoll=setInterval(()=>{if(state.isLive)discoverPublishers();},3000);
  }
  async function setupOldLiveBackendChannel(){
   if(!db||!state.activeLiveId||!currentUser)return;
