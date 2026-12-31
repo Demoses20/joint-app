@@ -48,12 +48,13 @@
  function renderTiles(){
   const people=[state.host,...state.guests].filter(Boolean).slice(0,4),layout=$("videoLayout");
   layout.className="video-layout "+(["one","two","three","four"][Math.max(0,people.length-1)]);
+  $("stage").classList.toggle("multi-live",people.length>1);
   layout.innerHTML=people.map(tile).join("");
   if(localStream){const hostTile=layout.querySelector(".tile"),v=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(v){v.autoplay=true;v.playsInline=true;v.muted=true;v.setAttribute("muted","");v.srcObject=localStream;v.style.display="block";v.style.opacity="1";v.play().catch(err=>console.warn("Camera preview autoplay was blocked:",err));}}
   layout.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{const i=Number(b.dataset.remove);if(i>0){state.guests.splice(i-1,1);renderTiles();}}));
   $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar">`;av.style.padding="0";av.style.overflow="hidden";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
- function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>`<div class="chat-line"><span class="avatar">${esc(m.avatar||"👤")}</span><span class="message"><b>${esc(m.user||"")}</b><br>${esc(m.text||"")}</span></div>`).join("");}
+ function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>{const avatar=m.avatar_url||m.avatar||"👤",avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);return `<div class="chat-line"><span class="avatar">${avatarMarkup}</span><span class="message"><b>${esc(m.user||m.sender||m.username||"Viewer")}</b><span class="chat-text">${esc(m.text||m.message||"")}</span></span></div>`;}).join("");}
  function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
@@ -145,6 +146,13 @@
   if(!db||!state.activeLiveId||!currentUser)return;
   if(liveChannel){try{await db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
   liveChannel=db.channel("joint-live-engagement-"+state.activeLiveId,{config:{broadcast:{self:false},presence:{key:currentUser.id}}});
+  liveChannel.on("broadcast",{event:"live-comment"},({payload})=>{
+   if(!payload||payload.from===currentUser.id)return;
+   state.chat.push(payload);state.chat=state.chat.slice(-30);renderChat();
+  });
+  liveChannel.on("broadcast",{event:"live-reaction"},({payload})=>{
+   if(!payload?.emoji)return;floatLiveReaction(payload.emoji);
+  });
   liveChannel.on("broadcast",{event:"live-call-request"},async({payload})=>{
    if(state.host?.id!==currentUser.id||!payload?.from||payload.from===currentUser.id)return;
    liveCallRequests.set(payload.from,{id:payload.from,requester_user_id:payload.from,requester_name:payload.username||"JOINT member",requester_username:payload.username||"viewer",requester_avatar_url:payload.avatar_url||null});
@@ -267,12 +275,22 @@ async function toggleFollowLive(){
   }catch(e){console.error("Live follow action failed:",e);toast("Follow failed"+(e.code?" ["+e.code+"]":"")+": "+(e.message||e.details||"unknown database error"));}
   finally{button.dataset.busy="0";button.disabled=false;}
 }
+function floatLiveReaction(emoji){
+  const layer=$("reactionFloats");if(!layer)return;
+  const item=document.createElement("span");item.className="floating-reaction";item.textContent=emoji;
+  item.style.setProperty("--drift",`${Math.round(Math.random()*30-15)}px`);
+  item.style.right=`${Math.round(Math.random()*22)}px`;
+  item.style.animationDuration=`${(1.75+Math.random()*.65).toFixed(2)}s`;
+  layer.appendChild(item);item.addEventListener("animationend",()=>item.remove(),{once:true});
+  while(layer.childElementCount>12)layer.firstElementChild?.remove();
+}
 async function sendLiveReaction(reaction){
   try{await initAuth();if(!state.activeLiveId)throw Error("Join a live stream first.");
    const option=reactionOptions.find(x=>x[1]===reaction);const emoji=option?.[0]||reaction;
    const {data,error}=await db.rpc("joint_live_record_reaction",{p_session_id:state.activeLiveId,p_reaction:emoji});
    if(error)throw new Error("joint_live_record_reaction RPC failed"+(error.code?" ["+error.code+"]":"")+": "+(error.message||error.details||error.hint||"unknown database error"));
    if(data?.ok===false)throw new Error(data.error||data.message||"Reaction RPC returned unsuccessful result.");
+   try{if(liveChannel)await liveChannel.send({type:"broadcast",event:"live-reaction",payload:{emoji}});}catch(broadcastError){console.warn("Reaction animation broadcast failed:",broadcastError);}
    toast("Sent "+reaction+" reaction.");await loadEngagementTotals();
   }catch(e){console.error("Live reaction save failed:",e);toast("Reaction could not be saved"+(e.code?" ["+e.code+"]":"")+": "+(e.message||e.details||"unknown error"));}
 }
@@ -306,7 +324,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  $("refreshLives").onclick=()=>{const b=$("refreshLives");b.disabled=true;b.textContent="↻ Refreshing…";location.reload();};
  $("followBtn").onclick=toggleFollowLive;
  $("addGems").onclick=()=>toast("Diamonds gifted to the host/co-host are recorded in live activity.");
- $("likeBtn").onclick=()=>{if(longPressTriggered){longPressTriggered=false;return;}sendLiveReaction(selectedReaction);};setupReactionButton();
+ $("likeBtn").onclick=()=>{if(longPressTriggered){longPressTriggered=false;return;}const picked=reactionOptions.find(x=>x[1]===selectedReaction)?.[0]||"❤️";floatLiveReaction(picked);sendLiveReaction(selectedReaction);};setupReactionButton();
  $("shareBtn").onclick=()=>{if(navigator.share)navigator.share({title:state.title,url:location.href}).catch(()=>{});else toast("Share this live: "+location.href);};
  async function sendMessage(){
   const input=$("messageInput"),text=input.value.trim();if(!text)return;
