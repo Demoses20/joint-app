@@ -4,7 +4,7 @@
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,sfuRole="viewer",mediaVideo=null,remoteVideos=new Map();
- let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null;
+ let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null;
  const liveCallRequests=new Map();
  const publisherPeers=new Map(),publisherSubscribed=new Set();
  const LIVE_RECOVERY_KEY="joint-live-active-v1";
@@ -36,24 +36,39 @@
   }).join(""):`<div class="empty">No public live streams are currently available.</div>`;
   grid.querySelectorAll("[data-watch]").forEach(el=>el.addEventListener("click",()=>joinLive(el.dataset.watch)));
  }
+ const LIVE_STALE_AFTER_MS=4*60*1000;
+ function sessionIsFresh(row){
+  if(!row||! ["live","active"].includes(String(row.status||"").toLowerCase()))return false;
+  if(row.ended_at||row.closed_at||row.finished_at||row.deleted_at)return false;
+  // A session must have a recent heartbeat/update. If no heartbeat column exists,
+  // fall back to its start/create timestamp so abandoned `live` rows disappear.
+  const stamp=row.last_heartbeat_at||row.heartbeat_at||row.last_seen_at||row.updated_at||row.started_at||row.created_at;
+  const time=stamp?Date.parse(stamp):NaN;
+  return Number.isFinite(time)&&Date.now()-time<LIVE_STALE_AFTER_MS&&time<=Date.now()+30000;
+ }
+ async function startHostSessionHeartbeat(){
+  clearInterval(hostSessionHeartbeat);if(!state.activeLiveId||sfuRole!=="host"||!currentUser)return;
+  const beat=async()=>{try{const q=await db.from("joint_live_sessions").update({updated_at:new Date().toISOString()}).eq("id",state.activeLiveId).eq("host_user_id",currentUser.id).eq("status","live");if(q.error)console.debug("Live session heartbeat could not update updated_at; stale-session filtering may use start time.",q.error.message);}catch(e){console.debug("Live session heartbeat failed",e);}};
+  await beat();hostSessionHeartbeat=setInterval(beat,25000);
+ }
+ async function ensureHostParticipant(sessionId){
+  if(!db||!currentUser||!sessionId)return;
+  const payload={session_id:sessionId,user_id:currentUser.id,role:"host",status:"connected",left_at:null};
+  try{const up=await db.from("joint_live_participants").upsert(payload,{onConflict:"session_id,user_id"});if(!up.error)return;console.debug("Host participant upsert unavailable; trying update/insert",up.error.message);}catch(e){console.debug("Host participant upsert fallback",e);}
+  try{const found=await db.from("joint_live_participants").select("id").eq("session_id",sessionId).eq("user_id",currentUser.id).maybeSingle();if(found.data){const u=await db.from("joint_live_participants").update({role:"host",status:"connected",left_at:null}).eq("id",found.data.id);if(!u.error)return;}else{const ins=await db.from("joint_live_participants").insert(payload);if(!ins.error)return;console.warn("Host participant row could not be created",ins.error.message);}}catch(e){console.warn("Host participant registration failed",e);}
+ }
  async function loadLives(){
   try{
    if(!db){db=await window.jointSupabaseConnection;}
-   // Query the source table first. Backend adapters may return stale/empty arrays or omit host profile fields.
-   let data=null,queryError=null;
-   const liveQuery=await db.from("joint_live_sessions").select("*").eq("status","live").order("created_at",{ascending:false}).limit(50);
-   data=liveQuery.data;queryError=liveQuery.error;
-   // Some installs store public audience in a separate field; don't exclude valid live rows if that field differs.
-   if(queryError){
+   // Only trust the session table. Backend adapter caches can contain ended sessions.
+   let data=null;
+   const liveQuery=await db.from("joint_live_sessions").select("*").in("status",["live","active"]).order("created_at",{ascending:false}).limit(100);
+   if(liveQuery.error){
      const fallback=await db.from("joint_live_sessions").select("*").order("created_at",{ascending:false}).limit(100);
      if(fallback.error)throw fallback.error;
-     data=(fallback.data||[]).filter(x=>["live","active"].includes(String(x.status||"").toLowerCase())&&(!x.audience||String(x.audience).toLowerCase()==="public"));
-   }else{
-     data=(data||[]).filter(x=>!x.audience||String(x.audience).toLowerCase()==="public");
-   }
-   if(!data?.length&&window.LiveBackend&&typeof window.LiveBackend.listActiveLives==="function"){
-     try{const backendRows=await window.LiveBackend.listActiveLives();if(Array.isArray(backendRows)&&backendRows.length)data=backendRows;}catch(e){console.debug("LiveBackend discovery fallback unavailable",e);}
-   }
+     data=(fallback.data||[]).filter(sessionIsFresh);
+   }else data=(liveQuery.data||[]).filter(sessionIsFresh);
+   data=(data||[]).filter(x=>!x.audience||String(x.audience).toLowerCase()==="public");
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id||x.user_id).filter(Boolean))];
    if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[String(p.id),p]));rows.forEach(l=>{const p=map.get(String(l.host_user_id||l.user_id));if(p){l.host_name=p.full_name||p.name||p.display_name||p.username||l.host_name;l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
    renderLives(rows);
@@ -207,7 +222,7 @@
    state.activeLiveId=result.id;state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
-   await publishCamera();closeCreateForm();openStage();saveLiveRecovery();await discoverPublishers();watchCamera();toast("You are live — camera and microphone are broadcasting.");
+   await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();closeCreateForm();openStage();saveLiveRecovery();await discoverPublishers();watchCamera();toast("You are live — camera and microphone are broadcasting.");
   }catch(e){console.error("Create public live failed:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}// A camera/SFU reconnect or UI setup failure must not terminate an already-created live session. Keep its recovery record so refresh/retry can restore it. Only the explicit Leave Live action ends a host session.
    if(!state.activeLiveId)clearLiveRecovery();
    status.textContent=e?.message||"Unable to start live stream. Check camera, microphone, permissions and live media server settings.";toast(status.textContent);}
@@ -220,21 +235,21 @@
   try{await initAuth();
    // Verify that the stored session still exists and is live, but never end it on a reload failure.
    let row=null;try{const q=await db.from("joint_live_sessions").select("id,title,description,host_user_id,status,started_at").eq("id",saved.id).maybeSingle();if(!q.error)row=q.data;}catch(_){}
-   if(row&&(row.status!=="live"||row.host_user_id!==currentUser.id)){clearLiveRecovery();return false;}
-   state.activeLiveId=saved.id;state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();
-   toast("Restoring your live stream and reconnecting camera/microphone…");await publishCamera();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
+   if(row&&(!sessionIsFresh(row)||row.host_user_id!==currentUser.id)){clearLiveRecovery();return false;}
+   state.activeLiveId=saved.id;sfuRole="host";state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();
+   toast("Restoring your live stream and reconnecting camera/microphone…");await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
   }catch(e){console.error("Live restore failed; session is left active for retry:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}toast("Your live session is still saved, but camera/media reconnect failed. Allow camera and microphone, then refresh to retry.");return false;}
  }
  async function joinLive(id){
   try{
    const clean=String(id).replace(/[,()]/g,"");
-   const check=await db.from("joint_live_sessions").select("id,status,host_user_id,room_code,title").or("id.eq."+clean+",room_code.eq."+clean).maybeSingle();
+   const check=await db.from("joint_live_sessions").select("*").or("id.eq."+clean+",room_code.eq."+clean).maybeSingle();
    if(check.error)throw check.error;
-   if(!check.data||check.data.status!=="live")throw new Error("This live stream no longer exists or has already ended. Check the URL/room code and try another active live.");
+   if(!check.data||!sessionIsFresh(check.data))throw new Error("This live stream is no longer active or its host connection has gone stale. Refresh Discover Live and choose a current stream.");
    id=check.data.id;
    let result;
    if(window.LiveBackend&&typeof window.LiveBackend.joinLive==="function")result=await window.LiveBackend.joinLive(id);
-   else{const {data,error}=await db.from("joint_live_sessions").select("*").eq("id",id).eq("status","live").single();if(error)throw error;result=data;}
+   else{const {data,error}=await db.from("joint_live_sessions").select("*").eq("id",id).in("status",["live","active"]).single();if(error)throw error;result=data;}
    if(!result||result.success===false)throw new Error("Unable to join this stream.");
    state.activeLiveId=result.id||id;state.joined=true;sfuRole="viewer";const rawHost=result.host||{};state.host={...rawHost,id:rawHost.id||rawHost.user_id||rawHost.host_user_id||result.host_user_id||check.data.host_user_id||result.owner_id||result.user_id,name:rawHost.name||rawHost.full_name||result.host_name||"Host",handle:rawHost.handle||rawHost.username||result.host_handle||"",avatar:rawHost.avatar||rawHost.avatar_url||result.host_avatar_url||"👤"};
    try{const hp=await db.from("joint_profiles").select("*").eq("id",state.host.id).maybeSingle();if(hp.data){const p=hp.data;state.host.name=p.full_name||p.name||p.display_name||p.username||state.host.name;state.host.handle="@"+(p.username||p.handle||state.host.id.slice(0,8));state.host.avatar=p.avatar_url||p.profile_picture||p.photo_url||state.host.avatar;}}catch(_){}
@@ -432,6 +447,8 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
      if(ended.error)throw ended.error;
      if(!ended.data||ended.data.status!=="ended")throw new Error("The live session was not ended by the backend. Check host permissions or session status and try again.");
     }
+    clearInterval(hostSessionHeartbeat);hostSessionHeartbeat=null;
+    try{await db.from("joint_live_participants").update({status:"left",left_at:new Date().toISOString()}).eq("session_id",liveId).eq("user_id",viewerId);}catch(_){}
     try{if(liveChannel)await liveChannel.send({type:"broadcast",event:"live-ended",payload:{session_id:liveId,host_user_id:viewerId}});}catch(e){console.warn("Live-ended broadcast failed after ending session:",e);}
    }else if(db&&viewerId){
     const left=await db.from("joint_live_participants").update({status:"left",left_at:new Date().toISOString()}).eq("session_id",liveId).eq("user_id",viewerId);
