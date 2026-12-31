@@ -440,7 +440,16 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  $("followBtn").onclick=toggleFollowLive;
  $("addGems").onclick=()=>toast("Diamonds gifted to the host/co-host are recorded in live activity.");
  $("likeBtn").onclick=()=>{if(longPressTriggered){longPressTriggered=false;return;}const picked=reactionOptions.find(x=>x[1]===selectedReaction)?.[0]||"❤️";floatLiveReaction(picked);sendLiveReaction(selectedReaction);};setupReactionButton();
- $("shareBtn").onclick=()=>{const shareUrl=new URL(location.pathname,location.origin);shareUrl.search="";shareUrl.hash="";shareUrl.searchParams.set("live",String(state.activeLiveId||""));const url=shareUrl.toString();if(navigator.share)navigator.share({title:state.title||"JOINT Live",text:"Join and watch this live stream on JOINT",url}).catch(()=>{});else if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>toast("Viewer share link copied: "+url)).catch(()=>toast("Share this live: "+url));else toast("Share this live: "+url);};
+ $("shareBtn").onclick=async()=>{try{
+   // Resolve the canonical active session before sharing; never share the bare site URL.
+   let liveId=String(state.activeLiveId||"").trim(),roomCode="";
+   if(db&&liveId){try{const q=await db.from("joint_live_sessions").select("id,room_code,status").eq("id",liveId).in("status",["live","active"]).maybeSingle();if(!q.error&&q.data){liveId=String(q.data.id||liveId);roomCode=String(q.data.room_code||"");}}catch(_){}}
+   if(!liveId&&db&&currentUser){try{const q=await db.from("joint_live_sessions").select("id,room_code,status,created_at").eq("host_user_id",currentUser.id).in("status",["live","active"]).order("created_at",{ascending:false}).limit(1).maybeSingle();if(!q.error&&q.data){liveId=String(q.data.id||"");roomCode=String(q.data.room_code||"");state.activeLiveId=liveId;}}catch(_){}}
+   if(!liveId){toast("Could not find the active live session ID. Make sure your live is running, then try sharing again.");return;}
+   const shareUrl=new URL("/live.html",location.origin);shareUrl.searchParams.set("live",liveId);if(roomCode)shareUrl.searchParams.set("room",roomCode);const url=shareUrl.toString();
+   if(navigator.share){try{await navigator.share({title:state.title||"JOINT Live",text:"Join and watch this exact live stream on JOINT (viewer access)",url});}catch(e){if(e?.name!=="AbortError")console.warn("Native live share failed",e);}}
+   else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast("Viewer share link copied: "+url);}else toast("Share this live: "+url);
+  }catch(e){console.error("Live share link generation failed",e);toast("Could not generate the live share link. Please try again.");}};
  async function sendMessage(){
   const input=$("messageInput"),text=input.value.trim();if(!text)return;
   if(!db||!currentUser||!state.activeLiveId){toast("Join a live stream before commenting.");return;}
