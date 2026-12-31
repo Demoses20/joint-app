@@ -119,6 +119,16 @@
 }
 @media(max-width:390px){.chat-line{font-size:10px}.chat-line .avatar{width:23px;height:23px;flex-basis:23px}#stage.multi-live .chat-line{font-size:10px}}
 
+
+/* Viewer stage: profile photos are header identity only, never substitute live media. */
+#stage .tile.viewer-placeholder .person{font-size:14px!important;padding:18px!important;background:#100719!important;color:#d9c5e8!important}
+#stage .tile.viewer-placeholder .person img{display:none!important}
+#stage .tile.viewer-placeholder .viewer-live-placeholder{display:block!important;max-width:85%;text-align:center;line-height:1.45;font-size:13px!important;color:#d9c5e8!important}
+#stage .tile.viewer-placeholder .live-person-video{display:block!important;opacity:1!important;background:#09050e!important;object-fit:contain!important}
+#stage .tile.remote-connected .viewer-live-placeholder{display:none!important}
+#stage .tile.remote-connected .person{display:none!important}
+#stage .tile.remote-connected .live-person-video{display:block!important;opacity:1!important;z-index:1!important}
+
 </style>
 
 <style>

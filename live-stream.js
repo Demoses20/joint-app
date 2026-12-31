@@ -78,7 +78,9 @@
   const role=index===0?"👑 Host":"🎙 Co-Host";
   const avatar=person.avatar_url||person.avatar||"👤";
   const avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);
-  return `<div class="tile" data-user="${esc(person.id||"")}"><div class="person">${avatarMarkup}</div><video class="live-person-video" autoplay playsinline ${index===0?'muted':''}></video><span class="media-waiting">Connecting to live video…</span><span class="role">${role}</span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0?`<button class="more" data-remove="${index}" aria-label="Guest options">•••</button>`:""}</div>`;
+  const viewerPlaceholder=sfuRole==="viewer";
+  const stagePlaceholder=viewerPlaceholder?'<span class="viewer-live-placeholder">Waiting for the host’s real live video…</span>':avatarMarkup;
+  return `<div class="tile ${viewerPlaceholder?'viewer-placeholder':''}" data-user="${esc(person.id||"")}"><div class="person">${stagePlaceholder}</div><video class="live-person-video" autoplay playsinline ${index===0?'muted':''}></video><span class="media-waiting">Connecting to live video…</span><span class="role">${role}</span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0?`<button class="more" data-remove="${index}" aria-label="Guest options">•••</button>`:""}</div>`;
  }
  function renderTiles(){
   const people=[state.host,...state.guests].filter(Boolean).slice(0,4),layout=$("videoLayout");
@@ -154,7 +156,7 @@
      if(!tile){tile=document.createElement('div');tile.className='tile';tile.dataset.user=String(publisherId||'');layout.appendChild(tile);}
      let v=tile.querySelector('video.live-person-video');
      if(!v){v=document.createElement('video');v.className='live-person-video';tile.appendChild(v);}
-     tile.classList.add('camera-active');tile.classList.add('remote-connected');
+     tile.classList.add('camera-active');tile.classList.add('remote-connected');tile.classList.remove('viewer-placeholder');
      v.autoplay=true;v.playsInline=true;v.controls=false;v.muted=false;v.removeAttribute('muted');
      v.srcObject=stream;v.style.display='block';v.style.opacity='1';v.style.zIndex='1';
      const person=tile.querySelector('.person');if(person)person.style.display='none';
@@ -187,17 +189,20 @@
  }
  async function discoverPublishers(){
    if(!state.activeLiveId||!db||!currentUser||!state.isLive)return;
+   // Always include the canonical session owner. Participant-table RLS/schema
+   // failures must not prevent a viewer from subscribing to the host publisher.
+   const ids=new Set([state.host?.id,state.host?.user_id,state.host?.host_user_id].map(id=>String(id||"")).filter(Boolean));
    try{
      const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("status","connected").in("role",["host","guest","cohost","co-host"]);
-     if(q.error)throw q.error;
-     const ids=[...new Set([state.host?.id,...(q.data||[]).map(row=>row.user_id)].filter(Boolean))];
-     for(const id of ids){
-       if(id===currentUser.id||publisherSubscribed.has(id))continue;
-       let person=[state.host,...state.guests].filter(Boolean).find(p=>String(p.id)===String(id));
-       if(!person&&id){try{const p=await db.from("joint_profiles").select("id,full_name,name,display_name,username,handle,avatar_url,profile_picture,photo_url").eq("id",id).maybeSingle();if(p.data){person={id:p.data.id,name:p.data.full_name||p.data.name||p.data.display_name||p.data.username||"Live host",handle:"@"+(p.data.username||p.data.handle||p.data.id.slice(0,8)),avatar:p.data.avatar_url||p.data.profile_picture||p.data.photo_url};state.guests.push(person);renderTiles();}}catch(_){}}
-       try{await subscribePublisher(id,person);}catch(e){console.debug('Waiting for publisher media',id,e.message);}
-     }
-   }catch(e){console.debug("Publisher discovery pending",e.message);}
+     if(q.error)console.warn("Live participant lookup unavailable; using session host ID for media subscribe",q.error);
+     (q.data||[]).forEach(row=>{if(row.user_id)ids.add(String(row.user_id));});
+   }catch(e){console.warn("Live participant lookup unavailable; using session host ID for media subscribe",e);}
+   for(const id of ids){
+     if(id===String(currentUser.id)||publisherSubscribed.has(id))continue;
+     let person=[state.host,...state.guests].filter(Boolean).find(p=>String(p.id)===String(id));
+     if(!person&&id){try{const p=await db.from("joint_profiles").select("id,full_name,name,display_name,username,handle,avatar_url,profile_picture,photo_url").eq("id",id).maybeSingle();if(p.data){person={id:p.data.id,name:p.data.full_name||p.data.name||p.data.display_name||p.data.username||"Live host",handle:"@"+(p.data.username||p.data.handle||p.data.id.slice(0,8)),avatar:p.data.avatar_url||p.data.profile_picture||p.data.photo_url};state.guests.push(person);renderTiles();}}catch(_){}}
+     try{await subscribePublisher(id,person);}catch(e){console.debug('Waiting for publisher media',id,e.message);}
+   }
  }
  async function watchCamera(){
    await discoverPublishers();
@@ -268,19 +273,62 @@
  }
  async function joinLive(id){
   try{
-   const clean=String(id).replace(/[,()]/g,"");
-   const check=await db.from("joint_live_sessions").select("*").or("id.eq."+clean+",room_code.eq."+clean).maybeSingle();
+   await initAuth();
+   const clean=String(id||"").replace(/[,()]/g,"");
+   const check=await db.from("joint_live_sessions").select("*")
+     .or("id.eq."+clean+",room_code.eq."+clean).maybeSingle();
    if(check.error)throw check.error;
-   if(!check.data||!sessionIsFresh(check.data))throw new Error("This live stream is no longer active or its host connection has gone stale. Refresh Discover Live and choose a current stream.");
-   id=check.data.id;
-   let result;
-   if(window.LiveBackend&&typeof window.LiveBackend.joinLive==="function")result=await window.LiveBackend.joinLive(id);
-   else{const {data,error}=await db.from("joint_live_sessions").select("*").eq("id",id).in("status",["live","active"]).single();if(error)throw error;result=data;}
-   if(!result||result.success===false)throw new Error("Unable to join this stream.");
-   state.activeLiveId=result.id||id;state.joined=true;sfuRole="viewer";const rawHost=result.host||{};state.host={...rawHost,id:rawHost.id||rawHost.user_id||rawHost.host_user_id||result.host_user_id||check.data.host_user_id||result.owner_id||result.user_id,name:rawHost.name||rawHost.full_name||result.host_name||"Host",handle:rawHost.handle||rawHost.username||result.host_handle||"",avatar:rawHost.avatar||rawHost.avatar_url||result.host_avatar_url||"👤"};
-   try{const hp=await db.from("joint_profiles").select("*").eq("id",state.host.id).maybeSingle();if(hp.data){const p=hp.data;state.host.name=p.full_name||p.name||p.display_name||p.username||state.host.name;state.host.handle="@"+(p.username||p.handle||state.host.id.slice(0,8));state.host.avatar=p.avatar_url||p.profile_picture||p.photo_url||state.host.avatar;}}catch(_){}
-   state.guests=(result.guests||result.cohosts||result.co_hosts||[]).map(g=>({...g,id:g.id||g.user_id||g.profile_id||g.host_user_id,name:g.name||g.full_name||g.username||"Co-host",avatar:g.avatar||g.avatar_url||g.profile_picture})).filter(g=>g.id);state.title=result.title||"";state.chat=result.chat||[];updateLeaveButtonLabel();await setupOldLiveBackendChannel();openStage();await watchCamera();await followLivePeople();await loadEngagementTotals();
-  }catch(e){toast(e?.message||"Unable to join this stream.");}
+   const session=check.data;
+   if(!session||!sessionIsFresh(session))throw new Error("This live stream is no longer active. Refresh Discover Live and choose a current stream.");
+   const hostId=String(session.host_user_id||session.user_id||session.owner_id||"");
+   if(!hostId)throw new Error("This live session has no host account ID. The host must restart the live stream.");
+   if(hostId===String(currentUser.id))throw new Error("You are already hosting this live. Open your host live screen instead.");
+   // Do not trust LiveBackend.joinLive()'s cached/derived host identity. The live
+   // session row is the canonical owner; load the real profile for display only.
+   state.activeLiveId=String(session.id);state.joined=true;sfuRole="viewer";
+   state.title=String(session.title||"Live stream");state.description=String(session.description||"");
+   state.chat=[];state.host={id:hostId,name:"Live host",handle:"",avatar:"👤",role:"host"};
+   try{
+    const profile=await db.from("joint_profiles").select("*").eq("id",hostId).maybeSingle();
+    if(profile.error)console.warn("Host profile lookup failed; keeping session host ID",profile.error);
+    if(profile.data){
+     const p=profile.data;
+     state.host={...state.host,name:p.full_name||p.display_name||p.name||p.username||"Live host",
+       handle:"@"+String(p.username||p.handle||hostId.slice(0,8)).replace(/^@/,""),
+       avatar:p.avatar_url||p.profile_picture_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||"👤"};
+    }
+   }catch(profileError){console.warn("Host profile could not be loaded",profileError);}
+   // Discover co-hosts from the same participant records used by the old live
+   // backend. Their profile IDs are also the SFU publisher IDs.
+   state.guests=[];
+   try{
+    const participants=await db.from("joint_live_participants").select("user_id,role,status")
+      .eq("session_id",state.activeLiveId).eq("status","connected")
+      .in("role",["guest","cohost","co-host"]);
+    if(participants.error)throw participants.error;
+    const guestIds=[...new Set((participants.data||[]).map(p=>String(p.user_id||"")).filter(id=>id&&id!==hostId&&id!==String(currentUser.id)))];
+    if(guestIds.length){
+     const profiles=await db.from("joint_profiles").select("*").in("id",guestIds);
+     const byId=new Map((profiles.data||[]).map(p=>[String(p.id),p]));
+     state.guests=guestIds.map(uid=>{
+      const p=byId.get(uid)||{};
+      return {id:uid,name:p.full_name||p.display_name||p.name||p.username||"Co-host",
+       handle:"@"+String(p.username||p.handle||uid.slice(0,8)).replace(/^@/,""),
+       avatar:p.avatar_url||p.profile_picture_url||p.profile_picture||p.photo_url||p.avatar||"👤"};
+     });
+    }
+   }catch(participantError){console.warn("Live co-host lookup unavailable; subscribing to the host only",participantError);}
+   publisherPeers.clear();publisherSubscribed.clear();
+   updateLeaveButtonLabel();
+   await setupOldLiveBackendChannel();
+   openStage();
+   // Match the original backend: viewer creates a subscriber session and
+   // negotiates subscribe -> setRemoteDescription -> answer -> renegotiate.
+   await discoverPublishers();
+   if(!publisherPoll)publisherPoll=setInterval(()=>{if(state.isLive&&sfuRole==="viewer")discoverPublishers();},3000);
+   await followLivePeople();await loadEngagementTotals();
+   toast("Joining "+state.host.name+"'s live video and audio…");
+  }catch(e){console.error("Viewer could not join active JOINT Live",e);toast(e?.message||"Unable to join this stream.");}
  }
 
  async function loadEngagementTotals(){
