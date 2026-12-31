@@ -145,6 +145,20 @@
   if(!db||!state.activeLiveId||!currentUser)return;
   if(liveChannel){try{await db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
   liveChannel=db.channel("joint-live-engagement-"+state.activeLiveId,{config:{broadcast:{self:false},presence:{key:currentUser.id}}});
+  liveChannel.on("broadcast",{event:"live-activity"},async({payload})=>{
+   if(!payload||payload.kind!=="gift")return;
+   if(payload.from===currentUser.id)return;
+   const recipient=payload.recipient_user_id;
+   if(recipient===currentUser.id){
+     toast("🎁 "+(payload.sender||"Someone")+" sent you "+(payload.gift_name||"a gift")+"!");
+     if(!$("jointGiftPanel").classList.contains("hidden")&&$("receivedGiftRows"))await refreshReceivedGifts();
+   }
+   // Keep gift totals in sync on all devices while preserving the current layout.
+   loadEngagementTotals();
+  });
+  liveChannel.on("broadcast",{event:"live-comment"},({payload})=>{
+   if(payload&&payload.from!==currentUser.id){state.chat.push({user:payload.sender||"Viewer",text:payload.text||"",avatar:payload.avatar_url||"👤"});renderChat();}
+  });
   liveChannel.on("broadcast",{event:"live-call-request"},async({payload})=>{
    if(state.host?.id!==currentUser.id||!payload?.from||payload.from===currentUser.id)return;
    liveCallRequests.set(payload.from,{id:payload.from,requester_user_id:payload.from,requester_name:payload.username||"JOINT member",requester_username:payload.username||"viewer",requester_avatar_url:payload.avatar_url||null});
@@ -308,10 +322,66 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  $("addGems").onclick=()=>toast("Diamonds gifted to the host/co-host are recorded in live activity.");
  $("likeBtn").onclick=()=>{if(longPressTriggered){longPressTriggered=false;return;}sendLiveReaction(selectedReaction);};setupReactionButton();
  $("shareBtn").onclick=()=>{if(navigator.share)navigator.share({title:state.title,url:location.href}).catch(()=>{});else toast("Share this live: "+location.href);};
- async function sendMessage(){const input=$("messageInput"),text=input.value.trim();if(!text)return;input.value="";if(!window.LiveBackend?.sendChat){toast("Live chat integration will be connected next.");return;}try{const item=await window.LiveBackend.sendChat(state.activeLiveId,text);if(item){state.chat.push(item);renderChat();}}catch{toast("Unable to send message.");}}
- $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
- $("sendMessageBtn").onclick=sendMessage;
- $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");$("giftBtn").onclick=()=>toast("Live gifts will be connected next.");
+ async function sendMessage(){
+  const input=$("messageInput"),text=input.value.trim();if(!text)return;
+  if(!db||!currentUser||!state.activeLiveId){toast("Join a live stream before commenting.");return;}
+  const sender=state.host?.name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"JOINT member";
+  const payload={text:text.slice(0,300),sender,from:currentUser.id,avatar_url:state.host?.avatar||""};
+  try{
+    if(liveChannel) await liveChannel.send({type:"broadcast",event:"live-comment",payload});
+    const saved=await db.from("joint_live_events").insert({session_id:state.activeLiveId,user_id:currentUser.id,kind:"comment",reaction:text.slice(0,300),recipient_user_id:null,diamond_value:0});
+    if(saved.error) console.warn("Live comment history could not be saved:",saved.error.message);
+    state.chat.push(payload);renderChat();input.value="";
+  }catch(e){toast("Unable to send comment.");console.warn(e);}
+}
+$("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
+$("sendMessageBtn").onclick=sendMessage;
+$("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
+ 
+ const giftPanel=$("jointGiftPanel"),giftContent=$("jointGiftContent");
+ $("jointGiftClose").onclick=()=>giftPanel.classList.add("hidden");
+ const refreshReceivedGifts=async()=>{
+   const list=$("receivedGiftRows");if(!list||!db||!state.activeLiveId||!currentUser)return;
+   list.textContent="Refreshing received gifts…";
+   try{
+     const q=await db.from("joint_live_events").select("user_id,gift_name,gift_emoji,diamond_value,created_at,recipient_user_id").eq("session_id",state.activeLiveId).eq("kind","gift").eq("recipient_user_id",currentUser.id).order("created_at",{ascending:false}).limit(100);
+     if(q.error)throw q.error;const rows=q.data||[],ids=[...new Set(rows.map(x=>x.user_id).filter(Boolean))];let profiles={};
+     if(ids.length){const p=await db.from("joint_profiles").select("id,username,handle,full_name,name,avatar_url,profile_picture,photo_url").in("id",ids);if(p.error)throw p.error;(p.data||[]).forEach(x=>profiles[x.id]=x);}
+     list.innerHTML=rows.length?rows.map(x=>{const p=profiles[x.user_id]||{},avatar=p.avatar_url||p.profile_picture||p.photo_url||"",name=p.username||p.handle||p.full_name||p.name||"JOINT member";return `<div style="display:flex;gap:9px;align-items:center;padding:8px;border-bottom:1px solid #49305b"><img src="${esc(avatar)}" alt="${esc(name)}" style="width:38px;height:38px;border-radius:50%;object-fit:cover" onerror="this.style.display='none'"><span><b>${esc(name)}</b><br>${esc(x.gift_emoji||"🎁")} ${esc(x.gift_name||"Gift")} · ${fmt(x.diamond_value)} diamonds<br><small>${esc(new Date(x.created_at).toLocaleTimeString())}</small></span></div>`}).join(""):"No gifts received yet.";
+   }catch(e){list.textContent="Gift history unavailable: "+e.message;}
+ };
+ const openGiftPanel=async()=>{
+   if(!db||!state.activeLiveId){toast("Join a live stream first.");return;}
+   giftPanel.classList.remove("hidden");giftContent.innerHTML="<p>Loading gifts…</p>";
+   const isStreamer=state.host?.id===currentUser?.id||state.guests.some(g=>g.id===currentUser?.id);
+   if(isStreamer){
+     giftContent.innerHTML="<p>Gifts received by you during this live:</p><div id='receivedGiftRows'>Loading…</div>";
+     await refreshReceivedGifts();
+     return;
+   }
+   try{
+    const cat=await db.from("joint_live_gift_catalog").select("id,gift_name,diamond_price,animation_path,thumbnail_path").eq("active",true).order("diamond_price",{ascending:true});
+    if(cat.error)throw cat.error;
+    const people=[{id:state.host.id,label:"Host · "+state.host.name},...state.guests.map((g,i)=>({id:g.id,label:"Co-host "+(i+1)+" · "+(g.name||g.username||"Streamer")}))];
+    giftContent.innerHTML=`<p>Choose a streamer and gift:</p><select id="giftTarget" class="chat-input" style="width:100%;margin-bottom:10px">${people.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")}<option value="all">All streamers</option></select><div id="giftOptions"></div><label>6-digit Diamond Wallet PIN <input id="giftPin" inputmode="numeric" maxlength="6" type="password"></label><p id="giftStatus"></p>`;
+    $("giftOptions").innerHTML=(cat.data||[]).map(g=>`<button class="btn-primary" style="margin:5px" data-gift="${esc(g.id)}" data-name="${esc(g.gift_name)}" data-price="${esc(g.diamond_price)}">🎁 ${esc(g.gift_name)} · ${fmt(g.diamond_price)} 💎</button>`).join("")||"No gifts available.";
+    $("giftOptions").querySelectorAll("[data-gift]").forEach(btn=>btn.onclick=async()=>{
+      const targets=$("giftTarget").value==="all"?people:people.filter(p=>p.id===$("giftTarget").value),pin=$("giftPin").value,total=Number(btn.dataset.price);
+      if(!/^\\d{6}$/.test(pin)){$("giftStatus").textContent="Enter your six-digit wallet PIN.";return;}
+      if(!targets.length){$("giftStatus").textContent="Choose a valid streamer.";return;}
+      const base=Math.floor(total/targets.length),remainder=total%targets.length;
+      btn.disabled=true;$("giftStatus").textContent="Processing securely…";
+      try{for(let i=0;i<targets.length;i++){const p=targets[i],amount=targets.length>1?base+(i<remainder?1:0):total;if(amount<=0)continue;
+        const r=await db.rpc("joint_live_send_catalog_gift",{p_session_id:state.activeLiveId,p_gift_id:btn.dataset.gift,p_diamond_amount:amount,p_is_split:targets.length>1,p_pin:pin,p_recipient_user_id:p.id,p_idempotency_key:crypto.randomUUID()});if(r.error||!r.data?.ok)throw new Error(r.error?.message||r.data?.message||"Gift payment failed.");
+        const event={kind:"gift",gift_name:btn.dataset.name,emoji:"🎁",gift_emoji:"🎁",diamond_value:amount,recipient_user_id:p.id,user_id:currentUser.id,from:currentUser.id,sender:state.host?.name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"JOINT member",avatar_url:state.host?.avatar||""};
+        if(liveChannel)try{await liveChannel.send({type:"broadcast",event:"live-activity",payload:event});}catch(broadcastError){console.warn("Gift broadcast failed after payment:",broadcastError);}
+      }
+       $("giftStatus").textContent="Gift sent!";toast("Gift sent successfully.");}
+      catch(e){$("giftStatus").textContent=e.message;}finally{btn.disabled=false;}
+    });
+   }catch(e){giftContent.textContent="Gift catalog unavailable: "+e.message;}
+ };
+ $("giftBtn").onclick=openGiftPanel;
  let leavingLive=false;
  async function leaveLiveNow(){
   if(leavingLive)return;leavingLive=true;
