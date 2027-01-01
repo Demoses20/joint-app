@@ -71,6 +71,33 @@
   try{const up=await db.from("joint_live_participants").upsert(payload,{onConflict:"session_id,user_id"});if(!up.error)return;console.debug("Host participant upsert unavailable; trying update/insert",up.error.message);}catch(e){console.debug("Host participant upsert fallback",e);}
   try{const found=await db.from("joint_live_participants").select("id").eq("session_id",sessionId).eq("user_id",currentUser.id).maybeSingle();if(found.data){const u=await db.from("joint_live_participants").update({role:"host",status:"connected",left_at:null}).eq("id",found.data.id);if(!u.error)return;}else{const ins=await db.from("joint_live_participants").insert(payload);if(!ins.error)return;console.warn("Host participant row could not be created",ins.error.message);}}catch(e){console.warn("Host participant registration failed",e);}
  }
+ // RLS normally permits a signed-in user to create/update their OWN participant
+ // row, but not for the host to insert a row on behalf of another user. The
+ // accepted caller therefore claims their row after receiving the acceptance.
+ // This mirrors the old live backend's claimLiveParticipant() ownership model.
+ async function ensureCurrentUserParticipant(sessionId,role="guest"){
+  if(!db||!currentUser||!sessionId)throw new Error("Your live session is not ready. Please try the co-host request again.");
+  const own=await db.from("joint_live_participants").select("id,session_id,status")
+    .eq("user_id",currentUser.id).limit(1).maybeSingle();
+  if(own.error)throw own.error;
+  const existing=own.data;
+  if(existing?.status==="connected"&&String(existing.session_id)!==String(sessionId)){
+    const previous=await db.from("joint_live_sessions").select("status").eq("id",existing.session_id).maybeSingle();
+    if(previous.error)throw previous.error;
+    if(String(previous.data?.status||"").toLowerCase()==="live")
+      throw new Error("You are already connected to another live session. Leave that live before joining this one.");
+  }
+  if(existing){
+    const updated=await db.from("joint_live_participants").update({session_id:sessionId,role,status:"connected",left_at:null})
+      .eq("id",existing.id).select("id,session_id,user_id,role,status").single();
+    if(updated.error)throw updated.error;
+    return updated.data;
+  }
+  const inserted=await db.from("joint_live_participants").insert({session_id:sessionId,user_id:currentUser.id,role,status:"connected",left_at:null})
+    .select("id,session_id,user_id,role,status").single();
+  if(inserted.error)throw inserted.error;
+  return inserted.data;
+ }
  async function loadLives(){
   try{
    if(!db){db=await window.jointSupabaseConnection;}
@@ -240,10 +267,16 @@
   });
   liveChannel.on("broadcast",{event:"live-call-accepted"},async({payload})=>{
    if(payload?.to!==currentUser.id||!state.activeLiveId)return;
-   clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;sfuRole="cohost";
+   clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;
    const p=hostProfile||{},name=publicDisplayName(p,currentUser,"Co-host");
-   if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+(p.username||p.handle||currentUser.id.slice(0,8)),avatar:p.avatar_url||p.profile_picture||p.photo_url});renderTiles();
-   try{await publishCamera();await discoverPublishers();toast("Host accepted. You joined as co-host.");}catch(e){toast(e.message||"Accepted, but camera publishing failed.");}
+   try{
+    // The host only signals acceptance. The caller creates/updates its own row
+    // so joint_live_participants RLS sees auth.uid() = user_id.
+    await ensureCurrentUserParticipant(state.activeLiveId,"guest");
+    sfuRole="cohost";state.joined=false;
+    if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+(p.username||p.handle||currentUser.id.slice(0,8)),avatar:p.avatar_url||p.profile_picture||p.photo_url});
+    renderTiles();await publishCamera();await discoverPublishers();toast("Host accepted. You joined as co-host.");
+   }catch(e){sfuRole="viewer";toast(e.message||"Host accepted, but joining the live screen failed.");console.error("Co-host participant claim/publish failed:",e);}
   });
   liveChannelReady=new Promise((resolve,reject)=>{
    let settled=false;
@@ -614,7 +647,7 @@ async function requestCohost(){
    currentCohostRequest=state.activeLiveId;$("inviteCoHost").textContent="Request sent";$("inviteCoHost").disabled=true;
    toast("Calling the host to join as co-host…");
    if(requestPoll)clearInterval(requestPoll);
-   requestPoll=setInterval(async()=>{try{const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("user_id",currentUser.id).eq("status","connected").maybeSingle();if(q.data){clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;sfuRole="cohost";if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+username,avatar:avatar});renderTiles();await publishCamera();await discoverPublishers();toast("You joined the live as a co-host.");}}catch(e){console.warn("Old live participant status check failed",e);}},2500);
+   requestPoll=setInterval(async()=>{try{const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("user_id",currentUser.id).eq("status","connected").maybeSingle();if(q.data&&sfuRole!=="cohost"){clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;sfuRole="cohost";if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+username,avatar:avatar});renderTiles();await publishCamera();await discoverPublishers();toast("You joined the live as a co-host.");}}catch(e){console.warn("Old live participant status check failed",e);}},2500);
   }catch(e){toast(e.message||"Unable to call the host.");}
  }
  async function showCohostRequests(){
@@ -628,14 +661,17 @@ async function requestCohost(){
  }
  async function acceptCohost(userId){
   try{
-   const active=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("status","connected");if(active.error)throw active.error;
+   if(!isCurrentUserLiveHost()||!liveChannel||!state.activeLiveId)throw new Error("Only the live host can accept co-host requests.");
+   const active=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("status","connected");
+   if(active.error)throw active.error;
    const activeUsers=new Set((active.data||[]).map(p=>String(p.user_id)));
    if(!activeUsers.has(String(userId))&&activeUsers.size>=MAX_LIVE_PARTICIPANTS){toast("This live has reached the maximum of 4 participants total, including the host.");return;}
-   const existing=await db.from("joint_live_participants").select("id").eq("session_id",state.activeLiveId).eq("user_id",userId).maybeSingle();if(existing.error)throw existing.error;
-   const participant=existing.data?await db.from("joint_live_participants").update({role:"guest",status:"connected",left_at:null}).eq("id",existing.data.id):await db.from("joint_live_participants").insert({session_id:state.activeLiveId,user_id:userId,role:"guest",status:"connected",left_at:null});
-   if(participant.error)throw participant.error;
-   await liveChannel.send({type:"broadcast",event:"live-call-accepted",payload:{to:userId,from:currentUser.id}});
-   liveCallRequests.delete(userId);await discoverPublishers();toast("Co-host call accepted. They will join automatically.");await loadCohostRequests();
+   // Do not insert/update the caller's row here: RLS correctly blocks the host
+   // from writing another user's participant record. The caller claims it after
+   // receiving this broadcast in the live-call-accepted handler above.
+   const sent=await liveChannel.send({type:"broadcast",event:"live-call-accepted",payload:{to:userId,from:currentUser.id}});
+   if(sent!=="ok")throw new Error("The acceptance could not reach the caller. Please try again.");
+   liveCallRequests.delete(userId);toast("Co-host call accepted. They will join automatically.");await loadCohostRequests();
   }catch(e){toast(e.message||"Could not accept co-host request.");}
  }
  $("inviteCoHost").onclick=async()=>{if(isCurrentUserLiveHost())await showCohostRequests();else await requestCohost();};
