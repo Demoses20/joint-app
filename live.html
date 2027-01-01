@@ -121,6 +121,11 @@
 @media(max-width:390px){.chat-line{font-size:10px}.chat-line .avatar{width:23px;height:23px;flex-basis:23px}#stage.multi-live .chat-line{font-size:10px}}
 
 
+/* Paid gift animation is rendered above the entire activity layer on every participant device. */
+#stage #jointPaidAnimationStage{position:absolute;left:0;right:0;z-index:90;display:grid;place-items:center;overflow:hidden;pointer-events:none;background:rgba(0,0,0,.12);isolation:isolate;}
+#stage #jointPaidAnimationStage.single-activity-gift-overlay{top:54%;bottom:calc(env(safe-area-inset-bottom) + 68px);}
+#stage #jointPaidAnimationStage.multi-activity-gift-overlay{top:auto;bottom:calc(env(safe-area-inset-bottom) + 68px);height:calc(env(safe-area-inset-bottom) + 182px);}
+#stage #jointPaidAnimationStage video{object-fit:contain!important;}
 /* Viewer stage: profile photos are header identity only, never substitute live media. */
 #stage .tile.viewer-placeholder .person{font-size:14px!important;padding:18px!important;background:#100719!important;color:#d9c5e8!important}
 #stage .tile.viewer-placeholder .person img{display:none!important}
