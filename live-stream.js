@@ -140,7 +140,7 @@
     :'<span class="viewer-live-placeholder">Camera is connecting…</span>';
   const recipientId=String(person.id||person.user_id||"");
   const received=Number(state.giftTotals?.[recipientId]||0);
-  return `<div class="tile ${viewerPlaceholder?'viewer-placeholder':''} ${isSelf?'self-tile':''}" data-user="${esc(recipientId)}"><div class="person">${placeholder}</div><video class="live-person-video" autoplay playsinline ${isSelf?'muted':''}></video><span class="media-waiting">Waiting for live video…</span><span class="role">${role}</span><button type="button" class="participant-diamond-count" data-gift-recipient="${esc(recipientId)}" aria-label="View gifts received by ${esc(person.name||'participant')}">💎 ${fmt(received)}</button><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0&&sfuRole==="host"?`<button class="more" data-cohost-menu="${esc(recipientId)}" aria-label="Co-host options" aria-expanded="false">•••</button><div class="cohost-action-menu hidden" data-cohost-action-menu="${esc(recipientId)}"><button type="button" class="remove-cohost-action" data-remove-cohost="${esc(recipientId)}">Remove co-host</button></div>`:""}</div>`;
+  return `<div class="tile ${viewerPlaceholder?'viewer-placeholder':''} ${isSelf?'self-tile':''}" data-user="${esc(recipientId)}"><div class="person">${placeholder}</div><video class="live-person-video" autoplay playsinline ${isSelf?'muted':''}></video><span class="media-waiting">Waiting for live video…</span><span class="role"><span class="role-label">${role}</span><button type="button" class="participant-diamond-count" data-gift-recipient="${esc(recipientId)}" aria-label="View gifts received by ${esc(person.name||'participant')}"><span aria-hidden="true">💎</span><span class="participant-diamond-value">${fmt(received)}</span></button></span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0&&sfuRole==="host"?`<button class="more" data-cohost-menu="${esc(recipientId)}" aria-label="Co-host options" aria-expanded="false">•••</button><div class="cohost-action-menu hidden" data-cohost-action-menu="${esc(recipientId)}"><button type="button" class="remove-cohost-action" data-remove-cohost="${esc(recipientId)}">Remove co-host</button></div>`:""}</div>`;
  }
  function attachLocalCameraToOwnTile(){
   if(!localStream||!currentUser)return;
@@ -186,7 +186,7 @@
   $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar" style="display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:100%!important;min-height:100%!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important">`;av.style.padding="0";av.style.overflow="hidden";av.style.borderRadius="50%";av.style.width="42px";av.style.height="42px";av.style.flex="0 0 42px";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>{const avatar=m.avatar_url||m.avatar||"👤",avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);return `<div class="chat-line"><span class="avatar">${avatarMarkup}</span><span class="message"><b>${esc(m.user||m.sender||m.username||"Viewer")}</b><span class="chat-text">${esc(m.text||m.message||"")}</span></span></div>`;}).join("");}
- function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync(); }
+ function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync();loadEngagementTotals(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
  async function sfuCall(action,extra={}){
@@ -635,7 +635,7 @@ async function ensureSubscriberPeer(){
    $("diamondCount").textContent=fmt(state.diamonds);
    const layout=$("videoLayout");
    if(layout&&!$("stage").classList.contains("hidden")){
-    layout.querySelectorAll("[data-gift-recipient]").forEach(node=>{const id=String(node.dataset.giftRecipient||"");node.textContent="💎 "+fmt(totals[id]||0);});
+    layout.querySelectorAll("[data-gift-recipient]").forEach(node=>{const id=String(node.dataset.giftRecipient||"");const value=node.querySelector(".participant-diamond-value");if(value)value.textContent=fmt(totals[id]||0);});
    }
   }catch(e){console.warn("Live engagement totals unavailable",e);}
  }
