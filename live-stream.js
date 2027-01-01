@@ -811,7 +811,19 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  $("joinRandom").onclick=openJoinLinkForm;
  $("refreshLives").onclick=async()=>{const b=$("refreshLives");b.disabled=true;b.textContent="↻ Refreshing…";try{await loadLives();}finally{b.disabled=false;b.textContent="↻ Refresh";}};
  $("followBtn").onclick=toggleFollowLive;
- $("addGems").onclick=()=>toast("Diamonds gifted to the host/co-host are recorded in live activity.");
+ $("addGems").onclick=()=>{
+  // On the host's single-screen live, the top-right diamond/+ control opens
+  // the received-gift history. Keep its informational behavior everywhere else.
+  const hostId=String(liveHostUserId||state.host?.id||state.host?.user_id||"");
+  const userId=String(currentUser?.id||"");
+  const layout=$("videoLayout");
+  const isSingleScreenHost=!!hostId&&hostId===userId&&!!layout&&layout.classList.contains("one");
+  if(isSingleScreenHost){
+   openParticipantGiftHistory(hostId);
+   return;
+  }
+  toast("Diamonds gifted to the host/co-host are recorded in live activity.");
+};
  $("likeBtn").onclick=()=>{if(longPressTriggered){longPressTriggered=false;return;}const picked=reactionOptions.find(x=>x[1]===selectedReaction)?.[0]||"❤️";floatLiveReaction(picked);sendLiveReaction(selectedReaction);};setupReactionButton();
  $("shareBtn").onclick=async()=>{try{
    // Resolve the canonical active session before sharing; never share the bare site URL.
