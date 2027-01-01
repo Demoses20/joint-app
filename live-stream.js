@@ -40,6 +40,20 @@
  function isCurrentUserLiveHost(){
   return !!(currentUser?.id&&liveHostUserId&&String(currentUser.id)===String(liveHostUserId));
  }
+ function setSharedViewerCount(value){
+  const count=Math.max(0,Number(value)||0);
+  state.viewers=count;
+  const node=$("viewerCount");
+  if(node)node.textContent=fmt(count);
+  return count;
+ }
+ async function refreshSharedViewerCount(){
+  if(!db||!state.activeLiveId)return;
+  try{
+   const q=await db.from("joint_live_sessions").select("viewer_count").eq("id",state.activeLiveId).maybeSingle();
+   if(!q.error&&q.data&&q.data.viewer_count!==null&&q.data.viewer_count!==undefined)setSharedViewerCount(q.data.viewer_count);
+  }catch(error){console.debug("Shared live viewer count refresh unavailable:",error);}
+ }
  function renderLives(items=[]){
   const grid=$("liveGrid");
   grid.innerHTML=items.length?items.map(l=>{
@@ -355,6 +369,14 @@ async function ensureSubscriberPeer(){
   if(!db||!state.activeLiveId||!currentUser)return;
   if(liveChannel){try{await db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
   liveChannel=db.channel("joint-live-engagement-"+state.activeLiveId,{config:{broadcast:{self:false},presence:{key:currentUser.id}}});
+  // The session row is the shared source of truth. Every connected device
+  // listens for the host's persisted total so host, co-hosts and viewers render
+  // the same number, even if their local Presence sync arrives at a different time.
+  liveChannel.on("postgres_changes",{event:"UPDATE",schema:"public",table:"joint_live_sessions",filter:"id=eq."+state.activeLiveId},payload=>{
+   const row=payload?.new;
+   if(row&&String(row.id)===String(state.activeLiveId)&&row.viewer_count!==null&&row.viewer_count!==undefined)
+    setSharedViewerCount(row.viewer_count);
+  });
   liveChannel.on("broadcast",{event:"live-comment"},({payload})=>{
    if(!payload||String(payload.from||"")===String(currentUser.id))return;
    addLiveComment(payload);
@@ -402,9 +424,8 @@ async function ensureSubscriberPeer(){
      const id=String(entry.user_id||entry.presence_ref||"");
      if(id)uniqueUsers.add(id);
     });
-    state.viewers=uniqueUsers.size;
-    const countNode=$("viewerCount");
-    if(countNode)countNode.textContent=fmt(state.viewers);
+    const presenceCount=uniqueUsers.size;
+    setSharedViewerCount(presenceCount);
     // Only the canonical host writes the public session total, matching the
     // old backend's session ownership model and avoiding viewer-side RLS writes.
     if(isCurrentUserLiveHost()){
@@ -430,6 +451,9 @@ async function ensureSubscriberPeer(){
    });
   });
   await liveChannelReady;
+  // Read the canonical value after joining; the subsequent database change
+  // subscription keeps it synchronized on every participant device.
+  await refreshSharedViewerCount();
  }
  async function createLive(event){
   event?.preventDefault();
@@ -448,7 +472,7 @@ async function ensureSubscriberPeer(){
     if(error)throw error;result=data;
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
-   state.activeLiveId=result.id;liveHostUserId=String(currentUser.id);state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();
+   state.activeLiveId=result.id;liveHostUserId=String(currentUser.id);setSharedViewerCount(0);state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
    await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();closeCreateForm();openStage();saveLiveRecovery();await discoverPublishers();watchCamera();startParticipantRosterSync();toast("You are live — camera and microphone are broadcasting.");
