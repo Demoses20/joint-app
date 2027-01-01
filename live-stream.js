@@ -186,7 +186,19 @@
   $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar" style="display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:100%!important;min-height:100%!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important">`;av.style.padding="0";av.style.overflow="hidden";av.style.borderRadius="50%";av.style.width="42px";av.style.height="42px";av.style.flex="0 0 42px";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>{const avatar=m.avatar_url||m.avatar||"👤",avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);return `<div class="chat-line"><span class="avatar">${avatarMarkup}</span><span class="message"><b>${esc(m.user||m.sender||m.username||"Viewer")}</b><span class="chat-text">${esc(m.text||m.message||"")}</span></span></div>`;}).join("");}
- function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync();loadEngagementTotals(); }
+ function isCurrentUserLiveStreamer(){
+  const userId=String(currentUser?.id||"");
+  if(!userId)return false;
+  return sfuRole==="host"||sfuRole==="cohost"||String(liveHostUserId||state.host?.id||"")===userId||(state.guests||[]).some(g=>String(g?.id||g?.user_id||"")===userId);
+ }
+ function syncLiveGiftButtonAccess(){
+  const button=$("giftBtn");if(!button)return;
+  const blocked=isCurrentUserLiveStreamer();
+  button.disabled=blocked;
+  button.setAttribute("aria-disabled",blocked?"true":"false");
+  button.title=blocked?"Only viewers can send gifts to the host or co-host":"Send a gift to the host or co-host";
+ }
+ function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();syncLiveGiftButtonAccess();renderTiles();renderChat();startLiveCommentSync();loadEngagementTotals(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
  async function sfuCall(action,extra={}){
@@ -450,7 +462,7 @@ async function ensureSubscriberPeer(){
    try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(_){}
    try{if(publisherPeer){publisherPeer.close();publisherPeer=null;}}catch(_){}
    try{await sfuCall("close");}catch(e){console.debug("Removed co-host SFU cleanup already completed:",e.message);}
-   sfuRole="viewer";state.guests=state.guests.filter(g=>String(g.id)!==removedId);
+   sfuRole="viewer";state.guests=state.guests.filter(g=>String(g.id)!==removedId);syncLiveGiftButtonAccess();
    publisherSubscribed.clear();publisherPeers.clear();remoteTrackOwners.clear();remoteVideos.clear();sfuPeer=null;subscriberPeerPromise=null;
    renderTiles();toast("The host removed you as co-host. You can request to join again.");
    await discoverPublishers();
@@ -463,10 +475,10 @@ async function ensureSubscriberPeer(){
     // The host only signals acceptance. The caller creates/updates its own row
     // so joint_live_participants RLS sees auth.uid() = user_id.
     await ensureCurrentUserParticipant(state.activeLiveId,"guest");
-    sfuRole="cohost";state.joined=false;
+    sfuRole="cohost";state.joined=false;syncLiveGiftButtonAccess();
     if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+(p.username||p.handle||currentUser.id.slice(0,8)),avatar:p.avatar_url||p.profile_picture||p.photo_url});
     renderTiles();await publishCamera();renderTiles();await discoverPublishers();startParticipantRosterSync();toast("Host accepted. You joined as co-host.");
-   }catch(e){sfuRole="viewer";toast(e.message||"Host accepted, but joining the live screen failed.");console.error("Co-host participant claim/publish failed:",e);}
+   }catch(e){sfuRole="viewer";syncLiveGiftButtonAccess();toast(e.message||"Host accepted, but joining the live screen failed.");console.error("Co-host participant claim/publish failed:",e);}
   });
   // Use the original JOINT Live backend's Realtime Presence viewer counting.
   // One account is counted once even when it has multiple tabs/devices.
@@ -857,7 +869,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
    liveGiftCatalog.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="joint-gift-item";b.dataset.giftId=g.id;b.setAttribute("aria-pressed","false");const img=document.createElement("img");img.src=liveGiftAsset(g.thumbnail_path);img.alt="";const label=document.createElement("span");label.textContent=g.gift_name;const price=document.createElement("small");price.textContent=fmt(g.diamond_price)+" 💎";label.append(price);b.append(img,label);b.addEventListener("click",()=>selectJointLiveGift(g,b));giftOptions.append(b);});
   }catch(e){giftOptions.textContent="Gift catalog unavailable: "+(e.message||"Please try again.");console.warn("Live gift catalog unavailable",e);}
  }
- async function openJointGiftPanel(){if(!db||!state.activeLiveId){toast("Join a live stream first.");return;}if(!currentUser){toast("Sign in to send a gift.");return;}
+ async function openJointGiftPanel(){if(isCurrentUserLiveStreamer()){syncLiveGiftButtonAccess();toast("Only viewers can send gifts to the host or co-host.");return;}if(!db||!state.activeLiveId){toast("Join a live stream first.");return;}if(!currentUser){toast("Sign in to send a gift.");return;}
   giftPanel.classList.remove("hidden");giftStatus.textContent="Select a gift above.";giftPin.value="";selectedLiveGift=null;updateJointGiftSendState();
   const isStreamer=String(liveHostUserId||state.host?.id||"")===String(currentUser.id)||(state.guests||[]).some(g=>String(g.id||g.user_id||"")===String(currentUser.id));
   if(isStreamer){giftTarget.hidden=true;giftPin.hidden=true;giftOptions.textContent="Loading gifts received by you…";giftStatus.textContent="Gifts received during this live session";
@@ -866,7 +878,8 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
   giftTarget.hidden=false;giftPin.hidden=false;giftTarget.replaceChildren();liveGiftPeople().forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.label;giftTarget.append(o);});
   if(!giftTarget.options.length){giftOptions.textContent="There is no other streamer available to receive a gift.";return;}await loadJointGiftCatalog();
  }
- $("giftBtn").onclick=openJointGiftPanel;
+ $("giftBtn").onclick=()=>{if(isCurrentUserLiveStreamer()){syncLiveGiftButtonAccess();return;}openJointGiftPanel();};
+ syncLiveGiftButtonAccess();
  function updateJointGiftSendState(){
   const send=$("jointGiftSend"),pin=String(giftPin.value||"").replace(/\D/g,"").slice(0,6);
   if(giftPin.value!==pin)giftPin.value=pin;
@@ -1067,7 +1080,7 @@ async function requestCohost(){
    currentCohostRequest=state.activeLiveId;$("inviteCoHost").textContent="Request sent";$("inviteCoHost").disabled=true;
    toast("Calling the host to join as co-host…");
    if(requestPoll)clearInterval(requestPoll);
-   requestPoll=setInterval(async()=>{try{const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("user_id",currentUser.id).eq("status","connected").maybeSingle();if(q.data&&sfuRole!=="cohost"){clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;sfuRole="cohost";if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+username,avatar:avatar});renderTiles();await publishCamera();await discoverPublishers();toast("You joined the live as a co-host.");}}catch(e){console.warn("Old live participant status check failed",e);}},2500);
+   requestPoll=setInterval(async()=>{try{const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("user_id",currentUser.id).eq("status","connected").maybeSingle();if(q.data&&sfuRole!=="cohost"){clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;sfuRole="cohost";syncLiveGiftButtonAccess();if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+username,avatar:avatar});renderTiles();await publishCamera();await discoverPublishers();toast("You joined the live as a co-host.");}}catch(e){console.warn("Old live participant status check failed",e);}},2500);
   }catch(e){toast(e.message||"Unable to call the host.");}
  }
  function confirmLiveAction(message,confirmLabel="Confirm"){
