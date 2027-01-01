@@ -192,11 +192,23 @@
   return sfuRole==="host"||sfuRole==="cohost"||String(liveHostUserId||state.host?.id||"")===userId||(state.guests||[]).some(g=>String(g?.id||g?.user_id||"")===userId);
  }
  function syncLiveGiftButtonAccess(){
-  const button=$("giftBtn");if(!button)return;
+  const button=$("giftBtn");
   const blocked=isCurrentUserLiveStreamer();
-  button.disabled=blocked;
-  button.setAttribute("aria-disabled",blocked?"true":"false");
-  button.title=blocked?"Only viewers can send gifts to the host or co-host":"Send a gift to the host or co-host";
+  if(button){
+   // Only viewers should be able to access gifting. Use an important inline
+   // display override because the bottom-bar stylesheet sets display:flex!important.
+   button.disabled=blocked;
+   button.hidden=blocked;
+   if(blocked)button.style.setProperty("display","none","important");
+   else button.style.removeProperty("display");
+   button.setAttribute("aria-disabled",blocked?"true":"false");
+   button.title=blocked?"Gifting is available to viewers only":"Send a gift to the host or co-host";
+  }
+  const panel=$("jointGiftPanel");
+  if(blocked&&panel){
+   panel.classList.add("hidden");
+   panel.setAttribute("aria-hidden","true");
+  }
  }
  function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();syncLiveGiftButtonAccess();renderTiles();renderChat();startLiveCommentSync();loadEngagementTotals(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
@@ -331,6 +343,11 @@ async function ensureSubscriberPeer(){
    const rows=q.data||[];
    const hostId=String(liveHostUserId||state.host?.id||"");
    const cohostIds=[...new Set(rows.map(r=>String(r.user_id||"")).filter(id=>id&&id!==hostId))].slice(0,MAX_LIVE_PARTICIPANTS-1);
+   // The participant roster is authoritative for the signed-in user's role.
+   // This closes the short window where a newly accepted co-host still has
+   // the viewer UI (including the gift panel) while the local role catches up.
+   const selfId=String(currentUser?.id||"");
+   if(selfId&&selfId!==hostId&&cohostIds.includes(selfId)&&sfuRole!=="cohost")sfuRole="cohost";
    const existing=new Map(state.guests.map(p=>[String(p.id),p]));
    const missing=cohostIds.filter(id=>!existing.has(id));
    let profiles=[];
@@ -352,6 +369,9 @@ async function ensureSubscriberPeer(){
     removed.forEach(id=>{publisherSubscribed.delete(id);publisherPeers.delete(id);for(const [mid,owner] of remoteTrackOwners)if(owner===id)remoteTrackOwners.delete(mid);const stream=remoteVideos.get(id);if(stream)stream.getTracks().forEach(track=>{try{track.stop();}catch(_){}});remoteVideos.delete(id);});
     state.guests=next;renderTiles();
    }
+   // Re-apply role-gated controls on every roster refresh, not only when the
+   // visible participant list changes. This also hides any already-open panel.
+   syncLiveGiftButtonAccess();
   }catch(e){console.debug("Live participant roster refresh failed",e);}
  }
  function startParticipantRosterSync(){
@@ -857,7 +877,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
  participantGiftModal.addEventListener("click",e=>{if(e.target===participantGiftModal){participantGiftModal.classList.add("hidden");participantGiftModal.setAttribute("aria-hidden","true");}});
  const giftPanel=$("jointGiftPanel"),giftOptions=$("jointGiftOptions"),giftTarget=$("jointGiftTarget"),giftPin=$("jointGiftPin"),giftStatus=$("jointGiftStatus");
  const memberAnimationPanel=$("jointMemberAnimationModal");let liveGiftCatalog=[],selectedLiveGift=null,memberAnimationKind="advertisement";
- const closeGiftPanel=()=>giftPanel.classList.add("hidden");
+ const closeGiftPanel=()=>{giftPanel.classList.add("hidden");giftPanel.setAttribute("aria-hidden","true");};
  $("jointGiftClose").onclick=closeGiftPanel;
  function liveGiftAsset(path){return path?db.storage.from("joint-live-animations").getPublicUrl(path).data.publicUrl:"";}
  function liveGiftPeople(){const people=[];const hostId=liveHostUserId||state.host?.id;if(hostId)people.push({id:String(hostId),label:"Host · "+(state.host?.name||"Host")});(state.guests||[]).forEach((g,i)=>{const id=g.id||g.user_id;if(id&&!people.some(p=>p.id===String(id)))people.push({id:String(id),label:"Co-host "+(i+1)+" · "+(g.name||g.username||"Streamer")});});return people.filter(p=>p.id!==String(currentUser?.id||""));}
@@ -869,8 +889,8 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
    liveGiftCatalog.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="joint-gift-item";b.dataset.giftId=g.id;b.setAttribute("aria-pressed","false");const img=document.createElement("img");img.src=liveGiftAsset(g.thumbnail_path);img.alt="";const label=document.createElement("span");label.textContent=g.gift_name;const price=document.createElement("small");price.textContent=fmt(g.diamond_price)+" 💎";label.append(price);b.append(img,label);b.addEventListener("click",()=>selectJointLiveGift(g,b));giftOptions.append(b);});
   }catch(e){giftOptions.textContent="Gift catalog unavailable: "+(e.message||"Please try again.");console.warn("Live gift catalog unavailable",e);}
  }
- async function openJointGiftPanel(){if(isCurrentUserLiveStreamer()){syncLiveGiftButtonAccess();toast("Only viewers can send gifts to the host or co-host.");return;}if(!db||!state.activeLiveId){toast("Join a live stream first.");return;}if(!currentUser){toast("Sign in to send a gift.");return;}
-  giftPanel.classList.remove("hidden");giftStatus.textContent="Select a gift above.";giftPin.value="";selectedLiveGift=null;updateJointGiftSendState();
+ async function openJointGiftPanel(){if(isCurrentUserLiveStreamer()){syncLiveGiftButtonAccess();return;}if(!db||!state.activeLiveId){toast("Join a live stream first.");return;}if(!currentUser){toast("Sign in to send a gift.");return;}
+  giftPanel.classList.remove("hidden");giftPanel.setAttribute("aria-hidden","false");giftStatus.textContent="Select a gift above.";giftPin.value="";selectedLiveGift=null;updateJointGiftSendState();
   const isStreamer=String(liveHostUserId||state.host?.id||"")===String(currentUser.id)||(state.guests||[]).some(g=>String(g.id||g.user_id||"")===String(currentUser.id));
   if(isStreamer){giftTarget.hidden=true;giftPin.hidden=true;giftOptions.textContent="Loading gifts received by you…";giftStatus.textContent="Gifts received during this live session";
    try{const q=await db.from("joint_live_events").select("user_id,gift_name,gift_emoji,diamond_value,created_at,recipient_user_id").eq("session_id",state.activeLiveId).eq("kind","gift").eq("recipient_user_id",currentUser.id).order("created_at",{ascending:false}).limit(100);if(q.error)throw q.error;const rows=q.data||[],ids=[...new Set(rows.map(r=>r.user_id).filter(Boolean))];let profiles={};if(ids.length){const p=await db.from("joint_profiles").select("id,username,full_name,avatar_url").in("id",ids);(p.data||[]).forEach(x=>profiles[x.id]=x);}giftOptions.replaceChildren();if(!rows.length){giftOptions.textContent="No gifts received yet.";}else rows.forEach(r=>{const line=document.createElement("div");line.className="joint-gift-item";line.style.cursor="default";const profile=profiles[r.user_id]||{};const avatar=document.createElement("img");avatar.src=profile.avatar_url||"";avatar.alt="";const copy=document.createElement("span");copy.textContent=(profile.username||profile.full_name||"Member")+" · "+(r.gift_emoji||"🎁")+" "+(r.gift_name||"Gift");const price=document.createElement("small");price.textContent=fmt(r.diamond_value)+" Diamonds";copy.append(price);line.append(avatar,copy);giftOptions.append(line);});}catch(e){giftOptions.textContent="Gift history unavailable: "+(e.message||"Please try again.");}return;
