@@ -40,6 +40,33 @@
  function isCurrentUserLiveHost(){
   return !!(currentUser?.id&&liveHostUserId&&String(currentUser.id)===String(liveHostUserId));
  }
+ const LIVE_VIEWER_STALE_MS=45000;
+ async function readLiveViewerCount(sessionId,hostId=""){
+  if(!db||!sessionId)return null;
+  const cutoff=new Date(Date.now()-LIVE_VIEWER_STALE_MS).toISOString();
+  const q=await db.from("joint_live_viewers").select("user_id").eq("live_session_id",sessionId).gte("last_seen_at",cutoff);
+  if(q.error)throw q.error;
+  const excluded=new Set([String(hostId||"")].filter(Boolean));
+  try{
+   const participants=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",sessionId).eq("status","connected").in("role",["host","guest","cohost","co-host"]);
+   if(!participants.error)(participants.data||[]).forEach(row=>{if(row.user_id)excluded.add(String(row.user_id));});
+  }catch(_){}
+  const unique=new Set((q.data||[]).map(row=>String(row.user_id||"")).filter(id=>id&&!excluded.has(id)));
+  return unique.size;
+ }
+ async function syncCurrentLiveViewerCount(){
+  if(!db||!state.isLive||!state.activeLiveId||!currentUser)return;
+  try{
+   await db.from("joint_live_viewers").upsert({live_session_id:state.activeLiveId,user_id:currentUser.id,last_seen_at:new Date().toISOString()},{onConflict:"live_session_id,user_id"});
+   const count=await readLiveViewerCount(state.activeLiveId,liveHostUserId||state.host?.id);
+   if(count!==null){
+    state.viewers=count;
+    const counter=$("viewerCount");if(counter)counter.textContent=fmt(count);
+    // Only the host writes the denormalized count; discovery reads live presence directly.
+    if(isCurrentUserLiveHost())await db.from("joint_live_sessions").update({viewer_count:count}).eq("id",state.activeLiveId);
+   }
+  }catch(e){console.warn("Viewer presence/count update failed",e);}
+ }
  function renderLives(items=[]){
   const grid=$("liveGrid");
   grid.innerHTML=items.length?items.map(l=>{
@@ -114,6 +141,31 @@
    data=(data||[]).filter(x=>!x.audience||String(x.audience).toLowerCase()==="public");
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id||x.user_id).filter(Boolean))];
    if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[String(p.id),p]));rows.forEach(l=>{const p=map.get(String(l.host_user_id||l.user_id));if(p){l.host_name=publicDisplayName(p,null,l.host_username||l.host_name||"Live host");l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
+   // Discover counts come from fresh viewer heartbeats, not the session's stale cached total.
+   if(rows.length){
+    try{
+     const ids=rows.map(row=>row.id).filter(Boolean);
+     const cutoff=new Date(Date.now()-LIVE_VIEWER_STALE_MS).toISOString();
+     const presence=await db.from("joint_live_viewers").select("live_session_id,user_id").in("live_session_id",ids).gte("last_seen_at",cutoff);
+     if(!presence.error){
+      const counts=new Map();
+      const hostBySession=new Map(rows.map(row=>[String(row.id),String(row.host_user_id||row.user_id||"")]));
+      const excludedBySession=new Map(rows.map(row=>[String(row.id),new Set([String(row.host_user_id||row.user_id||"")].filter(Boolean))]));
+      try{
+       const participants=await db.from("joint_live_participants").select("session_id,user_id,role,status").in("session_id",ids).eq("status","connected").in("role",["host","guest","cohost","co-host"]);
+       if(!participants.error)(participants.data||[]).forEach(row=>{const set=excludedBySession.get(String(row.session_id||""));if(set&&row.user_id)set.add(String(row.user_id));});
+      }catch(_){}
+      const seen=new Map();
+      (presence.data||[]).forEach(viewer=>{
+       const sid=String(viewer.live_session_id||""),uid=String(viewer.user_id||"");
+       if(!sid||!uid||excludedBySession.get(sid)?.has(uid))return;
+       if(!seen.has(sid))seen.set(sid,new Set());
+       seen.get(sid).add(uid);
+      });
+      rows.forEach(row=>{counts.set(String(row.id),(seen.get(String(row.id))||new Set()).size);row.viewer_count=counts.get(String(row.id));});
+     }
+    }catch(countError){console.debug("Discover live viewer counts are temporarily unavailable; using session totals.",countError);}
+   }
    renderLives(rows);
   }catch(e){console.warn("Active JOINT Live streams could not be loaded.",e);renderLives([]);}
  }
@@ -169,7 +221,7 @@
   $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar" style="display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:100%!important;min-height:100%!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important">`;av.style.padding="0";av.style.overflow="hidden";av.style.borderRadius="50%";av.style.width="42px";av.style.height="42px";av.style.flex="0 0 42px";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>{const avatar=m.avatar_url||m.avatar||"👤",avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);return `<div class="chat-line"><span class="avatar">${avatarMarkup}</span><span class="message"><b>${esc(m.user||m.sender||m.username||"Viewer")}</b><span class="chat-text">${esc(m.text||m.message||"")}</span></span></div>`;}).join("");}
- function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync(); }
+ function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync();syncCurrentLiveViewerCount(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
  async function sfuCall(action,extra={}){
@@ -860,10 +912,6 @@ async function removeLiveCohost(userId){
  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
  setInterval(()=>{if(state.isLive){state.seconds=Math.floor((Date.now()-state.startAt)/1000);const h=String(Math.floor(state.seconds/3600)).padStart(2,"0"),m=String(Math.floor(state.seconds%3600/60)).padStart(2,"0"),s=String(state.seconds%60).padStart(2,"0");$("timer").textContent=`${h}:${m}:${s}`;}},1000);
  setInterval(()=>{if(!$("stage").classList.contains("hidden"))return;loadLives();},15000);setInterval(()=>{if(state.isLive)loadEngagementTotals();},12000);
- setInterval(async()=>{if(!state.isLive||!db||!state.activeLiveId||!currentUser)return;try{
-   await db.from("joint_live_viewers").upsert({live_session_id:state.activeLiveId,user_id:currentUser.id,last_seen_at:new Date().toISOString()},{onConflict:"live_session_id,user_id"});
-   const cutoff=new Date(Date.now()-45000).toISOString(),q=await db.from("joint_live_viewers").select("user_id").eq("live_session_id",state.activeLiveId).neq("user_id",state.host?.id||"").gte("last_seen_at",cutoff);
-   if(!q.error){state.viewers=q.data?.length||0;$("viewerCount").textContent=fmt(state.viewers);await db.from("joint_live_sessions").update({viewer_count:state.viewers}).eq("id",state.activeLiveId);}
-  }catch(e){console.warn("Viewer presence/count update failed",e);}},15000);
+ setInterval(()=>{if(state.isLive)syncCurrentLiveViewerCount();},15000);
  (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}const restored=await restoreHostLive();if(!restored)loadLives();if(db&&typeof db.channel==="function"){try{db.channel("joint-live-discovery-feed").on("postgres_changes",{event:"*",schema:"public",table:"joint_live_sessions"},()=>{if($("stage").classList.contains("hidden"))loadLives();}).subscribe();}catch(e){console.debug("Live discovery realtime subscription unavailable; polling remains active.",e);}}})();
 })();
