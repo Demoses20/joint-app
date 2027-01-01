@@ -7,7 +7,9 @@
  let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null,publisherPoll=null,participantPoll=null;
  const liveCallRequests=new Map();
  const MAX_LIVE_PARTICIPANTS=4; // maximum 4 participants total, including the host
- const publisherPeers=new Map(),publisherSubscribed=new Set();
+ const publisherPeers=new Map(),publisherSubscribed=new Set(),remoteTrackOwners=new Map();
+ let subscriberQueue=Promise.resolve(),subscriberPeerPromise=null,commentPoll=null,commentSyncBusy=false;
+ const commentKeys=new Set();
  const LIVE_RECOVERY_KEY="joint-live-active-v1";
  const saveLiveRecovery=()=>{try{localStorage.setItem(LIVE_RECOVERY_KEY,JSON.stringify({id:state.activeLiveId,title:state.title,description:state.description,host:state.host,startedAt:state.startedAt||Date.now()}));}catch(e){console.warn("Live recovery state could not be saved",e);}};
  const clearLiveRecovery=()=>{try{localStorage.removeItem(LIVE_RECOVERY_KEY);}catch(_){}};
@@ -148,7 +150,7 @@
   $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar" style="display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:100%!important;min-height:100%!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important">`;av.style.padding="0";av.style.overflow="hidden";av.style.borderRadius="50%";av.style.width="42px";av.style.height="42px";av.style.flex="0 0 42px";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>{const avatar=m.avatar_url||m.avatar||"👤",avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);return `<div class="chat-line"><span class="avatar">${avatarMarkup}</span><span class="message"><b>${esc(m.user||m.sender||m.username||"Viewer")}</b><span class="chat-text">${esc(m.text||m.message||"")}</span></span></div>`;}).join("");}
- function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat(); }
+ function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
  async function sfuCall(action,extra={}){
@@ -179,8 +181,15 @@
    const tracks=pc.getTransceivers().filter(t=>t.sender.track&&t.sender.track.readyState==="live").map(t=>({location:"local",mid:String(t.mid),trackName:t.sender.track.kind==="audio"?"microphone":"camera"}));
    if(tracks.length<2)throw new Error("Camera and microphone tracks are not ready to publish.");
    const answer=await sfuCall("publish",{session_description:{type:desc.type,sdp:desc.sdp},tracks});
-   if(!answer.sessionDescription)throw new Error("Live server did not return a media answer.");await pc.setRemoteDescription(answer.sessionDescription);
-   if(pc.connectionState==="failed"||pc.iceConnectionState==="failed")throw new Error("Live media connection failed. Check your network and SFU/TURN configuration.");
+   if(!answer.sessionDescription)throw new Error("Live server did not return a media answer.");
+   const published=Array.isArray(answer.tracks)?answer.tracks:[];
+   const accepted=published.filter(t=>!t.errorCode&&!t.error);
+   if(!published.length||!accepted.length)throw new Error("The live server did not confirm any published camera or microphone tracks.");
+   await pc.setRemoteDescription(answer.sessionDescription);
+   await waitForPeerConnected(pc);
+   const acceptedNames=accepted.map(t=>String(t.trackName||"")).filter(Boolean);
+   if(acceptedNames.length&& !acceptedNames.includes("camera"))throw new Error("The live server connected, but did not accept the camera track.");
+   if(published.length>accepted.length)console.warn("Some JOINT Live media tracks were rejected by the SFU",published.filter(t=>t.errorCode||t.error));
    attachLocalCameraToOwnTile();
  }
  async function waitForSignalingStable(pc,timeout=12000){
@@ -191,58 +200,58 @@
    if(pc.connectionState==='connected'||pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed')return;
    await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pc.removeEventListener('connectionstatechange',check);pc.removeEventListener('iceconnectionstatechange',check);reject(new Error('The host media connection is taking too long. Check network/SFU TURN configuration.'));},timeout);function check(){if(pc.connectionState==='connected'||pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed'){clearTimeout(timer);pc.removeEventListener('connectionstatechange',check);pc.removeEventListener('iceconnectionstatechange',check);resolve();}else if(pc.connectionState==='failed'||pc.iceConnectionState==='failed'){clearTimeout(timer);pc.removeEventListener('connectionstatechange',check);pc.removeEventListener('iceconnectionstatechange',check);reject(new Error('The live video connection failed.'));}}pc.addEventListener('connectionstatechange',check);pc.addEventListener('iceconnectionstatechange',check);check();});
  }
+ function queueSubscriberOperation(task){
+   const next=subscriberQueue.then(task,task);subscriberQueue=next.catch(()=>{});return next;
+ }
  async function ensureSubscriberPeer(){
-   if(sfuPeer)return sfuPeer;
-   const created=await sfuCall("create-session");
-   sfuPeer=new RTCPeerConnection({iceServers:Array.isArray(created.iceServers)&&created.iceServers.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});
-   sfuPeer.ontrack=e=>{
-     const publisherId=sfuPeer._jointPublisherInProgress||state.host?.id;
-     const stream=e.streams?.[0]||new MediaStream([e.track]);
-     if(e.track.kind==='audio'){
-       let audio=[...document.querySelectorAll('audio[data-joint-live-audio]')].find(a=>a.dataset.userId===String(publisherId));
-       if(!audio){audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.dataset.jointLiveAudio='1';audio.style.display='none';document.body.appendChild(audio);}
-       audio.dataset.userId=String(publisherId||'');
-       const audioStream=e.streams?.[0]||new MediaStream([e.track]);audio.srcObject=audioStream;audio.muted=false;audio.play().catch(()=>{toast('Live audio is connected. Tap the video once to enable sound.');});
-       return;
-     }
-     if(e.track.kind!=='video')return;
-     const layout=$('videoLayout');
-     let tile=layout.querySelector(`.tile[data-user="${CSS.escape(String(publisherId||''))}"]`);
-     // Do not guess a different tile when a publisher ID is unknown: that can
-     // place the co-host camera over the host tile on one of the devices.
-     if(!tile){console.debug("Received live video for a participant not yet present in the stage layout",publisherId);return;}
-     let v=tile.querySelector('video.live-person-video');
-     if(!v){v=document.createElement('video');v.className='live-person-video';tile.appendChild(v);}
-     tile.classList.add('camera-active');tile.classList.add('remote-connected');tile.classList.remove('viewer-placeholder');
-     v.autoplay=true;v.playsInline=true;v.controls=false;v.muted=false;v.removeAttribute('muted');
-     v.srcObject=stream;v.style.display='block';v.style.opacity='1';v.style.zIndex='1';
-     const person=tile.querySelector('.person');if(person)person.style.display='none';
-     v.play().catch(()=>{toast('Live video is connected. Tap the video to start playback.');});
-   };
-   sfuPeer.onconnectionstatechange=()=>{if(sfuPeer?.connectionState==='failed')toast('Live video connection failed. Check your network or SFU/TURN settings.');};
-   return sfuPeer;
+   if(sfuPeer)return sfuPeer;if(subscriberPeerPromise)return subscriberPeerPromise;
+   subscriberPeerPromise=(async()=>{
+     const created=await sfuCall("create-session");
+     const pc=new RTCPeerConnection({iceServers:Array.isArray(created.iceServers)&&created.iceServers.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});sfuPeer=pc;
+     pc.ontrack=e=>{
+       const mid=String(e.transceiver?.mid??""),publisherId=remoteTrackOwners.get(mid)||"",stream=new MediaStream([e.track]);
+       if(e.track.kind==='audio'){
+         if(!publisherId){console.warn("Received live audio without a mapped publisher MID",mid);return;}
+         let audio=[...document.querySelectorAll('audio[data-joint-live-audio]')].find(a=>a.dataset.userId===String(publisherId));
+         if(!audio){audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.dataset.jointLiveAudio='1';audio.style.display='none';document.body.appendChild(audio);}
+         audio.dataset.userId=String(publisherId);audio.srcObject=stream;audio.muted=false;audio.play().catch(()=>toast('Live audio is connected. Tap the video once to enable sound.'));return;
+       }
+       if(e.track.kind!=='video')return;
+       const layout=$('videoLayout'),tile=publisherId?layout.querySelector(`.tile[data-user="${CSS.escape(String(publisherId))}"]`):null;
+       if(!tile){console.debug("Received live video without a matching participant tile",{publisherId,mid});return;}
+       let v=tile.querySelector('video.live-person-video');if(!v){v=document.createElement('video');v.className='live-person-video';tile.appendChild(v);}
+       tile.classList.add('camera-active','remote-connected');tile.classList.remove('viewer-placeholder');
+       v.autoplay=true;v.playsInline=true;v.controls=false;v.muted=false;v.removeAttribute('muted');v.srcObject=stream;v.style.display='block';v.style.opacity='1';v.style.zIndex='1';
+       const person=tile.querySelector('.person');if(person)person.style.display='none';v.play().catch(()=>toast('Live video is connected. Tap the video to start playback.'));
+     };
+     pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')toast('Live video connection failed. Check your network or SFU/TURN settings.');};return pc;
+   })();
+   try{return await subscriberPeerPromise;}finally{subscriberPeerPromise=null;}
  }
  async function subscribePublisher(publisherId,person){
-   if(!publisherId||publisherId===currentUser?.id||publisherSubscribed.has(publisherId))return;
-   const pc=await ensureSubscriberPeer();
-   if(publisherPeers.has(publisherId))return;
-   publisherPeers.set(publisherId,true);
-   try{
-     // Serialize subscribe/renegotiate calls just like the proven original backend flow.
-     await waitForSignalingStable(pc);
-     pc._jointPublisherInProgress=publisherId;
-     const sub=await sfuCall("subscribe",{publisher_user_id:publisherId});
-     if(!sub.sessionDescription)throw new Error(sub.error||"The host has not published camera/microphone tracks yet.");
-     if(sub.sessionDescription.type!=='offer')throw new Error('The live server did not return a subscriber offer.');
-     await waitForSignalingStable(pc);
-     await pc.setRemoteDescription(sub.sessionDescription);
-     const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitIce(pc);
-     if(!pc.localDescription?.sdp)throw new Error('Viewer answer SDP is missing.');
-     await sfuCall("renegotiate",{session_description:{type:"answer",sdp:pc.localDescription.sdp}});
-     await waitForSignalingStable(pc);
-     publisherSubscribed.add(publisherId);
-     await waitForPeerConnected(pc).catch(e=>console.debug('Viewer peer connection still establishing',e.message));
-   }catch(e){publisherPeers.delete(publisherId);console.debug("Publisher subscription will retry",publisherId,e.message);throw e;}
+   if(!publisherId||String(publisherId)===String(currentUser?.id))return;
+   return queueSubscriberOperation(async()=>{
+     const id=String(publisherId);if(publisherSubscribed.has(id)||publisherPeers.has(id))return;publisherPeers.set(id,true);
+     try{
+       const pc=await ensureSubscriberPeer();await waitForSignalingStable(pc);
+       const sub=await sfuCall("subscribe",{publisher_user_id:id});
+       if(!sub.sessionDescription)throw new Error(sub.error||"The publisher has not published camera/microphone tracks yet.");
+       if(sub.sessionDescription.type!=='offer')throw new Error('The live server did not return a subscriber offer.');
+       const tracks=Array.isArray(sub.tracks)?sub.tracks:[],successful=tracks.filter(t=>!t.errorCode&&!t.error&&t.mid!==undefined&&t.mid!==null);
+       if(!tracks.length||!successful.length){const detail=tracks.map(t=>t.errorDescription||t.error||t.errorCode).filter(Boolean).join('; ');throw new Error(detail||'The SFU did not allocate any receiving tracks for this publisher.');}
+       successful.forEach(t=>remoteTrackOwners.set(String(t.mid),id));
+       await pc.setRemoteDescription(sub.sessionDescription);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitIce(pc);
+       if(!pc.localDescription?.sdp)throw new Error('Viewer answer SDP is missing.');
+       await sfuCall("renegotiate",{session_description:{type:"answer",sdp:pc.localDescription.sdp}});await waitForSignalingStable(pc);
+       await waitForPeerConnected(pc);
+       publisherSubscribed.add(id);
+     }catch(e){
+       publisherPeers.delete(id);
+       const failed=sfuPeer&&(sfuPeer.connectionState==='failed'||sfuPeer.iceConnectionState==='failed'||sfuPeer.signalingState==='closed');
+       if(failed){try{sfuPeer.close();}catch(_){}sfuPeer=null;subscriberPeerPromise=null;publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();}
+       console.debug("Publisher subscription will retry",publisherId,e.message);throw e;
+     }
+   });
  }
  async function syncLiveParticipants(){
   if(!db||!state.activeLiveId||!currentUser||!state.isLive)return;
@@ -304,8 +313,8 @@
   if(liveChannel){try{await db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
   liveChannel=db.channel("joint-live-engagement-"+state.activeLiveId,{config:{broadcast:{self:false},presence:{key:currentUser.id}}});
   liveChannel.on("broadcast",{event:"live-comment"},({payload})=>{
-   if(!payload||payload.from===currentUser.id)return;
-   state.chat.push(payload);state.chat=state.chat.slice(-30);renderChat();
+   if(!payload||String(payload.from||"")===String(currentUser.id))return;
+   addLiveComment(payload);
   });
   liveChannel.on("broadcast",{event:"live-reaction"},({payload})=>{
    if(!payload?.emoji)return;floatLiveReaction(payload.emoji);
@@ -434,7 +443,7 @@
      });
     }
    }catch(participantError){console.warn("Live co-host lookup unavailable; subscribing to the host only",participantError);}
-   publisherPeers.clear();publisherSubscribed.clear();
+   publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();
    updateLeaveButtonLabel();
    await setupOldLiveBackendChannel();
    openStage();
@@ -561,23 +570,39 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
    if(navigator.share){try{await navigator.share({url});}catch(e){if(e?.name!=="AbortError")console.warn("Native live share failed",e);}}
    else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast("Viewer share link copied: "+url);}else toast("Share this live: "+url);
   }catch(e){console.error("Live share link generation failed",e);toast("Could not generate the live share link. Please try again.");}};
+ function addLiveComment(payload){
+   if(!payload?.text)return;
+   const key=String(payload.event_key||[payload.from||payload.user_id||"",payload.created_at||"",payload.text].join("|"));if(commentKeys.has(key))return;
+   commentKeys.add(key);state.chat.push(payload);state.chat=state.chat.slice(-30);renderChat();
+   if(commentKeys.size>300){const keep=state.chat.map(m=>String(m.event_key||[m.from||m.user_id||"",m.created_at||"",m.text].join("|")));commentKeys.clear();keep.forEach(k=>commentKeys.add(k));}
+ }
+ async function syncLiveComments(){
+   if(commentSyncBusy||!db||!state.activeLiveId||!state.isLive)return;commentSyncBusy=true;
+   try{
+     const q=await db.from("joint_live_events").select("user_id,kind,reaction,created_at").eq("session_id",state.activeLiveId).eq("kind","comment").order("created_at",{ascending:false}).limit(100);
+     if(q.error)throw q.error;const rows=(q.data||[]).reverse(),ids=[...new Set(rows.map(r=>String(r.user_id||"")).filter(Boolean))];let profiles=[];
+     if(ids.length){const p=await db.from("joint_profiles").select("*").in("id",ids);if(!p.error)profiles=p.data||[];}
+     const byId=new Map(profiles.map(p=>[String(p.id),p]));rows.forEach(r=>{const id=String(r.user_id||""),p=byId.get(id)||{},text=String(r.reaction||"");if(!text)return;
+       const name=publicDisplayName(p,null,p.username||p.handle||"JOINT member"),avatar=p.avatar_url||p.profile_picture||p.photo_url||"";
+       addLiveComment({text,user:name,sender:name,from:id,user_id:id,avatar_url:avatar,avatar,created_at:r.created_at,event_key:[id,r.created_at,text].join("|")});
+     });
+   }catch(e){console.debug("Durable live comment sync unavailable; Realtime Broadcast remains active",e.message||e);}finally{commentSyncBusy=false;}
+ }
+ function startLiveCommentSync(){if(commentPoll)clearInterval(commentPoll);syncLiveComments();commentPoll=setInterval(syncLiveComments,2200);}
  async function sendMessage(){
-  const input=$("messageInput"),text=input.value.trim();if(!text)return;
-  if(!db||!currentUser||!state.activeLiveId){toast("Join a live stream before commenting.");return;}
-  // A live host is not necessarily the person writing a comment. Resolve the
-  // commenter from the signed-in user's own profile so viewer/co-host messages
-  // always carry their own display name and avatar on every device.
-  const ownProfile=hostProfile||{};
-  const sender=publicDisplayName(ownProfile,currentUser,currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"JOINT member");
+  const input=$("messageInput"),text=input.value.trim();if(!text)return;if(!db||!currentUser||!state.activeLiveId){toast("Join a live stream before commenting.");return;}
+  const ownProfile=hostProfile||{},sender=publicDisplayName(ownProfile,currentUser,currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"JOINT member");
   const ownAvatar=ownProfile.avatar_url||ownProfile.profile_picture||ownProfile.photo_url||ownProfile.avatar||ownProfile.image_url||currentUser.user_metadata?.avatar_url||currentUser.user_metadata?.picture||"";
-  const payload={text:text.slice(0,300),sender,user:sender,username:ownProfile.username||ownProfile.handle||currentUser.user_metadata?.username||"",from:currentUser.id,avatar_url:ownAvatar,avatar:ownAvatar};
+  const createdAt=new Date().toISOString();
+  const payload={text:text.slice(0,300),sender,user:sender,username:ownProfile.username||ownProfile.handle||currentUser.user_metadata?.username||"",from:currentUser.id,avatar_url:ownAvatar,avatar:ownAvatar,created_at:createdAt,event_key:[currentUser.id,createdAt,text.slice(0,300)].join("|")};
   try{
-    if(liveChannel) await liveChannel.send({type:"broadcast",event:"live-comment",payload});
-    const saved=await db.from("joint_live_events").insert({session_id:state.activeLiveId,user_id:currentUser.id,kind:"comment",reaction:text.slice(0,300),recipient_user_id:null,diamond_value:0});
-    if(saved.error) console.warn("Live comment history could not be saved:",saved.error.message);
-    state.chat.push(payload);renderChat();input.value="";
+    const saved=await db.from("joint_live_events").insert({session_id:state.activeLiveId,user_id:currentUser.id,kind:"comment",reaction:payload.text,created_at:createdAt,recipient_user_id:null,diamond_value:0});
+    if(saved.error)console.warn("Live comment history could not be saved:",saved.error.message);
+    if(liveChannel){const sent=await liveChannel.send({type:"broadcast",event:"live-comment",payload});if(sent!=="ok")console.warn("Live comment broadcast was not acknowledged:",sent);}
+    addLiveComment(payload);input.value="";
+    if(saved.error)toast("Comment sent live, but chat history could not be saved.");
   }catch(e){toast("Unable to send comment.");console.warn(e);}
-}
+ }
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
 $("sendMessageBtn").onclick=sendMessage;
 $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
@@ -666,15 +691,16 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
    return;
   }
   // Backend action succeeded. Now release media and transition away.
+  clearInterval(commentPoll);commentPoll=null;
   $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");
   try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(e){console.warn("Camera/mic shutdown failed:",e);}
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){} try{if(publisherPeer){publisherPeer.close();publisherPeer=null;}}catch(_){}
-  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();
+  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();
   if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
   state.isLive=false;state.joined=false;state.activeLiveId=null;liveHostUserId=null;liveChannelReady=null;state.host=null;state.guests=[];state.chat=[];state.followed=false;state.viewers=0;clearLiveRecovery();
   try{if(liveChannel){await db.removeChannel(liveChannel);liveChannel=null;}}catch(e){console.warn("Channel cleanup failed:",e);}
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){} try{if(publisherPeer){publisherPeer.close();publisherPeer=null;}}catch(_){}
-  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();
+  publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();
   if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
   if(participantPoll){clearInterval(participantPoll);participantPoll=null;}
   if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}
