@@ -792,7 +792,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
    const result=await db.rpc("joint_live_send_catalog_gift",{p_session_id:state.activeLiveId,p_gift_id:gift.id,p_diamond_amount:price,p_is_split:false,p_pin:pin,p_recipient_user_id:recipient,p_idempotency_key:crypto.randomUUID()});
    if(result.error||!result.data?.ok)throw Error(result.error?.message||result.data?.message||"Gift payment failed.");
    const target=liveGiftPeople().find(p=>p.id===recipient);
-   const payload={kind:"gift",gift_name:gift.gift_name,emoji:"🎁",animation_url:liveGiftAsset(gift.animation_path),diamond_value:price,recipient_user_id:recipient,user_id:currentUser.id,from:currentUser.id,sender:publicDisplayName(hostProfile,currentUser,"JOINT member"),avatar_url:hostProfile.avatar_url||currentUser.user_metadata?.avatar_url||""};
+   const payload={kind:"gift",gift_name:gift.gift_name,emoji:"🎁",animation_url:liveGiftAsset(gift.animation_path),diamond_value:price,recipient_user_id:recipient,user_id:currentUser.id,from:currentUser.id,sender:publicDisplayName(hostProfile,currentUser,"JOINT member"),sender_username:hostProfile.username||hostProfile.handle||currentUser.user_metadata?.username||"",avatar_url:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||currentUser.user_metadata?.avatar_url||"",gift_icon_url:liveGiftAsset(gift.thumbnail_path)};
    const animationPayload={...payload,event_id:crypto.randomUUID(),duration:8};playJointPaidAnimation(animationPayload);if(liveChannel)try{const sent=await liveChannel.send({type:"broadcast",event:"live-paid-animation",payload:animationPayload});if(sent!=="ok")console.warn("Gift animation broadcast was not acknowledged:",sent);}catch(e){console.warn("Gift animation broadcast failed",e);}
    giftStatus.textContent="Gift sent successfully to "+(target?.label||"streamer")+".";
    toast("Gift sent successfully.");
@@ -808,7 +808,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
    const settings=await db.from("joint_live_gift_settings").select("advertisement_diamonds_per_second,expression_diamonds_per_second").eq("id","global").single();if(settings.error)throw settings.error;const rate=Number(memberAnimationKind==="advertisement"?settings.data.advertisement_diamonds_per_second:settings.data.expression_diamonds_per_second);if(!Number.isSafeInteger(rate)||rate<1)throw Error("Admin has not configured a valid price per second.");const seconds=Math.ceil(meta.duration),cost=seconds*rate;const ext=file.type==="video/webm"?"webm":"mp4",path=currentUser.id+"/"+crypto.randomUUID()+"."+ext;$("jointMemberAnimationInfo").textContent="Uploading animation…";
    const upload=await db.storage.from("joint-live-temporary").upload(path,file,{upsert:false,contentType:file.type});if(upload.error)throw upload.error;const url=db.storage.from("joint-live-temporary").getPublicUrl(path).data.publicUrl;const recipients=liveGiftPeople();if(!recipients.length)throw Error("No host or co-host is available to receive this gift.");
    const recipient=recipients.find(p=>p.id===giftTarget.value)||recipients[0];const pin=giftPin.value;if(!/^\d{6}$/.test(pin))throw Error("Enter your six-digit Diamond Wallet PIN in the gift window first.");const payment=await db.rpc("joint_live_send_paid_animation",{p_session_id:state.activeLiveId,p_kind:memberAnimationKind,p_display_name:name,p_duration_seconds:seconds,p_diamond_amount:cost,p_is_split:false,p_pin:pin,p_recipient_user_id:recipient.id,p_idempotency_key:crypto.randomUUID()});if(payment.error||!payment.data?.ok)throw Error(payment.error?.message||payment.data?.message||"Animation payment failed.");
-   const payload={event_id:crypto.randomUUID(),animation_url:url,duration:meta.duration,gift_name:(memberAnimationKind==="advertisement"?"Advertisement: ":"Expression: ")+name,sender:publicDisplayName(hostProfile,currentUser,"JOINT member"),avatar_url:hostProfile.avatar_url||"",recipient_user_id:recipient.id,from:currentUser.id,gifter_user_id:currentUser.id};playJointPaidAnimation(payload);if(liveChannel){const sent=await liveChannel.send({type:"broadcast",event:"live-paid-animation",payload});if(sent!=="ok")console.warn("Paid animation broadcast was not acknowledged:",sent);}toast("Your "+memberAnimationKind+" was sent to "+recipient.label+".");memberAnimationPanel.classList.add("hidden");closeGiftPanel();setTimeout(()=>db.storage.from("joint-live-temporary").remove([path]).catch(()=>{}),Math.ceil(meta.duration*1000)+10000);
+   const payload={event_id:crypto.randomUUID(),animation_url:url,duration:meta.duration,gift_name:(memberAnimationKind==="advertisement"?"Advertisement: ":"Expression: ")+name,sender:publicDisplayName(hostProfile,currentUser,"JOINT member"),sender_username:hostProfile.username||hostProfile.handle||currentUser.user_metadata?.username||"",avatar_url:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||"",emoji:"🎁",recipient_user_id:recipient.id,from:currentUser.id,gifter_user_id:currentUser.id};playJointPaidAnimation(payload);if(liveChannel){const sent=await liveChannel.send({type:"broadcast",event:"live-paid-animation",payload});if(sent!=="ok")console.warn("Paid animation broadcast was not acknowledged:",sent);}toast("Your "+memberAnimationKind+" was sent to "+recipient.label+".");memberAnimationPanel.classList.add("hidden");closeGiftPanel();setTimeout(()=>db.storage.from("joint-live-temporary").remove([path]).catch(()=>{}),Math.ceil(meta.duration*1000)+10000);
   }catch(e){$("jointMemberAnimationInfo").textContent=e.message||"Could not send this animation.";if(objectUrl)URL.revokeObjectURL(objectUrl);}finally{button.disabled=false;}
  };
  let jointPaidAnimationTimer=null;
@@ -820,17 +820,46 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
   if(eventId){jointSeenPaidAnimationIds.add(eventId);if(jointSeenPaidAnimationIds.size>150){const oldest=jointSeenPaidAnimationIds.values().next().value;jointSeenPaidAnimationIds.delete(oldest);}}
   let overlay=$("jointPaidAnimationStage");if(!overlay){overlay=document.createElement("div");overlay.id="jointPaidAnimationStage";overlay.setAttribute("aria-hidden","true");root.append(overlay);}
   if(jointPaidAnimationTimer){clearTimeout(jointPaidAnimationTimer);jointPaidAnimationTimer=null;}
+  root.querySelectorAll(".joint-gift-sender-card").forEach(card=>card.remove());
   overlay.replaceChildren();overlay.className=root.classList.contains("multi-live")?"multi-activity-gift-overlay":"single-activity-gift-overlay";overlay.style.display="grid";
   const video=document.createElement("video");video.src=payload.animation_url;video.autoplay=true;video.playsInline=true;video.controls=false;video.preload="auto";
-  // Keep the source video's audio enabled: silent animations remain silent,
-  // while animations containing an audio track can play their original sound.
   video.muted=false;video.defaultMuted=false;video.volume=1;video.setAttribute("playsinline","");video.setAttribute("autoplay","");video.style.cssText="display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none";overlay.append(video);
-  let finished=false;const finish=()=>{if(finished)return;finished=true;if(jointPaidAnimationTimer){clearTimeout(jointPaidAnimationTimer);jointPaidAnimationTimer=null;}video.pause();video.removeAttribute("src");video.load();overlay.replaceChildren();overlay.style.display="none";overlay.remove();};
+
+  // The sender card is rendered locally on every participant/viewer device from
+  // the same Realtime payload, so it does not depend on a viewer-side DB query.
+  const multi=root.classList.contains("multi-live");
+  const recipientId=String(payload.recipient_user_id||"");
+  let cardTargets=[];
+  if(multi){
+   const tiles=[...root.querySelectorAll("#videoLayout .tile")];
+   cardTargets=recipientId?tiles.filter(tile=>String(tile.dataset.user||"")===recipientId):tiles;
+  }else{
+   cardTargets=[root];
+  }
+  if(!cardTargets.length&&multi)cardTargets=[root.querySelector("#videoLayout")||root];
+  const cards=[];
+  cardTargets.forEach(target=>{
+   const card=document.createElement("div");card.className="joint-gift-sender-card"+(multi?" is-multi":" is-single");
+   const avatar=document.createElement("span");avatar.className="joint-gift-sender-avatar";
+   const avatarUrl=String(payload.avatar_url||"");
+   if(/^https?:\/\//i.test(avatarUrl)){const img=document.createElement("img");img.src=avatarUrl;img.alt="";img.referrerPolicy="no-referrer";avatar.append(img);}
+   else avatar.textContent="👤";
+   const identity=document.createElement("span");identity.className="joint-gift-sender-identity";
+   const username=document.createElement("strong");username.textContent=String(payload.sender||payload.display_name||"JOINT member");
+   const handle=String(payload.sender_username||payload.username||"").trim();
+   if(handle){const small=document.createElement("small");small.textContent=handle.startsWith("@")?handle:"@"+handle;identity.append(username,small);}else identity.append(username);
+   const gift=document.createElement("span");gift.className="joint-gift-sender-gift";
+   const iconUrl=String(payload.gift_icon_url||"");
+   if(/^https?:\/\//i.test(iconUrl)){const img=document.createElement("img");img.src=iconUrl;img.alt="";img.referrerPolicy="no-referrer";gift.append(img);}
+   else gift.textContent=String(payload.emoji||"🎁");
+   const giftName=document.createElement("span");giftName.className="joint-gift-sender-name";giftName.textContent=String(payload.gift_name||"Gift");
+   card.append(avatar,identity,gift,giftName);target.append(card);cards.push(card);
+  });
+
+  let finished=false;const finish=()=>{if(finished)return;finished=true;if(jointPaidAnimationTimer){clearTimeout(jointPaidAnimationTimer);jointPaidAnimationTimer=null;}video.pause();video.removeAttribute("src");video.load();overlay.replaceChildren();overlay.style.display="none";overlay.remove();cards.forEach(card=>card.remove());};
   video.addEventListener("ended",finish,{once:true});video.addEventListener("error",finish,{once:true});
   const duration=Math.max(1,Math.min(30,Number(payload.duration)||15));jointPaidAnimationTimer=setTimeout(finish,duration*1000);
   video.play().catch(error=>{
-   // Some browsers block remote autoplay with sound. Retry silently so the
-   // animation still reaches every device; sound plays wherever policy permits.
    console.debug("Gift animation audio autoplay was blocked; retrying muted:",error);
    video.muted=true;video.play().catch(finish);
   });
