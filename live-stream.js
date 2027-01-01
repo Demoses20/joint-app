@@ -4,7 +4,7 @@
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,publisherPeer=null,sfuRole="viewer",liveHostUserId=null,liveChannelReady=null,mediaVideo=null,remoteVideos=new Map();
- let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null,publisherPoll=null,participantPoll=null;
+ let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null,publisherPoll=null,participantPoll=null,liveGiftPoll=null;
  const liveCallRequests=new Map();
  const MAX_LIVE_PARTICIPANTS=4; // maximum 4 participants total, including the host
  const publisherPeers=new Map(),publisherSubscribed=new Set(),remoteTrackOwners=new Map();
@@ -365,6 +365,43 @@ async function ensureSubscriberPeer(){
    await discoverPublishers();
    if(!publisherPoll)publisherPoll=setInterval(()=>{if(state.isLive)discoverPublishers();},3000);
  }
+ const jointSeenGiftEventKeys=new Set();
+ async function syncLiveGiftEvents(){
+  if(!db||!state.activeLiveId||!state.joined&&!state.isLive)return;
+  try{
+   const q=await db.from("joint_live_events").select("id,user_id,gift_name,gift_emoji,diamond_value,created_at,recipient_user_id").eq("session_id",state.activeLiveId).eq("kind","gift").order("created_at",{ascending:false}).limit(20);
+   if(q.error)throw q.error;
+   const rows=(q.data||[]).reverse();
+   const now=Date.now();
+   const fresh=rows.filter(r=>{
+    const key=String(r.id||[r.user_id,r.created_at,r.gift_name,r.recipient_user_id].join("|"));
+    if(jointSeenGiftEventKeys.has(key))return false;
+    jointSeenGiftEventKeys.add(key);
+    const ts=Date.parse(r.created_at||"");
+    return !Number.isFinite(ts)||now-ts<30000;
+   });
+   if(!fresh.length)return;
+   const senderIds=[...new Set(fresh.map(r=>String(r.user_id||"")).filter(Boolean))];
+   const giftNames=[...new Set(fresh.map(r=>String(r.gift_name||"")).filter(Boolean))];
+   const [profilesResult,catalogResult]=await Promise.all([
+    senderIds.length?db.from("joint_profiles").select("id,full_name,name,display_name,username,handle,avatar_url,profile_picture,photo_url").in("id",senderIds):Promise.resolve({data:[]}),
+    giftNames.length?db.from("joint_live_gift_catalog").select("id,gift_name,animation_path,thumbnail_path").in("gift_name",giftNames):Promise.resolve({data:[]})
+   ]);
+   const profiles=new Map((profilesResult.data||[]).map(x=>[String(x.id),x]));
+   const catalog=new Map((catalogResult.data||[]).map(x=>[String(x.gift_name),x]));
+   for(const row of fresh){
+    const gift=catalog.get(String(row.gift_name||""));
+    if(!gift?.animation_path)continue;
+    const profile=profiles.get(String(row.user_id||""))||{};
+    const stableId=String(row.id||[row.user_id,row.created_at,row.gift_name,row.recipient_user_id].join("|"));
+    const payload={kind:"gift",event_id:"db-gift-"+stableId,animation_url:liveGiftAsset(gift.animation_path),duration:8,gift_name:row.gift_name||gift.gift_name||"Gift",emoji:row.gift_emoji||"",gift_icon_url:liveGiftAsset(gift.thumbnail_path||gift.icon_path||gift.image_path),from:row.user_id||"",user_id:row.user_id||"",recipient_user_id:row.recipient_user_id||"",sender:publicDisplayName(profile,null,profile.username||profile.handle||"JOINT member"),sender_username:profile.username||profile.handle||"",avatar_url:profile.avatar_url||profile.profile_picture||profile.photo_url||"",diamond_value:row.diamond_value};
+    playJointPaidAnimation(payload);
+   }
+   if(jointSeenGiftEventKeys.size>300){const keep=new Set([...jointSeenGiftEventKeys].slice(-150));jointSeenGiftEventKeys.clear();keep.forEach(k=>jointSeenGiftEventKeys.add(k));}
+  }catch(e){console.debug("Durable live gift sync unavailable; Realtime broadcast remains active",e.message||e);}
+ }
+ function startLiveGiftSync(){if(liveGiftPoll)clearInterval(liveGiftPoll);jointSeenGiftEventKeys.clear();syncLiveGiftEvents();liveGiftPoll=setInterval(syncLiveGiftEvents,1400);}
+ function stopLiveGiftSync(){if(liveGiftPoll)clearInterval(liveGiftPoll);liveGiftPoll=null;jointSeenGiftEventKeys.clear();}
  async function setupOldLiveBackendChannel(){
   if(!db||!state.activeLiveId||!currentUser)return;
   if(liveChannel){try{await db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
@@ -487,7 +524,7 @@ async function ensureSubscriberPeer(){
     if(error)throw error;result=data;
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
-   state.activeLiveId=result.id;liveHostUserId=String(currentUser.id);setSharedViewerCount(0);state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();
+   state.activeLiveId=result.id;liveHostUserId=String(currentUser.id);setSharedViewerCount(0);state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();startLiveGiftSync();
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
    await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();closeCreateForm();openStage();saveLiveRecovery();await discoverPublishers();watchCamera();startParticipantRosterSync();toast("You are live — camera and microphone are broadcasting.");
@@ -504,7 +541,7 @@ async function ensureSubscriberPeer(){
    // Verify that the stored session still exists and is live, but never end it on a reload failure.
    let row=null;try{const q=await db.from("joint_live_sessions").select("id,title,description,host_user_id,status,started_at").eq("id",saved.id).maybeSingle();if(!q.error)row=q.data;}catch(_){}
    if(row&&(!sessionIsFresh(row)||row.host_user_id!==currentUser.id)){clearLiveRecovery();return false;}
-   state.activeLiveId=saved.id;liveHostUserId=String(row?.host_user_id||saved.host?.id||currentUser.id);sfuRole="host";state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();
+   state.activeLiveId=saved.id;liveHostUserId=String(row?.host_user_id||saved.host?.id||currentUser.id);sfuRole="host";state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();await setupOldLiveBackendChannel();startLiveGiftSync();
    toast("Restoring your live stream and reconnecting camera/microphone…");await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
   }catch(e){console.error("Live restore failed; session is left active for retry:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(publisherPeer){try{publisherPeer.close();}catch(_){}publisherPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}toast("Your live session is still saved, but camera/media reconnect failed. Allow camera and microphone, then refresh to retry.");return false;}
  }
@@ -568,6 +605,7 @@ async function ensureSubscriberPeer(){
    publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();
    updateLeaveButtonLabel();
    await setupOldLiveBackendChannel();
+   startLiveGiftSync();
    openStage();
    // Match the original backend: viewer creates a subscriber session and
    // negotiates subscribe -> setRemoteDescription -> answer -> renegotiate.
@@ -792,7 +830,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
    const result=await db.rpc("joint_live_send_catalog_gift",{p_session_id:state.activeLiveId,p_gift_id:gift.id,p_diamond_amount:price,p_is_split:false,p_pin:pin,p_recipient_user_id:recipient,p_idempotency_key:crypto.randomUUID()});
    if(result.error||!result.data?.ok)throw Error(result.error?.message||result.data?.message||"Gift payment failed.");
    const target=liveGiftPeople().find(p=>p.id===recipient);
-   const payload={kind:"gift",gift_name:gift.gift_name,emoji:"🎁",animation_url:liveGiftAsset(gift.animation_path),diamond_value:price,recipient_user_id:recipient,user_id:currentUser.id,from:currentUser.id,sender:publicDisplayName(hostProfile,currentUser,"JOINT member"),sender_username:hostProfile.username||hostProfile.handle||currentUser.user_metadata?.username||"",avatar_url:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||currentUser.user_metadata?.avatar_url||"",gift_icon_url:liveGiftAsset(gift.thumbnail_path)};
+   const payload={kind:"gift",gift_name:gift.gift_name,emoji:"🎁",animation_url:liveGiftAsset(gift.animation_path),diamond_value:price,recipient_user_id:recipient,user_id:currentUser.id,from:currentUser.id,sender:publicDisplayName(hostProfile,currentUser,"JOINT member"),sender_username:hostProfile.username||hostProfile.handle||currentUser.user_metadata?.username||"",avatar_url:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||currentUser.user_metadata?.avatar_url||"",gift_icon_url:liveGiftAsset(gift.thumbnail_path||gift.icon_path||gift.image_path)};
    const animationPayload={...payload,event_id:crypto.randomUUID(),duration:8};playJointPaidAnimation(animationPayload);if(liveChannel)try{const sent=await liveChannel.send({type:"broadcast",event:"live-paid-animation",payload:animationPayload});if(sent!=="ok")console.warn("Gift animation broadcast was not acknowledged:",sent);}catch(e){console.warn("Gift animation broadcast failed",e);}
    giftStatus.textContent="Gift sent successfully to "+(target?.label||"streamer")+".";
    toast("Gift sent successfully.");
@@ -812,10 +850,14 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
   }catch(e){$("jointMemberAnimationInfo").textContent=e.message||"Could not send this animation.";if(objectUrl)URL.revokeObjectURL(objectUrl);}finally{button.disabled=false;}
  };
  let jointPaidAnimationTimer=null;
- const jointSeenPaidAnimationIds=new Set();
+ const jointSeenPaidAnimationIds=new Set();const jointRecentGiftFingerprints=new Map();
  function playJointPaidAnimation(payload){
   if(!payload?.animation_url)return;const root=$("stage");if(!root||root.classList.contains("hidden"))return;
   const eventId=String(payload.event_id||"");
+  const fingerprint=[payload.from||payload.user_id||payload.gifter_user_id||"",payload.recipient_user_id||"",payload.gift_name||"",payload.kind||""].join("|");
+  const fingerprintAt=jointRecentGiftFingerprints.get(fingerprint)||0;
+  if(fingerprint&&Date.now()-fingerprintAt<4500)return;
+  if(fingerprint)jointRecentGiftFingerprints.set(fingerprint,Date.now());
   if(eventId&&jointSeenPaidAnimationIds.has(eventId))return;
   if(eventId){jointSeenPaidAnimationIds.add(eventId);if(jointSeenPaidAnimationIds.size>150){const oldest=jointSeenPaidAnimationIds.values().next().value;jointSeenPaidAnimationIds.delete(oldest);}}
   let overlay=$("jointPaidAnimationStage");if(!overlay){overlay=document.createElement("div");overlay.id="jointPaidAnimationStage";overlay.setAttribute("aria-hidden","true");root.append(overlay);}
@@ -851,7 +893,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
    const gift=document.createElement("span");gift.className="joint-gift-sender-gift";
    const iconUrl=String(payload.gift_icon_url||"");
    if(/^https?:\/\//i.test(iconUrl)){const img=document.createElement("img");img.src=iconUrl;img.alt="";img.referrerPolicy="no-referrer";gift.append(img);}
-   else gift.textContent=String(payload.emoji||"🎁");
+   else if(payload.emoji&&payload.emoji!=="🎁")gift.textContent=String(payload.emoji);else gift.textContent="";
    const giftName=document.createElement("span");giftName.className="joint-gift-sender-name";giftName.textContent=String(payload.gift_name||"Gift");
    card.append(avatar,identity,gift,giftName);target.append(card);cards.push(card);
   });
@@ -921,7 +963,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){} try{if(publisherPeer){publisherPeer.close();publisherPeer=null;}}catch(_){}
   publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();
   if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
-  state.isLive=false;state.joined=false;state.activeLiveId=null;liveHostUserId=null;liveChannelReady=null;state.host=null;state.guests=[];state.chat=[];state.followed=false;state.viewers=0;clearLiveRecovery();
+  stopLiveGiftSync();state.isLive=false;state.joined=false;state.activeLiveId=null;liveHostUserId=null;liveChannelReady=null;state.host=null;state.guests=[];state.chat=[];state.followed=false;state.viewers=0;clearLiveRecovery();
   try{if(liveChannel){await db.removeChannel(liveChannel);liveChannel=null;}}catch(e){console.warn("Channel cleanup failed:",e);}
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){} try{if(publisherPeer){publisherPeer.close();publisherPeer=null;}}catch(_){}
   publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();

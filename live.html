@@ -129,8 +129,8 @@
 
 /* Compact sender/gift identity stays visible with the animation on all devices. */
 #stage .joint-gift-sender-card{position:absolute;z-index:95;display:flex;align-items:center;gap:6px;max-width:min(92vw,340px);min-width:0;padding:5px 9px 5px 5px;border:1px solid #d78aff;border-radius:24px;background:linear-gradient(110deg,rgba(34,9,52,.96),rgba(79,19,105,.94));box-shadow:0 3px 16px #0009,0 0 10px #a83be866;color:#fff;pointer-events:none;overflow:hidden;white-space:nowrap}
-#stage .joint-gift-sender-card.is-single{left:8px;bottom:calc(env(safe-area-inset-bottom) + 205px)}
-#stage .joint-gift-sender-card.is-multi{left:7px;bottom:43px;max-width:calc(100% - 14px);padding:4px 7px 4px 4px;gap:5px}
+#stage .joint-gift-sender-card.is-single{left:8px;bottom:calc(env(safe-area-inset-bottom) + 76px + 34% + 10px)}
+#stage .joint-gift-sender-card.is-multi{left:7px;bottom:49px;max-width:calc(100% - 14px);padding:4px 7px 4px 4px;gap:5px}
 #stage .joint-gift-sender-avatar{width:27px;height:27px;flex:0 0 27px;border-radius:50%;overflow:hidden;border:1.5px solid #f2a4ff;background:#58306c;display:grid;place-items:center;font-size:13px}
 #stage .joint-gift-sender-avatar img{width:100%;height:100%;object-fit:cover}
 #stage .joint-gift-sender-identity{display:flex;flex-direction:column;min-width:0;line-height:1.08}
@@ -144,7 +144,7 @@
 #stage .joint-gift-sender-card.is-multi .joint-gift-sender-identity small{display:none}
 #stage .joint-gift-sender-card.is-multi .joint-gift-sender-gift{width:21px;height:21px;flex-basis:21px;font-size:16px}
 #stage .joint-gift-sender-card.is-multi .joint-gift-sender-name{font-size:9px;max-width:72px}
-@media(max-width:390px){#stage .joint-gift-sender-card.is-single{bottom:calc(env(safe-area-inset-bottom) + 190px)}#stage .joint-gift-sender-card.is-multi{gap:3px}#stage .joint-gift-sender-card.is-multi .joint-gift-sender-identity strong{max-width:62px}#stage .joint-gift-sender-card.is-multi .joint-gift-sender-name{max-width:58px}}
+@media(max-width:390px){#stage .joint-gift-sender-card.is-single{bottom:calc(env(safe-area-inset-bottom) + 72px + 31% + 10px)}#stage .joint-gift-sender-card.is-multi{gap:3px}#stage .joint-gift-sender-card.is-multi .joint-gift-sender-identity strong{max-width:62px}#stage .joint-gift-sender-card.is-multi .joint-gift-sender-name{max-width:58px}}
 
 /* Viewer stage: profile photos are header identity only, never substitute live media. */
 #stage .tile.viewer-placeholder .person{font-size:14px!important;padding:18px!important;background:#100719!important;color:#d9c5e8!important}
