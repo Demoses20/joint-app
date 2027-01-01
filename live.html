@@ -257,3 +257,25 @@
 #liveGrid .host-card-avatar img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important;transform:none!important}
 @media(max-width:420px){#liveGrid .host-card-avatar{width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;flex-basis:46px!important}}
 </style>
+
+<style id="joint-live-confirm-style">
+#jointLiveConfirm[hidden]{display:none!important}
+#jointLiveConfirm{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(5,2,10,.72);backdrop-filter:blur(5px)}
+#jointLiveConfirm .joint-confirm-card{width:min(100%,340px);padding:20px 18px 16px;border:1px solid rgba(190,91,239,.72);border-radius:22px;background:linear-gradient(155deg,#251032,#16091f 78%);box-shadow:0 18px 60px #0009;color:#fff}
+#jointLiveConfirm .joint-confirm-title{margin:0 0 9px;font-size:18px;font-weight:800}
+#jointLiveConfirm .joint-confirm-message{margin:0;color:#e5d9ed;font-size:14px;line-height:1.5}
+#jointLiveConfirm .joint-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+#jointLiveConfirm button{min-width:82px;border:1px solid #70418a;border-radius:18px;padding:9px 15px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#jointLiveConfirm .joint-confirm-cancel{background:#2b1837;color:#f4eafa}
+#jointLiveConfirm .joint-confirm-ok{border-color:#ec168a;background:linear-gradient(135deg,#f20b79,#9228d6);color:#fff}
+</style>
+<div id="jointLiveConfirm" hidden aria-hidden="true">
+  <div class="joint-confirm-card" role="dialog" aria-modal="true" aria-labelledby="jointLiveConfirmTitle" aria-describedby="jointLiveConfirmMessage">
+    <h2 class="joint-confirm-title" id="jointLiveConfirmTitle">Confirm action</h2>
+    <p class="joint-confirm-message" id="jointLiveConfirmMessage"></p>
+    <div class="joint-confirm-actions">
+      <button type="button" class="joint-confirm-cancel" id="jointLiveConfirmCancel">Cancel</button>
+      <button type="button" class="joint-confirm-ok" id="jointLiveConfirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
