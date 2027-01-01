@@ -3,7 +3,7 @@
  "use strict";
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
- let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,sfuRole="viewer",mediaVideo=null,remoteVideos=new Map();
+ let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,sfuRole="viewer",liveHostUserId=null,liveChannelReady=null,mediaVideo=null,remoteVideos=new Map();
  let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null,publisherPoll=null;
  const liveCallRequests=new Map();
  const MAX_LIVE_PARTICIPANTS=4; // maximum 4 participants total, including the host
@@ -29,7 +29,14 @@
    try{const r=await db.from("joint_profiles").select("*").eq("id",currentUser.id).maybeSingle();if(!r.error&&r.data)hostProfile=r.data;}catch(_){}
    const name=publicDisplayName(hostProfile,currentUser,"JOINT member");
    const handle="@"+(hostProfile.username||hostProfile.handle||currentUser.user_metadata?.username||currentUser.id.slice(0,8));
-   state.host={id:currentUser.id,name,handle,avatar:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||"👤"};
+   // Only initialize the display host while outside a live session or when creating/hosting.
+   // A viewer's auth refresh must never overwrite the real session host identity.
+   if(!state.activeLiveId||sfuRole==="host"){
+    state.host={id:currentUser.id,name,handle,avatar:hostProfile.avatar_url||hostProfile.profile_picture||hostProfile.photo_url||"👤"};
+   }
+ }
+ function isCurrentUserLiveHost(){
+  return !!(currentUser?.id&&liveHostUserId&&String(currentUser.id)===String(liveHostUserId));
  }
  function renderLives(items=[]){
   const grid=$("liveGrid");
@@ -227,7 +234,7 @@
    if(!payload?.emoji)return;floatLiveReaction(payload.emoji);
   });
   liveChannel.on("broadcast",{event:"live-call-request"},async({payload})=>{
-   if(state.host?.id!==currentUser.id||!payload?.from||payload.from===currentUser.id)return;
+   if(!isCurrentUserLiveHost()||!payload?.from||payload.from===currentUser.id)return;
    liveCallRequests.set(payload.from,{id:payload.from,requester_user_id:payload.from,requester_name:payload.display_name||payload.username||"JOINT member",requester_username:payload.username||"viewer",requester_avatar_url:payload.avatar_url||null,requester_verified:!!payload.verified});
    await loadCohostRequests();
   });
@@ -238,7 +245,16 @@
    if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+(p.username||p.handle||currentUser.id.slice(0,8)),avatar:p.avatar_url||p.profile_picture||p.photo_url});renderTiles();
    try{await publishCamera();await discoverPublishers();toast("Host accepted. You joined as co-host.");}catch(e){toast(e.message||"Accepted, but camera publishing failed.");}
   });
-  liveChannel.subscribe();
+  liveChannelReady=new Promise((resolve,reject)=>{
+   let settled=false;
+   const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error("Live connection is taking too long. Please try the co-host request again."));}},10000);
+   liveChannel.subscribe(status=>{
+    if(settled)return;
+    if(status==="SUBSCRIBED"){settled=true;clearTimeout(timer);resolve(true);}
+    else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){settled=true;clearTimeout(timer);reject(new Error("Live connection is not ready ("+status+"). Please try again."));}
+   });
+  });
+  await liveChannelReady;
  }
  async function createLive(event){
   event?.preventDefault();
@@ -257,7 +273,7 @@
     if(error)throw error;result=data;
    }
    if(!result||!result.id)throw new Error("Live stream was created without a stream ID.");
-   state.activeLiveId=result.id;state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();
+   state.activeLiveId=result.id;liveHostUserId=String(currentUser.id);state.joined=false;sfuRole="host";state.title=result.title||title;state.description=result.description||description;state.host=result.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=Date.now();updateLeaveButtonLabel();saveLiveRecovery();await setupOldLiveBackendChannel();
    button.textContent="Publishing camera and microphone…";status.textContent="Publishing your live camera and microphone…";
    status.textContent="Requesting camera/microphone and connecting to live media server…";
    await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();closeCreateForm();openStage();saveLiveRecovery();await discoverPublishers();watchCamera();toast("You are live — camera and microphone are broadcasting.");
@@ -274,7 +290,7 @@
    // Verify that the stored session still exists and is live, but never end it on a reload failure.
    let row=null;try{const q=await db.from("joint_live_sessions").select("id,title,description,host_user_id,status,started_at").eq("id",saved.id).maybeSingle();if(!q.error)row=q.data;}catch(_){}
    if(row&&(!sessionIsFresh(row)||row.host_user_id!==currentUser.id)){clearLiveRecovery();return false;}
-   state.activeLiveId=saved.id;sfuRole="host";state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();
+   state.activeLiveId=saved.id;liveHostUserId=String(row?.host_user_id||saved.host?.id||currentUser.id);sfuRole="host";state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();
    toast("Restoring your live stream and reconnecting camera/microphone…");await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
   }catch(e){console.error("Live restore failed; session is left active for retry:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}toast("Your live session is still saved, but camera/media reconnect failed. Allow camera and microphone, then refresh to retry.");return false;}
  }
@@ -302,7 +318,7 @@
    if(hostId===String(currentUser.id))throw new Error("You are already hosting this live. Open your host live screen instead.");
    // Do not trust LiveBackend.joinLive()'s cached/derived host identity. The live
    // session row is the canonical owner; load the real profile for display only.
-   state.activeLiveId=String(session.id);state.joined=true;sfuRole="viewer";
+   state.activeLiveId=String(session.id);liveHostUserId=hostId;state.joined=true;sfuRole="viewer";
    state.title=String(session.title||"Live stream");state.description=String(session.description||"");
    state.chat=[];state.guests=[];state.host={id:hostId,name:"Live host",handle:"",avatar:"👤",role:"host"};
    try{
@@ -571,7 +587,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){}
   publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();
   if(publisherPoll){clearInterval(publisherPoll);publisherPoll=null;}
-  state.isLive=false;state.joined=false;state.activeLiveId=null;state.host=null;state.guests=[];state.chat=[];state.followed=false;state.viewers=0;clearLiveRecovery();
+  state.isLive=false;state.joined=false;state.activeLiveId=null;liveHostUserId=null;liveChannelReady=null;state.host=null;state.guests=[];state.chat=[];state.followed=false;state.viewers=0;clearLiveRecovery();
   try{if(liveChannel){await db.removeChannel(liveChannel);liveChannel=null;}}catch(e){console.warn("Channel cleanup failed:",e);}
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){}
   publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();
@@ -589,9 +605,12 @@ async function requestCohost(){
   if(currentCohostRequest===state.activeLiveId){toast("Your co-host call request is already pending.");return;}
   if([state.host,...state.guests].filter(Boolean).length>=MAX_LIVE_PARTICIPANTS){toast("This live already has the maximum number of on-screen participants.");return;}
   try{
+   if(!liveChannelReady)await setupOldLiveBackendChannel();
+   await liveChannelReady;
    const profile=await db.from("joint_profiles").select("*").eq("id",currentUser.id).maybeSingle();
-   const p=profile.data||{},name=p.full_name||p.name||p.display_name||p.username||currentUser.email?.split("@")[0]||"Viewer",username=p.username||p.handle||"viewer",avatar=p.avatar_url||p.profile_picture||p.photo_url||null;
-   await liveChannel.send({type:"broadcast",event:"live-call-request",payload:{from:currentUser.id,display_name:name,username:username,handle:username,avatar_url:avatar,verified:!!(p.is_verified||p.verified||p.verification_status==="verified")}});
+   const p=profile.data||{},name=p.full_name||p.name||p.display_name||p.username||currentUser.email?.split("@")[0]||"Viewer",username=p.username||p.handle||"viewer",avatar=p.avatar_url||p.profile_picture_url||p.profile_picture||p.photo_url||p.avatar_url||null;
+   const sent=await liveChannel.send({type:"broadcast",event:"live-call-request",payload:{from:currentUser.id,display_name:name,username:username,handle:username,avatar_url:avatar,verified:!!(p.is_verified||p.verified||p.verification_status==="verified")}});
+   if(sent!=="ok")throw new Error("Your request could not reach the host. Please try again.");
    currentCohostRequest=state.activeLiveId;$("inviteCoHost").textContent="Request sent";$("inviteCoHost").disabled=true;
    toast("Calling the host to join as co-host…");
    if(requestPoll)clearInterval(requestPoll);
@@ -602,7 +621,7 @@ async function requestCohost(){
   $("cohostRequestsModal").classList.remove("hidden");await loadCohostRequests();
  }
  async function loadCohostRequests(){
-  if(!db||!state.activeLiveId||state.host?.id!==currentUser?.id)return;
+  if(!db||!state.activeLiveId||!isCurrentUserLiveHost())return;
   const rows=[...liveCallRequests.values()];
   $("cohostRequestsList").innerHTML=rows.length?rows.map(r=>`<div class="cohost-request-row"><span class="cohost-request-avatar">${r.requester_avatar_url?`<img src="${esc(r.requester_avatar_url)}" alt="${esc(r.requester_name||"Viewer")} profile picture">`:"👤"}</span><span class="cohost-request-copy"><strong class="cohost-request-name">${esc(r.requester_name||"Viewer")}${r.requester_verified?` <span style="color:#36a9ff" title="Verified">✓</span>`:""}</strong><span class="cohost-request-handle">@${esc(r.requester_username||"viewer")} wants to join</span></span><button class="btn-primary cohost-request-accept" data-accept="${esc(r.requester_user_id)}">Accept</button></div>`).join(""):`<p class="empty">Waiting for viewers to call in…</p>`;
   $("cohostRequestsList").querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>acceptCohost(b.dataset.accept));
@@ -619,7 +638,7 @@ async function requestCohost(){
    liveCallRequests.delete(userId);await discoverPublishers();toast("Co-host call accepted. They will join automatically.");await loadCohostRequests();
   }catch(e){toast(e.message||"Could not accept co-host request.");}
  }
- $("inviteCoHost").onclick=async()=>{if(state.host?.id===currentUser?.id)await showCohostRequests();else await requestCohost();};
+ $("inviteCoHost").onclick=async()=>{if(isCurrentUserLiveHost())await showCohostRequests();else await requestCohost();};
  $("closeCohostRequests").onclick=()=>{$("cohostRequestsModal").classList.add("hidden");if(cohostPoll){clearInterval(cohostPoll);cohostPoll=null;}};
 
  $("extraBtn").onclick=e=>{e.stopPropagation();$("leavePopover").classList.toggle("hidden");};
