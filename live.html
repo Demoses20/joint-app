@@ -148,6 +148,14 @@
 #stage .tile.local-connected .live-person-video,#stage .tile.remote-connected .live-person-video{display:block!important;opacity:1!important}
 
 </style>
+<style>
+.joint-gift-modal{z-index:10050!important}.joint-gift-card{width:min(560px,calc(100vw - 28px))!important;max-height:84vh!important;overflow:auto!important;padding:18px!important;border:1px solid #a43be5!important;border-radius:22px!important;background:linear-gradient(155deg,#210b31,#160820)!important;color:#fff!important;box-shadow:0 18px 60px #0009!important}
+.joint-gift-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.joint-gift-heading h2{margin:0;color:#fff}.joint-gift-heading .btn-secondary{padding:8px 14px;border-radius:22px;background:#3b174d;color:#fff;border:1px solid #78409b}
+.joint-gift-modes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}.joint-gift-modes button{border:1px solid #a84be8;border-radius:13px;padding:11px 8px;background:linear-gradient(120deg,#ed087d,#9224d7);color:white;font-weight:800}
+.joint-gift-help,.joint-gift-status{color:#ddc9eb;font-size:13px}.joint-gift-label{display:block;margin:10px 0 6px;color:#eadcf5;font-size:13px;font-weight:750}.joint-gift-target,.joint-gift-pin{width:100%;box-sizing:border-box;background:#180a25!important;border:1px solid #78439a!important;color:#fff!important;border-radius:13px!important}.joint-gift-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0;max-height:34vh;overflow:auto}.joint-gift-item{display:flex;align-items:center;gap:9px;min-width:0;text-align:left;padding:9px;border:1px solid #8145a5;border-radius:13px;background:#351348;color:#fff;font-weight:800}.joint-gift-item:disabled{opacity:.55}.joint-gift-item img{width:39px;height:39px;flex:0 0 39px;object-fit:cover;border-radius:9px}.joint-gift-item span{min-width:0}.joint-gift-item small{display:block;margin-top:3px;color:#e5b9ff;font-size:11px}.joint-gift-action{width:100%;margin-top:12px;background:linear-gradient(120deg,#ed087d,#9224d7)!important;color:#fff!important}.joint-gift-status{min-height:18px}.joint-gift-modal[hidden]{display:none!important}
+@media(max-width:420px){.joint-gift-card{padding:13px!important}.joint-gift-grid{gap:6px}.joint-gift-item{padding:7px;font-size:12px}.joint-gift-item img{width:32px;height:32px;flex-basis:32px}}
+</style>
+
 
 <style>
 /* JOINT LIVE discovery upgrade: compact premium cards, realtime metadata and circular host portraits. */
@@ -211,7 +219,23 @@
 <div class="chat-area" id="chatArea"></div><div class="reaction-floats" id="reactionFloats" aria-hidden="true"></div>
  <div class="side-social"><button class="heart-btn" id="likeBtn" aria-label="Like live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/></svg></button><div class="heart-count" id="likeCount">0</div><button class="social-btn" id="shareBtn" aria-label="Share live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5V2l9 9-9 9v-4C7.8 16 4.4 18.1 1 22c1-7.2 4.4-12 13-13V5Z"/></svg></button></div>
 <div class="bottom-bar"><button class="spark" id="sparkBtn">✦</button><input class="chat-input" id="messageInput" placeholder="Type a message…" autocomplete="off"><button class="gift-btn send-btn" id="sendMessageBtn" aria-label="Send message">➤</button><button class="gift-btn" id="giftBtn">🎁</button><button class="gift-btn" id="extraBtn" aria-label="More live options">•••</button><div class="leave-popover hidden" id="leavePopover"><div class="leave-popover-title">Live options</div><button id="leaveLiveBtn">Leave live</button></div></div>
- <div id="toast" class="hidden"></div><div id="jointGiftPanel" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:360px;max-height:80vh;overflow:auto"><h2 id="jointGiftTitle">Live gifts</h2><div id="jointGiftContent"></div><div class="modal-buttons"><button class="btn-secondary" id="jointGiftClose">Close</button></div></div></div>
+ <div id="toast" class="hidden"></div>
+ <div id="jointGiftPanel" class="modal hidden joint-gift-modal" role="dialog" aria-modal="true" aria-labelledby="jointGiftTitle">
+  <div class="modal-box joint-gift-card"><div class="joint-gift-heading"><h2 id="jointGiftTitle">Live gifts</h2><button type="button" class="btn-secondary" id="jointGiftClose">Close</button></div>
+   <div class="joint-gift-modes"><button type="button" id="openJointAdvertisement">📣 Advertisement</button><button type="button" id="openJointExpression">✨ Expression</button></div>
+   <p class="joint-gift-help">Choose a streamer and send a gift from the live catalog.</p>
+   <label class="joint-gift-label" for="jointGiftTarget">Send to</label><select id="jointGiftTarget" class="chat-input joint-gift-target"></select>
+   <div id="jointGiftOptions" class="joint-gift-grid" aria-live="polite">Loading gifts…</div>
+   <label class="joint-gift-label" for="jointGiftPin">6-digit Diamond Wallet PIN</label><input id="jointGiftPin" class="chat-input joint-gift-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="••••••">
+   <p id="jointGiftStatus" class="joint-gift-status" role="status">Select a gift above.</p>
+  </div>
+ </div>
+ <div id="jointMemberAnimationModal" class="modal hidden joint-gift-modal" role="dialog" aria-modal="true" aria-labelledby="jointMemberAnimationTitle"><div class="modal-box joint-gift-card">
+  <div class="joint-gift-heading"><h2 id="jointMemberAnimationTitle">Advertisement</h2><button type="button" class="btn-secondary" id="closeJointMemberAnimation">Close</button></div>
+  <label class="joint-gift-label" id="jointMemberAnimationNameLabel" for="jointMemberAnimationName">Brand / advertisement name</label><input id="jointMemberAnimationName" class="chat-input joint-gift-target" maxlength="60" placeholder="Enter your brand name">
+  <label class="joint-gift-label" for="jointMemberAnimationFile">Animated video (5–30 seconds)</label><input id="jointMemberAnimationFile" type="file" accept="video/mp4,video/webm" class="chat-input joint-gift-target">
+  <p id="jointMemberAnimationInfo" class="joint-gift-status">Video must be MP4 or WebM, up to 50 MB.</p><button type="button" class="btn-primary joint-gift-action" id="proceedJointMemberAnimation">Continue to gift payment</button>
+ </div></div>
  <div id="cohostRequestsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cohostRequestsTitle">
   <div class="modal-box"><h2 id="cohostRequestsTitle">Co-host requests</h2><div id="cohostRequestsList"><p class="empty">Waiting for viewers to call in…</p></div><div class="modal-buttons"><button class="btn-secondary" id="closeCohostRequests">Close</button></div></div>
  </div>
