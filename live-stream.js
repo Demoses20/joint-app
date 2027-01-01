@@ -40,47 +40,6 @@
  function isCurrentUserLiveHost(){
   return !!(currentUser?.id&&liveHostUserId&&String(currentUser.id)===String(liveHostUserId));
  }
- function countRealtimeLiveViewers(channel){
-  if(!channel||typeof channel.presenceState!=="function")return 0;
-  const entries=Object.values(channel.presenceState()||{}).flat().filter(Boolean);
-  // Count one entry per signed-in account, not per browser tab/device.
-  // Only public viewers are audience members; host/co-host presence is not.
-  const unique=new Set();
-  entries.forEach(entry=>{
-   const uid=String(entry?.user_id||"");
-   if(uid&&String(entry.role||"")==="viewer")unique.add(uid);
-  });
-  return unique.size;
- }
- async function syncCurrentLiveViewerCount(){
-  if(!state.isLive||!state.activeLiveId||!liveChannel)return;
-  try{
-   const count=countRealtimeLiveViewers(liveChannel);
-   state.viewers=count;
-   const counter=$("viewerCount");if(counter)counter.textContent=fmt(count);
-  }catch(e){console.warn("Realtime live viewer count update failed",e);}
- }
- async function readDiscoveryViewerCount(sessionId){
-  if(!db||!sessionId||typeof db.channel!=="function")return null;
-  const channel=db.channel("joint-live-engagement-"+sessionId,{config:{broadcast:{self:false},presence:{key:"discover-"+String(currentUser?.id||"anonymous")}}});
-  return await new Promise(resolve=>{
-   let finished=false, settled=false;
-   const finish=value=>{
-    if(finished)return;finished=true;
-    clearTimeout(timer);
-    try{db.removeChannel(channel);}catch(_){}
-    resolve(value);
-   };
-   const timer=setTimeout(()=>finish(settled?countRealtimeLiveViewers(channel):null),1800);
-   channel.on("presence",{event:"sync"},()=>{
-    settled=true;
-    setTimeout(()=>finish(countRealtimeLiveViewers(channel)),80);
-   });
-   channel.subscribe(status=>{
-    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")finish(null);
-   });
-  });
- }
  function renderLives(items=[]){
   const grid=$("liveGrid");
   grid.innerHTML=items.length?items.map(l=>{
@@ -155,18 +114,6 @@
    data=(data||[]).filter(x=>!x.audience||String(x.audience).toLowerCase()==="public");
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id||x.user_id).filter(Boolean))];
    if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[String(p.id),p]));rows.forEach(l=>{const p=map.get(String(l.host_user_id||l.user_id));if(p){l.host_name=publicDisplayName(p,null,l.host_username||l.host_name||"Live host");l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
-   // Discover counts use the original backend Realtime Presence channel:
-   // joint-live-engagement-<session-id>.
-   if(rows.length){
-    const results=await Promise.all(rows.map(async row=>({
-     id:String(row.id),count:await readDiscoveryViewerCount(row.id)
-    })));
-    const countById=new Map(results.filter(x=>x.count!==null).map(x=>[x.id,x.count]));
-    rows.forEach(row=>{
-     const count=countById.get(String(row.id));
-     if(count!==undefined)row.viewer_count=count;
-    });
-   }
    renderLives(rows);
   }catch(e){console.warn("Active JOINT Live streams could not be loaded.",e);renderLives([]);}
  }
@@ -222,7 +169,7 @@
   $("streamTitle").textContent=state.host?.name||state.title;$("streamHost").textContent="";$("streamHost").hidden=true;const av=$("hostAvatar"),avatar=String(state.host?.avatar||"👤");if(/^https?:\/\//i.test(avatar)){av.innerHTML=`<img src="${esc(avatar)}" alt="Host avatar" style="display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:100%!important;min-height:100%!important;object-fit:cover!important;object-position:center!important;aspect-ratio:1/1!important;border-radius:50%!important;margin:0!important;padding:0!important">`;av.style.padding="0";av.style.overflow="hidden";av.style.borderRadius="50%";av.style.width="42px";av.style.height="42px";av.style.flex="0 0 42px";}else{av.textContent=avatar;av.style.padding="";av.style.overflow="";}
  }
  function renderChat(){ $("chatArea").innerHTML=state.chat.slice(-6).map(m=>{const avatar=m.avatar_url||m.avatar||"👤",avatarMarkup=/^https?:\/\//i.test(String(avatar))?`<img src="${esc(avatar)}" alt="">`:esc(avatar);return `<div class="chat-line"><span class="avatar">${avatarMarkup}</span><span class="message"><b>${esc(m.user||m.sender||m.username||"Viewer")}</b><span class="chat-text">${esc(m.text||m.message||"")}</span></span></div>`;}).join("");}
- function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync();syncCurrentLiveViewerCount(); }
+ function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();renderTiles();renderChat();startLiveCommentSync(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
  async function sfuCall(action,extra={}){
@@ -408,9 +355,6 @@ async function ensureSubscriberPeer(){
   if(!db||!state.activeLiveId||!currentUser)return;
   if(liveChannel){try{await db.removeChannel(liveChannel);}catch(_){}liveChannel=null;}
   liveChannel=db.channel("joint-live-engagement-"+state.activeLiveId,{config:{broadcast:{self:false},presence:{key:currentUser.id}}});
-  liveChannel.on("presence",{event:"sync"},()=>syncCurrentLiveViewerCount());
-  liveChannel.on("presence",{event:"join"},()=>syncCurrentLiveViewerCount());
-  liveChannel.on("presence",{event:"leave"},()=>syncCurrentLiveViewerCount());
   liveChannel.on("broadcast",{event:"live-comment"},({payload})=>{
    if(!payload||String(payload.from||"")===String(currentUser.id))return;
    addLiveComment(payload);
@@ -443,30 +387,45 @@ async function ensureSubscriberPeer(){
     // so joint_live_participants RLS sees auth.uid() = user_id.
     await ensureCurrentUserParticipant(state.activeLiveId,"guest");
     sfuRole="cohost";state.joined=false;
-    try{await liveChannel?.track({user_id:String(currentUser.id),role:"guest",joined_at:new Date().toISOString()});}catch(trackError){console.warn("Co-host presence role refresh failed:",trackError);}
     if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+(p.username||p.handle||currentUser.id.slice(0,8)),avatar:p.avatar_url||p.profile_picture||p.photo_url});
     renderTiles();await publishCamera();renderTiles();await discoverPublishers();startParticipantRosterSync();toast("Host accepted. You joined as co-host.");
    }catch(e){sfuRole="viewer";toast(e.message||"Host accepted, but joining the live screen failed.");console.error("Co-host participant claim/publish failed:",e);}
+  });
+  // Use the original JOINT Live backend's Realtime Presence viewer counting.
+  // One account is counted once even when it has multiple tabs/devices.
+  liveChannel.on("presence",{event:"sync"},()=>{
+   try{
+    const presence=liveChannel.presenceState();
+    const entries=Object.values(presence||{}).flat().filter(Boolean);
+    const uniqueUsers=new Set();
+    entries.forEach(entry=>{
+     const id=String(entry.user_id||entry.presence_ref||"");
+     if(id)uniqueUsers.add(id);
+    });
+    state.viewers=uniqueUsers.size;
+    const countNode=$("viewerCount");
+    if(countNode)countNode.textContent=fmt(state.viewers);
+    // Only the canonical host writes the public session total, matching the
+    // old backend's session ownership model and avoiding viewer-side RLS writes.
+    if(isCurrentUserLiveHost()){
+     db.from("joint_live_sessions").update({viewer_count:state.viewers})
+      .eq("id",state.activeLiveId).eq("host_user_id",currentUser.id)
+      .eq("status","live").then(({error})=>{if(error)console.debug("Live viewer total could not be persisted:",error.message);})
+      .catch(error=>console.debug("Live viewer total update failed:",error));
+    }
+   }catch(error){console.warn("Live Presence viewer count refresh failed:",error);}
   });
   liveChannelReady=new Promise((resolve,reject)=>{
    let settled=false;
    const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error("Live connection is taking too long. Please try the co-host request again."));}},10000);
    liveChannel.subscribe(async status=>{
     if(status==="SUBSCRIBED"){
-     // The older backend explicitly tracked each connected user on this channel.
-     // The newer build created the presence channel but omitted this track call.
      try{
-      await liveChannel.track({
-       user_id:String(currentUser.id),
-       role:sfuRole==="host"?"host":(sfuRole==="cohost"?"guest":"viewer"),
-       joined_at:new Date().toISOString()
-      });
-     }catch(trackError){console.warn("Live viewer presence tracking failed:",trackError);}
+      await liveChannel.track({user_id:currentUser.id,role:sfuRole==="host"?"host":sfuRole==="cohost"?"guest":"viewer",joined_at:new Date().toISOString()});
+     }catch(error){console.warn("Live Presence tracking unavailable:",error);}
      if(!settled){settled=true;clearTimeout(timer);resolve(true);}
-     syncCurrentLiveViewerCount();
-    }else if((status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")&&!settled){
-     settled=true;clearTimeout(timer);
-     reject(new Error("Live connection is not ready ("+status+"). Please try again."));
+    }else if(!settled&&(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")){
+     settled=true;clearTimeout(timer);reject(new Error("Live connection is not ready ("+status+"). Please try again."));
     }
    });
   });
@@ -507,7 +466,7 @@ async function ensureSubscriberPeer(){
    let row=null;try{const q=await db.from("joint_live_sessions").select("id,title,description,host_user_id,status,started_at").eq("id",saved.id).maybeSingle();if(!q.error)row=q.data;}catch(_){}
    if(row&&(!sessionIsFresh(row)||row.host_user_id!==currentUser.id)){clearLiveRecovery();return false;}
    state.activeLiveId=saved.id;liveHostUserId=String(row?.host_user_id||saved.host?.id||currentUser.id);sfuRole="host";state.title=row?.title||saved.title||"Live stream";state.description=row?.description||saved.description||"";state.host=saved.host||state.host;state.guests=[];state.chat=[];state.joined=false;state.startedAt=saved.startedAt||Date.now();updateLeaveButtonLabel();
-   toast("Restoring your live stream and reconnecting camera/microphone…");await setupOldLiveBackendChannel();await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
+   toast("Restoring your live stream and reconnecting camera/microphone…");await ensureHostParticipant(state.activeLiveId);await publishCamera();await startHostSessionHeartbeat();openStage();saveLiveRecovery();toast("Your live stream has been restored with camera and microphone.");return true;
   }catch(e){console.error("Live restore failed; session is left active for retry:",e);if(sfuPeer){try{sfuPeer.close();}catch(_){}sfuPeer=null;}if(publisherPeer){try{publisherPeer.close();}catch(_){}publisherPeer=null;}if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}toast("Your live session is still saved, but camera/media reconnect failed. Allow camera and microphone, then refresh to retry.");return false;}
  }
  async function joinLive(id){
@@ -930,6 +889,5 @@ async function removeLiveCohost(userId){
  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
  setInterval(()=>{if(state.isLive){state.seconds=Math.floor((Date.now()-state.startAt)/1000);const h=String(Math.floor(state.seconds/3600)).padStart(2,"0"),m=String(Math.floor(state.seconds%3600/60)).padStart(2,"0"),s=String(state.seconds%60).padStart(2,"0");$("timer").textContent=`${h}:${m}:${s}`;}},1000);
  setInterval(()=>{if(!$("stage").classList.contains("hidden"))return;loadLives();},15000);setInterval(()=>{if(state.isLive)loadEngagementTotals();},12000);
- setInterval(()=>{if(state.isLive)syncCurrentLiveViewerCount();},15000);
  (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}const restored=await restoreHostLive();if(!restored)loadLives();if(db&&typeof db.channel==="function"){try{db.channel("joint-live-discovery-feed").on("postgres_changes",{event:"*",schema:"public",table:"joint_live_sessions"},()=>{if($("stage").classList.contains("hidden"))loadLives();}).subscribe();}catch(e){console.debug("Live discovery realtime subscription unavailable; polling remains active.",e);}}})();
 })();
