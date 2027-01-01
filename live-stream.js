@@ -2,7 +2,7 @@
 (() => {
  "use strict";
  const $=id=>document.getElementById(id);
- const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
+ const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,giftTotals:{},likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,publisherPeer=null,sfuRole="viewer",liveHostUserId=null,liveChannelReady=null,mediaVideo=null,remoteVideos=new Map();
  let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null,publisherPoll=null,participantPoll=null,liveGiftPoll=null;
  const liveCallRequests=new Map();
@@ -138,7 +138,9 @@
   const placeholder=viewerPlaceholder
     ?'<span class="viewer-live-placeholder">Waiting for real live video…</span>'
     :'<span class="viewer-live-placeholder">Camera is connecting…</span>';
-  return `<div class="tile ${viewerPlaceholder?'viewer-placeholder':''} ${isSelf?'self-tile':''}" data-user="${esc(person.id||"")}"><div class="person">${placeholder}</div><video class="live-person-video" autoplay playsinline ${isSelf?'muted':''}></video><span class="media-waiting">Waiting for live video…</span><span class="role">${role}</span><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0&&sfuRole==="host"?`<button class="more" data-cohost-menu="${esc(person.id||"")}" aria-label="Co-host options" aria-expanded="false">•••</button><div class="cohost-action-menu hidden" data-cohost-action-menu="${esc(person.id||"")}"><button type="button" class="remove-cohost-action" data-remove-cohost="${esc(person.id||"")}">Remove co-host</button></div>`:""}</div>`;
+  const recipientId=String(person.id||person.user_id||"");
+  const received=Number(state.giftTotals?.[recipientId]||0);
+  return `<div class="tile ${viewerPlaceholder?'viewer-placeholder':''} ${isSelf?'self-tile':''}" data-user="${esc(recipientId)}"><div class="person">${placeholder}</div><video class="live-person-video" autoplay playsinline ${isSelf?'muted':''}></video><span class="media-waiting">Waiting for live video…</span><span class="role">${role}</span><button type="button" class="participant-diamond-count" data-gift-recipient="${esc(recipientId)}" aria-label="View gifts received by ${esc(person.name||'participant')}">💎 ${fmt(received)}</button><span class="name">🎙 ${esc(person.name||"JOINT member")}</span>${index>0&&sfuRole==="host"?`<button class="more" data-cohost-menu="${esc(recipientId)}" aria-label="Co-host options" aria-expanded="false">•••</button><div class="cohost-action-menu hidden" data-cohost-action-menu="${esc(recipientId)}"><button type="button" class="remove-cohost-action" data-remove-cohost="${esc(recipientId)}">Remove co-host</button></div>`:""}</div>`;
  }
  function attachLocalCameraToOwnTile(){
   if(!localStream||!currentUser)return;
@@ -172,6 +174,7 @@
   $("stage").classList.toggle("multi-live",people.length>1);
   layout.innerHTML=people.map(tile).join("");
   attachLocalCameraToOwnTile();attachRemoteStreamsToTiles();
+  layout.querySelectorAll("[data-gift-recipient]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();openParticipantGiftHistory(String(b.dataset.giftRecipient||""));}));
   layout.querySelectorAll("[data-cohost-menu]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();
     const id=String(b.dataset.cohostMenu||""),menu=layout.querySelector(`[data-cohost-action-menu="${CSS.escape(id)}"]`);
@@ -622,10 +625,49 @@ async function ensureSubscriberPeer(){
   try{
    const q=await db.from("joint_live_events").select("kind,diamond_value,recipient_user_id").eq("session_id",state.activeLiveId);
    if(q.error)throw q.error;
-   const events=q.data||[];
+   const events=q.data||[],giftEvents=events.filter(e=>e.kind==="gift");
    $("likeCount").textContent=fmt(events.filter(e=>e.kind==="reaction").length);
-   $("diamondCount").textContent=fmt(events.filter(e=>e.kind==="gift"&&(!e.recipient_user_id||e.recipient_user_id===state.host?.id||state.guests.some(g=>g.id===e.recipient_user_id))).reduce((n,e)=>n+Number(e.diamond_value||0),0));
+   // The header is the stream-wide total. Tile totals are grouped strictly by recipient.
+   state.diamonds=giftEvents.reduce((n,e)=>n+Math.max(0,Number(e.diamond_value)||0),0);
+   const totals={};
+   giftEvents.forEach(e=>{const id=String(e.recipient_user_id||"");if(id)totals[id]=(totals[id]||0)+Math.max(0,Number(e.diamond_value)||0);});
+   state.giftTotals=totals;
+   $("diamondCount").textContent=fmt(state.diamonds);
+   const layout=$("videoLayout");
+   if(layout&&!$("stage").classList.contains("hidden")){
+    layout.querySelectorAll("[data-gift-recipient]").forEach(node=>{const id=String(node.dataset.giftRecipient||"");node.textContent="💎 "+fmt(totals[id]||0);});
+   }
   }catch(e){console.warn("Live engagement totals unavailable",e);}
+ }
+ async function openParticipantGiftHistory(recipientId){
+  if(!db||!state.activeLiveId||!recipientId)return;
+  const person=[state.host,...state.guests].filter(Boolean).find(p=>String(p.id||p.user_id||"")===recipientId);
+  const modal=$("participantGiftHistoryModal"),title=$("participantGiftHistoryTitle"),list=$("participantGiftHistoryList");
+  if(!modal||!list)return;
+  title.textContent="Gifts received by "+(person?.name||"participant");
+  list.innerHTML='<p class="empty">Loading gift history…</p>';
+  modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
+  try{
+   const q=await db.from("joint_live_events").select("id,user_id,gift_name,gift_emoji,diamond_value,created_at,recipient_user_id").eq("session_id",state.activeLiveId).eq("kind","gift").eq("recipient_user_id",recipientId).order("created_at",{ascending:false}).limit(500);
+   if(q.error)throw q.error;
+   const rows=q.data||[],ids=[...new Set(rows.map(r=>String(r.user_id||"")).filter(Boolean))];
+   let profiles=new Map();
+   if(ids.length){const p=await db.from("joint_profiles").select("id,username,handle,full_name,name,display_name,avatar_url,profile_picture,photo_url").in("id",ids);if(p.error)throw p.error;profiles=new Map((p.data||[]).map(x=>[String(x.id),x]));}
+   list.replaceChildren();
+   if(!rows.length){list.innerHTML='<p class="empty">No gifts have been received by this participant yet.</p>';return;}
+   rows.forEach(r=>{
+    const profile=profiles.get(String(r.user_id||""))||{},row=document.createElement("div");row.className="participant-gift-row";
+    const avatar=document.createElement("span");avatar.className="participant-gift-avatar";
+    const url=profile.avatar_url||profile.profile_picture||profile.photo_url||"";
+    if(url&&/^https?:\/\//i.test(String(url))){const img=document.createElement("img");img.src=url;img.alt="";img.loading="lazy";avatar.append(img);}else avatar.textContent="👤";
+    const details=document.createElement("span");details.className="participant-gift-details";
+    const username=profile.username||profile.handle||profile.display_name||profile.full_name||profile.name||"JOINT member";
+    const who=document.createElement("strong");who.textContent=username.startsWith("@")?username:"@"+username;
+    const gift=document.createElement("span");gift.textContent=(r.gift_emoji||"🎁")+" "+(r.gift_name||"Gift");
+    const value=document.createElement("small");value.textContent=fmt(r.diamond_value)+" diamonds";
+    details.append(who,gift,value);row.append(avatar,details);list.append(row);
+   });
+  }catch(e){list.textContent="Gift history unavailable: "+(e.message||"Please try again.");}
  }
  async function getLiveFollowTargetIds(){
   // Follow records use the same joint_follows(follower_id, followed_user_id)
@@ -767,6 +809,9 @@ $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDe
 $("sendMessageBtn").onclick=sendMessage;
 $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
  
+ const participantGiftModal=$("participantGiftHistoryModal");
+ $("closeParticipantGiftHistory").onclick=()=>{participantGiftModal.classList.add("hidden");participantGiftModal.setAttribute("aria-hidden","true");};
+ participantGiftModal.addEventListener("click",e=>{if(e.target===participantGiftModal){participantGiftModal.classList.add("hidden");participantGiftModal.setAttribute("aria-hidden","true");}});
  const giftPanel=$("jointGiftPanel"),giftOptions=$("jointGiftOptions"),giftTarget=$("jointGiftTarget"),giftPin=$("jointGiftPin"),giftStatus=$("jointGiftStatus");
  const memberAnimationPanel=$("jointMemberAnimationModal");let liveGiftCatalog=[],selectedLiveGift=null,memberAnimationKind="advertisement";
  const closeGiftPanel=()=>giftPanel.classList.add("hidden");
@@ -1071,6 +1116,6 @@ async function removeLiveCohost(userId){
  document.addEventListener("selectstart",e=>{if(!e.target.closest("input,textarea,[contenteditable=true]"))e.preventDefault();});
  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
  setInterval(()=>{if(state.isLive){state.seconds=Math.floor((Date.now()-state.startAt)/1000);const h=String(Math.floor(state.seconds/3600)).padStart(2,"0"),m=String(Math.floor(state.seconds%3600/60)).padStart(2,"0"),s=String(state.seconds%60).padStart(2,"0");$("timer").textContent=`${h}:${m}:${s}`;}},1000);
- setInterval(()=>{if(!$("stage").classList.contains("hidden"))return;loadLives();},15000);setInterval(()=>{if(state.isLive)loadEngagementTotals();},12000);
+ setInterval(()=>{if(!$("stage").classList.contains("hidden"))return;loadLives();},15000);setInterval(()=>{if(state.isLive)loadEngagementTotals();},2500);
  (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}const restored=await restoreHostLive();if(!restored)loadLives();if(db&&typeof db.channel==="function"){try{db.channel("joint-live-discovery-feed").on("postgres_changes",{event:"*",schema:"public",table:"joint_live_sessions"},()=>{if($("stage").classList.contains("hidden"))loadLives();}).subscribe();}catch(e){console.debug("Live discovery realtime subscription unavailable; polling remains active.",e);}}})();
 })();
