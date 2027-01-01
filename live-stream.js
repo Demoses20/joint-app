@@ -651,25 +651,44 @@ async function ensureSubscriberPeer(){
    const q=await db.from("joint_live_events").select("id,user_id,gift_name,gift_emoji,diamond_value,created_at,recipient_user_id").eq("session_id",state.activeLiveId).eq("kind","gift").eq("recipient_user_id",recipientId).order("created_at",{ascending:false}).limit(500);
    if(q.error)throw q.error;
    const rows=q.data||[],ids=[...new Set(rows.map(r=>String(r.user_id||"")).filter(Boolean))];
-   let profiles=new Map();
-   if(ids.length){const p=await db.from("joint_profiles").select("id,username,handle,full_name,name,display_name,avatar_url,profile_picture,photo_url").in("id",ids);if(p.error)throw p.error;profiles=new Map((p.data||[]).map(x=>[String(x.id),x]));}
+   let profiles=new Map(),catalog=new Map();
+   // Select * deliberately: some JOINT profile deployments do not have a `handle` column.
+   if(ids.length){
+    const p=await db.from("joint_profiles").select("*").in("id",ids);
+    if(p.error)throw p.error;
+    profiles=new Map((p.data||[]).map(x=>[String(x.id),x]));
+   }
+   const giftNames=[...new Set(rows.map(r=>String(r.gift_name||"")).filter(Boolean))];
+   if(giftNames.length){
+    try{
+     const c=await db.from("joint_live_gift_catalog").select("*").in("gift_name",giftNames);
+     if(!c.error)catalog=new Map((c.data||[]).map(x=>[String(x.gift_name||""),x]));
+    }catch(_){}
+   }
    list.replaceChildren();
    if(!rows.length){list.innerHTML='<p class="empty">No gifts have been received by this participant yet.</p>';return;}
    rows.forEach(r=>{
-    const profile=profiles.get(String(r.user_id||""))||{},row=document.createElement("div");row.className="participant-gift-row";
+    const profile=profiles.get(String(r.user_id||""))||{},giftInfo=catalog.get(String(r.gift_name||""))||{};
+    const row=document.createElement("div");row.className="participant-gift-row";
     const avatar=document.createElement("span");avatar.className="participant-gift-avatar";
-    const url=profile.avatar_url||profile.profile_picture||profile.photo_url||"";
+    const url=profile.avatar_url||profile.profile_picture_url||profile.profile_picture||profile.photo_url||profile.avatar||profile.image_url||"";
     if(url&&/^https?:\/\//i.test(String(url))){const img=document.createElement("img");img.src=url;img.alt="";img.loading="lazy";avatar.append(img);}else avatar.textContent="👤";
     const details=document.createElement("span");details.className="participant-gift-details";
-    const username=profile.username||profile.handle||profile.display_name||profile.full_name||profile.name||"JOINT member";
+    const rawName=profile.username||profile.user_name||profile.display_name||profile.full_name||profile.name||profile.first_name||"JOINT member";
+    const username=String(rawName).trim()||"JOINT member";
     const who=document.createElement("strong");who.textContent=username.startsWith("@")?username:"@"+username;
-    const gift=document.createElement("span");gift.textContent=(r.gift_emoji||"🎁")+" "+(r.gift_name||"Gift");
+    const gift=document.createElement("span");gift.className="participant-gift-name";
+    const giftIcon=r.gift_emoji||giftInfo.gift_emoji||giftInfo.emoji||giftInfo.icon||"🎁";
+    const iconUrl=giftInfo.icon_url||giftInfo.image_url||giftInfo.thumbnail_url||giftInfo.thumbnail_path||"";
+    if(iconUrl&&/^https?:\/\//i.test(String(iconUrl))){const img=document.createElement("img");img.className="participant-gift-icon";img.src=iconUrl;img.alt="";img.loading="lazy";gift.append(img);}
+    else gift.textContent=String(giftIcon)+" ";
+    const giftLabel=document.createElement("span");giftLabel.textContent=r.gift_name||"Gift";gift.append(giftLabel);
     const value=document.createElement("small");value.textContent=fmt(r.diamond_value)+" diamonds";
     details.append(who,gift,value);row.append(avatar,details);list.append(row);
    });
   }catch(e){list.textContent="Gift history unavailable: "+(e.message||"Please try again.");}
- }
- async function getLiveFollowTargetIds(){
+}
+async function getLiveFollowTargetIds(){
   // Follow records use the same joint_follows(follower_id, followed_user_id)
   // relationship as profile pages. Resolve the host and every connected co-host.
   const ids=[];if(!db||!state.activeLiveId)return ids;
@@ -809,7 +828,19 @@ $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDe
 $("sendMessageBtn").onclick=sendMessage;
 $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
  
- const participantGiftModal=$("participantGiftHistoryModal");
+ const generalDiamondCounter=document.querySelector(".gems");
+  if(generalDiamondCounter){
+   generalDiamondCounter.setAttribute("role","button");
+   generalDiamondCounter.setAttribute("tabindex","0");
+   generalDiamondCounter.setAttribute("aria-label","Stream-wide diamonds. In single-host mode, open the host gift history.");
+   const openSingleHostGiftHistory=()=>{
+    if(!state.isLive||!state.host?.id||state.guests.filter(Boolean).length>0)return;
+    openParticipantGiftHistory(String(state.host.id));
+   };
+   generalDiamondCounter.addEventListener("click",e=>{if(e.target.closest("#addGems"))return;openSingleHostGiftHistory();});
+   generalDiamondCounter.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&!e.target.closest("#addGems")){e.preventDefault();openSingleHostGiftHistory();}});
+  }
+  const participantGiftModal=$("participantGiftHistoryModal");
  $("closeParticipantGiftHistory").onclick=()=>{participantGiftModal.classList.add("hidden");participantGiftModal.setAttribute("aria-hidden","true");};
  participantGiftModal.addEventListener("click",e=>{if(e.target===participantGiftModal){participantGiftModal.classList.add("hidden");participantGiftModal.setAttribute("aria-hidden","true");}});
  const giftPanel=$("jointGiftPanel"),giftOptions=$("jointGiftOptions"),giftTarget=$("jointGiftTarget"),giftPin=$("jointGiftPin"),giftStatus=$("jointGiftStatus");
