@@ -726,7 +726,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
   selectedLiveGift=null;updateJointGiftSendState();giftOptions.textContent="Loading gifts…";
   try{const q=await db.from("joint_live_gift_catalog").select("id,gift_name,diamond_price,animation_path,thumbnail_path").eq("active",true).order("diamond_price",{ascending:true});if(q.error)throw q.error;liveGiftCatalog=q.data||[];giftOptions.replaceChildren();
    if(!liveGiftCatalog.length){giftOptions.textContent="No gifts are available yet.";return;}
-   liveGiftCatalog.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="joint-gift-item";b.dataset.giftId=g.id;b.setAttribute("aria-pressed","false");const img=document.createElement("img");img.src=liveGiftAsset(g.thumbnail_path);img.alt="";const label=document.createElement("span");label.textContent=g.gift_name;const price=document.createElement("small");price.textContent=fmt(g.diamond_price)+" 💎";label.append(price);b.append(img,label);giftOptions.append(b);});
+   liveGiftCatalog.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="joint-gift-item";b.dataset.giftId=g.id;b.setAttribute("aria-pressed","false");const img=document.createElement("img");img.src=liveGiftAsset(g.thumbnail_path);img.alt="";const label=document.createElement("span");label.textContent=g.gift_name;const price=document.createElement("small");price.textContent=fmt(g.diamond_price)+" 💎";label.append(price);b.append(img,label);b.addEventListener("click",()=>selectJointLiveGift(g,b));giftOptions.append(b);});
   }catch(e){giftOptions.textContent="Gift catalog unavailable: "+(e.message||"Please try again.");console.warn("Live gift catalog unavailable",e);}
  }
  async function openJointGiftPanel(){if(!db||!state.activeLiveId){toast("Join a live stream first.");return;}if(!currentUser){toast("Sign in to send a gift.");return;}
@@ -740,29 +740,37 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
  }
  $("giftBtn").onclick=openJointGiftPanel;
  function updateJointGiftSendState(){
-  const send=$("jointGiftSend");
-  if(send)send.disabled=!selectedLiveGift||!/^\d{6}$/.test(giftPin.value)||!giftTarget.value;
+  const send=$("jointGiftSend"),pin=String(giftPin.value||"").replace(/\D/g,"").slice(0,6);
+  if(giftPin.value!==pin)giftPin.value=pin;
+  const ready=!!selectedLiveGift&&pin.length===6&&!!giftTarget.value;
+  if(send){send.disabled=false;send.setAttribute("aria-disabled",ready?"false":"true");send.classList.toggle("is-ready",ready);}
  }
- giftPin.addEventListener("input",updateJointGiftSendState);
- giftTarget.addEventListener("change",updateJointGiftSendState);
- giftOptions.addEventListener("click",ev=>{
-  const b=ev.target.closest("[data-gift-id]");if(!b)return;
-  const gift=liveGiftCatalog.find(g=>String(g.id)===String(b.dataset.giftId));if(!gift)return;
-  const price=Number(gift.diamond_price);
-  if(!Number.isSafeInteger(price)||price<1){giftStatus.textContent="This gift has an invalid Diamond price.";return;}
+ function selectJointLiveGift(gift,button){
+  const price=Number(gift?.diamond_price);
+  if(!gift||!Number.isSafeInteger(price)||price<1){giftStatus.textContent="This gift has an invalid Diamond price.";return;}
   selectedLiveGift=gift;
-  giftOptions.querySelectorAll("[data-gift-id]").forEach(item=>{
+  giftOptions.querySelectorAll(".joint-gift-item[data-gift-id]").forEach(item=>{
    const chosen=String(item.dataset.giftId)===String(gift.id);
    item.classList.toggle("is-selected",chosen);
    item.setAttribute("aria-pressed",chosen?"true":"false");
   });
+  if(button){button.classList.add("is-selected");button.setAttribute("aria-pressed","true");}
   giftStatus.textContent=gift.gift_name+" selected · "+fmt(price)+" 💎. Enter your PIN and tap Send gift.";
   updateJointGiftSendState();
+ }
+ giftPin.addEventListener("input",updateJointGiftSendState);
+ giftPin.addEventListener("keyup",updateJointGiftSendState);
+ giftPin.addEventListener("change",updateJointGiftSendState);
+ giftPin.addEventListener("blur",updateJointGiftSendState);
+ giftTarget.addEventListener("change",updateJointGiftSendState);
+ giftOptions.addEventListener("click",ev=>{
+  const b=ev.target.closest("button[data-gift-id]");if(!b)return;
+  const gift=liveGiftCatalog.find(g=>String(g.id)===String(b.dataset.giftId));if(gift)selectJointLiveGift(gift,b);
  });
  $("jointGiftSend").addEventListener("click",async()=>{
   const b=$("jointGiftSend"),gift=selectedLiveGift;
-  if(!gift){giftStatus.textContent="Select a gift above first.";return;}
-  const price=Number(gift.diamond_price),pin=giftPin.value,recipient=giftTarget.value;
+  if(!gift){giftStatus.textContent="Select a gift above first.";updateJointGiftSendState();return;}
+  const price=Number(gift.diamond_price),pin=String(giftPin.value||"").replace(/\D/g,"").slice(0,6),recipient=giftTarget.value;
   if(!/^\d{6}$/.test(pin)){giftStatus.textContent="Enter your six-digit Diamond Wallet PIN first.";giftPin.focus();return;}
   if(!recipient){giftStatus.textContent="Choose a host or co-host.";return;}
   b.disabled=true;b.textContent="Sending…";giftStatus.textContent="Verifying PIN and processing gift securely…";
