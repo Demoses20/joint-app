@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       .select("id,role,status,user_id").eq("session_id", liveId).eq("user_id", auth.user.id).limit(1).maybeSingle();
     if (participantError) throw participantError;
     const isHost = live.host_user_id === auth.user.id;
-    const isConnectedParticipant = participant?.status === "connected" && (participant.role === "host" || participant.role === "guest");
+    const isConnectedParticipant = participant?.status === "connected" && ["host", "guest", "cohost", "co-host"].includes(String(participant.role || "").toLowerCase());
     const isPublisher = isHost || isConnectedParticipant;
 
     // Host-only guest removal. Rotating the room code revokes the old invite
@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
       if (previousError) throw previousError;
       const sfu = await sfuRequest(appId, appSecret, "/sessions/new", "POST");
       if (!sfu.sessionId) throw new Error("Cloudflare did not return a new live connection ID.");
-      const row = { live_session_id: liveId, user_id: auth.user.id, role: isPublisher ? (isHost ? "host" : participant?.role || "guest") : "viewer", cloudflare_session_id: sfu.sessionId, track_names: [], updated_at: new Date().toISOString() };
+      const row = { live_session_id: liveId, user_id: auth.user.id, role: isPublisher ? (isHost ? "host" : "guest") : "viewer", cloudflare_session_id: sfu.sessionId, track_names: [], updated_at: new Date().toISOString() };
       const { error: saveError } = await db.from("joint_live_sfu_connections").upsert(row, { onConflict: "live_session_id,user_id" });
       if (saveError) {
         try { await sfuRequest(appId, appSecret, `/sessions/${encodeURIComponent(sfu.sessionId)}/tracks/close`, "PUT", { tracks: [] }); } catch (_) {}
