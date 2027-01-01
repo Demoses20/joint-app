@@ -180,6 +180,17 @@
 @media(max-width:420px){#liveGrid{gap:8px}#liveGrid .live-card{grid-template-columns:46px minmax(0,1fr) auto;gap:8px;padding:10px}#liveGrid .host-card-avatar{width:46px;height:46px;flex-basis:46px}#liveGrid .live-card-title strong{font-size:12px}#liveGrid .card-info p{font-size:11px}#liveGrid .host-row{font-size:9px;gap:5px}#liveGrid .watch-live{padding:8px 10px;font-size:11px}}
 </style>
 
+<style id="joint-live-gift-interaction-polish">
+.joint-gift-grid{overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#a84be8 #210d30}
+.joint-gift-item{cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s,transform .16s}
+.joint-gift-item.is-selected{border:2px solid #ff4bb4!important;background:linear-gradient(135deg,#642078,#3c1455)!important;box-shadow:0 0 0 2px #ed168a55,0 0 18px #d72cdb55!important;position:relative}
+.joint-gift-item.is-selected:after{content:"✓ Selected";display:block;position:absolute;right:7px;top:6px;padding:3px 6px;border-radius:10px;background:#ed087d;color:#fff;font-size:9px;font-weight:900;line-height:1.2}
+.joint-gift-action,.joint-gift-send{min-height:48px!important;padding:12px 16px!important;font-size:16px!important;font-weight:900!important;letter-spacing:.1px;line-height:1.2;border-radius:13px!important;box-shadow:0 5px 15px #a31c9840}
+.joint-gift-send{margin-top:12px!important}
+.joint-gift-send:disabled{opacity:.48;filter:saturate(.65);cursor:not-allowed}
+.joint-gift-action:active,.joint-gift-send:active{transform:translateY(1px)}
+@media(max-width:420px){.joint-gift-action,.joint-gift-send{min-height:50px!important;font-size:16px!important;padding:13px 14px!important}.joint-gift-grid{max-height:32vh!important}}
+</style>
 </head>
 <body>
 <section id="lobby">
@@ -227,6 +238,7 @@
    <label class="joint-gift-label" for="jointGiftTarget">Send to</label><select id="jointGiftTarget" class="chat-input joint-gift-target"></select>
    <div id="jointGiftOptions" class="joint-gift-grid" aria-live="polite">Loading gifts…</div>
    <label class="joint-gift-label" for="jointGiftPin">6-digit Diamond Wallet PIN</label><input id="jointGiftPin" class="chat-input joint-gift-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="••••••">
+   <button type="button" class="btn-primary joint-gift-action joint-gift-send" id="jointGiftSend" disabled>Send gift</button>
    <p id="jointGiftStatus" class="joint-gift-status" role="status">Select a gift above.</p>
   </div>
  </div>
