@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
       if (!isHost) return json({ ok: false, error: "Only the host can remove a guest." }, 403, origin);
       const guestId = clean(body.guest_user_id, 80);
       let guestQuery = db.from("joint_live_participants").select("id,user_id,role")
-        .eq("session_id", liveId).eq("role", "guest").eq("status", "connected");
+        .eq("session_id", liveId).in("role", ["guest", "cohost", "co-host"]).eq("status", "connected");
       if (guestId) guestQuery = guestQuery.eq("user_id", guestId);
       const { data: guest, error: guestError } = await guestQuery.limit(1).maybeSingle();
       if (guestError) throw guestError;
