@@ -139,6 +139,14 @@
 #cohostRequestsModal .cohost-request-handle{display:block;margin-top:3px;color:#d9c5e8;font-size:13px;font-weight:600;overflow-wrap:anywhere}
 #cohostRequestsModal .cohost-request-accept{flex:0 0 auto;padding:9px 14px;border-radius:22px;font-weight:750}
 @media(max-width:420px){#cohostRequestsModal .cohost-request-row{gap:10px;padding:9px}#cohostRequestsModal .cohost-request-avatar{width:58px;height:58px;min-width:58px;max-width:58px;flex-basis:58px}#cohostRequestsModal .cohost-request-name{font-size:16px}#cohostRequestsModal .cohost-request-handle{font-size:12px}#cohostRequestsModal .cohost-request-accept{padding:8px 12px}}
+
+/* Live participant tiles use only actual camera tracks; profile photos are never live-video fallbacks. */
+#stage .tile .person{background:#09050e!important;color:#d9c5e8!important}
+#stage .tile .person img{display:none!important}
+#stage .tile .viewer-live-placeholder{display:block!important;max-width:85%;text-align:center;line-height:1.45;font-size:13px;color:#d9c5e8}
+#stage .tile.local-connected .person,#stage .tile.remote-connected .person{display:none!important}
+#stage .tile.local-connected .live-person-video,#stage .tile.remote-connected .live-person-video{display:block!important;opacity:1!important}
+
 </style>
 
 <style>
