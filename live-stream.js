@@ -78,12 +78,15 @@
   }).join(""):`<div class="empty">No public live streams are currently available.</div>`;
   grid.querySelectorAll("[data-watch]").forEach(el=>el.addEventListener("click",()=>joinLive(el.dataset.watch)));
  }
+ const LIVE_DISCOVERY_HEARTBEAT_MAX_AGE_MS=90*1000;
  function sessionIsFresh(row){
-  // The session status is authoritative. A viewer leaving must never hide an
-  // otherwise-active public stream; only the host ending/closing the session
-  // changes it out of the discoverable state.
-  return !!row&&["live","active"].includes(String(row.status||"").toLowerCase())&&
-    !row.ended_at&&!row.closed_at&&!row.finished_at&&!row.deleted_at;
+  // Viewer departures do not affect discovery. A recent host heartbeat does:
+  // stale historical rows are hidden even if their status was never updated.
+  if(!row||!["live","active"].includes(String(row.status||"").trim().toLowerCase()))return false;
+  if(row.ended_at||row.closed_at||row.finished_at||row.deleted_at)return false;
+  const stamp=row.last_heartbeat_at||row.heartbeat_at||row.last_seen_at||row.updated_at||row.started_at||row.created_at;
+  const time=stamp?Date.parse(stamp):NaN;
+  return Number.isFinite(time)&&time<=Date.now()+30000&&Date.now()-time<=LIVE_DISCOVERY_HEARTBEAT_MAX_AGE_MS;
  }
  async function startHostSessionHeartbeat(){
   clearInterval(hostSessionHeartbeat);if(!state.activeLiveId||sfuRole!=="host"||!currentUser)return;
@@ -130,11 +133,15 @@
    let data=null;
    const liveQuery=await db.from("joint_live_sessions").select("*").in("status",["live","active"]).order("created_at",{ascending:false}).limit(100);
    if(liveQuery.error){
-     const fallback=await db.from("joint_live_sessions").select("*").order("created_at",{ascending:false}).limit(100);
+     // Compatibility fallback remains status-scoped; never fetch full history.
+     const fallback=await db.from("joint_live_sessions").select("*").eq("status","live").order("created_at",{ascending:false}).limit(100);
      if(fallback.error)throw fallback.error;
      data=(fallback.data||[]).filter(sessionIsFresh);
    }else data=(liveQuery.data||[]).filter(sessionIsFresh);
-   data=(data||[]).filter(x=>!x.audience||String(x.audience).toLowerCase()==="public");
+   data=(data||[]).filter(x=>{
+     const audience=String(x.audience||x.visibility||"").trim().toLowerCase();
+     return !audience||audience==="public";
+   });
    const rows=data||[],ids=[...new Set(rows.map(x=>x.host_user_id||x.user_id).filter(Boolean))];
    if(ids.length){try{const prof=await db.from("joint_profiles").select("*").in("id",ids);const map=new Map((prof.data||[]).map(p=>[String(p.id),p]));rows.forEach(l=>{const p=map.get(String(l.host_user_id||l.user_id));if(p){l.host_name=publicDisplayName(p,null,l.host_username||l.host_name||"Live host");l.host_username=p.username||p.handle||l.host_username;l.host_avatar_url=p.avatar_url||p.profile_picture||p.photo_url||p.avatar||p.image_url||l.host_avatar_url;l.host_verified=!!(p.is_verified||p.verified||p.verification_status==="verified");}});}catch(_){}}
    renderLives(rows);
