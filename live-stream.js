@@ -4,6 +4,7 @@
  const $=id=>document.getElementById(id);
  const state={isLive:false,joined:false,host:null,guests:[],title:"",description:"",viewers:0,diamonds:0,giftTotals:{},likes:0,startAt:0,seconds:0,followed:false,activeTab:"chat",chat:[],activeLiveId:null};
  let db=null,currentUser=null,hostProfile={},localStream=null,sfuPeer=null,publisherPeer=null,sfuRole="viewer",liveHostUserId=null,liveChannelReady=null,mediaVideo=null,remoteVideos=new Map();
+ let crownFilterEnabled=false,crownRenderer=null,crownLandmarkerPromise=null;
  let viewerHeartbeat=null,cohostPoll=null,requestPoll=null,currentCohostRequest=null,liveChannel=null,hostSessionHeartbeat=null,publisherPoll=null,participantPoll=null,liveGiftPoll=null;
  const liveCallRequests=new Map();
  const MAX_LIVE_PARTICIPANTS=4; // maximum 4 participants total, including the host
@@ -152,7 +153,7 @@
   ownTile.classList.add("camera-active","local-connected");
   ownTile.classList.remove("viewer-placeholder");
   video.autoplay=true;video.playsInline=true;video.muted=true;video.setAttribute("muted","");
-  if(video.srcObject!==localStream)video.srcObject=localStream;
+  const previewStream=ownCameraPreviewStream();if(video.srcObject!==previewStream)video.srcObject=previewStream;
   video.style.display="block";video.style.opacity="1";
   video.play().catch(err=>console.warn("Local camera preview autoplay was blocked:",err));
  }
@@ -210,7 +211,7 @@
    panel.setAttribute("aria-hidden","true");
   }
  }
- function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();syncLiveGiftButtonAccess();renderTiles();renderChat();startLiveCommentSync();loadEngagementTotals(); }
+ function openStage(){ $("lobby").classList.add("hidden");$("stage").classList.remove("hidden");state.isLive=true;state.startAt=state.startedAt||Date.now();syncLiveGiftButtonAccess();syncCrownFilterAccess();renderTiles();renderChat();startLiveCommentSync();loadEngagementTotals(); }
  function openCreateForm(){ $("createLiveModal").classList.remove("hidden");$("createLiveStatus").textContent="";$("newLiveTitle").focus(); }
  function closeCreateForm(){ $("createLiveModal").classList.add("hidden"); }
  async function sfuCall(action,extra={}){
@@ -220,6 +221,80 @@
    if(!data||data.ok===false)throw new Error(data?.error||"Live media server request failed.");return data;
  }
  function waitIce(pc){if(pc.iceGatheringState==="complete")return Promise.resolve();return new Promise(resolve=>{const t=setTimeout(resolve,10000);pc.addEventListener("icegatheringstatechange",()=>{if(pc.iceGatheringState==="complete"){clearTimeout(t);resolve();}},{once:true});});}
+ function syncCrownFilterAccess(){
+  const button=$("sparkBtn"),allowed=!!(state.isLive&&localStream&&currentUser&&(sfuRole==="host"||sfuRole==="cohost")&&publisherPeer);
+  if(!button)return;
+  button.hidden=!allowed;button.style.setProperty("display",allowed?"flex":"none","important");
+  button.disabled=!allowed;button.setAttribute("aria-hidden",allowed?"false":"true");
+  button.setAttribute("aria-pressed",crownFilterEnabled?"true":"false");
+  button.title=crownFilterEnabled?"Remove crown filter":"Apply crown filter";
+ }
+ async function loadCrownLandmarker(){
+  if(!crownLandmarkerPromise)crownLandmarkerPromise=(async()=>{
+   const vision=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm");
+   const fileset=await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+   const options={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"},runningMode:"VIDEO",numFaces:1};
+   try{return await vision.FaceLandmarker.createFromOptions(fileset,{...options,baseOptions:{...options.baseOptions,delegate:"GPU"}});}
+   catch(gpuError){console.debug("GPU face tracking unavailable; using CPU",gpuError);return vision.FaceLandmarker.createFromOptions(fileset,options);}
+  })().catch(error=>{crownLandmarkerPromise=null;throw error;});
+  return crownLandmarkerPromise;
+ }
+ async function ensureCrownRenderer(){
+  if(crownRenderer)return crownRenderer;
+  const source=localStream?.getVideoTracks?.()[0];if(!source||source.readyState!=="live")throw new Error("Your live camera is not ready.");
+  const video=document.createElement("video");video.muted=true;video.playsInline=true;video.autoplay=true;video.srcObject=new MediaStream([source]);await video.play();
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
+  const crown=new Image();crown.src=new URL("joint-crown-overlay.png",document.baseURI).href;await crown.decode();
+  const landmarker=await loadCrownLandmarker();
+  canvas.width=1280;canvas.height=720;
+  const output=canvas.captureStream(24),track=output.getVideoTracks()[0];
+  let raf=0,lastDetect=0,lastResult=null,stopped=false;
+  const draw=now=>{
+   if(stopped)return;
+   const w=video.videoWidth||1280,h=video.videoHeight||720;
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+   if(video.readyState>=2){ctx.drawImage(video,0,0,w,h);
+    if(crownFilterEnabled){
+     if(now-lastDetect>45){try{lastResult=landmarker.detectForVideo(video,now);lastDetect=now;}catch(e){console.debug("Crown face tracking frame skipped",e);}}
+     const face=lastResult?.faceLandmarks?.[0];
+     if(face&&face[10]&&face[127]&&face[356]){
+      const top=face[10],left=face[127],right=face[356];
+      const faceWidth=Math.hypot((right.x-left.x)*w,(right.y-left.y)*h);
+      const crownWidth=faceWidth*2.18,crownHeight=crownWidth*(crown.naturalHeight/crown.naturalWidth);
+      const centerX=((left.x+right.x)/2)*w;
+      const topY=top.y*h-crownHeight*.57;
+      ctx.drawImage(crown,centerX-crownWidth/2,topY,crownWidth,crownHeight);
+     }
+    }
+   }
+   raf=requestAnimationFrame(draw);
+  };
+  raf=requestAnimationFrame(draw);
+  crownRenderer={video,canvas,output,track,stop(){stopped=true;cancelAnimationFrame(raf);try{track.stop();}catch(_){}try{video.pause();video.srcObject=null;}catch(_){}}};
+  return crownRenderer;
+ }
+ function currentPublishedStream(){
+  if(crownFilterEnabled&&crownRenderer?.track?.readyState==="live")return new MediaStream([crownRenderer.track,...localStream.getAudioTracks()]);
+  return localStream;
+ }
+ async function toggleCrownFilter(){
+  if(!(sfuRole==="host"||sfuRole==="cohost")||!publisherPeer||!localStream)return;
+  const button=$("sparkBtn");if(button)button.disabled=true;
+  try{
+   if(!crownFilterEnabled){toast("Preparing crown face tracking…");await ensureCrownRenderer();crownFilterEnabled=true;}
+   else crownFilterEnabled=false;
+   const videoTrack=currentPublishedStream().getVideoTracks()[0];
+   const sender=publisherPeer.getSenders().find(item=>item.track?.kind==="video");
+   if(!sender)throw new Error("The live camera publisher is not ready.");
+   await sender.replaceTrack(videoTrack);
+   const preview=ownCameraPreviewStream();const tile=$("videoLayout")?.querySelector(`.tile[data-user="${CSS.escape(String(currentUser.id))}"]`),video=tile?.querySelector("video.live-person-video");
+   if(video&&preview){video.srcObject=preview;video.play().catch(()=>{});}
+   if(!crownFilterEnabled&&crownRenderer){crownRenderer.stop();crownRenderer=null;}
+   syncCrownFilterAccess();toast(crownFilterEnabled?"Crown filter is on. Viewers can see it on your live video.":"Crown filter removed.");
+  }catch(error){crownFilterEnabled=false;console.error("Crown filter could not be applied:",error);toast("Crown filter unavailable: "+(error.message||"Check your connection and try again."));}
+  finally{if(button)button.disabled=false;syncCrownFilterAccess();}
+ }
+ function ownCameraPreviewStream(){return crownFilterEnabled&&crownRenderer?.track?.readyState==="live"?new MediaStream([crownRenderer.track,...(localStream?.getAudioTracks?.()||[])]):localStream;}
  async function startCamera(){
    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error("Camera and microphone access requires HTTPS and a supported browser. Open JOINT over https:// and try again.");
    const healthy=localStream?.getTracks?.()||[];
@@ -229,13 +304,13 @@
    catch(e){const name=e?.name||"";if(name==="NotAllowedError"||name==="PermissionDeniedError")throw new Error("Camera or microphone permission was denied. Allow both permissions in your browser/site settings, then tap Go Live again.");if(name==="NotFoundError"||name==="DevicesNotFoundError")throw new Error("This device could not find a camera or microphone.");if(name==="NotReadableError"||name==="TrackStartError")throw new Error("Your camera or microphone is already being used by another app. Close it and try again.");throw new Error("Could not start camera and microphone: "+(e?.message||name||"unknown media error"));}
    const videoTrack=localStream.getVideoTracks()[0],audioTrack=localStream.getAudioTracks()[0];
    if(!videoTrack||!audioTrack||videoTrack.readyState!=="live"||audioTrack.readyState!=="live"){localStream.getTracks().forEach(t=>t.stop());localStream=null;throw new Error("Camera and microphone did not both start. Check device permissions and retry.");}
-   renderTiles();const hostTile=$("videoLayout").querySelector(".tile"),preview=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(preview){preview.srcObject=localStream;preview.muted=true;preview.setAttribute("muted","");preview.autoplay=true;preview.playsInline=true;preview.style.display="block";preview.style.opacity="1";try{await preview.play();}catch(e){console.warn("Local camera preview play failed",e);}}
+   renderTiles();const hostTile=$("videoLayout").querySelector(".tile"),preview=hostTile?.querySelector("video");if(hostTile)hostTile.classList.add("camera-active");if(preview){preview.srcObject=ownCameraPreviewStream();preview.muted=true;preview.setAttribute("muted","");preview.autoplay=true;preview.playsInline=true;preview.style.display="block";preview.style.opacity="1";try{await preview.play();}catch(e){console.warn("Local camera preview play failed",e);}}
    return localStream;
  }
  async function publishCamera(){
    await startCamera();const created=await sfuCall("create-session");
    const pc=new RTCPeerConnection({iceServers:created.iceServers?.length?created.iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});publisherPeer=pc;
-   localStream.getTracks().filter(t=>t.readyState==="live").forEach(track=>pc.addTransceiver(track,{direction:"sendonly",streams:[localStream]}));
+   const publishStream=currentPublishedStream();publishStream.getTracks().filter(t=>t.readyState==="live").forEach(track=>pc.addTransceiver(track,{direction:"sendonly",streams:[publishStream]}));
    const offer=await pc.createOffer();await pc.setLocalDescription(offer);await waitIce(pc);
    const desc=pc.localDescription;if(!desc||desc.type!=="offer"||!desc.sdp)throw new Error("Browser did not create a valid live video/audio offer.");
    const tracks=pc.getTransceivers().filter(t=>t.sender.track&&t.sender.track.readyState==="live").map(t=>({location:"local",mid:String(t.mid),trackName:t.sender.track.kind==="audio"?"microphone":"camera"}));
@@ -250,7 +325,7 @@
    const acceptedNames=accepted.map(t=>String(t.trackName||"")).filter(Boolean);
    if(acceptedNames.length&& !acceptedNames.includes("camera"))throw new Error("The live server connected, but did not accept the camera track.");
    if(published.length>accepted.length)console.warn("Some JOINT Live media tracks were rejected by the SFU",published.filter(t=>t.errorCode||t.error));
-   attachLocalCameraToOwnTile();
+   attachLocalCameraToOwnTile();syncCrownFilterAccess();
  }
  async function waitForSignalingStable(pc,timeout=12000){
    if(pc.signalingState==='stable')return;
@@ -479,10 +554,11 @@ async function ensureSubscriberPeer(){
   liveChannel.on("broadcast",{event:"live-cohost-removed"},async({payload})=>{
    const removedId=String(payload?.user_id||"");
    if(!removedId||removedId!==String(currentUser?.id||""))return;
-   try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(_){}
+   if(crownRenderer){crownRenderer.stop();crownRenderer=null;}crownFilterEnabled=false;syncCrownFilterAccess();
+  try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(_){}
    try{if(publisherPeer){publisherPeer.close();publisherPeer=null;}}catch(_){}
    try{await sfuCall("close");}catch(e){console.debug("Removed co-host SFU cleanup already completed:",e.message);}
-   sfuRole="viewer";state.guests=state.guests.filter(g=>String(g.id)!==removedId);syncLiveGiftButtonAccess();
+   sfuRole="viewer";crownFilterEnabled=false;syncCrownFilterAccess();state.guests=state.guests.filter(g=>String(g.id)!==removedId);syncLiveGiftButtonAccess();
    publisherSubscribed.clear();publisherPeers.clear();remoteTrackOwners.clear();remoteVideos.clear();sfuPeer=null;subscriberPeerPromise=null;
    renderTiles();toast("The host removed you as co-host. You can request to join again.");
    await discoverPublishers();
@@ -495,7 +571,7 @@ async function ensureSubscriberPeer(){
     // The host only signals acceptance. The caller creates/updates its own row
     // so joint_live_participants RLS sees auth.uid() = user_id.
     await ensureCurrentUserParticipant(state.activeLiveId,"guest");
-    sfuRole="cohost";state.joined=false;syncLiveGiftButtonAccess();
+    sfuRole="cohost";state.joined=false;syncLiveGiftButtonAccess();syncCrownFilterAccess();
     if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+(p.username||p.handle||currentUser.id.slice(0,8)),avatar:p.avatar_url||p.profile_picture||p.photo_url});
     renderTiles();await publishCamera();renderTiles();await discoverPublishers();startParticipantRosterSync();toast("Host accepted. You joined as co-host.");
    }catch(e){sfuRole="viewer";syncLiveGiftButtonAccess();toast(e.message||"Host accepted, but joining the live screen failed.");console.error("Co-host participant claim/publish failed:",e);}
@@ -870,7 +946,7 @@ const reactionOptions=[["❤️","love"],["😂","laugh"],["🔥","fire"],["😡
  }
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendMessage();}});
 $("sendMessageBtn").onclick=sendMessage;
-$("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
+$("sparkBtn").onclick=e=>{e.preventDefault();e.stopPropagation();toggleCrownFilter();};
  
  const generalDiamondCounter=document.querySelector(".gems");
   if(generalDiamondCounter){
@@ -1080,6 +1156,7 @@ $("sparkBtn").onclick=()=>toast("Stream effects will be connected next.");
   // Backend action succeeded. Now release media and transition away.
   clearInterval(commentPoll);commentPoll=null;
   $("stage").classList.add("hidden");$("lobby").classList.remove("hidden");
+  if(crownRenderer){crownRenderer.stop();crownRenderer=null;}crownFilterEnabled=false;syncCrownFilterAccess();
   try{if(localStream){localStream.getTracks().forEach(t=>{try{t.stop();}catch(_){}});localStream=null;}}catch(e){console.warn("Camera/mic shutdown failed:",e);}
   try{if(sfuPeer){sfuPeer.close();sfuPeer=null;}}catch(_){} try{if(publisherPeer){publisherPeer.close();publisherPeer=null;}}catch(_){}
   publisherPeers.forEach(pc=>{try{pc.close();}catch(_){}});publisherPeers.clear();publisherSubscribed.clear();remoteTrackOwners.clear();
@@ -1112,7 +1189,7 @@ async function requestCohost(){
    currentCohostRequest=state.activeLiveId;$("inviteCoHost").textContent="Request sent";$("inviteCoHost").disabled=true;
    toast("Calling the host to join as co-host…");
    if(requestPoll)clearInterval(requestPoll);
-   requestPoll=setInterval(async()=>{try{const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("user_id",currentUser.id).eq("status","connected").maybeSingle();if(q.data&&sfuRole!=="cohost"){clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;sfuRole="cohost";syncLiveGiftButtonAccess();if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+username,avatar:avatar});renderTiles();await publishCamera();await discoverPublishers();toast("You joined the live as a co-host.");}}catch(e){console.warn("Old live participant status check failed",e);}},2500);
+   requestPoll=setInterval(async()=>{try{const q=await db.from("joint_live_participants").select("user_id,role,status").eq("session_id",state.activeLiveId).eq("user_id",currentUser.id).eq("status","connected").maybeSingle();if(q.data&&sfuRole!=="cohost"){clearInterval(requestPoll);requestPoll=null;currentCohostRequest=null;$("inviteCoHost").textContent="＋ Co-host";$("inviteCoHost").disabled=false;sfuRole="cohost";syncLiveGiftButtonAccess();syncCrownFilterAccess();if(!state.guests.some(g=>String(g.id)===String(currentUser.id)))state.guests.push({id:currentUser.id,name,handle:"@"+username,avatar:avatar});renderTiles();await publishCamera();await discoverPublishers();toast("You joined the live as a co-host.");}}catch(e){console.warn("Old live participant status check failed",e);}},2500);
   }catch(e){toast(e.message||"Unable to call the host.");}
  }
  function confirmLiveAction(message,confirmLabel="Confirm"){
@@ -1193,5 +1270,6 @@ async function removeLiveCohost(userId){
  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
  setInterval(()=>{if(state.isLive){state.seconds=Math.floor((Date.now()-state.startAt)/1000);const h=String(Math.floor(state.seconds/3600)).padStart(2,"0"),m=String(Math.floor(state.seconds%3600/60)).padStart(2,"0"),s=String(state.seconds%60).padStart(2,"0");$("timer").textContent=`${h}:${m}:${s}`;}},1000);
  setInterval(()=>{if(!$("stage").classList.contains("hidden"))return;loadLives();},15000);setInterval(()=>{if(state.isLive)loadEngagementTotals();},2500);
+ syncCrownFilterAccess();
  (async()=>{try{db=await window.jointSupabaseConnection;}catch(e){console.warn("Supabase not ready",e);}const restored=await restoreHostLive();if(!restored)loadLives();if(db&&typeof db.channel==="function"){try{db.channel("joint-live-discovery-feed").on("postgres_changes",{event:"*",schema:"public",table:"joint_live_sessions"},()=>{if($("stage").classList.contains("hidden"))loadLives();}).subscribe();}catch(e){console.debug("Live discovery realtime subscription unavailable; polling remains active.",e);}}})();
 })();
