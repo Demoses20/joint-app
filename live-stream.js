@@ -260,7 +260,7 @@
      if(face&&face[10]&&face[127]&&face[356]){
       const top=face[10],left=face[127],right=face[356];
       const faceWidth=Math.hypot((right.x-left.x)*w,(right.y-left.y)*h);
-      const crownWidth=faceWidth*2.18,crownHeight=crownWidth*(crown.naturalHeight/crown.naturalWidth);
+      const crownWidth=faceWidth*1.55,crownHeight=crownWidth*(crown.naturalHeight/crown.naturalWidth);
       const centerX=((left.x+right.x)/2)*w;
       const topY=top.y*h-crownHeight*.57;
       ctx.drawImage(crown,centerX-crownWidth/2,topY,crownWidth,crownHeight);
