@@ -48,7 +48,12 @@
     var bar = document.createElement('div');
     bar.className = 'joint-operation-progress';
     bar.setAttribute('aria-hidden', 'true');
-    var track = document.createElement('span'); track.className = 'joint-operation-progress-track'; bar.appendChild(track);
+    for (var i = 0; i < 3; i++) {
+      var ball = document.createElement('span');
+      ball.className = 'joint-operation-progress-ball';
+      ball.style.animationDelay = (i * 0.14) + 's';
+      bar.appendChild(ball);
+    }
     button.insertAdjacentElement('afterend', bar);
     active = { button: button, bar: bar, requestsStarted: false };
     button.setAttribute('data-joint-operation-active', 'true');
@@ -102,6 +107,6 @@
     Object.keys(OriginalXHR).forEach(function (key) { try { window.XMLHttpRequest[key] = OriginalXHR[key]; } catch (_) {} });
   }
   var style = document.createElement('style');
-  style.textContent = '.joint-operation-progress{display:block;position:relative;width:100%;height:3px;margin:5px 0 8px;overflow:hidden;border-radius:999px;background:#eadfff;z-index:1}.joint-operation-progress-track{position:absolute;inset:0 auto 0 0;width:38%;border-radius:999px;background:#6938d1;animation:joint-operation-progress-move 1.15s ease-in-out infinite alternate;transform-origin:left center}.joint-operation-progress.joint-operation-stalled .joint-operation-progress-track{animation-play-state:paused;opacity:.75}@keyframes joint-operation-progress-move{from{transform:translateX(0) scaleX(.65)}to{transform:translateX(165%) scaleX(1)}}@media(prefers-reduced-motion:reduce){.joint-operation-progress-track{animation-duration:2.5s}}';
+  style.textContent = '.joint-operation-progress{display:inline-flex;position:relative;align-items:center;justify-content:center;gap:4px;width:30px;height:14px;margin:5px 7px 8px;vertical-align:middle;z-index:1;flex:0 0 30px}.joint-operation-progress-ball{display:block;width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#6938d1;animation:joint-operation-progress-bounce .75s ease-in-out infinite alternate}.joint-operation-progress.joint-operation-stalled .joint-operation-progress-ball{animation-play-state:paused;opacity:.75}@keyframes joint-operation-progress-bounce{from{transform:translateY(2px);opacity:.55}to{transform:translateY(-3px);opacity:1}}@media(prefers-reduced-motion:reduce){.joint-operation-progress-ball{animation-duration:1.5s}}';
   (document.head || document.documentElement).appendChild(style);
 })();
